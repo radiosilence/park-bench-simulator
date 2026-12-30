@@ -311,7 +311,15 @@ export function createHouses(world, plate, palette) {
       }
     } else if (pitched) for (let n = 0; n < (own.stacks ?? 0); n++) chimney(n ? 0.35 : l - 0.35, Math.abs(roof.box[3] - roof.box[2]) / 2, top, 1.1, 4);
     // A gable of white stone on the edge of the roof, over the middle of the front, with a window in it.
-    if (own.gablet) {
+    if (own.gablet === "shaped") {
+      // The same taller, with shoulders, and as wide as the house will have it.
+      const s = l / 2, w = Math.min(1.75, l / 2 - 0.35), out = 0.06, foot = eave - 0.1, shape = [[1, 0], [1, 1.3], [0.93, 1.75], [0.7, 2.1], [0.64, 2.6], [0.42, 2.95], [0, 3.1]], edge = [...shape, ...shape.slice(0, -1).reverse().map(([u, v]) => [-u, v])];
+      flat(edge.map(([u, v]) => on(s + u * w, foot + v, out)), colour);
+      for (let k = 1; k + 2 < edge.length; k++) { const [[u0, v0], [u1, v1]] = [edge[k], edge[k + 1]], q = [on(s + u0 * w, foot + v0, out + 0.08), on(s + u0 * w, foot + v0, -2.6), on(s + u1 * w, foot + v1, -2.6), on(s + u1 * w, foot + v1, out + 0.08)]; flat(q, palette.kerb); flat([on(s + u0 * w, foot + v0 - 0.02, out + 0.06), on(s + u1 * w, foot + v1 - 0.02, out + 0.06), on(s + u1 * w * 0.93, foot + v1 - 0.2, out + 0.06), on(s + u0 * w * 0.93, foot + v0 - 0.2, out + 0.06)], TRIM); }
+      for (const m of [-1, 1]) { const x = s + m * w, side = [on(x, foot, out), on(x, foot, -2.6), on(x, foot + 1.3, -2.6), on(x, foot + 1.3, out)]; flat(m > 0 ? side : side.reverse(), colour); }
+      for (const m of [-1, 1]) pane(s + m * 0.42, foot + 0.35, 0.62, 1.2, out);
+      flat([on(s - 1, foot + 1.68, out + 0.06), on(s + 1, foot + 1.68, out + 0.06), on(s, foot + 2.3, out + 0.06)], TRIM);
+    } else if (own.gablet) {
       const s = l / 2, w = 0.95, out = 0.05, foot = eave - 0.15, up = eave + 1.05, tip = up + 0.75;
       flat([on(s - w, foot, out), on(s + w, foot, out), on(s + w, up, out), on(s - w, up, out)], colour); flat([on(s - w - 0.2, up, out + 0.12), on(s + w + 0.2, up, out + 0.12), on(s, tip, out + 0.12)], TRIM);
       for (const m of [-1, 1]) { const x = s + m * w, side = [on(x, foot, out), on(x, up, out), on(x, up, -2.4)]; flat(m > 0 ? side : side.reverse(), colour); const slope = [on(s, tip, out + 0.12), on(s + m * (w + 0.2), up, out + 0.12), on(s + m * (w + 0.2), up, -2.4), on(s, tip, -2.4)]; flat(m > 0 ? slope.reverse() : slope, new THREE.Color(own.roof)); }

@@ -34,8 +34,8 @@ function kiosk({ box, put }, dark) {
 
 /** One pale blue pipe that ties itself in knots, and another beside it that gets up, looks round and lies down again. */
 function loops({ pipe }) {
-  pipe([[-1.5, -0.2, 0], [-1.55, 0.7, 0.05], [-1.2, 1.2, 0.3], [-0.5, 1.15, 0.35], [-0.35, 0.75, 0], [-0.9, 0.45, -0.35], [-1.75, 0.6, -0.3], [-1.95, 1.3, 0], [-1.6, 1.85, 0.3], [-0.8, 1.9, 0.3], [-0.45, 2.3, 0], [-0.8, 2.75, -0.3], [-1.5, 2.7, -0.3], [-1.75, 2.25, -0.1], [-1.4, 1.6, -0.35], [-0.7, 1.45, -0.4], [-0.2, 0.9, -0.2], [-0.15, -0.2, -0.1]], 0.21, SKY, 12, 7);
-  pipe([[0.45, -0.2, 0.1], [0.5, 0.75, 0.1], [0.95, 1.25, 0], [1.4, 1.5, -0.25], [1.75, 1.95, -0.1], [1.5, 2.25, 0.2], [1.2, 1.9, 0.25], [1.55, 1.3, 0.1], [2.1, 1.05, 0], [2.3, 0.5, 0], [2.3, -0.2, 0]], 0.19, SKY, 12, 7);
+  pipe([[-1.5, -0.2, 0], [-1.55, 0.7, 0.05], [-1.2, 1.2, 0.3], [-0.5, 1.15, 0.35], [-0.35, 0.75, 0], [-0.9, 0.45, -0.35], [-1.75, 0.6, -0.3], [-1.95, 1.3, 0], [-1.6, 1.85, 0.3], [-0.8, 1.9, 0.3], [-0.45, 2.3, 0], [-0.8, 2.75, -0.3], [-1.5, 2.7, -0.3], [-1.75, 2.25, -0.1], [-1.4, 1.6, -0.35], [-0.7, 1.45, -0.4], [-0.2, 0.9, -0.2], [-0.15, -0.2, -0.1]], 0.27, SKY, 12, 7);
+  pipe([[0.45, -0.2, 0.1], [0.5, 0.75, 0.1], [0.95, 1.25, 0], [1.4, 1.5, -0.25], [1.75, 1.95, -0.1], [1.5, 2.25, 0.2], [1.2, 1.9, 0.25], [1.55, 1.3, 0.1], [2.1, 1.05, 0], [2.3, 0.5, 0], [2.3, -0.2, 0]], 0.25, SKY, 12, 7);
 }
 
 /** Iron, from when the green was common land, on a stone with sloping shoulders. */
@@ -69,10 +69,17 @@ function roof({ rail, masts }, low, b) {
   }
 }
 
+/** The spire of the inn: slates on a cream drum, a lantern over them and a pole that has lost its flag. */
+function spire(b, [x, y], foot) {
+  const CREAM = c("#efe3bd"), SLATE = c("#4a4d57"), put = (r0, r1, h, up, colour, sides = 8) => b.add(new THREE.CylinderGeometry(r0, r1, h, sides), colour, new THREE.Matrix4().makeTranslation(x, foot + up + h / 2, -y));
+  put(1.35, 1.35, 1.6, -0.2, CREAM); put(1.5, 1.5, 0.16, 1.4, CREAM); put(0.62, 1.45, 3.1, 1.56, SLATE); put(0.8, 0.8, 0.14, 4.66, CREAM); put(0.5, 0.5, 0.85, 4.8, CREAM); put(0.78, 0.78, 0.1, 5.65, CREAM); put(0.06, 0.72, 0.95, 5.75, SLATE); put(0.035, 0.05, 1.5, 6.7, BLACK, 5);
+}
+
 export function createSouth({ south, minH }, material, casts, ground) {
   const b = builder(), at = ([x, y, f]) => kit(b, x, y, ground(x, y), f);
   for (const { dark, ...box } of south.kiosks) kiosk(at(box.at), dark);
   loops(at(south.loops)); pump(at(south.pump)); shape(at(south.shape));
   for (const top of south.roofs) roof(top, minH, b);
+  spire(b, south.spire.at, south.spire.foot - minH);
   return casts.add(new THREE.Mesh(b.geometry(), material));
 }
