@@ -46,7 +46,8 @@ exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
 right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
-far through the lift), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
+far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen` or `gale`: made up in place of the
+day's own weather), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
 (seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
@@ -79,6 +80,33 @@ Units are counted by the swig: a swig is 50 ml, and a 500 ml can
 at 5% holds 500 × 5 / 1000 = 2.5. The running total is beside the date, and the units, cans and rollups go on the postcard;
 cards kept before they were counted leave the line out. From one unit up the picture swims a little. The footer turns
 that off, and reduced motion never has it.
+
+## The weather
+
+Each date has the weather it had, from 1940 on, or is forecast to have, up to two weeks ahead. The hours come from
+[Open-Meteo](https://open-meteo.com/), which needs no key. A browser asks once for a date and keeps up to 60 days; a
+forecast is asked for again on another day, and a refusal is left alone for ten minutes. The request names one fixed spot
+between the two places and the dates from nine days before, which tell what snow is lying and what is still wet. Without a
+network, or for a date that nobody has the weather of, the sky is clear.
+
+So far it is only drawn. The rules still count sun and shade as if the sky were clear.
+
+`sim/weather.js` turns the hours into a sky at any minute, with no graphics: three heights of cloud, sun, rain, snow,
+wind, mist, and what lies on the ground. Hours run into one another, and what happens within one (which patch of ground a
+cloud covers, when a shower falls, lightning) is dealt from the date, so it is the same for everybody. `skies.js` does the
+asking and keeping, `draw/skylight.js` lights the picture, `draw/weather.js` has what falls and blows, and
+`draw/underfoot.js` the wet and the snow on the ground.
+
+The clouds overhead are the ones whose shadows cross the grass: both read one map of the sky, and `through` in
+`sim/weather.js` gives the same light for any spot as `lightHere` in the shader. The two must be kept in step. Cloud
+softens and fades the shade and never moves its edge.
+
+In the town the wet shows the street upside down, drawn a second time at two fifths of the size; phones and the park make
+do with a rougher mirror. With reduced motion rain and snow thin out, gusts carry nothing about, single clouds are not
+told apart, and lightning is only heard. Otherwise lightning is a slow glow.
+
+Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. The wind
+takes smoke and leaves, and the birds do not feel it.
 
 ## The birds
 
@@ -178,7 +206,9 @@ Postcards are kept in the browser's own storage and go nowhere unless they are s
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat
-is cleared, because the scan includes the bench itself. The cats keep to the last three hours.
+is cleared, because the scan includes the bench itself. Clouds drift at about a fifth of the speed of the wind, because an
+afternoon goes by some twenty times too fast. The record has no fog, so mist is guessed from still, damp hours, and
+thunder from heavy rain on a warm one. The cats keep to the last three hours.
 
 ## Checking it
 
@@ -190,7 +220,8 @@ is cleared, because the scan includes the bench itself. The cats keep to the las
     mise run shots      # reference pictures into shots/
     mise run strips     # successive frames of whatever moves, side by side, into shots/strips/: [folder] [name ...]
 
-The Chrome that these start is always muted. Nothing here drives Safari or Firefox, so try those by hand after a change to the
+The Chrome that these start is always muted, and cannot reach the weather service unless `WEATHER=1` is set, so its skies
+are clear or whatever `sky` says. `SKY=storm mise run frames` times that sky. Nothing here drives Safari or Firefox, so try those by hand after a change to the
 layout or the sound.
 
 `check` looks from each seat straight at the sun in the drawn scene and compares what is there with the calculated light.
@@ -234,4 +265,6 @@ by Bill Boaden and [7456130](https://www.geograph.org.uk/photo/7456130) by Jim O
 
 - Heights: Environment Agency LIDAR, [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 - Benches, paths, water and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+- Weather: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its history rests on ERA5 from
+  the Copernicus Climate Change Service.
 - three.js: MIT, `site/vendor/THREE-LICENSE`. Cabin: SIL Open Font License, `site/fonts/CABIN-LICENSE`.

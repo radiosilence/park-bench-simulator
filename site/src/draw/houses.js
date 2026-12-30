@@ -88,7 +88,7 @@ const FRONTS = /* glsl */ `
     paper = mix(paper, pane * (1.0 + 0.2 * slant), glass);
     // What stands in a lit window is dark against it, and in full sun nobody can tell that a light is on.
     warm *= mix(1.0, 0.62 + 0.2 * hash21(floor(vec2(along / 0.34, 1.0))), wares);
-    lamp = vec4(warm * (0.92 + 0.08 * slant), glass * lit * smoothstep(0.0, 0.3, uDusk) * mix(0.12, 0.95, ink));
+    lamp = vec4(warm * (0.92 + 0.08 * slant), glass * lit * smoothstep(0.0, 0.3, uDusk) * mix(0.12, 0.95, dim));
   }`;
 
 /** The town's buildings from their footprints: walls with a front printed on them, pitched roofs, parapets and pots. */

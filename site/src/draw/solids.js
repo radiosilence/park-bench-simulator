@@ -116,7 +116,7 @@ const BARK = /* glsl */ `
 
 /** Trunks: forked near the seat, plain posts further off. */
 export function createTrunks(world, plate, palette) {
-  const material = solidMaterial(plate, { marks: BARK });
+  const material = solidMaterial(plate, { marks: BARK, bends: true });
   const close = new THREE.Mesh(new THREE.BufferGeometry(), material);
   close.frustumCulled = false;
   const posts = builder();

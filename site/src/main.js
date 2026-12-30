@@ -10,6 +10,7 @@ import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
 import { putAside, post, shoebox, tallyOf } from "./cards.js";
 import { openShoebox } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
+import { skyOf } from "./skies.js";
 import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ANY_DAY } from "./words.js";
 import { RULES, SETTLE } from "./sim/things.js";
 import { dial } from "./dial.js";
@@ -104,11 +105,13 @@ function giveUp({ place, date, round, back }) { if (back && round.gone >= SETTLE
 
 /** An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. */
 async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null } = {}) {
-  const mine = ++turn, world = await openPlace(place);
+  const mine = ++turn, sky = skyOf(date, params.get("sky")), world = await openPlace(place);
+  // The weather is waited for a little, so that the picture seldom changes under anybody.
+  await Promise.race([sky.come, new Promise((r) => setTimeout(r, 1500))]);
   if (mine !== turn) return null;
   let last = 0, card = null, own = !!left;
   use(() => createPlay({
-    renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound, hear, left,
+    renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
     keep: plain ? (sitting) => {
       const other = !own && latest("sitting");

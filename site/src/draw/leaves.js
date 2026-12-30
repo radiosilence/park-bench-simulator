@@ -80,7 +80,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
       attribute vec4 spray; // position and size
       attribute vec4 paper; // colour and a random number
       uniform float uKeep;
-      varying vec2 vCell; varying vec3 vColour; varying float vTone, vCut;
+      varying vec2 vCell, vUpward; varying vec3 vColour; varying float vTone, vCut, vSnow;
       void main() {
         vCut = spray.w < 0.0 ? mix(0.42, 0.1, smoothstep(12.0, 70.0, distance(spray.xyz, cameraPosition))) : 0.42;
         vec3 at = spray.xyz;
@@ -92,7 +92,8 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
         float angle = r * 6.283;
         vec2 corner = position.xy * size;
         corner = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * corner;
-        vec4 eye = viewMatrix * vec4(at, 1.0);
+        float reach = at.y - texture2D(uField, vec2(at.x, -at.z) / uWorld).r;
+        vec4 eye = viewMatrix * vec4(at + bent(at, reach, r), 1.0);
         eye.xy += corner;
         gl_Position = drop ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;
         float v = floor(fract(r * 17.3) * 4.0);
@@ -101,29 +102,38 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
 
         vec2 plan = vec2(at.x, -at.z);
         vec4 s = shadeHeights(plan);
-        float reach = at.y - texture2D(uField, plan / uWorld).r;
+        float lit = lightHere(at), crown = texture2D(uField, plan / uWorld).b;
         float deep = max(s.a, s.r) - reach;
         // One sheet of paper is all sun, half, or all shade.
         float ink = deep < 0.05 ? 0.0 : deep < 0.9 ? 0.55 : 1.0;
         ink = mix(ink, smoothstep(-0.3, 1.3, deep), 0.35);
         vec3 c = paper.rgb;
         float through = max(dot(normalize(at - cameraPosition), uSunDir), 0.0);
-        c = mix(c, uGlow, (1.0 - ink) * (0.12 + 0.45 * through * through));
+        c = mix(c, uGlow, (1.0 - ink) * (0.12 + 0.45 * through * through) * lit);
+        // Under cloud the inside of a crown is still darker than its outside.
+        ink = mix(ink * 0.45 + 0.3 * smoothstep(0.5, 5.0, crown - at.y), ink, lit);
+        vSnow = uGround.z * (spray.w < 0.0 ? 1.0 : smoothstep(2.4, 0.2, crown - at.y) * 0.9 + 0.1);
+        vUpward = vec2(sin(angle), cos(angle)) * vec2(0.5, 0.25);
+        c = mix(c, c * 0.88, uGround.x);
         vec3 printed = plate(c, ink, hazeStep(d));
         vTone = 0.17 * (1.0 - hazeStep(d));
         // Deep inside, the ink has been over it twice.
-        printed *= mix(vec3(1.0), uInk * 1.45, smoothstep(2.0, 5.0, deep) * 0.62 * (1.0 - hazeStep(d)));
+        printed *= mix(vec3(1.0), uInk * 1.45, smoothstep(2.0, 5.0, deep) * 0.62 * lit * (1.0 - hazeStep(d)));
         vColour = printed;
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uSheet;
-      varying vec2 vCell; varying vec3 vColour; varying float vTone, vCut;
+      uniform vec3 uGrey, uSunTint; uniform float uStrong;
+      varying vec2 vCell, vUpward; varying vec3 vColour; varying float vTone, vCut, vSnow;
       void main() {
         vec4 leaf = texture2D(uSheet, vCell);
         float a = leaf.a;
         a = clamp((a - vCut) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0);
         if (a < 0.08) discard;
-        gl_FragColor = vec4(vColour * (1.0 + (leaf.r / max(leaf.a, 0.1) - 0.5) * vTone * 2.0), a);
+        vec3 c = vColour * (1.0 + (leaf.r / max(leaf.a, 0.1) - 0.5) * vTone * 2.0);
+        // Snow lies along the upper edge of whatever has nothing over it.
+        if (vSnow > 0.02) c = mix(c, vec3(0.97, 0.98, 1.0) * mix(uGrey, uSunTint, uStrong), smoothstep(0.45, 0.2, texture2D(uSheet, vCell + vUpward * 0.022).a) * min(1.0, vSnow * 1.5) * min(1.0, 0.35 + vTone * 4.0));
+        gl_FragColor = vec4(c, a);
       }`,
   });
 
