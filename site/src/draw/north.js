@@ -167,8 +167,14 @@ function station(b, { canopy, says, pumps, columns, kerb, tall, totem, shop, wal
   for (const s of [9.4, 7.4]) ends.slab(ends.l - s - 1.7, ends.l - s, 1.5, 2.5, 0.09, c("#6fb4e0"));
   // --- the shop behind, and the box with the name on it up on a post by the road.
   mass(b, shop.p, shop.z, shop.h, GREY, { edge: c("#5a6169") });
-  const t = kit(b, ...totem, z, axis - 90); t.rod([0, -0.3, 0], [0, 5, 0], 0.11, PALE, 8); t.box(0, 5.7, 0, 0.34, 1.5, 1.9, PALE);
-  for (const d of [-1, 1]) { const { boards: letters, width } = boards(says, 0.44, { solid: 0.86, space: 0.11 }); for (const four of letters) t.quad(...four.map(([u, v]) => [d * 0.175, 5.48 + v, d * (width / 2 - u)]), c("#c8202c"), -1); }
+  // By the road, a tall board with the prices, and everything else there is.
+  const t = kit(b, ...totem, z, axis - 90); t.box(0, 2.95, 0, 0.3, 5.9, 1.5, PALE);
+  [["#5fa84c", "LUNDIS"], ["#6b1f33", "FRET A MANGLER"], ["#c8302a", pumps], ["#2350a8", "UNLEADED"], ["#2350a8", "DIESEL"], ["#8d86c4", "POINTS"], ["#4b9e46", "SUBAWAY"], ["#7fb8e0", "CAR WASH"]].forEach(([hex, word], i) => { const h = 4.32 - i * 0.46, price = i === 3 || i === 4; for (const d of [-1, 1]) {
+    t.box(d * 0.155, h, 0, 0.012, 0.42, 1.36, c(hex)); const { boards: letters, width } = boards(word, price ? 0.13 : 0.2, { solid: 0.86, space: 0.12 }), fit = Math.min(1, (price ? 0.6 : 1.2) / width), from = price ? -0.62 : (-width * fit) / 2;
+    for (const four of letters) t.quad(...four.map(([u, v]) => [d * 0.165, h - (price ? 0.065 : 0.1) + v, -d * (from + u * fit)]), PALE, -1);
+    if (price) { t.box(d * 0.163, h, -d * 0.35, 0.012, 0.32, 0.58, c("#1d2126")); const { boards: digits, width: wide } = boards(i === 3 ? "145.9" : "151.9", 0.2, { solid: 0.8, space: 0.14 }), k = Math.min(1, 0.5 / wide); for (const four of digits) t.quad(...four.map(([u, v]) => [d * 0.172, h - 0.1 + v, -d * (0.1 + u * k)]), c("#ff5a48"), -1); }
+  } });
+  for (const d of [-1, 1]) { const { boards: letters, width } = boards(says, 0.44, { solid: 0.86, space: 0.11 }); for (const four of letters) t.quad(...four.map(([u, v]) => [d * 0.165, 5.02 + v, d * (width / 2 - u)]), c("#c8202c"), -1); }
   // Signs about parking that nobody has read.
   for (const [q, u] of [[kerb[0], -1.4], [kerb[1], 0.6]]) { const s = kit(b, q[0] + 0.7, q[1] + u, z, axis - 90); s.rod([0, -0.2, 0], [0, 2.9, 0], 0.03, STEEL); s.box(0, 2.45, -0.04, 0.62, 0.86, 0.03, PALE); for (let i = 0; i < 5; i++) s.box(0, 2.7 - i * 0.13, -0.058, 0.46 - 0.08 * (i % 2), 0.03, 0.004, STEEL); s.box(0, 1.85, -0.04, 0.34, 0.26, 0.03, c("#e8c23a")); }
 }
@@ -190,7 +196,7 @@ function flats(b, { p, z, h, stair }) {
     if (!on(f, half(nw, inner))) continue;
     const right = f.l - 2.1, left = right - 2.5, cream = c("#b7a07c");
     f.quad(right, f.l, 0, stair.h - 1, 0.03, cream, SPECKLE); f.quad(left - 0.1, right + 0.06, 2.7, 13.7, 0.05, WHITE);
-    for (let j = 0; j < 12; j++) for (let i = 0; i < 4; i++) { const up = 2.8 + j * 0.905, w = 2.44 / 4, s = left + i * w, landing = j % 3 === 2; f.quad(s + 0.04, s + w - 0.02, up + 0.04, up + 0.85, 0.08, landing ? c("#cfc6ad") : (i + j) % 4 ? DIM : PANE, WINDOW - 0.5 - 0.49 * chance(1, j >> 1)); }
+    for (let j = 0; j < 12; j++) for (let i = 0, cut = [0, ...(j % 2 ? [0.42, 0.6] : [0.3, 0.74]), 1].map((v, k) => (k % 3 ? v + (chance(j, k) - 0.5) * 0.12 : v)); i < 3; i++) { const up = 2.8 + j * 0.905, w = 2.44 * (cut[i + 1] - cut[i]), s = left + 2.44 * cut[i], landing = j % 3 === 2 && i !== 1; f.quad(s + 0.04, s + w - 0.02, up + 0.04, up + 0.85, 0.08, landing ? c("#cfc6ad") : (i + j) % 4 ? DIM : PANE, WINDOW - 0.5 - 0.49 * chance(1, j >> 1)); }
     f.slab(left - 0.4, right + 0.7, 2.4, 2.66, 1.3, c("#c9c3b0"), 0); f.quad(left - 0.1, right + 0.3, 0, 2.4, 0.04, WHITE); f.quad(left + 0.2, left + 1.5, 0, 2.2, 0.06, c("#2d4a86")); f.quad(left + 1.7, right + 0.1, 0, 2.2, 0.06, DIM, lit(1, 1));
     for (const s of [left - 1.1, left - 0.4]) for (const h1 of [0.55, 1]) b.tube([[...f.at(s, h1, 0.4), 0.025], [...f.at(s, h1, 2.6), 0.025]], c("#3b5d9b"), { sides: 5 });
     for (const d of [0.4, 1.5, 2.6]) for (const s of [left - 1.1, left - 0.4]) b.tube([[...f.at(s, 0, d), 0.025], [...f.at(s, 1, d), 0.025]], c("#3b5d9b"), { sides: 5 });
