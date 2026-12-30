@@ -1968,6 +1968,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     minds();
     const clock = now / 1000;
     music1 = tunes ? musicNow(clock) : null;
+    round.music = !!music1;
     if (tunes) { placeSound(dt, clock, music1); hearPark(dt, music1); drawDeck(); }
     stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: flight?.level || mode === "foot" ? "foot" : mode, foot: flight?.level || mode === "foot" ? { x: stage.camera.position.x, y: -stage.camera.position.z, z: stage.camera.position.y - 0.08 } : null, music: music1, can: !!state.can?.left, crows: flock.birds.filter((b) => b.kind === "crow" && b.at === "ground") });
     hearRegulars(dt);
