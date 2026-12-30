@@ -141,6 +141,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   async function warmUp(step) {
     await press.ready(scene, camera, () => step("colours", 0, 1));
     casts.ready(renderer);
+    seats.ready(renderer);
     night.ready();
     air.ready();
     const mixes = renderer.info.programs, all = mixes.length, mixed = () => mixes.filter((p) => p.isReady()).length;
@@ -317,9 +318,11 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
         return void press.pull();
       }
       casts.look(camera.position);
-      if (near) casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
+      const sunny = plate.uStrong.value > 0;
+      if (!sunny) casts.none();
+      else if (near) casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
-      seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
+      if (sunny) seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
       skylight.pass(dt);
       const driving = town?.driving(camera.position.x, -camera.position.z, 70) ?? [];
       vapour?.move(dt, camera.position, skylight.now, up < 14 ? driving : [], plate.uHour.value);

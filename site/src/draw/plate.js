@@ -70,6 +70,7 @@ uniform float uHour, uHeld; // the minute of the day it is, and whether the traf
 uniform float uChalkFar, uAir, uHazy, uFar; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
 
 float smallInk(vec3 world) {
+  if (uStrong <= 0.0) return 0.0; // without a sun nothing is drawn from it
   vec4 s = uSmallMatrix * vec4(world, 1.0);
   vec3 q = s.xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
@@ -80,17 +81,18 @@ float smallInk(vec3 world) {
   vec3 u = (floor(p.x) + 0.5 + vec3(-2.0 + 1.0 / w.x, 0.0, 1.0 + f.x / w.z)) / size.x, v = (floor(p.y) + 0.5 + vec3(-2.0 + 1.0 / h.x, 0.0, 1.0 + f.y / h.z)) / size.y;
   float sum = 0.0;
   for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) sum += w[i] * h[j] * texture(uSmall, vec3(u[i], v[j], q.z - 0.0008));
-  return smoothstep(0.25, 0.75, sum / 16.0) * uSmallOn * mix(0.1, 1.0, lightHere(world));
+  return smoothstep(0.25, 0.75, sum / 16.0) * uSmallOn * mix(0.1 * min(1.0, uStrong * 12.0), 1.0, lightHere(world));
 }
 
 float midInk(vec3 world) {
+  if (uStrong <= 0.0) return 0.0;
   vec3 q = (uMidMatrix * vec4(world, 1.0)).xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
   vec2 size = vec2(textureSize(uMid, 0)), p = q.xy * size - 0.5, f = fract(p), a = 2.0 - f, b = 1.0 + f;
   vec2 lo = (floor(p) - 0.5 + 1.0 / a) / size, hi = (floor(p) + 1.5 + f / b) / size;
   float z = q.z - 0.0011, sum = a.x * a.y * texture(uMid, vec3(lo, z)) + b.x * a.y * texture(uMid, vec3(hi.x, lo.y, z)) + a.x * b.y * texture(uMid, vec3(lo.x, hi.y, z)) + b.x * b.y * texture(uMid, vec3(hi, z));
   vec2 rim = min(q.xy, 1.0 - q.xy);
-  return smoothstep(0.25, 0.75, sum / 9.0) * smoothstep(0.0, 0.04, min(rim.x, rim.y)) * mix(0.1, 1.0, lightHere(world));
+  return smoothstep(0.25, 0.75, sum / 9.0) * smoothstep(0.0, 0.04, min(rim.x, rim.y)) * mix(0.1 * min(1.0, uStrong * 12.0), 1.0, lightHere(world));
 }
 
 ${BARS_GLSL}
