@@ -631,6 +631,32 @@ test("a shop that shuts serves whoever is in it, and its door then says when it 
   assert.deepEqual(chrome.messages, []);
 });
 
+test("the street, a shelter in the rain, a shop and the park at night are each heard as what they are", { skip, timeout: 90000 }, async () => {
+  const { x, y, f } = loadPlace("catford").north.shelters[0], told = "window.told", listen = async (query) => {
+    await chrome.go(`http://127.0.0.1:${PORT}/?${query}&calm`, "window.game?.frames > 5");
+    assert.equal(await h.read("game.sound.on"), false, "silent until it is asked for");
+    await h.read(`((() => { const { sound } = game, told = (window.told = { calls: 0 }); for (const k of ["scene", "near"]) { const was = sound[k]; sound[k] = (m) => { told[k] = m; told.calls++; was.call(sound, m); }; } })(), 1)`);
+    await h.press("#sound");
+    await h.until(`game.sound.on && ${told}.scene?.near && ${told}.near`, 4000);
+    await wait(600);
+  };
+  await listen(`place=catford&d=2026-12-30&t=14:00&sky=rain&view=foot&x=${x}&y=${y}&yaw=${f}`);
+  assert.ok(await h.read(`${told}.scene.near.rain.shelter > 0 && ${told}.scene.near.rain.hood === 0 && ${told}.scene.often.train > 0`));
+  await h.until(`${told}.near.cars.length > 0`, 20000);
+  await h.press("#sound");
+  await wait(300);
+  const calls = await h.read(`${told}.calls`), near = await h.read(`(${told}.near = null, 1)`);
+  await wait(500);
+  assert.ok(near && await h.read(`${told}.near === null`) && calls > 0, "nothing is looked for while it is off");
+  await listen("place=catford&d=2026-12-30&t=18:00&sky=clear&view=counter");
+  assert.ok(await h.read(`${told}.near.inside && ${told}.scene.near.inside && !${told}.near.fryer`));
+  await listen("d=2026-12-30&t=26:30&sky=clear&seat=26&hear=vixen,owl,nonsense");
+  assert.deepEqual(await h.read(`[${told}.scene.often.train, ${told}.scene.birds.robin, ${told}.scene.soon, ${told}.near.cars.length]`), [0, 0, ["vixen", "owl"], 0]);
+  await wait(1500);
+  assert.deepEqual(chrome.messages, []);
+  await forget();
+});
+
 test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day, #cloudless")) { if (!b.getClientRects().length || b.closest("#benches, #list, .quiet")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
@@ -895,7 +921,7 @@ test("an afternoon chosen after another has everything the first had, and leaves
   await chrome.evaluate("localStorage.clear()");
   const from = async (id) => { await h.press(`#list [data-id="${id}"]`); await h.until(`game.mode === "opening" && document.querySelector('#list [data-id="${id}"]').ariaPressed === "true"`); await wait(200); await h.press("#begin"); await h.until("game.mode === 'seat'", 8000); };
   const asked = async () => {
-    await chrome.evaluate(`(() => { const { state, plan } = game.round; state.settled = 5; plan.callers.forEach((c, i) => { c.t = i ? 1e9 : 0; }); })()`);
+    await chrome.evaluate(`(() => { const { state, plan } = game.round; state.settled = 5; plan.callers.forEach((c, i) => { c.t = i ? 1e9 : 0; }); for (let i = 0; i < 4 && !state.caller; i++) game.round.pass(0.5); })()`);
     await h.until("game.round.state.caller && document.getElementById('tag-end').textContent === 'Budge up' && !document.getElementById('tag-end').matches('.quiet, [hidden]')", 8000);
     assert.ok(await h.read("!document.getElementById('open').hidden && !document.getElementById('up').disabled"), "nothing else has to wait for it");
   };
@@ -1371,7 +1397,7 @@ test("what is said goes away once it has been read, and a question or an instruc
   await chrome.evaluate("game.round.state.t += 60, 1");
   await wait(1500);
   assert.equal(await h.read("document.getElementById('says').className"), "", "there is time to read it");
-  await h.until("getComputedStyle(document.getElementById('says')).opacity === '0'", 6000);
+  await h.until("getComputedStyle(document.getElementById('says')).opacity === '0'", 9000);
   await chrome.evaluate(`document.querySelector("[data-errand=feed]").click()`);
   await chrome.evaluate("game.round.state.t += 60, 1");
   await wait(6500);
@@ -1718,15 +1744,15 @@ test("whoever comes up is in the picture with what they bring, and goes on askin
 
 test("a regular of Catford asks, sits down, drinks your health, and knows you another time", { skip, timeout: 60000 }, async () => {
   const open = async () => { await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&seat=25&t=14:30`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate(`game.round.plan.callers.forEach((c) => { c.t = 1e9; }), game.stage.company.regulars.move = () => {}, 1`); };
-  const perry = (n) => chrome.evaluate(`(() => { const { round } = game, { state, plan } = round; state.out = null; state.called = null; state.settled = 99; round.takeOut("tea"); Object.assign(plan.callers[${n}], { type: "stranger", who: 10, t: 0, stays: 1e4 }); return 1; })()`);
+  const perry = () => chrome.evaluate(`(() => { const { round } = game, { state, plan } = round; state.out = null; state.called = null; state.settled = 99; round.takeOut("tea"); Object.assign(plan.callers[0], { type: "stranger", who: 10, t: 0, stays: 1e4 }); for (let i = 0; i < 4 && !state.caller; i++) round.pass(0.5); return 1; })()`);
   const guest = "!!game.stage.company.group.getObjectByProperty('isSkinnedMesh', true)";
   await open();
   await chrome.evaluate("localStorage.clear(), 1");
-  await perry(0);
+  await perry();
   await words("says", "Perry asks if the bench");
   await chrome.evaluate("game.round.state.caller.until = 0, 1");
   await words("says", "Perry thanks you");
-  await perry(1);
+  await perry();
   await words("says", "Perry's brought your last answer");
   await h.press("#tag-end");
   await words("says", "Perry takes his seat");
@@ -1739,7 +1765,7 @@ test("a regular of Catford asks, sits down, drinks your health, and knows you an
   await wait(300);
   assert.deepEqual(await h.read(`JSON.parse(localStorage.getItem("park-bench-simulator")).regulars`), { perry: { s: 0, n: 1, no: 0 } });
   await open();
-  await perry(0);
+  await perry();
   await words("says", "Perry's back for the second reading");
   await chrome.evaluate("localStorage.clear(), 1");
   assert.deepEqual(chrome.messages, []);

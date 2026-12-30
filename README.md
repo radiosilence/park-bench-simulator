@@ -65,7 +65,7 @@ right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other wa
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen`, `damp` or `gale`: made up in place of the
 day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
 (seconds the birds have already had), `pigeons` (`green`, `roof` or `up`: where they are) and `aloft` (for `up`, how many seconds they have flown), `with` (`dog-0,stranger-2`: who is beside you; `stranger-6` to `stranger-10` are regulars),
-`speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
+`speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out), `hear` (`train`, `plane`, `siren`, `car`, `owl`, `vixen`, `robin`, `pigeon`, `blackbird`, `wren`, `tit` or `chink`, several with commas, or `crossing`: heard a second after the sound is turned on and about every half a minute from then, whatever the hour) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
 The first afternoon anybody is offered is 1 October, a sunny one, since it shows how the game goes; the cover says so and offers today beside it.
@@ -302,6 +302,28 @@ over there instead. One that cannot give a mood or a beat may return null for th
 Every sound goes through one gate, which the sound button shuts, and then a limit it cannot pass. Blasting is about -15 LUFS
 on the bench with peaks near half of full scale; the setting it comes with is about -29.
 
+## What can be heard
+
+`sim/heard.js` says what there is to hear at a place, an hour and in a weather, and how loud it is there; `site/src/hearing.js`
+looks for it ten times a second while the sound is on; and `sound.js`, `weathersound.js`, `farsound.js` and `nearsound.js` make it.
+
+What never stops, such as the road, the wind and the rain, is seven seconds of noise or drops played by two strands, one to each side. Each
+lets go every few seconds and takes hold somewhere else in them, so nothing comes round again. The road by day is some seventeen decibels above
+the road at three in the morning, which is what lets the hum of one lamp be noticed then. Wind is in the twigs in winter and in the leaves in summer.
+
+Rain is made by what it falls on: slabs, grass, leaves, the roof of a bus shelter, an awning, the bench and a hood. `coverOf`
+finds what is overhead. Trains come from where the map has the railway, and rest at night. A vixen screams in the small hours of
+midwinter, and at other times of year a fox barks. Birds sing by the month and by how long it is until sunrise.
+
+A bus, a car, a shutter, a crossing, a fryer and the feet of whoever walks by are heard from where they are, duller behind a building.
+The street answers by how much of it has houses on both sides, a shop has tiles, and from inside one the street is only what comes through
+the door. The friends' speaker is heard round a corner as bass, and as music once it is in sight.
+
+Nothing is told by sound alone: a horn, a fox and the thunder each have words or something to be seen as well.
+
+`node tools/listen.mjs` renders each part by itself and prints its loudness, its loudest 0.4 seconds and what is in each octave, which is
+how they are kept in proportion. Words after it choose the parts, as in `node tools/listen.mjs rain bus`.
+
 ## The regulars
 
 Seven people are out in Catford on most days, each with hours, an errand and an opinion of whatever you are doing.
@@ -477,7 +499,7 @@ Within a few metres of the seat the bars are solid as well, so that their shadow
 railing is lower than a sitter's heart, so the rules ignore it; it does stop anybody walking through.
 
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
-The park's own sounds and the title's tune are made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
+The title's tune is made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
 noise and plain waves; there are no recordings. Every afternoon that ends leaves a postcard: by going home, at
 the next sunrise, or by beginning another over it once there has been time to settle. The best
 picture so far is put aside as the afternoon goes on, with its front already printed, and what goes on the back is kept
