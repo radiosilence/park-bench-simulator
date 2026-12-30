@@ -85,6 +85,10 @@ because one frame cannot afford it.
 The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
 (`ROUTES` in `draw/town.js`). The 75 and 185 turn off along Catford Road and are left out.
 
+Traffic, people and birds live in real seconds, so hurrying the afternoon does not hurry them. The rules of the street
+and the birds run twelve times a second and are drawn between their last two places in every frame. Strides, leaves and
+grass change twelve times a second on purpose, as a drawn film does.
+
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 Every sound and the tune are made in `site/src/sound.js` out of noise and plain waves; there are no recordings. Postcards
 are kept in the browser's own storage and go nowhere unless they are saved or sent.

@@ -103,11 +103,12 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       const lit = hands.smoking?.lit && seats.sitter.visible;
       smoke.update(dt, camera, lit ? hands.tip(ember) : null, 1);
     },
-    draw(clock = 0) {
+    /** Draws the scene, `dt` seconds after the last time. Leaves and grass sway on twos, by `clock`; whatever goes from place to place does so in every frame. */
+    draw(clock = 0, dt = Math.max(0, clock - before)) {
       plate.uClock.value = clock;
       ground.centre(camera.position.x, -camera.position.z);
       camera.updateMatrixWorld();
-      if (town) { town.drive(Math.min(0.2, Math.max(0, clock - before))); town.watch(camera, world.seats[afternoon.last.seat]); }
+      if (town) { town.drive(dt); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);
       seats.drawSmall(renderer, plate.uSunDir.value, life.near);

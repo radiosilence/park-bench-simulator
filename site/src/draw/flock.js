@@ -47,6 +47,7 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
   function rig(id) {
     if (!rigs.has(id)) {
       const who = byId[id], bird = createBird(plate, who.kind, who.look), held = [0, 1, 2].map((i) => { const m = new THREE.Mesh(shape("peanut"), material); m.position.set((i - (i ? 1.5 : 0)) * 0.012, -0.012 - (i ? 0.004 : 0), -i * 0.006); m.rotation.y = Math.PI / 2 + i * 0.3; m.visible = false; bird.bill.add(m); return m; });
+      bird.root.name = id;
       bird.root.rotation.order = "YXZ";
       group.add(bird.root);
       for (const m of bird.meshes) casts.add(m);
@@ -54,6 +55,16 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
     }
     return rigs.get(id);
   }
+  // The birds live in steps of a twelfth of a second. What moved in the last one is drawn on its way from where it was.
+  const was = new WeakMap(), mix = (a, b, k) => a + (b - a) * k;
+  function between(b, k) {
+    const a = was.get(b);
+    if (!a || k >= 1 || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1.5) return b;
+    const pose = { ...b.pose }, turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
+    for (const key in pose) pose[key] = mix(a.pose[key] ?? (key === "lean" ? pose[key] : 0), pose[key], k);
+    return { ...b, x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k), yaw: a.yaw + turn * k, pose };
+  }
+  const spun = (f) => f.t * 3 + (f.k ?? f.fall ?? 0) * 9;
   function put(id, { x, y, z, yaw, pose, holds = null, stack = 1 }, big = 1) {
     const r = rig(id);
     r.root.visible = r.shown = true;
@@ -90,17 +101,19 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
         },
       };
     },
-    /** Puts everybody where they are. `extra` are birds somewhere else: { id, x, y, z, yaw, pose }, drawn large from above. */
-    show(flock, extra = [], big = 1) {
+    /** Puts everybody where they are. `k` is how much of the last step has been taken. `extra` are birds somewhere else: { id, x, y, z, yaw, pose }, drawn large from above. */
+    show(flock, extra = [], big = 1, k = 1) {
       for (const r of rigs.values()) r.shown = false;
-      if (flock) for (const b of flock.birds) if (!b.hidden && !extra.some((e) => e.id === b.id)) put(b.id, b);
+      if (flock) for (const b of flock.birds) if (!b.hidden && !extra.some((e) => e.id === b.id)) put(b.id, between(b, k));
       for (const e of extra) put(e.id, e, big);
       for (const r of rigs.values()) if (!r.shown) r.root.visible = false;
       const counts = { peanut: 0, walnut: 0, crumb: 0 };
-      for (const f of flock?.food ?? []) { const m = plenty[f.kind]; if (counts[f.kind] < 44) m.setMatrixAt(counts[f.kind]++, M.compose(spot.set(f.x, f.z, -f.y), Q.setFromEuler(f.state === "ground" ? E.set(0, (f.spin ??= f.x * 9), 0) : E.set(f.t * 3 + (f.k ?? f.fall ?? 0) * 9, f.spin ?? 0, 0)), v3(1.15, 1.15, 1.15))); }
+      for (const f of flock?.food ?? []) { const m = plenty[f.kind], a = f.state === "ground" ? f : was.get(f) ?? f; if (counts[f.kind] < 44) m.setMatrixAt(counts[f.kind]++, M.compose(spot.set(mix(a.x, f.x, k), mix(a.z, f.z, k), -mix(a.y, f.y, k)), Q.setFromEuler(f.state === "ground" ? E.set(0, (f.spin ??= f.x * 9), 0) : E.set(mix(a.spun ?? spun(f), spun(f), k), f.spin ?? 0, 0)), v3(1.15, 1.15, 1.15))); }
       for (const [kind, m] of Object.entries(plenty)) { m.count = counts[kind]; m.visible = !!counts[kind]; m.instanceMatrix.needsUpdate = true; }
       presents.forEach((m, i) => { const g = flock?.gifts[i]; m.visible = !!g; if (g) { m.geometry = shape(g.kind); m.position.set(g.x, g.z + 0.002, -g.y); m.rotation.y = g.x * 7; } });
     },
+    /** Notes where everybody is, before the birds take a step. */
+    note(flock) { for (const b of flock.birds) was.set(b, { x: b.x, y: b.y, z: b.z, yaw: b.yaw, pose: b.pose ?? {} }); for (const f of flock.food) was.set(f, { x: f.x, y: f.y, z: f.z, spun: spun(f) }); },
     ABOVE,
     /** Where a bird's body is in the picture, from -1 to 1 each way. */
     find(id, out) { const r = rigs.get(id); if (!r?.root.visible) return null; return r.head.getWorldPosition(out).project(camera); },

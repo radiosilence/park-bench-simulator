@@ -129,7 +129,7 @@ export function createHeading(renderer, { date, phone, calm, at = null }) {
       const fov = wide ? 50 : Math.min(72, 2 * Math.atan(Math.tan(25 * rad) * 1.15 / camera.aspect) / rad);
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       stage.press.uniforms.uLids.value = 0;
-      stage.draw(beat);
+      stage.draw(beat, dt);
     },
     resize: (w, h, dpr) => stage.resize(w, h, dpr),
     dispose() { stage.dispose(); },

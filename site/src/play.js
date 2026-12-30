@@ -226,11 +226,13 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     else if (flock.army && sent.some((s) => s.seat === afternoon.last.seat) && afternoon.sunset - state.t < 50) say(B.ARMY.last);
   }
   /** Birds seen from above: scouts on their benches, and an army round yours. */
-  function fromAbove(beat) {
-    const list = sent.map(({ seat: i, id }, k) => { const s = world.seats[i], f = s.f * rad, side = (k % 2 ? 1 : -1) * 1.1, across = s.back ? -0.96 : 0; return { id, x: s.x + Math.cos(f) * side + Math.sin(f) * across, y: s.y - Math.sin(f) * side + Math.cos(f) * across, z: heightAt(world, s.x, s.y) + (s.back ? 2.7 : 1.4), yaw: f + 0.5 * side, pose: { turn: Math.sin(Math.floor(beat * 0.7 + k * 3) * 12.9) * 1.1, nod: 0.1 } }; });
+  function fromAbove(clock) {
+    const list = sent.map(({ seat: i, id }, k) => { const s = world.seats[i], f = s.f * rad, side = (k % 2 ? 1 : -1) * 1.1, across = s.back ? -0.96 : 0; return { id, x: s.x + Math.cos(f) * side + Math.sin(f) * across, y: s.y - Math.sin(f) * side + Math.cos(f) * across, z: heightAt(world, s.x, s.y) + (s.back ? 2.7 : 1.4), yaw: f + 0.5 * side, pose: { turn: Math.sin(Math.floor(clock * 0.7 + k * 3) * 12.9) * 1.1, nod: 0.1 } }; });
     if (flock.army) flock.friends().filter((id) => !sent.some((s) => s.id === id)).slice(0, 8).forEach((id, k, all) => {
-      const a = (k / all.length) * Math.PI * 2 + 0.3, r = 7.5 + (k % 3) * 1.6, step = Math.floor(beat * 0.5 + k * 1.7), x = clamp(seat().x + Math.cos(a) * r + Math.sin(step * 7.3), 2, world.w - 3), y = clamp(seat().y + Math.sin(a) * r + Math.cos(step * 5.1), 2, world.h - 3);
-      list.push({ id, x, y, z: heightAt(world, x, y), yaw: Math.PI / 2 - a + Math.sin(step * 3.7), pose: { turn: Math.sin(step * 12.9), lean: step % 5 ? 0.42 : -0.2, nod: step % 5 ? 0 : -0.8 } });
+      // Each stands, then walks a little way, then stands.
+      const a = (k / all.length) * Math.PI * 2 + 0.3, r = 7.5 + (k % 3) * 1.6, u = clock * 0.5 + k * 1.7, step = Math.floor(u), going = clamp((u - step) / 0.45, 0, 1), on = ease(going), blend = (f) => f(step - 1) + (f(step) - f(step - 1)) * on;
+      const x = clamp(seat().x + Math.cos(a) * r + blend((s) => Math.sin(s * 7.3)), 2, world.w - 3), y = clamp(seat().y + Math.sin(a) * r + blend((s) => Math.cos(s * 5.1)), 2, world.h - 3), walks = going < 1 ? Math.sin(clock * 14 + k) : 0;
+      list.push({ id, x, y, z: heightAt(world, x, y), yaw: Math.PI / 2 - a + blend((s) => Math.sin(s * 3.7)), pose: { turn: Math.sin(step * 12.9), step: walks, roll: walks * 0.12, lean: step % 5 || going < 1 ? 0.42 : -0.2, nod: step % 5 || going < 1 ? 0 : -0.8 } });
     });
     return list;
   }
@@ -315,17 +317,17 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     countOf[best.type] = (countOf[best.type] ?? 0) + 1;
     say(B.TELL[best.type]({ ...best, kind: byId[best.who]?.kind, known: birds.known, any }));
   }
-  /** Moves the birds on to a beat, and draws them wherever the view is from. */
-  function moveBirds(beat, t) {
-    const dt = stepped === null ? 0 : Math.min(0.25, beat - stepped);
+  /** Moves the birds on, in twelfths of a second, and draws them wherever the view is from. */
+  function moveBirds(clock, t) {
+    const beat = Math.floor(clock * 12), steps = stepped === null ? 0 : Math.min(3, beat - stepped);
     stepped = beat;
     if (march) { const k = flight?.path ? flight.k : march.ends ? 1 : 0; return stage.flock.show(null, march.ends ?? escortAt(k)); }
-    if (mode === "up" || (mode === "moving" && !flight)) return stage.flock.show(null, fromAbove(beat), stage.flock.ABOVE);
+    if (mode === "up" || (mode === "moving" && !flight)) return stage.flock.show(null, fromAbove(clock), stage.flock.ABOVE);
     if (mode === "end" || mode === "opening") return stage.flock.show(null);
-    if (!still && dt > 0) flock.step(dt, birdsKnow(t));
-    hearBirds();
+    if (!still) for (let i = 0; i < steps; i++) { stage.flock.note(flock); flock.step(1 / 12, birdsKnow(t)); }
+    if (steps) hearBirds();
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; say(B.ARMY.roost); }
-    stage.flock.show(flock);
+    stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat);
   }
   const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5 });
   /** The name of a bird that is being looked at, or has just been given one. */
@@ -834,11 +836,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
 
     if (mode !== "end") stage.seats.sit(seat(), slide);
     if (march && !march.ends) stage.seats.sitter.visible = false;
-    const beat = Math.floor((now / 1000) * 12) / 12; // everything that moves, moves on twos
-    stage.company?.move(beat, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode });
-    if (beat !== stepped) moveBirds(beat, t);
+    const clock = now / 1000;
+    stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode });
+    moveBirds(clock, t);
     stage.fidget(still ? 0 : dt);
-    stage.draw(beat);
+    // Strides, leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere glides.
+    stage.draw(Math.floor(clock * 12) / 12, dt);
     if (wanted && mode === "seat" && lids < 0.02 && !hands.drinking) {
       const from = renderer.domElement, wide = Math.min(1500, from.width), canvas = Object.assign(document.createElement("canvas"), { width: wide, height: Math.round((wide * from.height) / from.width) });
       canvas.getContext("2d").drawImage(from, 0, 0, canvas.width, canvas.height);

@@ -3,6 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 import { heightAt } from "../sim/world.js";
+import { createTraffic } from "../sim/traffic.js";
 
 const c = (hex) => new THREE.Color(hex);
 const GLASS = c("#56697a"), RED = c("#d2402f"), DARK = c("#33424e"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff"), TYRE = c("#3b434a"), POST = c("#5d6b6c"), AMBER = c("#ffc65a");
@@ -126,7 +127,7 @@ function catParts(body, head) {
 export function createTown(world, plate, palette, casts) {
   const group = new THREE.Group(), material = solidMaterial(plate, { marks: LAMPS }), ground = (x, y) => heightAt(world, Math.max(1, Math.min(world.w - 2, x)), Math.max(1, Math.min(world.h - 2, y)));
   const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const place = (x, y, yaw, slope = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(slope, -yaw, 0, "YXZ")), new THREE.Vector3(1, 1, 1));
+  const place = (x, y, yaw) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), new THREE.Vector3(1, 1, 1));
   const clearOfSeats = (x, y, room) => world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > room), open = (x, y) => heightAt(world, x, y, 1) - heightAt(world, x, y) < 0.5;
   const inTown = (x, y) => x > 4 && y > 4 && x < world.w - 4 && y < world.h - 4;
   const show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return casts.add(mesh); };
@@ -168,12 +169,7 @@ export function createTown(world, plate, palette, casts) {
   parked.forEach(([m, r], i) => { rank.setMatrixAt(i, m); rank.setColorAt(i, PAINTS[Math.floor(r * 7.99)]); });
   show(rank);
 
-  // Traffic: a queue of buses and cars on each side, every one watching the one in front.
-  const lanes = world.routes.map((p, i) => {
-    const length = (p.length - 1) * 4, traffic = [];
-    for (let s = 30 + i * 37, k = 0; s < length - 20; s += 95 + hash(i, k) * 90, k++) traffic.push({ s, bus: k % 3 === 0, speed: 0, wait: 0, done: false, paint: hash(i, k + 50) });
-    return { p, length, traffic, stop: null };
-  });
+  const traffic = createTraffic(world.routes, ground), { lanes } = traffic;
   const bus = builder();
   busParts(bus);
   const buses = new THREE.InstancedMesh(bus.geometry(), material, Math.max(1, lanes.reduce((n, l) => n + l.traffic.filter((v) => v.bus).length, 0)));
@@ -188,26 +184,15 @@ export function createTown(world, plate, palette, casts) {
   const moving = new THREE.InstancedMesh(carShape, material, lanes.reduce((n, l) => n + l.traffic.filter((v) => !v.bus).length, 0) || 1);
   { let i = 0; for (const lane of lanes) for (const v of lane.traffic) if (!v.bus) moving.setColorAt(i++, PAINTS[Math.floor(v.paint * 7.99)]); }
   show(moving);
-  const on = (lane, s) => { const u = Math.max(0, Math.min(lane.p.length - 1.001, s / 4)), i = Math.floor(u), f = u - i; return [lane.p[i][0] + (lane.p[i + 1][0] - lane.p[i][0]) * f, lane.p[i][1] + (lane.p[i + 1][1] - lane.p[i][1]) * f]; };
+  const spin = new THREE.Quaternion(), tip = new THREE.Euler(), spot = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), M = new THREE.Matrix4();
   function drive(dt) {
+    traffic.advance(dt);
     let cars = 0, bus = 0;
-    lanes.forEach((lane) => {
-      const { traffic, length } = lane;
-      traffic.forEach((v, i) => {
-        const next = traffic[(i + 1) % traffic.length], gap = ((next.s - v.s + length) % length) - (next.bus ? 8.2 : 5) - (v.bus ? 6 : 3);
-        let want = Math.min(8.5, Math.max(0, gap * 0.7));
-        if (v.bus && lane.stop !== null && !v.done) {
-          const left = lane.stop - v.s;
-          if (left > 0 && left < 40) want = Math.min(want, Math.max(0.25, left * 0.5));
-          if (left > 0 && left < 0.4) { want = 0; v.wait += dt; if (v.wait > 7) { v.done = true; v.wait = 0; } }
-        }
-        v.speed += Math.max(-9 * dt, Math.min(2.2 * dt, want - v.speed));
-        v.s += Math.max(0, v.speed) * dt;
-        if (v.s >= length) { v.s -= length; v.done = false; }
-        const [x, y] = on(lane, v.s), [ax, ay] = on(lane, v.s - 3), [bx, by] = on(lane, v.s + 3), slope = (ground(bx, by) - ground(ax, ay)) / 6, m = place(x, y, Math.atan2(bx - ax, by - ay), Math.atan(slope));
-        if (v.bus) { buses.setMatrixAt(bus++, m); v.blind.matrix.copy(m); } else moving.setMatrixAt(cars++, m);
-      });
-    });
+    for (const lane of lanes) for (const v of lane.traffic) {
+      const p = traffic.place(lane, v);
+      M.compose(spot.set(p.x, p.z, -p.y), spin.setFromEuler(tip.set(p.slope, -p.yaw, 0, "YXZ")), one);
+      if (v.bus) { buses.setMatrixAt(bus++, M); v.blind.matrix.copy(M); } else moving.setMatrixAt(cars++, M);
+    }
     buses.instanceMatrix.needsUpdate = true;
     moving.instanceMatrix.needsUpdate = true;
   }
@@ -231,7 +216,7 @@ export function createTown(world, plate, palette, casts) {
     settle(seat) {
       lanes.forEach((lane) => {
         let best = 34, at = null;
-        for (let s = 40; s < lane.length - 40; s += 2) { const [x, y] = on(lane, s), d = Math.hypot(x - seat.x, y - seat.y); if (d < best) { best = d; at = s; } }
+        for (let s = 40; s < lane.length - 40; s += 2) { const [x, y] = traffic.on(lane, s), d = Math.hypot(x - seat.x, y - seat.y); if (d < best) { best = d; at = s; } }
         lane.stop = at;
       });
     },

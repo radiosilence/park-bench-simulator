@@ -209,7 +209,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     },
     /** The neighbour has got up. */
     left() { if (guest) { guest.g.visible = false; visitor.dress(CALLERS[guest.who]); call = { state: "goes", side: guest.side, u: 1, who: guest.who, speed: 1.4 }; guest = null; } },
-    /** Moves everybody on to the time of `now`, which comes in twelfths of a second. */
+    /** Moves everybody on to the time of `now`, in seconds. Strides change on twos; the places change in every frame. */
     move(now, { t, seat: where, round, slide, from }) {
       const dt = Math.min(0.25, now - beat);
       beat = now;
@@ -257,7 +257,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
         call.side ??= -Math.sign(slide) || 1;
         const goal = call.state === "goes" ? 9 : call.state === "sits" ? 0.62 : 1.05, depth = call.state === "sits" ? 1.1 : 2.35;
         call.z = (call.z ?? 2.35) + Math.max(-dt * 2, Math.min(dt * 2, depth - (call.z ?? 2.35)));
-        const step = Math.max(-call.speed * dt, Math.min(call.speed * dt, goal - call.u));
+        const pace = Math.min(call.speed, 0.15 + Math.abs(goal - call.u) * 2.2, (call.pace ?? 0.2) + dt * 3) * dt, step = Math.max(-pace, Math.min(pace, goal - call.u));
+        call.pace = pace / dt;
         call.u += step;
         call.f = ((call.f ?? 0) + dt / 1.0) % 1;
         const [x, y] = local(call.side * call.u, -call.z), going = Math.abs(step) > 0.01 || Math.abs(depth - call.z) > 0.05;
@@ -272,8 +273,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       if (hound) {
         const { d } = hound, side = 1;
         let name = "sit", x = 0.12, z = -1.62, yaw = 0, y = 0;
-        if (hound.state === "comes") { hound.x = Math.max(0.12, hound.x - dt * 2.4); x = hound.x; if (x > 0.13) { name = Math.floor(now * 7) % 2 ? "a" : "b"; yaw = -Math.PI / 2; } }
-        if (hound.state === "goes") { hound.x += dt * 1.7; x = hound.x; name = Math.floor(now * 6) % 2 ? "a" : "b"; yaw = Math.PI / 2; if (x > 9) { d.g.visible = false; hound = null; return; } }
+        if (hound.state === "comes") { hound.x = Math.max(0.12, hound.x - dt * Math.min(2.4, 0.2 + (hound.x - 0.12) * 3)); x = hound.x; if (x > 0.13) { name = Math.floor(now * 7) % 2 ? "a" : "b"; yaw = -Math.PI / 2; } }
+        if (hound.state === "goes") { hound.x += dt * (hound.pace = Math.min(1.7, (hound.pace ?? 0) + dt * 2.5)); x = hound.x; name = Math.floor(now * 6) % 2 ? "a" : "b"; yaw = Math.PI / 2; if (x > 9) { d.g.visible = false; hound = null; return; } }
         if (hound.state === "lies") { if (!state.dog) { hound.state = "goes"; hound.x = 0.2; } name = "lie"; x = slide * END; z = -1.03; y = 0.07; }
         else x += slide * END * 0.8;
         pose(d, name);
