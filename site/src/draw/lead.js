@@ -104,7 +104,7 @@ export class Tail {
   place() { this.tail = null; }
   /** Has it hang from `top`, and gives where its middle and its end are. */
   move(body, top, dt, to = null) {
-    if (!this.tail) { const at = grid(top); this.tail = hung(body, cordParts(at, to ? grid(to) : [at[0], at[1], at[2] - this.long], this.long, { links: 6, r: this.r, weight: this.weight, sail: this.sail }), this.against); }
+    if (!this.tail) { const at = grid(top); this.tail = hung(body, cordParts(at, to ? grid(to) : [at[0], at[1], at[2] - this.long], this.long, { links: 6, r: this.r, limp: 0, weight: this.weight, sail: this.sail }), this.against); }
     const { hang, where } = this.tail;
     where();
     hang.hold(0, grid(top));

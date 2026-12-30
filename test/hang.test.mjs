@@ -41,7 +41,7 @@ const stops = (t) => Math.min(t, 4), PATHS = {
 };
 
 test("a lead ends up in the same place at any number of frames a second, and stays there", () => {
-  for (const [name, path] of Object.entries(PATHS)) for (const [floor, off] of [[() => 0, 0.01], [(x, y) => 0.08 * x - 0.05 * y, 0.01], [(x, y) => (y > 2.5 ? 0 : 0.12), 0.07]]) { // on the edge of a kerb it may catch a little sooner or later
+  for (const [name, path] of Object.entries(PATHS)) for (const [floor, off] of [[() => 0, 0.015], [(x, y) => 0.08 * x - 0.05 * y, 0.015], [(x, y) => (y > 2.5 ? 0 : 0.12), 0.07]]) { // a hand seen twenty times a second goes round a corner in straight lines, and on the edge of a kerb it may catch a little sooner or later
     const all = RATES.map((fps) => lead(path, { fps, floor }));
     for (const [i, one] of all.entries()) {
       const what = `${name} at ${RATES[i]}`;
@@ -60,6 +60,19 @@ test("it lies on the ground, on its side, behind whoever pulls it, and is still 
   for (let i = 0; i < 600; i++) one.hang.move(1 / 60, [1, 1, 0]);
   assert.ok(one.hang.asleep);
   before.forEach((p, i) => assert.deepEqual(one.hang.point(i), p));
+});
+
+test("one that is pulled tight and let go slack hangs down, and does not bow up", () => {
+  for (const kind of ["grass", "paving"]) for (const swing of [0.06, 0.18]) {
+    let most = 0;
+    lead((t) => [0, 1.2 * t + swing * Math.sin(5.6 * t)], { kind: () => kind, eachStep: (hang, t) => {
+      if (t < 2) return;
+      const p = Array.from({ length: END + 1 }, (_, i) => hang.point(i)), down = p.findIndex(([, , z]) => z < 0.03), [a, b] = [p[0], p[down < 0 ? END : down]];
+      if (a[1] - b[1] < 0.15) return;
+      for (const [, y, z] of p.slice(1, down < 0 ? END : down)) most = Math.max(most, z - b[2] - ((a[2] - b[2]) * Math.min(a[1] - b[1], Math.max(0, y - b[1]))) / (a[1] - b[1]));
+    } });
+    assert.ok(most < 0.05, `${(most * 1000).toFixed(0)} mm over the straight line on ${kind}, swung ${swing}`);
+  }
 });
 
 test("a page that has been out of sight does not throw it about", () => {

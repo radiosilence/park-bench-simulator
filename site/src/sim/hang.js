@@ -15,7 +15,8 @@ export const GRIP = { grass: 0.75, bed: 0.85, path: 0.6, paving: 0.5, road: 0.55
 
 /**
  * `points` are { at, r, weight }, `r` being how thick it is there and `weight` in kilograms, and maybe `sail`, how the air takes it, and
- * `tame`, the share a second of its swinging that a grip on the first point takes away. `links` are [a, b, long] for a cord, which keeps two
+ * `tame`, the share a second of its swinging that a grip on the first point takes away, and `limp`, the share a second of its way up that it
+ * loses, since a cord is lifted and does not fly up when it is pulled tight. `links` are [a, b, long] for a cord, which keeps two
  * points that far apart, or [a, b, long, "least"] for one that only keeps them from coming closer. `floor(x, y)` is the height of the ground,
  * `kind(x, y)` what it is made of, and `blocks(x, y)` lists what stands near a place: { shape, low, high, foot }, with a shape
  * as in sim/solid.js that reaches from `low` to `high` above `foot`, or from the ground to the sky if they are not given.
@@ -58,7 +59,7 @@ export function createHang({ points, links, floor = () => 0, kind = () => "pavin
       if (held) { for (let k = 0; k < 3; k++) { was[o + k] = at[o + k]; at[o + k] = held.from[k] + (held.to[k] - held.from[k]) * part; } continue; }
       const tame = points[i].tame ?? 0;
       for (let k = 0; k < 3; k++) {
-        const v = (at[o + k] - was[o + k]) / STEP + tame * (at[k] - was[k] - at[o + k] + was[o + k]), blown = wind[k] - v, push = blown * Math.abs(blown) * (points[i].sail ?? 0.02) - v * slow;
+        const went = (at[o + k] - was[o + k]) / STEP, v = (k === 2 && went > 0 ? went * (1 - (points[i].limp ?? 0) * STEP) : went) + tame * (at[k] - was[k] - at[o + k] + was[o + k]), blown = wind[k] - v, push = blown * Math.abs(blown) * (points[i].sail ?? 0.02) - v * slow;
         was[o + k] = at[o + k];
         at[o + k] += (v + (push - (k === 2 ? G : 0)) * STEP) * STEP;
       }
@@ -155,10 +156,11 @@ export function blocksOf(world, reach = 1.7) {
   };
 }
 
+const LIMP = 40;
 /** A cord `long` metres from end to end, laid out from one place towards another. */
-export function cordParts(a, b, long, { links = 22, r = 0.006, weight = 0.004, sail = 0.02 } = {}) {
+export function cordParts(a, b, long, { links = 22, r = 0.006, weight = 0.004, sail = 0.02, limp = LIMP } = {}) {
   const each = long / links, far = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, k = Math.min(1, far / long);
-  const points = Array.from({ length: links + 1 }, (_, i) => ({ at: a.map((v, j) => v + ((b[j] - v) / far) * i * each * k), r, weight, sail }));
+  const points = Array.from({ length: links + 1 }, (_, i) => ({ at: a.map((v, j) => v + ((b[j] - v) / far) * i * each * k), r, weight, sail, limp }));
   const joins = points.slice(1).map((_, i) => [i, i + 1, each]);
   for (let i = 0; i + 2 <= links; i++) joins.push([i, i + 2, each * 1.35, "least"]);
   return { points, links: joins };
@@ -169,7 +171,7 @@ export const COLLAR = { round: 6, r: 0.074 };
 export function leadParts([x, y, z], long, { links = 22, yaw = 0 } = {}) {
   const each = long / links, { round, r } = COLLAR, s = Math.sin(yaw), c = Math.cos(yaw), points = [], joins = [], ring = links + 1;
   const place = (d) => { const down = Math.min(d, 0.7), on = d - down; return [x - s * on, y - c * on, z - down]; };
-  for (let i = 0; i <= links; i++) { points.push({ at: place(i * each), r: 0.006, weight: i === links ? 0.02 : 0.004 }); if (i) joins.push([i - 1, i, each]); }
+  for (let i = 0; i <= links; i++) { points.push({ at: place(i * each), r: 0.006, weight: i === links ? 0.02 : 0.004, limp: i === links ? 0 : LIMP }); if (i) joins.push([i - 1, i, each]); }
   // A strap does not fold flat on itself.
   for (let i = 0; i + 2 <= links; i++) joins.push([i, i + 2, each * 1.35, "least"]);
   // The clasp is a point of the ring, and the ring holds its shape by every pair of its points.
