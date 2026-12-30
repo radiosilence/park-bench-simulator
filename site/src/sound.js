@@ -22,6 +22,8 @@ export function createSound(source) {
     ears = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
     ears.connect(master);
     speaker = createSpeaker(ctx, ears);
+    // A phone takes the sound away for a call or a locked screen, and does not always give it back by itself.
+    for (const type of ["visibilitychange", "pointerup", "keydown"]) document.addEventListener(type, () => { if (on && ctx.state !== "running" && !document.hidden) ctx.resume(); });
     // A small wooden room for the tune, and for nothing else: outdoors has no walls.
     const length = ctx.sampleRate * 1.6, tail = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: ctx.sampleRate });
     for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3.2; }
