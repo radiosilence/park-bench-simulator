@@ -154,6 +154,8 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     return m;
   }
   const colour = new THREE.Color(), shaded = new THREE.Color();
+  // What is still thick in winter with no tree over it is a hedge or an evergreen bush, each of one colour, and a beech among them holds its brown leaves.
+  const HEDGES = ["#44563b", "#3a4a36", "#525c3d", "#4a5f40", "#5e4a36"].map((c) => new THREE.Color(c)), hedge = (x, y) => HEDGES[Math.floor(hash(Math.round(x / 5), Math.round(y / 5), 12) ** 1.3 * HEDGES.length)];
   // The number of a spray picks its picture, so a bare one is given a number that picks the right sort.
   const plain = [], seeds = [];
   for (let k = 0; k < 256; k++) (Math.floor((((k / 255) * 17.3) % 1) * 4) === 3 ? seeds : plain).push(k);
@@ -165,7 +167,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
       const held = kind(tree) === 12, own = tree >= 0 && (held || evergreen(tree)), bare = tree >= 0 && !own && hash(i, 5) > leaf;
       place.set([x, z, -y, bare ? -size : size], i * 4);
       const jitter = 0.86 + 0.24 * hash(i, r);
-      colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : bare ? TWIG : held ? (leaf < 0.6 ? RUST : hue(tree)) : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
+      colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : tree < 0 && leaf < 0.6 ? hedge(x, y) : bare ? TWIG : held ? (leaf < 0.6 ? RUST : hue(tree)) : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), bare ? (kind(tree) === 4 ? seeds : plain)[Math.floor(r * 0.999 * (kind(tree) === 4 ? seeds : plain).length)] : r * 255], i * 4);
     });
     // Frees the last bench's leaves, whose number would otherwise be the most that could ever be drawn.
