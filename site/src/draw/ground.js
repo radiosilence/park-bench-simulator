@@ -103,7 +103,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         vec2 at = uCentre + sign(s) * (abs(s) * 26.0 + pow(abs(s), vec2(4.0)) * (uReach - 26.0));
         float y = texture2D(uField, clamp(at, vec2(0.5), uWorld - 0.5) / uWorld).r;
         vWorld = vec3(at.x, y, -at.y);
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
       }`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}
@@ -303,7 +303,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         // Snow buries it, and the wind lays it over.
         p.y *= (1.0 - 0.6 * uGround.w * uGround.z) * step(uGround.z * min(0.92, 0.35 + uGround.w * 0.8), fract(root.w * 29.0)); p += bent(root.xyz, 2.0, fract(root.w * 13.0)) * (p.y / 0.2) * vec3(0.55, 0.3, 0.55);
         vRoot = root.xyz; vTip = position.y; vKind = root.w;
-        gl_Position = projectionMatrix * viewMatrix * vec4(root.xyz + p, 1.0);
+        gl_Position = projectionMatrix * (viewMatrix * vec4(root.xyz + p, 1.0));
       }`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}

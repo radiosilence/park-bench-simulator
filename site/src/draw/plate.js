@@ -125,7 +125,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         p = modelMatrix * p;
         ${bends ? "p.xyz += bent(p.xyz, max(0.0, p.y - base - 1.5), 0.3);" : ""}
         vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall;" : ""}
-        gl_Position = projectionMatrix * viewMatrix * p;
+        gl_Position = projectionMatrix * (viewMatrix * p);
       }`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}
