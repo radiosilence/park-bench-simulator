@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createSky, madeSky, onGround, HOUR, MADE, SPOT } from "../site/src/sim/weather.js";
-import { sunDay } from "../site/src/sim/sun.js";
+import { sunDay, today } from "../site/src/sim/sun.js";
 
 const DATE = { y: 1987, m: 10, d: 16 }, NOW = { y: 2026, m: 12, d: 30 };
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) };
-const { askFor, readAnswer, skyOf } = await import("../site/src/skies.js");
+const { askFor, readAnswer, skyOf, lastSunny } = await import("../site/src/skies.js");
 
 /** An answer in the service's shape, ten days of one weather. */
 function answer(date, values = {}) {
@@ -22,7 +22,7 @@ test("the service is told one fixed place and the dates, and nothing else", () =
   assert.deepEqual([...q.keys()].sort(), ["end_date", "hourly", "latitude", "longitude", "start_date", "timezone"]);
   assert.equal(+q.get("latitude"), SPOT.lat);
   assert.equal(q.get("end_date"), "1987-10-16");
-  assert.equal(q.get("start_date"), "1987-10-07");
+  assert.equal(q.get("start_date"), "1987-10-03");
   assert.equal(new URL(askFor({ y: 2027, m: 1, d: 8 }, NOW)).host, "api.open-meteo.com");
   for (const nobody of [{ y: 1939, m: 12, d: 31 }, { y: 2027, m: 1, d: 20 }, { y: 2150, m: 6, d: 1 }]) assert.equal(askFor(nobody, NOW), null);
   assert.equal(new URL(askFor({ y: 1940, m: 1, d: 3 }, NOW)).searchParams.get("start_date"), "1940-01-01");
@@ -64,10 +64,26 @@ test("the sky is asked for once, kept, and clear when there is none to be had", 
   const was = asked;
   await skyOf({ y: 1920, m: 7, d: 1 }).come;
   assert.equal(asked, was);
-  kept.set([...kept.keys()][0], '{"1987-10-16":{"v":1,"asked":"2026-12-30","sure":true,"hours":{},"before":{}}}');
+  kept.set([...kept.keys()][0], '{"1987-10-16":{"v":2,"asked":"2026-12-30","sure":true,"hours":{},"before":{}}}');
   say = async () => ({ ok: true, json: async () => answer(DATE) });
   await skyOf(DATE).come;
   assert.equal(asked, was + 1, "a damaged record is asked for again");
+});
+
+test("the last sunny day comes with today's answer, or from further back when there was none", async (t) => {
+  const now = today(), day = (back) => { const d = new Date(Date.UTC(now.y, now.m - 1, now.d - back)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; }, asked = [];
+  const sunnyFor = (days) => ({ cloud_cover_low: (i) => (i < days * 24 ? 0 : 100), direct_normal_irradiance: (i) => (i < days * 24 ? 700 : 0) });
+  const say = (...replies) => { asked.length = 0; kept.clear(); t.mock.method(globalThis, "fetch", async (url) => { asked.push(new URL(url).searchParams); return { ok: true, json: async () => replies[asked.length - 1] }; }); };
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  say(answer(now, sunnyFor(7)));
+  assert.deepEqual(await lastSunny(), day(3));
+  assert.equal(asked.length, 1);
+  t.mock.timers.tick(1);
+  say(answer(now, sunnyFor(0)), answer(day(14), sunnyFor(6)));
+  assert.deepEqual(await lastSunny(), day(18));
+  assert.deepEqual([...asked[1].keys()].sort(), ["end_date", "hourly", "latitude", "longitude", "start_date", "timezone"]);
+  assert.deepEqual(await lastSunny(), day(18));
+  assert.equal(asked.length, 2, "and is remembered");
 });
 
 test("a sky is the same for everybody, runs on without a jump, and stays within its bounds", () => {

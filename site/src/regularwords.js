@@ -36,7 +36,7 @@ export const REGULARS = {
     again: ["Dennis wants a rematch. The pigeon's had some chips and is up for it.", "Same pigeon, says Dennis. He'd know it anywhere. He looks at the wrong one first.", "Dennis has been in training. He's been looking at a wall.", "Dennis has asked for a neutral pigeon. This is the same pigeon."],
     loses: (n) => [`Dennis blinked. That's ${40 + n}–nil, and he keeps the score himself, so you know it's fair.`, `${40 + n}–nil. Dennis shakes his head at the pigeon, and the pigeon walks off with it.`, `Dennis says he was distracted. ${40 + n}–nil.`][n % 3],
     can: "“Not before a match,” Dennis tells your can.",
-    rain: (n) => ["Dennis dries his head with the towel. It's been raining on the towel since two.", "Dennis says the wet suits a pigeon. He isn't complaining. He's just telling you before, not after.", "Dennis towels off. He's wetter, but he feels looked after."][n % 3],
+    rain: (n) => ["Dennis dries his head with the towel. The towel's been out in it as well.", "Dennis says the wet suits a pigeon. He isn't complaining. He's just telling you before, not after.", "Dennis towels off. He's wetter, but he feels looked after."][n % 3],
     music: "Dennis works on his footwork while the music's on. The pigeon's watching his feet.",
     asks: { new: "Dennis is between rounds, and could do with a corner. Yours has a bench in it.", again: "Dennis is back, and he says you were lucky for him. He lost. But he says you were lucky.", refused: "Dennis says there's no hard feelings about last time. He's staring a bit." },
     sits: "Dennis sits down like a man who's gone eight rounds with something that weighs a pound.", no: "Dennis says he'll stand. It keeps him sharp.", leaves: "Dennis hears a bell. He's up and off.",
@@ -57,6 +57,7 @@ export const REGULARS = {
     again: ["Doreen's up to date with her book, and Len isn't.", "Doreen's checking the trees. It's four pounds and it's not the four pounds.", "“Tell him I was civil,” says Doreen, to a pigeon.", "Doreen's put a reminder under the bin. Len goes by the bin."],
     crow: (n) => `Doreen holds her hand out to Len. Len looks at the hand. It's ${pounds(40 + n)} now, with the interest.`,
     can: "“You want that in the shade,” says Doreen about your can. “It's not a geranium.”",
+    sunless: { can: "“You want to get on with that,” says Doreen about your can. “It's not a geranium.”" },
     rain: (n) => ["Doreen's put the book up her coat. It's the only copy of what Len owes.", "Doreen's getting wet and the book isn't. There's two of you could live through a soaking, she says, and one that couldn't.", "Rain's no excuse, says Doreen. Len's got a waterproof."][n % 3],
     music: "Doreen puts her hand out for the music as well, in case it owes her anything.",
     asks: { new: "Doreen would like the other end, for the view. Len uses that branch.", again: "Doreen's kept you a line in her book, and it's a good one. Budge up, she says.", refused: "Doreen's got you down as “busy”. Are you still busy?" },
@@ -79,8 +80,8 @@ export const REGULARS = {
 const told = (words, n) => (typeof words === "function" ? words(n) : words);
 /** What to say when a regular comes into view, who has been seen `n` times before. */
 export const comesBy = (id, n) => (n ? REGULARS[id].again[(n - 1) % REGULARS[id].again.length] : REGULARS[id].first);
-/** What to say when one has just begun something, if there is anything to say about it. */
-export const seenDoing = (id, event, n) => told(REGULARS[id][event], n);
+/** What to say when one has just begun something, if there is anything to say about it. `sun` is whether it is out. */
+export const seenDoing = (id, event, n, sun = true) => told((!sun && REGULARS[id].sunless?.[event]) || REGULARS[id][event], n);
 /** What a caller says, if they are one of the regulars: `how` is as `greets` in sim/regulars.js gives it. */
 export const asks = (who, how) => REGULARS[regularOf(who)]?.asks[how];
 export const lineOf = (who, what) => { const id = regularOf(who); return id && REGULARS[id][what]; };

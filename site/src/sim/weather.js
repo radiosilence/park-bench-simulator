@@ -59,7 +59,8 @@ const aloft = (x, up, z) => { const k = 1 / (Math.max(up, 0) + 0.05 / (1 + 20 * 
  * at midnight. `fixed` overrides anything worked out, for skies made up by hand.
  */
 export function createSky(date, { hours, before = {}, fixed = {} }, name = `${date.y}-${date.m}-${date.d}`) {
-  const day = sunDay(SPOT, date), rnd = dice(`weather ${name}`), field = cloudField(name);
+  const day = sunDay(SPOT, date), rnd = dice(`weather ${name}`);
+  let field = null;
   const list = Object.fromEntries(KEYS.map((k) => { let last = null; return [k, Array.from({ length: 24 }, (_, h) => { const v = hours[k]?.[h]; return Number.isFinite(v) ? (last = v) : HOUR[k] ?? last; })]; }));
   /** A value between two hours. Sums and means belong to the middle of the hour before. */
   const read = (k, t, late = 0) => { const h = clamp(t / 60 + late, 0, 23), i = Math.min(22, h | 0), a = list[k][i], b = list[k][i + 1]; return a === null || b === null ? a ?? b : mix(a, b, h - i); };
@@ -101,7 +102,9 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
   for (let t = 0; t < 1440; t += 3 + rnd() * 9) { const { thunder } = eased[Math.floor(t / STEP)]; if (rnd() < thunder * 0.9) strikes.push({ t, far: 2 + rnd() * 7, side: rnd() }); }
 
   return {
-    name, date, field, strikes,
+    name, date, strikes,
+    /** The clouds take a moment to work out, so nobody who does without them waits for them. */
+    get field() { return (field ??= cloudField(name)); },
     /** The sky at a London minute, which may be fractional. */
     at(t) { const u = clamp(t / STEP, 0, eased.length - 1.0001), i = u | 0, a = eased[i], b = eased[i + 1], k = u - i, out = {}; for (const n of names) out[n] = a[n] + (b[n] - a[n]) * k; return out; },
     /**
@@ -110,7 +113,7 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
      */
     through(t, x, y, sun) {
       const now = this.at(t), l = Math.hypot(1, sun.rise), [east, south] = aloft(sun.x / l, sun.rise / l, -sun.y / l), soft = 0.09;
-      const n = rankAt(field, (x + east * CEILING - now.goneEast) / SPAN, (-y + south * CEILING + now.goneNorth) / SPAN), line = mix(-soft, 1 + soft, now.cover);
+      const n = rankAt(this.field, (x + east * CEILING - now.goneEast) / SPAN, (-y + south * CEILING + now.goneNorth) / SPAN), line = mix(-soft, 1 + soft, now.cover);
       return now.sun * (1 - 0.92 * (1 - smooth(line - soft, line + soft, n)));
     },
   };
@@ -121,6 +124,35 @@ function rankAt({ size, ranks }, u, v) {
   const a = u * size - 0.5, b = v * size - 0.5, i = Math.floor(a), j = Math.floor(b), wrap = (k) => ((k % size) + size) % size, at = (c, r) => ranks[wrap(r) * size + wrap(c)];
   return mix(mix(at(i, j), at(i + 1, j), a - i), mix(at(i, j + 1), at(i + 1, j + 1), a - i), b - j);
 }
+
+/** How much of the sun gets through on the whole, from 0 to 1, whichever patch of cloud is overhead. */
+export const share = (now) => now.sun * (1 - 0.92 * now.cover);
+/** Millimetres of rain in an hour that anybody would notice. */
+export const DROPS = 0.1;
+const AFTERNOON = 180; // minutes before sunset that a day is judged by
+const sums = new WeakMap();
+/** The last three hours of a day as shares of the time: how much sun, and how long it rained, snowed or was misty. */
+function summed(sky) {
+  if (!sums.has(sky)) {
+    const { sunset } = sunDay(SPOT, sky.date), all = { sun: 0, rain: 0, snow: 0, mist: 0 };
+    let n = 0;
+    for (let t = sunset - AFTERNOON; t <= sunset; t += STEP, n++) { const now = sky.at(t); all.sun += share(now); all.rain += now.rain > DROPS; all.snow += now.snow > 0.05; all.mist += now.mist; }
+    sums.set(sky, Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v / n])));
+  }
+  return sums.get(sky);
+}
+/**
+ * What kind of day it is to sit out in: `clear`, `broken`, `grey`, `mist`, `snow` or `wet`. Bests are kept for each, and it
+ * says which words are true. It is the same for everybody who has the same record, whenever they begin.
+ */
+export function kindOf(sky) {
+  const { sun, rain, snow, mist } = summed(sky);
+  return rain > 0.3 ? "wet" : snow > 0.3 ? "snow" : mist > 0.4 ? "mist" : sun > 0.8 ? "clear" : sun > 0.12 ? "broken" : "grey";
+}
+/** The kinds of day that have sun in them to follow. */
+export const SUNNY = ["clear", "broken", "mist"];
+/** Whether somebody would remember a day as a sunny one. */
+export const fine = (sky) => { const { sun, rain, snow } = summed(sky); return sun > 0.45 && rain + snow < 0.15; };
 
 const all = (more) => Object.fromEntries(Object.entries(more).map(([k, v]) => [k, Array(24).fill(v)]));
 /** Skies made up by hand, for photographs, for tests, and for whenever there is no record. */

@@ -41,6 +41,7 @@
       <time id="hour"></time>
       <div id="hours"><input id="sweep" type="range" step="1" aria-label="Time of day"><span id="dawn"></span><span id="dusk"></span></div>
       <input id="day" type="date" min="1900-01-01" max="2199-12-31" aria-label="Date">
+      <label id="cloudless"><input id="fair" type="checkbox">Clear sky</label>
       <button class="plain" id="let-go" type="button">Let it run</button>
     </div>
     <div id="panel"></div>
@@ -48,7 +49,7 @@
   <section id="cover" hidden>
     <h1 class="unseen">Park Bench Simulator</h1>
     <p></p>
-    <div class="row"><button class="plain" id="go-on" type="button" hidden>Back to your bench</button><button class="plain" id="sit" type="button">Sit down</button><button class="line" id="other-one" type="button">Choose an afternoon</button><button class="line" id="box" type="button">The shoebox</button></div>
+    <div class="row"><button class="plain" id="go-on" type="button" hidden>Back to your bench</button><button class="plain" id="sit" type="button">Sit down</button><button class="line" id="sunny" type="button" hidden></button><button class="line" id="other-one" type="button">Choose an afternoon</button><button class="line" id="box" type="button">The shoebox</button></div>
   </section>
   <section id="choose" hidden>
     <div id="list"></div>

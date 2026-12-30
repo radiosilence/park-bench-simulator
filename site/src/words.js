@@ -1,5 +1,5 @@
 import { REGULARS } from "./regularwords.js";
-import { SITTERS } from "./sim/regulars.js";
+import { SITTERS, regular } from "./sim/regulars.js";
 import { CAN, HOLD, unitsIn } from "./sim/things.js";
 
 const plain = (n) => String(+n.toFixed(2));
@@ -150,7 +150,7 @@ export const STRANGERS = [
 ];
 export const DOGS = ["A brown dog sits down in front of you and looks at your sandwich.", "A small white dog arrives and looks at your sandwich as if it were a sunrise.", "A long, low dog comes to a stop and looks through you, at your sandwich."];
 /** Who has shared the bench, as a postcard tells it. */
-export const MET = { cat: ["a cat"], dog: ["a brown dog", "a small white dog", "a long, low dog"], stranger: ["three bags for life", "a postman with bad knees", "a very large houseplant", "a jogger who couldn't speak", "somebody who'd come out to be left alone", "a tartan shopping trolley"] };
+export const MET = { cat: ["a cat"], dog: ["a brown dog", "a small white dog", "a long, low dog"], stranger: ["three bags for life", "a postman with bad knees", "a very large houseplant", "a jogger who couldn't speak", "somebody who'd come out to be left alone", "a tartan shopping trolley", ...SITTERS.map((id) => regular[id].name)] };
 export const ASK = {
   stranger: { yes: "Budge up", words: (c) => STRANGERS[c.who % STRANGERS.length][0] },
   dog: { yes: "Share the sandwich", words: (c) => DOGS[c.who % DOGS.length] },

@@ -48,6 +48,21 @@ void main() {
   heights = clamp(vec4(solid, foot, heart, top), -20.0, 40.0);
 }`;
 
+const CELLS = 256;
+/** Random numbers at whole coordinates, from the same sum as `hash21`, repeating after CELLS. */
+function noiseTexture() {
+  const fract = (x) => x - Math.floor(x), at = (x, y) => {
+    let a = fract(x * 0.1031), b = fract(y * 0.1031), c = a;
+    const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+    return fract((a + d + b + d) * (c + d));
+  };
+  const data = new Uint8Array(CELLS * CELLS * 4), one = Float64Array.from({ length: CELLS * CELLS }, (_, i) => at(i % CELLS, Math.floor(i / CELLS)));
+  for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++) for (let k = 0; k < 4; k++) data[(y * CELLS + x) * 4 + k] = Math.round(255 * one[((y + (k >> 1)) % CELLS) * CELLS + ((x + (k & 1)) % CELLS)]);
+  const texture = new THREE.DataTexture(data, CELLS, CELLS);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** Reading the texture. `reach` is metres above the ground at `at` (grid east, north). */
 export const SHADE_GLSL = /* glsl */ `
 uniform sampler2D uNearA, uNearB, uFarA, uFarB;
@@ -67,10 +82,13 @@ vec4 shadeHeights(vec2 at) {
 }
 
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+uniform sampler2D uNoise; // the four corners of every cell, so that a patch of noise takes one look
 float noise2(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
+  vec2 i = floor(p), f = p - i;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+  vec4 n = texelFetch(uNoise, ivec2(i) & ${CELLS - 1}, 0);
+  n.xy = mix(n.xz, n.yw, f.x);
+  return mix(n.x, n.y, f.y);
 }
 
 // Coins of light between the leaves. The pattern lives on a plane square to the sun and turns about a point in the
@@ -109,6 +127,8 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   field.minFilter = field.magFilter = THREE.LinearFilter;
   field.needsUpdate = true;
 
+  const noise = noiseTexture();
+
   const target = (size) => new THREE.WebGLRenderTarget(size, Math.round((size * (size === near ? 1 : world.h / world.w))), {
     type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   });
@@ -128,7 +148,7 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
 
   const corner = new THREE.Vector2(), shown = { near: [], far: [] };
   const uniforms = {
-    uField: { value: field }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null },
+    uField: { value: field }, uNoise: { value: noise }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null },
     uNearBox: { value: new THREE.Vector4(0, 0, NEAR_SPAN, NEAR_SPAN) }, uWorld: { value: material.uniforms.uWorld.value },
     uBlend: { value: 0 }, uLeaf: { value: 1 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
   };
@@ -201,6 +221,6 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
       return out;
     },
 
-    dispose() { for (const list of Object.values(slots)) for (const s of list) s.target.dispose(); field.dispose(); material.dispose(); quad.geometry.dispose(); },
+    dispose() { for (const list of Object.values(slots)) for (const s of list) s.target.dispose(); field.dispose(); noise.dispose(); material.dispose(); quad.geometry.dispose(); },
   };
 }

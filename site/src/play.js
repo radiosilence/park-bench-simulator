@@ -6,12 +6,14 @@ import { createRound } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
 import { bestRoute } from "./sim/route.js";
 import { lightAt } from "./sim/shade.js";
-import { THINGS, KINDS, RULES, PACE, BACK, AHEAD, TWIG, CAN, CHILL, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { THINGS, KINDS, RULES, PACE, BACK, AHEAD, TWIG, CAN, CHILL, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
 import { ICONS } from "./icons.js";
 import { NOVEL, FOOTBALL, KNITTING, DOZE, CLUES, BOOK } from "./reading.js";
 import * as W from "./words.js";
+import * as S from "./skywords.js";
+import { STORIES, CUT_SHORT } from "./stories.js";
 import { recall, remember, latest, joinBirds } from "./store.js";
 import { createFlock, scout, scouts, ESCORT, LONG_WALK, FOODS, OVER_TABLE } from "./sim/flock.js";
 import { byId, CAST } from "./sim/cast.js";
@@ -23,6 +25,8 @@ import { speakerSpot } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { message } from "./cards.js";
 import { sunDay } from "./sim/sun.js";
+import { share } from "./sim/weather.js";
+import { known } from "./skies.js";
 import { numberIn, clockIn, companyIn, oneOf } from "./address.js";
 import { createTalk } from "./regulartalk.js";
 import { lineOf } from "./regularwords.js";
@@ -42,7 +46,7 @@ const GLIMPSE = 4.5; // seconds that a tap shows another time for
  */
 export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), sky, calm, phone, sound, hear = () => {}, left = null, keep, onDay, onPicture = () => {}, onScore = () => {}, onOver = () => {}, onLeave = () => {} }) {
   const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
-  const afternoon = createAfternoon(world, date, { start: options.start }), print = $("print");
+  const afternoon = createAfternoon(world, date, { start: options.start, sky }), print = $("print");
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
   const asked = number("seat", null, 0, world.seats.length - 1);
   if (asked !== null) { const i = Math.round(asked), side = twoWay(world.seats[i]) ? number("side", afternoon.sides[i]) : 0; Object.assign(plan, { seat: i, end: number("end", 1) > 0 ? 1 : 0, side: side ? 1 : 0 }); }
@@ -66,6 +70,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
   let wayWanted = null; // the side asked for of a bench that is not sat on yet
   let spin = 0, heading = null; // from above: the way the picture is being turned, 1 for clockwise, and the bearing it is on its way to
+  /** Whether there is any edge of shade to look at: where you sit or, from above, anywhere. Cloud hides it, and it moves on behind. */
+  const edges = (t = state.t) => (mode === "up" ? share(sky.sky.at(t)) > 0.12 : afternoon.shines(state.seat, t));
   const seat = () => sideOf(world.seats[state.seat], state.side), seatName = (i) => W.seatWords(world, world.seats[i]);
   // What is worth reading is held for a while. Remarks in passing wait for it, and what cannot wait gives it back after.
   const READ = 7000;
@@ -147,7 +153,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     round.open();
     heard = state.log.length;
     sound?.play("lager");
-    say(!state.cool ? W.ANOTHER : round.light() === SUN ? W.SUNNY : W.OUT.lager);
+    const is = round.feel();
+    say(!state.cool ? (S.CAN[is] ? S.ANOTHER : W.ANOTHER) : is === "sun" ? W.SUNNY : S.CAN[is] ?? W.OUT.lager, 2500);
     drawBag();
   }
   const temp = () => stage.skylight.now?.temp ?? 12, chilly = () => temp() < 11;
@@ -284,7 +291,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   /** The regulars, who are only in Catford. A photograph is not remembered. */
   const posed = still ? {} : null, talk = createTalk(() => posed ?? latest("regulars", {}), (saved) => { if (!posed) remember("regulars", saved); });
   function hearRegulars(dt) {
-    const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground"), rain: (stage.skylight.now?.rain ?? 0) > WET }, room);
+    const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground"), rain: (stage.skylight.now?.rain ?? 0) > WET, sun: edges() }, room);
     if (words) mutter(words);
   }
   /** Who has something to say about it, one at a time and none of them twice. */
@@ -294,7 +301,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!music || mode !== "seat") { box.listener = null; return; }
     if (music.title !== box.title && !still && !holding()) begins();
     const once = (key, words, after) => { if (!words || box.told.has(key) || !room()) return false; box.told.add(key); say(words); after?.(); return true; };
-    for (const { kind, what } of passed) if (what !== "thanks" || box.told.has(`${kind} asks`)) once(`${kind} ${what}`, L.PASSING[kind]?.[what]);
+    for (const { kind, what } of passed) if (what !== "thanks" || box.told.has(`${kind} asks`)) once(`${kind} ${what}`, kind === "coat" && what === "waits" && !edges() ? S.COAT_WAITS : L.PASSING[kind]?.[what]);
     if (state.company && box.who !== state.company) { box.who = state.company; box.listener = createListener(state.company.who); }
     if (!state.company) box.who = box.listener = null;
     const what = box.listener?.step(dt, music), words = state.company && (L.BESIDE[state.company.who] ?? lineOf(state.company.who, "beside"))[what];
@@ -329,8 +336,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const slides = () => mode === "seat" && !flight && !asks("stranger") && !aiming && !state.company && state.out?.kind !== "doze" && !round.cat();
   const endAt = () => { const { x, y } = sitterAt(seat(), -handOf()); return spot.set(x, footing(world, seat()) + 0.55, -y); };
   let better = false;
-  /** Whether there is less harm in the light there. */
-  const sunnier = () => slides() && afternoon.chill(afternoon.at(state.seat, 1 - state.end, state.t, state.side)) < afternoon.chill(round.light());
+  /** Whether there is less harm there, by enough to be worth a shuffle. */
+  const sunnier = () => slides() && afternoon.harm(state.seat, 1 - state.end, state.t, state.side) < afternoon.harm(state.seat, state.end, state.t, state.side) - 0.05;
   const apart = new THREE.Vector3();
   /** The labels hang over what they name, or at the edge of the picture nearest to it. */
   function hangTags() {
@@ -369,7 +376,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!round.shuffle()) return;
     flock.slide(handOf());
     sound?.play("shuffle");
-    say(round.light() === SUN ? "You shuffle along, into the sun." : round.light() === DAPPLE ? "You shuffle along, under the leaves." : "You shuffle along, into the shade.");
+    say(S.SHUFFLED[round.feel()]);
     drawBag();
   }
   /** Swings the legs over, or goes round to the other side of the table. Whoever is there does the same. */
@@ -412,15 +419,18 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (told) rise([seat(), told], 300);
     look.pitch = clamp(look.pitch, -40, 10);
     stage.seats.enlarge(3);
-    fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(W.PICK); choose(state.seat); goneAhead(); });
+    fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(lie()); choose(state.seat); goneAhead(); });
     drawBag();
   }
+  /** What there is to choose a bench by. */
+  const lie = () => `${edges() && !afternoon.rains(state.t) ? W.PICK : S.PICK[afternoon.rains(state.t) ? "rain" : afternoon.sunny ? "cloud" : "still"]}${world.seats.some((_, i) => i !== state.seat && !round.knows(i)) ? ` ${S.HIDDEN}` : ""}`;
   /** The side a bench would be sat on: the one asked for, the one just left, or the one with the view. */
   const sideFor = (i) => (wayWanted?.seat === i ? wayWanted.side : i === state.seat ? state.side : afternoon.sides[i]);
   function sitDown(next, side = sideFor(next)) {
     if (mode !== "up" || flight) return;
     letGo();
     release();
+    if (next !== state.seat && !round.knows(next)) return say(S.TOO_FAR);
     const from = above(), t = state.t;
     $("benches").hidden = $("ways").hidden = $("note").hidden = true;
     print.classList.remove("handy");
@@ -458,15 +468,17 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function send() {
     const friends = flock.friends(), late = afternoon.sunset - state.t < 50, seats = scout(afternoon, { seat: state.seat, t: state.t, used: new Set(), n: scouts(friends.length) });
     // The last sun of the day is the army's business, whether or not anybody asks.
-    if (flock.army && late && afternoon.last.seat !== state.seat && !seats.includes(afternoon.last.seat)) seats.splice(-1, 1, afternoon.last.seat);
+    if (flock.army && late && lastLit() && afternoon.last.seat !== state.seat && !seats.includes(afternoon.last.seat)) seats.splice(-1, 1, afternoon.last.seat);
     sent = seats.map((s, i) => ({ seat: s, id: friends[(i + state.log.length) % friends.length] }));
   }
+  /** Whether the last bench of the day to have the sun is going to have it, and can be seen from here. */
+  const lastLit = () => afternoon.sunny && !afternoon.rains(state.t) && afternoon.shines(afternoon.last.seat, afternoon.last.t) && round.knows(afternoon.last.seat);
   function goneAhead() {
     if (!sent.length) return;
     const [{ seat: i, id }] = sent;
-    say(`${W.PICK} ${byId[id].name} is on the ${seatName(i).replace(/^./, (c) => c.toLowerCase())}, ${walkTo(i)} min.`);
-    if (!recall("scouted") && !pretend) { remember("scouted", 1); say(B.SCOUT.first(byId[id].name), READ); }
-    else if (flock.army && sent.some((s) => s.seat === afternoon.last.seat) && afternoon.sunset - state.t < 50) say(B.ARMY.last);
+    say(`${lie()} ${byId[id].name} is on the ${seatName(i).replace(/^./, (c) => c.toLowerCase())}, ${walkTo(i)} min.`);
+    if (!recall("scouted") && !pretend) { remember("scouted", 1); say((afternoon.rains(state.t) ? S.SCOUT_DRY : B.SCOUT.first)(byId[id].name), READ); }
+    else if (flock.army && lastLit() && sent.some((s) => s.seat === afternoon.last.seat) && afternoon.sunset - state.t < 50) say(B.ARMY.last);
   }
   /** Birds seen from above: scouts on their benches, and an army round yours. */
   function fromAbove(clock) {
@@ -595,7 +607,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; mutter(B.ARMY.roost); }
     stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat, still ? 0 : dt);
   }
-  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, air: airNow() });
+  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
   /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
   function airNow() {
     const { now, gust: most } = stage.skylight, gust = calm ? 0 : most;
@@ -642,8 +654,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     sound?.play(yes ? type : "no");
     const owed = later?.owed ? { ...later, by: performance.now() + 25000 } : null;
     if (!yes) { const words = guarded ? B.ARMY.refuse : known ?? W.NO[type]; return owed ? say(words, 5000, owed) : mutter(words); }
-    const where = told.tip && W.TOLD(seatName(told.tip.seat), W.spokenTime(told.tip.until));
-    // Somebody you know sits down first, and then says where the sun will be.
+    const where = told.tip && (told.tip.dry ? S.TOLD_DRY : W.TOLD)(seatName(told.tip.seat), W.spokenTime(told.tip.until));
+    // Somebody you know sits down first, and then says where the sun will be, or where it is dry.
     if (where && known && !guarded) say(known, 3200, { words: where, by: performance.now() + 25000, owed: true, next: owed });
     else say(guarded && !told.tip ? B.ARMY.accept : type === "dog" ? W.FED : told.tip ? where : known ?? "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
     heard = state.log.length;
@@ -668,7 +680,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     feed(false);
     bag(false);
     setting = { t: null, from: state.t };
-    dial.show(date, { t: state.t, sunrise: afternoon.sunrise, sunset: afternoon.sunset }, { turn: turnTo, day: otherDay });
+    dial.show(date, { t: state.t, sunrise: afternoon.sunrise, sunset: afternoon.sunset }, { turn: turnTo, day: otherDay, ...clearing(), clear: (on) => otherDay(date, on ? "clear" : null) });
     $("when").setAttribute("aria-expanded", "true");
     $("sweep").focus({ preventScroll: true, focusVisible: false });
   }
@@ -701,12 +713,14 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (mode === "up") { send(); drawBenches(); }
     drawBag();
   }
-  /** The same bench with everything on it, on another day. */
-  function otherDay(day) {
+  /** Whether the sky is clear by choice, and whether there is any other to be had. */
+  const clearing = () => ({ fair: !sky.real && afternoon.kind === "clear", choice: sky.real || (!!options.sky && known(date)) });
+  /** The same bench with everything on it, on another day or under another sky. */
+  function otherDay(day, air = options.sky) {
     const { sunrise, sunset } = sunDay(world, day), t = Math.floor(clamp(shownAt(), sunrise, sunset - 1));
     letGo();
     const kept = round.keep();
-    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true }, made, speaker: box.out, moved: true }, { seat: state.seat, end: state.end, side: state.side });
+    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true }, made, speaker: box.out, moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
   }
   listen($("when"), "click", () => clock());
   listen($("let-go"), "click", () => letGo());
@@ -717,7 +731,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function look1(way, on) {
     if (on && state.out?.kind === "doze" && way === "back" && mode === "seat") { held = "peek"; return drawBag(); }
     if (on) {
-      if (held || aiming || flight || (mode !== "seat" && mode !== "up") || state.out?.kind === "doze") return;
+      if (held || aiming || flight || (mode !== "seat" && mode !== "up") || state.out?.kind === "doze" || !edges()) return;
       held = way;
       shift = -(mode === "up" ? BACK.above : BACK.seat);
       say(`${mode === "up" ? "Half an hour" : "Ten minutes"} ago the shade was here. The chalk is where it is now.`);
@@ -749,7 +763,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   const twigAt = (v) => { const { x, y, z } = twigLies(); return v.set(x, z, -y); };
   /** Whether it is worth picking up. */
-  const twigs = () => handsFree() && !feeding && !state.twig && edgeNear();
+  const twigs = () => handsFree() && !feeding && !state.twig && edges() && edgeNear();
   function drawTwig() {
     if (aiming) return;
     if (state.twig && mode !== "end") stage.twig.show(state.twig);
@@ -774,7 +788,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     return edge.near;
   }
   function reckon(on = !aiming) {
-    if (on && (!free() || state.twig || state.out?.kind === "doze" || !edgeNear())) return;
+    if (on && (!free() || state.twig || state.out?.kind === "doze" || !edges() || !edgeNear())) return;
     feed(false);
     bag(false);
     aiming = on ? { u: 0, v: -0.35, spot: null } : null;
@@ -850,19 +864,23 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   const put = (el, words) => { if (el.textContent !== words) el.textContent = words; };
   const SOON = 8; // minutes off being cold that are worth a warning
-  let tallied = null, shaded = false;
-  /** Says once for each time the shade comes how long it can be sat in; the margin goes on saying so. */
+  let tallied = null, shaded = false, overcast = false; // whether the last to be felt was no sun at all
+  /** What there is to be done about it. */
+  const wayOut = (wet) => (wet ? (sunnier() ? S.OTHER_END : S.FIND_DRY) : sunnier() ? W.OTHER_END : W.FIND_SUN);
+  /** Says once for each time the shade or the rain comes how long it can be sat in; the margin goes on saying so. */
   function warn() {
-    const { is, left, chilly = left } = round.mood();
+    const { is, left, chilly = left, wet } = round.mood(), felt = round.feel(), back = overcast;
+    overcast = felt === "cloud" || (overcast && felt === "shade" && !state.chill);
     if (is === "cold") shaded = true;
     if (!state.chill) shaded = false;
     if (shaded || is === "held" || !state.chill || chilly > SOON) return;
     shaded = true;
-    if (recall("shaded")) cut(W.SHADED.again(chilly)); else say(`${W.SHADED.first(chilly)} ${sunnier() ? W.OTHER_END : W.FIND_SUN}`, READ);
-    remember("shaded", 1);
+    const knows = wet ? "drenched" : "shaded", words = wet ? S.SHADED_WET : W.SHADED;
+    if (!wet && back) cut(S.SHADED_BACK(chilly)); else if (recall(knows)) cut(words.again(chilly)); else say(`${words.first(chilly)} ${wayOut(wet)}`, READ);
+    remember(knows, 1);
   }
   function drawBag() {
-    const asleep = state.out?.kind === "doze", ready = mode === "seat" && !aiming, mood = round.mood(), up = mode === "up";
+    const asleep = state.out?.kind === "doze", ready = mode === "seat" && !aiming, mood = round.mood(), up = mode === "up", proof = afternoon.kind === "wet" || afternoon.rains(state.t) ? S.RAIN_PROOF : afternoon.sunny ? W.BAG.shade : "";
     for (const kind of KINDS) {
       const b = bagButtons[kind], can = kind === "lager" && state.can?.left ? state.can : null, thing = state.out?.kind === kind ? state.out : (state.bag[kind] ?? null), isOut = !!can || (!!thing && thing === state.out), warm = can && !round.fresh();
       b.className = isOut ? `out${warm ? " wrong" : ""}` : thing ? "begun" : "";
@@ -870,7 +888,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       b.style.setProperty("--done", (can ? 1 - can.left / CAN.ml : thing ? thing.done / thing.minutes : 0).toFixed(3));
       const words = warm ? "Another" : isOut ? (W.HANDS[kind] ?? W.STOP[kind]) : W.NAMES[kind];
       put(b.querySelector("b"), words);
-      put(b.querySelector("span"), kind !== "lager" ? "" : warm ? W.BAG.soup : state.cool > 0 ? W.BAG.shade : "");
+      put(b.querySelector("span"), kind !== "lager" ? "" : warm ? W.BAG.soup : state.cool > 0 ? proof : "");
       if (thing) b.setAttribute("aria-label", W.BAG.left(words, Math.ceil(thing.minutes - thing.done))); else b.removeAttribute("aria-label");
     }
     const s = hands.smoking, rolls = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : "roll"];
@@ -891,7 +909,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (tallied !== state.warm) { $("tally").classList.toggle("up", tallied !== null && state.warm > tallied); $("tally").firstChild.textContent = `${(tallied = state.warm)} min`; }
     $("tally").firstChild.hidden = !state.warm;
     $("tally").classList.toggle("stopped", mode !== "seat" || mood.is === "cold" || mood.is === "settling");
-    put($("mood"), mode === "seat" ? W.MOOD[mood.is](mood.left) : "");
+    put($("mood"), mode === "seat" ? ((mood.wet && S.MOOD_WET[mood.is]) || W.MOOD[mood.is])(mood.left) : "");
     $("mood").className = mood.is === "cold" || (mood.is === "chilly" && mood.left <= SOON) ? "bad" : "";
     $("units").textContent = state.units ? W.unitWords(state.units) : "";
     better = sunnier();
@@ -924,6 +942,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     return { picture: canvas, t: state.t, seat: state.seat };
   }
 
+  const doneWords = (kind) => { const is = round.feel(), wet = state.cold ? state.wet : is === "rain" && state.peace > 0; return (wet && S.DONE_WET[kind]) || (state.cold && !state.wet && W.DONE_COLD[kind]) || (kind === "doze" && is !== "sun" && is !== "leaves" ? S.DOZED : W.DONE[kind]); };
+  /** What has made it comfortable again. */
+  const warmWords = ({ wet, is }) => S.WARM[is === "rain" ? (round.fresh() && state.cool > 0 ? "can" : "soaked") : wet && (is === "sun" || is === "leaves") ? "sun" : is === "dry" ? "dry" : is !== "cloud" ? null : wet ? "dried" : "cloud"] ?? W.WARM;
   /** Tells the player what has happened since it was last asked. */
   function react() {
     const book = recall("book", 0);
@@ -931,32 +952,34 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       const e = state.log[heard];
       if (e.type === "finished") {
         // Finishing something in the cold waits for what is being said of the cold, which would otherwise be said twice.
-        if (state.cold && W.DONE_COLD[e.kind]) mutter(W.DONE_COLD[e.kind]);
-        else cut(e.kind === "chapter" ? NOVEL[book % NOVEL.length].at(-1) : W.DONE[e.kind]);
+        const words = doneWords(e.kind);
+        if (state.cold && words !== W.DONE[e.kind]) mutter(words);
+        else cut(e.kind === "chapter" ? NOVEL[book % NOVEL.length].at(-1) : words);
         if (e.kind === "chapter") remember("book", book + 1);
         if (e.kind !== "doze") snap(THINGS[e.kind].minutes);
         jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${W.clockWords(e.t)}`);
         sound?.play("done");
       }
       if (e.type === "packed" && e.why === "early") cut(W.PACKED[e.kind]);
-      if (e.type === "settled") { if (recall("settled")) mutter(any(W.SETTLED.again)); else { remember("settled", 1); say(W.SETTLED.first, READ); } }
+      if (e.type === "settled") { if (recall("settled")) mutter(S.SETTLED[{ rain: "rain", dry: "dry" }[round.feel()] ?? (afternoon.sunny || afternoon.kind === "wet" ? "" : "still")] ?? any(W.SETTLED.again)); else { remember("settled", 1); say(W.SETTLED.first, READ); } }
       if (e.type === "cold") {
-        const words = state.log[heard - 1]?.type === "spent" ? W.SPENT : W.COLD[e.kind ?? "none"];
-        if (recall("cold")) cut(words); else { remember("cold", 1); say(`${words} ${W.COLD_FIRST} ${sunnier() ? W.OTHER_END : W.FIND_SUN}`, READ); }
-        jot(e.seat, `cold by ${W.clockWords(e.t)}`);
+        const words = state.log[heard - 1]?.type === "spent" ? (e.wet ? S.SPENT_WET : W.SPENT) : (e.wet ? S.WET : W.COLD)[e.kind ?? "none"], knows = e.wet ? "soaked" : "cold";
+        if (recall(knows)) cut(words); else { remember(knows, 1); say(`${words} ${e.wet ? S.WET_FIRST : W.COLD_FIRST} ${wayOut(e.wet)}`, READ); }
+        jot(e.seat, `${knows} by ${W.clockWords(e.t)}`);
         sound?.play("lost");
       }
-      if (e.type === "warm") mutter(any(W.WARM));
-      if (e.type === "spent" && state.log[heard + 1]?.type !== "cold") cut(W.SPENT);
+      if (e.type === "warm") mutter(any(warmWords(e)));
+      if (e.type === "spent" && state.log[heard + 1]?.type !== "cold") cut(round.feel() === "rain" ? S.SPENT_WET : W.SPENT);
       if (e.type === "soup") mutter(W.SOUP);
       if (e.type === "caller") { cut((e.who === "stranger" && talk.asks(state.caller.who)) || W.ASK[e.who].words(state.caller)); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); unhurried(); }
       if (e.type === "answer" && !e.yes) answer(false, { caller: e.caller });
       if (e.type === "putoff") { if (e.caller) stage.company?.answered(e.caller, false); mutter(W.ROLLUP.putoff); }
-      if (e.type === "alone") { mutter(lineOf(e.company, "leaves") ?? W.ALONE); stage.company?.left(); }
+      if (e.type === "alone") { mutter(lineOf(e.company, "leaves") ?? (e.told && e.told < STORY.parts ? CUT_SHORT : W.ALONE)); stage.company?.left(); }
+      if (e.type === "story") mutter(STORIES[e.who][e.part]);
       if (e.type === "reckoned") {
         // One that comes right shows at once what it has earned.
-        const shows = e.right && state.phase === "sitting";
-        say(e.right ? `${any(W.TWIGS.right)}${shows ? ` ${W.TWIGS.shown}` : ""}` : e.after === null ? W.TWIGS.late : W.TWIGS.early(Math.max(1, Math.round(e.after))), READ);
+        const shows = e.right && state.phase === "sitting" && edges(), hidden = !edges() && S.TWIG_HIDDEN;
+        say(e.right && hidden ? hidden.right : e.right ? `${any(W.TWIGS.right)}${shows ? ` ${W.TWIGS.shown}` : ""}` : e.after === null ? (hidden || W.TWIGS).late : (hidden || W.TWIGS).early(Math.max(1, Math.round(e.after))), READ);
         if (e.right) sound?.play("right");
         if (shows) { showing = GLIMPSE; held = "ahead"; shift = Math.min(AHEAD, afternoon.sunset - 1 - Math.ceil(state.t)); }
       }
@@ -992,12 +1015,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const benchButtons = [...$("benches").children], projected = world.seats.map(() => ({ x: 0, y: 0, shown: false }));
   function drawBenches() {
     $("benches").hidden = false;
-    const notes = recall("notes", {})[world.place] ?? {};
+    const notes = recall("notes", {})[world.place] ?? {}, wet = afternoon.rains(state.t), sign = S.SIGN[wet ? "dry" : afternoon.kind === "clear" ? "sun" : "cloud"];
     benchButtons.forEach((b, i) => {
-      const walk = walkTo(i), here = i === state.seat, sitting = sent.filter((s) => s.seat === i).map((s) => byId[s.id].name), told = state.tips.find((t) => t.seat === i), note = notes[world.seats[i].id];
+      const walk = walkTo(i), here = i === state.seat, sitting = sent.filter((s) => s.seat === i).map((s) => byId[s.id].name), told = state.tips.find((t) => t.seat === i && !!t.dry === wet), note = notes[world.seats[i].id];
       b.classList.toggle("told", !!told);
       b.classList.toggle("scouted", !!sitting.length);
-      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${sitting.length ? B.SCOUT.on(sitting.join(" and ")) : ""}`}${told ? `<small>sun till ${W.spokenTime(told.until)}, they said</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
+      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${sitting.length ? B.SCOUT.on(sitting.join(" and ")) : ""}`}${told ? `<small>${sign(W.spokenTime(told.until))}</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
     });
   }
   /** Marks a bench. One the mouse is only passing over is marked until it leaves the picture. */
@@ -1095,7 +1118,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   function placeBenches() {
     const pins = [];
-    world.seats.forEach((s, i) => { const p = (projected[i] = project(s.x, s.y, 2)); p.at = [p.x, p.y - 34]; if (p.shown) pins.push(p); });
+    world.seats.forEach((s, i) => { const p = (projected[i] = project(s.x, s.y, 2)); p.shown &&= round.knows(i); p.at = [p.x, p.y - 34]; if (p.shown) pins.push(p); });
     // Benches stand in rows, so their signs shuffle apart until each can be read, on a line back to its bench.
     const wide = print.clientWidth, tall = print.clientHeight, corner = $("compass").hidden ? null : [$("compass").offsetLeft - 18, $("compass").offsetTop - 18];
     for (let pass = 0, still = false; pass < 48 && !still; pass++) {
@@ -1147,7 +1170,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     scored = true;
     // Drawn again, because what is on the screen can only be copied as it is drawn.
     stage.draw(performance.now() / 1000, 0);
-    onScore({ state, back: written(), spare: photograph() });
+    onScore({ state, back: written(), spare: photograph() }, afternoon.kind);
     keep?.(null);
     keepBirds();
   }
@@ -1328,6 +1351,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   let told = "";
   function tellShade() {
     if (mode !== "seat") return;
+    // Under cloud there is no edge to tell of, and in the rain it is what is overhead that matters.
+    const felt = round.feel(), other = felt === "cloud" && !afternoon.sunny ? S.HERE.still : S.HERE[felt];
+    if (other) { if (told !== other) $("near").textContent = told = other; return; }
     // What the sitter is in is what the rules say, and the ground round about is compared with that.
     const p = sitterAt(seat(), slide), sun = afternoon.day.at(state.t), light = round.light(), here = light === SUN;
     let words = here ? "No shade within ten metres" : "No sun within ten metres";
@@ -1474,7 +1500,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const swims = calm || still || mode !== "seat" ? 0 : clamp((state.units - 1) / 9, 0, 1);
     $("steady").hidden = !swims;
     lid.uSway.value += ((recall("steady") ? 0 : swims) - lid.uSway.value) * Math.min(1, dt);
-    const light = round.light(Math.min(t, afternoon.sunset - 1));
+    const under = Math.min(t, afternoon.sunset - 1), light = afternoon.shines(state.seat, under) ? round.light(under) : SHADE;
     lid.uLidLight.value += ((light === SUN ? 1 : light === DAPPLE ? 0.9 - 0.35 * afternoon.leaf : 0) - lid.uLidLight.value) * Math.min(1, dt * 2.5);
 
     if (mode !== "end") stage.seats.sit(seat(), slide);
@@ -1524,7 +1550,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     say(options.says ?? (thing === "coffee" && W.byCafe(seat()) ? W.CORNER[0] : W.OUT[thing]) ?? "");
     if (thing === "crossword") nextClue();
     snap(1);
-  } else if (round.resumed) say(left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
+  } else if (round.resumed) say(left.moved === "sky" ? (options.sky ? S.CLEARED : S.PUT_BACK) : left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
   else say(left && !left.moved ? (left.round.rules === RULES ? W.MOVED : W.AFRESH) : options.says ?? `${seatName(state.seat)}.`);
   drawBag();
 

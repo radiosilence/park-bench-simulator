@@ -166,7 +166,7 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
 
 test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day")) { if (!b.getClientRects().length || b.closest("#benches, #list, .quiet")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
+  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day, #cloudless")) { if (!b.getClientRects().length || b.closest("#benches, #list, .quiet")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
   try {
     await chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
     await h.press("#sit");
@@ -868,7 +868,7 @@ test("the bag opens and shuts by mouse and by key, and the other end of the benc
   await chrome.evaluate("document.getElementById('tag-end').focus(), 1");
   await press("Enter", 13);
   assert.equal(await end(), 1 - was);
-  await chrome.evaluate("(() => { const { afternoon: a, round: { state: s } } = game; for (let t = s.t; ; t++) if (a.chill(a.at(s.seat, s.end, t)) !== a.chill(a.at(s.seat, 1 - s.end, t))) { s.t = t + 0.4; s.end = a.chill(a.at(s.seat, 0, t)) ? 0 : 1; game.round.pass(0.2); return; } })()");
+  await chrome.evaluate("(() => { const { afternoon: a, round: { state: s } } = game; for (let t = s.t; ; t++) if (a.harm(s.seat, s.end, t) !== a.harm(s.seat, 1 - s.end, t)) { s.t = t + 0.4; s.end = a.harm(s.seat, 0, t) ? 0 : 1; game.round.pass(0.2); return; } })()");
   const dark = await end();
   await h.until("!document.getElementById('tag-end').classList.contains('quiet')", 4000);
   await h.press("#tag-end");
@@ -1122,5 +1122,59 @@ test("damaged saves and nonsense in the address still open the game", { skip, ti
     await chrome.go(`${at}?${query}`, "window.game?.frames > 3");
     assert.ok(await h.read("(({ position: p, rotation: r, fov }) => [p.x, p.y, p.z, r.x, r.y, fov].every(Number.isFinite))(game.stage.camera)"), query);
   }
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("a day with no sun says so, offers one that had, and every word on the bench is true in the rain", { skip, timeout: 90000 }, async () => {
+  const at = `http://127.0.0.1:${PORT}/`, text = (id) => h.read(`document.getElementById("${id}").textContent`), chosen = () => h.until(`!document.getElementById("dial").hidden && document.getElementById("about").textContent.length > 5`), KEY = "park-bench-simulator";
+  const kept = () => h.read(`JSON.parse(localStorage["${KEY}"])`), tick = () => h.read(`(({ checked, disabled }) => [checked, disabled])(document.getElementById("fair"))`);
+  await chrome.go(`${at}?title`);
+  // The record of a wet day, as it would have been kept when it was asked for.
+  await chrome.evaluate(`(async () => {
+    const { today } = await import("./src/sim/sun.js"), { MADE, HOUR } = await import("./src/sim/weather.js"), { y, m, d } = today(), day = [y, m, d].map((n) => String(n).padStart(2, "0")).join("-");
+    const hours = Object.fromEntries(Object.keys(HOUR).map((k) => [k, MADE.rain.hours[k] ?? Array(24).fill(null)]));
+    localStorage.clear();
+    localStorage["${KEY} weather"] = JSON.stringify({ [day]: { v: 2, asked: day, sure: false, hours, before: { lying: 0, wet: 1, pools: 0.7 }, sunny: "2026-05-02" } });
+    localStorage["${KEY}"] = JSON.stringify({ played: 1, well: { ["park " + [y, m, d].join("-")]: 120, ["park " + [y, m, d].join("-") + " wet"]: 90 } });
+    return 1;
+  })()`);
+  await chrome.go(`${at}?title`);
+  await h.until(`!document.getElementById("sunny").hidden`, 5000);
+  assert.match(await h.read(`document.querySelector("#cover p").textContent`), /no sun today.*wet.*2 May/);
+  assert.equal(await text("sunny"), "Sit down on 2 May");
+
+  await h.press("#other-one");
+  await chosen();
+  assert.match(await text("about"), /^Today's rain/);
+  assert.match(await h.read(`document.querySelector("#list button").innerText`), /rain[^]*90/, "the best is the best in the rain");
+  assert.deepEqual(await tick(), [false, false]);
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'clear' && document.getElementById('fair').checked");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'wet' && !document.getElementById('dial').hidden && !document.getElementById('fair').checked");
+
+  await h.press("#begin");
+  await h.seated();
+  assert.ok(await h.read(`document.getElementById("tag-twig").hidden`), "there is no edge to reckon");
+  await h.press("#open");
+  await h.press("[data-kind=lager]");
+  await h.until(`/rain/.test(document.getElementById("says").textContent)`, 5000);
+  await h.press("#open");
+  assert.equal(await h.read(`document.querySelector("[data-kind=lager] span").textContent`), "rain-proof");
+  await h.press("#open");
+  await h.getUp();
+  assert.match(await text("says"), /^Pick a dry bench/);
+  assert.doesNotMatch(await h.read(`document.getElementById("benches").textContent`), /sun till/);
+  await h.press("#up");
+  await h.seated();
+  await h.press("#when");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'clear' && game.mode === 'seat'");
+  assert.match(await text("says"), /taken the clouds away/);
+  assert.equal((await kept()).sitting.options.sky, "clear");
+  await h.until("!document.getElementById('dial').hidden");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'wet' && game.mode === 'seat'");
+  await chrome.evaluate("localStorage.clear(), 1");
   assert.deepEqual(chrome.messages, []);
 });
