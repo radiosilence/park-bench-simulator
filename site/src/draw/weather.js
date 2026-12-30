@@ -46,7 +46,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       vA = smoothstep(0.5, 1.6, d) * mix(smoothstep(13.0, 8.0, d), smoothstep(6.0, 12.0, d) * smoothstep(41.0, 26.0, d) * 0.62, away) * (0.42 + 0.4 * seed.w);
       vTone = mix(uHorizon, vec3(1.0), 0.35);
       p += across * position.x * wide + uFall * (0.13 + 0.2 * seed.w) * mix(1.0, 2.6, away) * position.y;
-      gl_Position = kept(p, seed.w) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
+      gl_Position = kept(p, seed.w) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(p, 1.0));
     }`, `${wash} void main() { gl_FragColor = vec4(vTone, vA * smoothstep(1.0, 0.2, abs(vAt.x)) * smoothstep(-1.0, 0.4, vAt.y)); }`), 30);
   // --- where it lands
   const LAND = phone ? 120 : SPLASHES, splash = show(copies(LAND, [["seed", 4]]), thin(/* glsl */ `
@@ -68,7 +68,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       float wide = 0.012 + 0.05 * k;
       bool off = kept(p + vec3(0.0, 0.6, 0.0), seed.w);
       p += vec3(position.x, 0.0, position.y) * wide;
-      gl_Position = off ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
+      gl_Position = off ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(p, 1.0));
     }`, `${wash} void main() { float l = length(vAt), w = fwidth(l); gl_FragColor = vec4(vTone, vA * smoothstep(0.62 - w, 0.7, l) * smoothstep(1.0, 0.9, l)); }`), 21);
   // --- snow
   const SNOW = phone ? 1800 : 8000, snow = show(copies(SNOW, [["seed", 4]]), thin(/* glsl */ `
@@ -105,13 +105,13 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
         p += vec3(position.x, 0.0, position.y) * (0.02 + 0.09 * k);
         vA = (1.0 - k) * 0.8; on = on && k > 0.0 && k < 1.0;
       }
-      gl_Position = on ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      gl_Position = on ? projectionMatrix * (viewMatrix * vec4(p, 1.0)) : vec4(2.0, 2.0, 2.0, 1.0);
     }`, `${wash} varying float vPart; void main() { float l = length(vAt), w = fwidth(l); gl_FragColor = vec4(vTone, vA * (vPart < 0.5 ? smoothstep(1.0, 0.6, l) : smoothstep(0.66 - w, 0.74, l) * smoothstep(1.0, 0.9, l))); }`), 21);
 
   // --- footprints in the snow
   const prints = copies(PRINTS, [["foot", 4, new Float32Array(PRINTS * 4)], ["fresh", 2, new Float32Array(PRINTS * 2)]]), tracks = show(prints, new THREE.ShaderMaterial({
     uniforms: plate, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40,
-    vertexShader: "attribute vec4 foot; attribute vec2 fresh; varying vec2 vAt, vFresh; varying vec3 vWorld; void main() { vAt = position.xy; vFresh = fresh; float c = cos(foot.w), s = sin(foot.w); vec2 q = position.xy * (fresh.y > 0.5 ? vec2(0.034, 0.04) : vec2(0.062, 0.15)); vWorld = foot.xyz + vec3(c * q.x + s * q.y, 0.012, s * q.x - c * q.y); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }",
+    vertexShader: "attribute vec4 foot; attribute vec2 fresh; varying vec2 vAt, vFresh; varying vec3 vWorld; void main() { vAt = position.xy; vFresh = fresh; float c = cos(foot.w), s = sin(foot.w); vec2 q = position.xy * (fresh.y > 0.5 ? vec2(0.034, 0.04) : vec2(0.062, 0.15)); vWorld = foot.xyz + vec3(c * q.x + s * q.y, 0.012, s * q.x - c * q.y); gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); }",
     fragmentShader: /* glsl */ `${PLATE_GLSL} varying vec2 vAt, vFresh; varying vec3 vWorld;
       void main() {
         vec2 p = vAt;
