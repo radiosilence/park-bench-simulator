@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CEILING, SPAN } from "../sim/weather.js";
 import { NIGHT_GLSL } from "./night.js";
+import { THROUGH_GLSL } from "./air.js";
 
 // The light of a sky, as the plates print it. draw/shade.js and draw/plate.js take in the two pieces of shader below, so
 // that everything on the sheet is under the same clouds; draw/weather.js has what falls, blows and lies about.
@@ -74,7 +75,7 @@ float mistTo(vec3 world) {
 }
 
 ${NIGHT_GLSL}
-
+${THROUGH_GLSL}
 /** The mist that lies along the ground, which somebody sitting looks out over the top of. */
 float layerTo(vec3 world, float d, float up) {
   float a = uEyeUp / ${LAYER}, b = up / ${LAYER}, mean = abs(a - b) < 0.01 ? exp(-a) : (exp(-min(a, b)) - exp(-max(a, b))) / abs(a - b);
@@ -87,24 +88,16 @@ vec4 airTo(vec3 world) {
   float d = distance(world, cameraPosition), up = max(0.0, world.y - texture(uField, vec2(world.x, -world.z) / uWorld).r);
   float m = 1.0 - (1.0 - mistTo(world)) * (1.0 - washed(1.0 - exp(-(uLies > 0.004 ? layerTo(world, d, up) : 0.0))));
   if (m < 0.01) return vec4(uFog, 0.0);
-  vec3 air = uFog, way = (world - cameraPosition) / d;
-  float beam = 0.0, sun = uStrong * (1.0 - uGloom), reach = min(d, 90.0);
-  vec4 lamp = vec4(0.0);
+  vec3 air = uFog;
+  float sun = uStrong * (1.0 - uGloom);
   bool shafts = sun > 0.05 && uSunDir.y > 0.0, lamps = uLamps > 0.0;
-  if (shafts || lamps) for (int i = 0; i < 5; i++) {
-    float k = (float(i) + 0.6) / 5.0;
-    vec3 p = cameraPosition + way * reach * k * k;
-    vec2 at = vec2(p.x, -p.z);
-    float h = p.y - texture(uField, at / uWorld).r;
-    if (shafts) { vec4 s = texture(uFarA, at / uWorld); beam += smoothstep(-0.35, 0.35, h - s.r) * (1.0 - 0.7 * mix(0.35, 1.0, uLeaf) * smoothstep(-0.4, 0.4, min(s.g + h, s.a - h))) / 5.0; }
-    if (lamps && h < 7.0) { vec4 q = textureLod(uPools, (at - uPoolBox.xy) / uPoolBox.zw, 0.0); lamp += q * smoothstep(7.0, 3.0, h) / 5.0; }
-  }
+  vec4 through = shafts || lamps ? throughTo(world, d) : vec4(0.0);
   if (shafts) {
-    float ahead = 0.5 + 0.5 * dot(way, uSunDir);
+    float ahead = 0.5 + 0.5 * dot((world - cameraPosition) / d, uSunDir), beam = through.a;
     air = mix(uFog * mix(vec3(0.80, 0.86, 0.94), vec3(1.0), 1.0 - sun), mix(uFog * 1.03, mix(uGlow, uEmber, 0.6 * uLow), (0.18 + 0.62 * pow(ahead, 6.0)) * sun), washed(beam));
     m *= mix(1.0, 0.86 + 0.18 * beam, sun);
   }
-  if (lamps) air = mix(air, max(air, lamp.rgb), 0.75 * uLamps);
+  if (lamps) air = mix(air, max(air, through.rgb), 0.75 * uLamps);
   return vec4(air, min(m, 0.965));
 }
 

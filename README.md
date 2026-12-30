@@ -217,6 +217,7 @@ asking and keeping, `draw/skylight.js` lights the picture, `draw/weather.js` has
 The air has depth (`airTo` in `draw/skylight.js`). Mist by the hour's visibility fills it, and mist that a still, damp night or a shower
 leaves behind (`lies`) keeps to the ground, so that somebody sitting looks out over the top of it. Both hide things in washes with cut
 edges. The same maps that shade the grass say where sun comes through, which makes the shafts, and a lamp lights the mist round it.
+Going through the air for that is done once a picture, coarsely and to six depths (`draw/air.js`), and whatever is drawn looks it up.
 Haze thickens with distance by the visibility too (`haze`). `draw/vapour.js` has what hangs for a moment: spray behind wheels on a wet
 road, and in the cold the steam of drains and of kitchens that are open.
 

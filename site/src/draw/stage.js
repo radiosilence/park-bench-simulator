@@ -22,6 +22,7 @@ import { createSmoke, createWind } from "./smoke.js";
 import { createSkylight, createWeather, windBelow } from "./weather.js";
 import { madeSky } from "../sim/weather.js";
 import { createNight } from "./night.js";
+import { createAir } from "./air.js";
 import { awake } from "../sim/hours.js";
 import { moonDay, MOONLIT } from "../sim/moon.js";
 import { heightAt } from "../sim/world.js";
@@ -65,7 +66,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);
-  const night = createNight(renderer, world, plate, palette, town);
+  const night = createNight(renderer, world, plate, palette, town), air = createAir(renderer, plate);
   press.uniforms.uNight = plate.uNight;
   await step("people");
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
@@ -141,6 +142,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     await press.ready(scene, camera, () => step("colours", 0, 1));
     casts.ready(renderer);
     night.ready();
+    air.ready();
     const mixes = renderer.info.programs, all = mixes.length, mixed = () => mixes.filter((p) => p.isReady()).length;
     for (let n = mixed(); n < all; n = mixed()) await step("colours", Math.max(1, n), all);
     const was = [], drawn = [];
@@ -323,6 +325,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       vapour?.move(dt, camera.position, skylight.now, up < 14 ? driving : [], plate.uHour.value);
       moths?.watch(camera.position, skylight.now, plate.uLamps.value * plate.uNight.value);
       night.draw(near ? plate.uSeat.value : camera.position, life.glows, near ? up : Infinity);
+      air.draw(camera);
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [twig.group, ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
       notice(dt);
@@ -338,6 +341,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
       night.dispose();
+      air.dispose();
       weather.dispose();
       skylight.dispose();
       flock.dispose();
