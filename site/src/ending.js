@@ -1,7 +1,8 @@
 import { SUN, DAPPLE } from "./sim/shade.js";
 import { HELD, CLOUD, RAIN } from "./sim/things.js";
+import { showCard } from "./shoebox.js";
 import { BEST_IN, STRIP } from "./skywords.js";
-import { clockWords, listed, seatWords, tallyWords } from "./words.js";
+import { clockWords, seatWords, tallyWords } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,22 +14,35 @@ export function paintStrip(ctx, strip, x, y, w, h) {
 /** The best afternoon, bench by bench. */
 const routeWords = (world, { warm, steps }) => `${warm} minutes, by ${steps.map((s, i) => `${i ? "the" : "staying on the"} ${seatWords(world, world.seats[s.seat]).replace(/^\w/, (c) => c.toLowerCase())} ${i ? `from ${clockWords(s.start)}` : `till ${clockWords(s.end)}`}${s.can === null ? "" : `, with a can at ${clockWords(s.can)}`}`).join(", then ")}.`;
 
-/** `reveal` draws the best route on the print; nobody is told how they might have done better unless they ask. */
+/**
+ * `reveal` draws the best route on the print; nobody is told how they might have done better unless they ask. `card` is the
+ * postcard once it has been written, and is there to be turned over.
+ */
 export function showEnding({ round, afternoon, best: found, reveal }, { again, other, card, before = 0 }) {
   const { state } = round, best = found?.warm > state.warm ? found : null;
-  const sat = [state.finished.length && `Finished: ${listed(state.finished)}.`, state.longest >= 1 && `Longest sit: ${Math.floor(state.longest)} minutes.`].filter(Boolean).join(" ") || "You never settled anywhere. Some would call that a walk.";
-  const record = !before ? "" : state.warm > before ? ` That beats your ${before}.` : ` Your best here${BEST_IN[afternoon.kind]} is ${before}.`;
-  $("ending").innerHTML = `<div><strong>${state.warm}</strong><p>minutes well spent</p></div>
-    <div><p>${sat}${state.stayed ? " You were on the last bench in the sun when it went." : ""}${record}</p>
+  const record = !before ? "" : state.warm > before ? `That beats your ${before}.` : `Your best here${BEST_IN[afternoon.kind]} is ${before}.`;
+  const words = [!state.longest && "You never settled anywhere. Some would call that a walk.", state.stayed && "You were on the last bench in the sun when it went.", record].filter(Boolean).join(" ");
+  $("ending").innerHTML = `<button id="card" type="button" aria-label="Your postcard" disabled></button><div id="result"><p><strong>${state.warm}</strong> minutes well spent</p>
+      ${words ? `<p>${words}</p>` : ""}
       ${best ? `<p class="soft" id="bettered" hidden><span class="key"></span>You. <span class="key dots"></span>The best found from there: ${routeWords(afternoon.world, best)}</p>` : ""}
       ${tallyWords(state) ? `<p class="soft">${tallyWords(state)}</p>` : ""}<canvas id="strip" height="1" width="${Math.max(1, afternoon.minutes, state.strip.length)}" role="img" aria-label="${STRIP}"></canvas></div>
-    <div class="stack">${card ? `<button class="plain" id="card" type="button">Keep a postcard</button>` : ""}${best ? `<button class="line" id="better" type="button">Show a better one</button>` : ""}<button class="line" id="again" type="button">Same afternoon again</button><button class="line" id="other" type="button">Another afternoon</button></div>`;
+    <div class="stack"><button class="plain" id="again" type="button">Same again</button><button class="line" id="other" type="button">Another afternoon</button>${best ? `<button class="line" id="better" type="button">Show a better one</button>` : ""}</div>`;
   $("ending").hidden = false;
   paintStrip($("strip").getContext("2d"), state.strip, 0, 0, state.strip.length, 1);
   $("again").addEventListener("click", again);
   $("other").addEventListener("click", other);
   $("better")?.addEventListener("click", () => { $("bettered").hidden = false; $("better").remove(); $("again").focus({ preventScroll: true }); reveal(); });
-  $("card")?.addEventListener("click", async () => { $("card").disabled = true; await card(); $("card").textContent = "In the shoebox"; });
+  const place = $("card");
+  card.then((made) => {
+    if (!made) return place.remove();
+    const picture = new Image(), url = URL.createObjectURL(made.front);
+    picture.onload = () => URL.revokeObjectURL(url);
+    picture.alt = "";
+    picture.src = url;
+    place.append(picture);
+    place.disabled = false;
+    place.addEventListener("click", () => showCard(made));
+  });
   // The keyboard goes to the ending and not to its first button, which Space, still held from hurrying, would press.
   $("ending").focus({ preventScroll: true });
 }

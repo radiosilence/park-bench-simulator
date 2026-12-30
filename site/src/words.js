@@ -7,7 +7,7 @@ export const NAMES = { orange: "Orange", tea: "Tea", lager: "Lager", knitting: "
 export const OUT = {
   orange: "You start the peel and try to keep it in one piece.",
   tea: "You pour. Too hot. It's always too hot.",
-  lager: `Półcień, ${CAN.strength}%, cold from the bag. While it's cold you won't mind the shade, not for ${HOLD} minutes anyway.`,
+  lager: `Półcień, ${CAN.strength}%. While it's cold, you won't mind the shade.`,
   knitting: "Row one. It's a scarf. It has always been a scarf.",
   crossword: "You do it in pen.",
   radio: "Second half. You turn it down so nobody knows you care.",
@@ -46,29 +46,36 @@ export const PACKED = {
 };
 /** Said when a thing that was put away half done comes out again. */
 export const GO_ON = { orange: "The other half. It's held up.", tea: "Still hot. Good flask, this.", knitting: "You count the stitches. You count them again.", crossword: "You look at it fresh. It looks back.", radio: "Still nil-nil. You haven't missed a thing.", chapter: "You find your corner of the page.", doze: "Where were you. Oh, yes." };
-/** What is written on a thing in the bag: the minutes it takes, how far along it is, and how the can is doing. */
-export const BAG = { takes: (n) => `${n} min`, going: (n) => `${n} min left`, shade: (n) => `${n} min shade`, drink: "just a drink", soup: "gone warm" };
-/** How it is to sit there, after the minutes that have counted. */
-export const MOOD = { settling: (n) => `settled in ${n} min`, chilly: (n) => `cold in ${n} min`, cold: () => "too cold to count", held: (n) => `can's good for ${n} min`, fine: () => "comfortable" };
-/** Said the first time each of these happens, in full, because it is how the afternoon works. After that they go by quicker. */
-export const SETTLED = { first: "That's you settled. From here every minute you're comfortable counts, whatever you're doing with it, or nothing.", again: ["Settled.", "That's you in.", "The bench has got used to you."] };
-export const SHADED = { first: (n) => `The sun's gone. You've ${some(n, "minute")} before you're cold, and nothing counts when you're cold.`, again: (n) => `Shade. ${some(n, "minute")} before you feel it.` };
-export const COLD_FIRST = "Nothing counts till you've warmed up. Shuffle along, find a bench with some sun on it, or open a cold can.";
+/** What the bag says of the can: that it is good against the shade, or that the sun has been at it. */
+export const BAG = { shade: "shade-proof", soup: "gone warm", left: (name, n) => `${name}, ${n} minutes left` };
+/** What the rest of the bag is for. */
+export const ERRANDS = { roll: "Roll one", speaker: "Speaker", feed: "Feed birds", twig: "Plant a twig" };
+/** How it is to sit there, beside the minutes that have counted. */
+export const MOOD = { settling: () => "settling in", chilly: (n) => `cold in ${n} min`, cold: () => "too cold", held: (n) => `can's good for ${n} min`, fine: () => "comfortable" };
+/** Said the first time each of these happens, because it is how the afternoon works. After that they go by quicker. */
+export const SETTLED = { first: "That's you settled. Every comfortable minute counts from here.", again: ["Settled.", "That's you in.", "The bench has got used to you."] };
+export const SHADED = { first: (n) => `There goes the sun. ${some(n, "minute")} before you're cold.`, again: (n) => `Shade. ${some(n, "minute")} before you feel it.` };
+/** What there is to be done about the shade, said until each of them is known. */
+export const OTHER_END = "The other end's still got some.", FIND_SUN = "Open a can, or get up and find some more.";
+export const COLD_FIRST = "Nothing counts till you've warmed up.";
 export const WARM = ["There it is. You can feel your hands.", "Warm again. You forgive everybody.", "That's better."];
-export const SPENT = "The can's done all it can about the shade. They're only for drinking now.";
+export const SPENT = "That's all a can can do about the shade. They're only for drinking now.";
 /** What stops a thing, in its own words. */
 export const STOP = { knitting: "Put down", crossword: "Fold up", radio: "Turn off", chapter: "Shut it", doze: "Wake up" };
 /** Said before an afternoon is ended early, with what it would come to. */
-export const GOING = (minutes) => `Go home? That's your afternoon, with ${some(minutes, "minute")} well spent. Once more, if you mean it.`;
+export const GOING = (minutes) => `Home, with ${some(minutes, "minute")} well spent? Press it again if you mean it.`;
 /** Said once, as soon as somebody moves the clock's hands. */
 export const BY_HAND = "You've set the clock yourself, so this one won't go down as a best. Nobody minds.";
-export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the light.`;
-export const SOUP = "The sun's found the can. It's warm now. It's still lager, but it's no use against the shade.";
+export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the sun.`;
+export const ANY_DAY = (date) => `${dateWords(date)} ${date.y}, as the sun had it or is going to.`;
+export const SOUP = "The sun's found the can. It's warm now, and no use against the shade.";
 /** The can, opened in the sun, or once it has kept off all the shade it will. */
-export const SUNNY = "You open it in the sun, where it won't stay cold for long. In the shade, a cold one keeps you comfortable.";
-export const ANOTHER = "Another can. The shade's had the best of you already, so this one's just for drinking.";
+export const SUNNY = "You open it in the sun, where it won't stay cold for long. It's the shade it's good for.";
+export const ANOTHER = "Another can. This one's just for drinking.";
 /** Shown until it has been done once. */
-export const HURRY = { finger: "Nothing's happening, which is the idea. If you'd like it to happen quicker, press on the picture and hold.", mouse: "Nothing's happening, which is the idea. If you'd like it to happen quicker, hold the space bar, or press on the picture and hold." };
+export const HURRY = { finger: "Hold a finger on the picture to make time go quicker.", mouse: "Hold the space bar to make time go quicker." };
+export const PICK = "Pick a bench in the sun. The walk takes time.";
+export const COVER = "Three hours till sunset. Sit where it's comfortable.";
 /** An afternoon broken off, as the cover tells it. */
 export const LEFT = {
   none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",
@@ -76,9 +83,9 @@ export const LEFT = {
 };
 /** The same, for one begun under rules that have changed since. */
 export const LEFT_BEFORE = (date, place) => `You were half way through ${date}, in ${place}. The bench has different rules now, so it'll start from the top.`;
-export const AFRESH = "Same afternoon, same bench, from the top. It's sitting comfortably that counts now, whatever you do there.";
+export const AFRESH = "Same afternoon, same bench, from the top. Sitting comfortably is what counts now.";
 /** Said beside the button that begins another. */
-export const GIVES_UP = (time) => `Sitting down gives up the one you left at ${time}.`;
+export const GIVES_UP = (time) => `This ends the one you left at ${time}.`;
 export const BACK_AGAIN = (place) => `${place}, just as you left it.`;
 export const MOVED = "They've moved the benches about since you were last here. You start again.";
 /** What the hand can do with a thing that is out, and what comes of it. */
@@ -106,9 +113,9 @@ export const ROLLUP = {
 
 export const TWIGS = {
   ask: "Point at the ground where the edge of the shade will be in ten minutes.",
-  first: "You reckon you know where the shade's going. Prove it. Stick a twig in the ground where its edge will be in ten minutes. Get it right and you'll see where it'll be in half an hour.",
+  first: "Get it right, and you'll see where the shade will be in half an hour.",
   in: "Twig in. Ten minutes, you reckon.",
-  shown: "It's earned you this: the shade in half an hour, and chalk where it is now. Look ahead shows it again.",
+  shown: "This is the shade in half an hour. The chalk is where it is now.",
   own: "Too close. That's your own shadow you're guessing at.",
   far: "You can't reach that far. You're not getting up for it.",
   right: ["Ten minutes on the nose. You've got your eye in.", "Bang on. Somebody should have been watching.", "The shade touches the twig as if you'd arranged it."],
@@ -126,6 +133,8 @@ export const STRANGERS = [
   ["Somebody with a tartan shopping trolley parks it on your side.", "Shift up, then."],
 ];
 export const DOGS = ["A brown dog sits down in front of you and looks at your sandwich.", "A small white dog arrives and looks at your sandwich as if it were a sunrise.", "A long, low dog comes to a stop and looks through you, at your sandwich."];
+/** Who has shared the bench, as a postcard tells it. */
+export const MET = { cat: ["a cat"], dog: ["a brown dog", "a small white dog", "a long, low dog"], stranger: ["three bags for life", "a postman with bad knees", "a very large houseplant", "a jogger who couldn't speak", "somebody who'd come out to be left alone", "a tartan shopping trolley"] };
 export const ASK = {
   stranger: { yes: "Budge up", no: "Sorry, it's taken", words: (c) => STRANGERS[c.who % STRANGERS.length][0] },
   dog: { yes: "Share the sandwich", no: "Not today", words: (c) => DOGS[c.who % DOGS.length] },

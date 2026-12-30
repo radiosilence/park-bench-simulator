@@ -12,6 +12,7 @@ const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {})
 const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : undefined), oneOf = (names) => (v) => (typeof v === "string" && Object.hasOwn(names, v) ? v : undefined);
 /** The entries of an object that `check` still finds something in. */
 const entries = (v, check) => Object.fromEntries(Object.entries(object(v)).map(([k, one]) => [k, check(one, k)]).filter(([, one]) => one !== undefined));
+const texts = (v) => list(v).filter((s) => typeof s === "string");
 const presents = (v) => list(v).map(object).filter(({ k, by }) => oneOf(GIFTS)(k) && oneOf(byId)(by)).slice(-60);
 
 const CHECKS = {
@@ -27,11 +28,14 @@ const CHECKS = {
   }),
   /** An afternoon broken off: where and when it was, how it was dealt, and how far it had got. */
   sitting: (v) => {
-    const { place, date, options, round, made, speaker } = object(v), checked = checkedRound(round), { seat, end, side, start, sky } = object(options);
+    const { place, date, options, round, made, speaker, back, worth } = object(v), checked = checkedRound(round), { seat, end, side, start, sky } = object(options);
     if (!oneOf(PLACES)(place) || !isDate(date) || !checked) return undefined;
     const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1, ...(side === 0 || side === 1 ? { side } : {}) } : {}), ...(count(start) < 24 * 60 ? { start } : {}), ...(oneOf(MADE)(sky) ? { sky } : {}) };
-    return { place, date: { y: date.y, m: date.m, d: date.d }, options: dealt, round: checked, made: list(made).filter(oneOf(byId)), speaker: !!speaker };
+    return { place, date: { y: date.y, m: date.m, d: date.d }, options: dealt, round: checked, made: list(made).filter(oneOf(byId)), speaker: !!speaker,
+      ...(back ? { back: { lines: texts(back.lines), to: texts(back.to) } } : {}), ...(Number.isFinite(worth) ? { worth } : {}) };
   },
+  /** The card of an afternoon that is over, until it has been put in the shoebox, where the rest of it is checked. */
+  unsent: (v) => (oneOf(PLACES)(object(v).place) && isDate(v.date) ? v : undefined),
 };
 /**
  * What is still good of a saved game, whatever has happened to it, so that nothing else has to ask. Names without a

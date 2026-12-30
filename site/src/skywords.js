@@ -1,6 +1,6 @@
 // What is said about the sky, and what is said instead when there is no sun or it is raining. Whatever is written on or
 // under the picture has to be true in the weather it shows.
-import { HOLD } from "./sim/things.js";
+import { CAN as CAN_OF } from "./sim/things.js";
 import { dateWords } from "./words.js";
 
 const some = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -24,22 +24,23 @@ export const CLEARED = "Same bench, same day, and somebody's taken the clouds aw
 export const PUT_BACK = "Same bench, same day, with the weather it came with.";
 
 /** The can as it is opened, by what it is like there. */
-const KEEPS = `While it's cold you won't mind the`;
 export const CAN = {
-  rain: `Cold from the bag, and the rain's no warmer. ${KEEPS} wet, not for ${HOLD} minutes anyway.`,
-  dry: `Cold from the bag, and it'll stay cold in here. ${KEEPS} rain either, not for ${HOLD} minutes anyway.`,
-  cloud: `Cold from the bag, and with no sun on it, it'll stay cold. ${KEEPS} shade either, if there's any to mind.`,
+  rain: `Półcień, ${CAN_OF.strength}%. While it's cold, you won't mind the rain.`,
+  dry: `Półcień, ${CAN_OF.strength}%. You're dry already, but it's good against the rain.`,
+  cloud: `Półcień, ${CAN_OF.strength}%. No sun on it, so it'll stay cold.`,
 };
-export const ANOTHER = "Another can. The weather's had the best of you already, so this one's just for drinking.";
-export const SPENT_WET = "The can's done all it can about the rain. They're only for drinking now.";
-/** What a cold can is still good for, on its button. */
-export const CAN_LEFT = (n) => `${n} min rain`;
+export const ANOTHER = "Another can. This one's just for drinking.";
+export const SPENT_WET = "That's all a can can do about the rain. They're only for drinking now.";
+/** What the bag says of a cold can when there is rain about. */
+export const RAIN_PROOF = "rain-proof";
 
 /** The rain getting to somebody: how long they have, that it has, by what is out, and what to do about it. */
-export const MOOD_WET = { chilly: (n) => `soaked in ${n} min`, cold: () => "too wet to count" };
-export const SHADED_WET = { first: (n) => `That's rain, and it's landing on you. You've ${some(n, "minute")} before you're soaked, and nothing counts when you're soaked.`, again: (n) => `Rain. ${some(n, "minute")} before it gets through.` };
+export const MOOD_WET = { chilly: (n) => `soaked in ${n} min`, cold: () => "too wet" };
+export const SHADED_WET = { first: (n) => `It's raining, and it's landing on you. ${some(n, "minute")} before you're soaked.`, again: (n) => `Rain. ${some(n, "minute")} before it gets through.` };
 /** The sun comes back out, and has gone round behind the cloud in the meantime. */
-export const SHADED_BACK = (n) => `The sun's back, but not here. It moved on while nobody could see. ${some(n, "minute")} before you feel it.`;
+export const SHADED_BACK = (n) => `The sun's back, but it's moved on without you. ${some(n, "minute")} before you feel it.`;
+/** What there is to be done about the rain. */
+export const OTHER_END = "The other end's drier.", FIND_DRY = "Open a can, or get up and find somewhere drier.";
 export const WET = {
   orange: "You're soaked. The orange is having the time of its life.",
   tea: "You're soaked. There's more tea than there was, and less of it is tea.",
@@ -50,7 +51,7 @@ export const WET = {
   doze: "You wake up soaked, with a pigeon sheltering under your hat.",
   none: "You're soaked. It's found the way in at the collar.",
 };
-export const WET_FIRST = "Nothing counts till you've stopped minding. Find a bench with a roof over it, or a tree with its leaves on, or open a cold can. Or sit it out: sooner or later you're as wet as you'll get.";
+export const WET_FIRST = "Nothing counts till you've dried off, or stopped minding.";
 /** Comfortable again, by what it is like now and whether it was the rain that had got to them. */
 export const WARM = {
   cloud: ["The sun's gone in for everybody, so you stop minding.", "Cloud. It's nobody's sun now, and you can live with that."],
@@ -70,9 +71,8 @@ export const SHUFFLED = {
   sun: "You shuffle along, into the sun.", leaves: "You shuffle along, under the leaves.", shade: "You shuffle along, into the shade.", cloud: "You shuffle along. It's the same cloud at this end.",
   rain: "You shuffle along. It's raining at this end.", dry: "You shuffle along, and it's dry at this end.",
 };
-/** Said on getting up, by what there is to go by. */
-export const FROM_ABOVE = { sun: "Every shadow as it is now.", cloud: "No shadows to go by just now.", still: "There's no sun to go by, so they're all as good as each other.", rain: "It's raining on the lot, bar whatever's under something." };
-export const PICK = "Pick a bench; the walk costs daylight.";
+/** Said on getting up, when there is no sun to pick one by. */
+export const PICK = { cloud: "Pick a bench. There are no shadows to go by just now. The walk takes time.", still: "Pick a bench, any bench. There's no sun to lose. The walk takes time.", rain: "Pick a dry bench, if there is one. The walk takes time." };
 export const HIDDEN = "The mist has the far ones.";
 export const TOO_FAR = "You can't see that one from here.";
 
@@ -80,10 +80,8 @@ export const TOO_FAR = "You can't see that one from here.";
 export const TOLD_DRY = (place, until) => `“${place} stays dry till ${until},” they say. “I've been coming here years.”`;
 export const SIGN = { sun: (until) => `sun till ${until}, they said`, cloud: (until) => `no shade till ${until}, they said`, dry: (until) => `dry till ${until}, they said` };
 /** What a crow on a bench means, when it is raining. */
-export const SCOUT_DRY = (name) => `${name} has gone ahead and sat on a bench. In the rain a crow won't sit on one unless it's dry there for three quarters of an hour.`;
+export const SCOUT_DRY = (name) => `${name} has gone ahead and sat on one. In the rain, a crow only picks a bench that's going to stay dry.`;
 
-/** Looking back and ahead, and reckoning, without an edge to go by. */
-export const NO_EDGE = "No sun, so no shade to look at";
 /** How a twig did, when cloud was over it at the time. */
 export const TWIG_HIDDEN = {
   right: "Ten minutes, on the nose. There's cloud over it, so you'll have to take the shade's word.",
@@ -95,7 +93,10 @@ export const TWIG_HIDDEN = {
 export const HERE = { cloud: "The sun is behind cloud, and nobody is in the shade.", still: "There is no sun, and no shade.", rain: "It is raining, and there is nothing over you.", dry: "It is raining, and you are dry where you are." };
 
 /** Something for the back of the card. */
-export const CARD = { wet: "Got soaked, sat there, and stopped minding.", still: "No sun all afternoon, so nobody had to move for it.", dry: "It rained all afternoon and I sat there and let it." };
+export const CARD = {
+  soaked: "Got soaked. It's only water.", rain: "It rained, and I sat there and let it.", still: "There was no sun, so nobody had to move for it.",
+  sunset: (time) => `The sun went down at ${time}, by all accounts.`, left: (time, wet) => `Went home at ${time} and left the rest of the ${wet ? "rain" : "day"} for you.`,
+};
 export const STRIP = "What you sat in, minute by minute";
 
 /** Somebody in a good coat, held up by a slow tune with no sun to look at. */

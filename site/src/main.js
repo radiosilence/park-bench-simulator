@@ -7,15 +7,15 @@ import { createSound } from "./sound.js";
 import { createTape } from "./music/tape.js";
 import { showEnding } from "./ending.js";
 import { afternoons, PLACES, PICKED, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
-import { keep, message, tallyOf } from "./cards.js";
-import { openShoebox, showCard } from "./shoebox.js";
+import { putAside, post, shoebox, tallyOf } from "./cards.js";
+import { openShoebox } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
 import { skyOf, known, lastSunny } from "./skies.js";
 import { kindOf, SUNNY, MADE } from "./sim/weather.js";
 import { KIND, TODAY, ANY_DAY, NO_SUN, LAST_SUN } from "./skywords.js";
 import { createPace } from "./pace.js";
-import { shortDate, dateWords, clockWords, escaped, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND } from "./words.js";
-import { RULES } from "./sim/things.js";
+import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND } from "./words.js";
+import { RULES, SETTLE } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
 
@@ -92,9 +92,11 @@ function title() {
   use(() => createHeading(renderer, { date: at ?? today(), phone, calm, at: numberIn(params, "title", null, -1, 59) }));
   const left = recall("sitting");
   $("go-on").hidden = !left;
+  // There is nothing to open the shoebox for on a first visit.
+  if (($("box").hidden = !recall("played", 0) && !recall("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : recall("played", 0) ? "Sit down" : "Sit down for the first time";
-  $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh gives it up.` : "Three hours till sunset, and everything you like in the bag. Sit where it's comfortable. Every minute that is, counts.";
+  $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.` : COVER;
   $("sunny").hidden = true;
   if (recall("played", 0)) withoutSun();
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
@@ -113,17 +115,34 @@ async function withoutSun() {
   $("sunny").onclick = () => begin({ place: recall("place", "park"), date: sun, options: {} });
 }
 
+/** Writes the card of an afternoon that is over. What goes on it is kept until it is in the shoebox, in case the page goes first. */
+async function send(card, spare) {
+  remember("unsent", card);
+  const sent = await post(card, spare);
+  if (latest("unsent")?.at === card.at) remember("unsent", null);
+  return sent;
+}
+const cardOf = ({ place, date, sky }, { warm, strip, units, cans, rollups }, back) => ({ place, date, sky, at: Date.now(), warm, strip: [...strip], back, tally: tallyOf({ units, cans, rollups }) });
+/** Another afternoon has been begun over this one, which ends it. One in which nobody could have settled yet leaves nothing. */
+function giveUp({ place, date, options, round, back }) { if (back && round.gone >= SETTLE) send(cardOf({ place, date, sky: options?.sky }, { ...round, warm: Math.floor(round.well + 1e-6) }, back)); }
+
 /** An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. */
 async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null } = {}) {
   const mine = ++turn, sky = skyFor({ date, options }), world = await openPlace(place);
   // The weather is waited for a little, so that neither the picture nor the rules often change under anybody.
   await Promise.race([sky.come, new Promise((r) => setTimeout(r, 3000))]);
   if (mine !== turn) return null;
-  let last = 0;
+  let last = 0, card = null, own = !!left;
   use(() => createPlay({
     renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
-    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, side: options.side, start: options.start, sky: options.sky }, ...sitting }) : undefined,
+    keep: plain ? (sitting) => {
+      const other = !own && latest("sitting");
+      own = true;
+      if (other) giveUp(other);
+      remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, side: options.side, start: options.start, sky: options.sky }, ...sitting });
+    } : undefined,
+    onPicture: (moment) => putAside({ place, date, sky: options.sky, ...moment }, plain),
     onDay: async (day, kept, { sky, ...seated }) => {
       const air = day === date ? sky && { sky } : carried(place, date, sky), next = await lay({ place, date: day, options: { ...seated, ...air }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain: true, left: kept });
       if (!next) return;
@@ -133,7 +152,8 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       $("day").focus({ preventScroll: true });
     },
     // Nor does it count: only what was sat through from its beginning is a score.
-    onScore({ warm, byHand }, kind) {
+    onScore({ state: { warm, byHand, ...state }, back, spare }, kind) {
+      card = send(cardOf({ place, date, sky: options.sky }, { warm, ...state }, back), spare);
       if (!plain) return;
       const key = scoreKey(place, date, options.seat, kind), scores = latest("well", {});
       last = byHand ? 0 : (scores[key] ?? 0);
@@ -141,11 +161,10 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       remember("played", latest("played", 0) + 1);
     },
     onOver(result) {
-      const { warm } = result.round.state;
       $("leave").textContent = "Back to the start";
       $("home").hidden = true;
       screen = "ending";
-      const { picture } = result, card = picture && (async () => { const made = await keep({ place, date, sky: options.sky, t: picture.t, seat: picture.seat, picture: picture.canvas, warm, strip: [...result.round.state.strip], back: message(result), tally: tallyOf(result.round.state) }); sound.play("pencil"); showCard(made); });
+      sound.play("pencil");
       showEnding(result, { again, other: () => choose(place), card, before: last });
     },
   }));
@@ -236,7 +255,7 @@ $("go-on").addEventListener("click", () => { const left = recall("sitting"); if 
 $("other-one").addEventListener("click", () => choose());
 $("box").addEventListener("click", openShoebox);
 $("leave").addEventListener("click", title);
-async function hear(want) { await sound.toggle(want); $("sound").textContent = sound.on ? "Sound on" : "Sound off"; $("sound").setAttribute("aria-pressed", sound.on); }
+async function hear(want) { await sound.toggle(want); $("sound").textContent = sound.on ? "Turn sound off" : "Turn sound on"; }
 $("sound").addEventListener("click", () => hear());
 addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "m" && !ev.metaKey && !ev.ctrlKey && !ev.repeat && ev.target.tagName !== "INPUT") hear(); });
 
@@ -267,6 +286,9 @@ const game = (window.game = {
   playAt: (place, date, options) => lay({ place, date, options }).then((s) => { show("margin"); s?.start(); }),
   get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get flock() { return scene?.flock; }, get mode() { return scene?.mode; }, get screen() { return screen; },
 });
+
+const unsent = recall("unsent");
+if (unsent) send(unsent);
 
 if (moment) {
   // A fixed moment starts there, with nothing in the way.

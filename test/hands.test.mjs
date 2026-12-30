@@ -55,29 +55,48 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   assert.ok(await h.drag() > 5, "a lost release leaves nothing stuck");
 
   // A can is opened and drunk from with one button, whatever else is out, and with a click on the can itself.
-  await h.press("[data-kind=lager]");
-  await h.until("game.round.state.can?.left === 500 && document.querySelector('[data-kind=lager] b').textContent === 'Swig'");
-  await h.press("[data-kind=lager]");
+  assert.ok(await h.read("document.getElementById('swig').hidden"));
+  await h.take("lager");
+  await h.until("game.round.state.can?.left === 500 && !document.getElementById('swig').hidden && document.getElementById('bag').hidden");
+  await h.press("#swig");
   await h.until("game.round.state.units === 0.25 && document.getElementById('units').textContent === '0.25 units'");
   await h.until("!game.stage.seats.hands.drinking");
   const can = await h.read(`(() => { const { seats: s, camera } = game.stage, v = s.sitter.localToWorld(s.things.anchor("lager")); v.y += 0.08; v.project(camera); const r = document.getElementById("print").getBoundingClientRect(); return [r.x + ((v.x + 1) / 2) * r.width, r.y + ((1 - v.y) / 2) * r.height]; })()`);
   await h.click(...can);
   await h.until("game.round.state.units === 0.5");
-  await h.press("#toke");
-  await h.until("game.round.state.rollups === 1 && game.stage.seats.hands.smoking.lit");
+  await h.take("roll");
+  await h.until("game.round.state.rollups === 1 && game.stage.seats.hands.smoking.lit && document.getElementById('toke').textContent.startsWith('Toke')");
 
   // Food goes where the pointer is, and a present is picked up by its label.
-  await h.until("!game.stage.seats.hands.drinking && !document.getElementById('feed').disabled");
-  await h.press("#feed");
+  await h.until("!game.stage.seats.hands.drinking");
+  await h.take("feed");
   await h.click(b.x + b.w / 2, b.y + b.h * 0.7);
   await h.until("game.flock.food.length === 1");
-  await h.press("#feed");
+  await h.press("#done");
+  assert.ok(await h.read("document.getElementById('foods').hidden && !document.getElementById('open').hidden"));
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&flock=friends`, "window.game?.frames > 5 && game.mode === 'seat'");
   await chrome.evaluate(`(() => { const s = game.world.seats[8], f = s.f * Math.PI / 180; game.flock.gifts.push({ kind: "button", by: "keith", x: s.x + Math.sin(f) * 1.6, y: s.y + Math.cos(f) * 1.6, z: 0, t: 1e6, on: "ground" }); return 1; })()`);
   await h.until("document.getElementById('tag-gift').getBoundingClientRect().width > 0 && !document.getElementById('tag-gift').hidden");
   await h.press("#tag-gift");
   await h.until("game.flock.tin.some((g) => g.k === 'button') && !game.flock.gifts.length");
   assert.deepEqual(chrome.messages, []);
+});
+
+test("a bench that somebody has named is in the picture on getting up, near or far", { skip, timeout: 60000 }, async () => {
+  for (const [query, told, w, tall] of [["d=2026-10-01&seat=8&t=16:10", 2, 1300, 820], ["place=catford&d=2026-03-21&seat=85&t=16:10", 12, 390, 844]]) {
+    await chrome.size(w, tall);
+    await chrome.go(`http://127.0.0.1:${PORT}/?${query}&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+    await chrome.evaluate(`game.round.state.tips.push({ seat: ${told}, until: game.round.state.t + 60 })`);
+    const sat = await h.seat();
+    await h.getUp();
+    const find = async (seat) => (await h.signs()).find((s) => s.seat === seat), [there, here] = [await find(told), await find(sat)];
+    assert.ok(there && here, `${query}: both are in it`);
+    assert.ok(there.y < here.y - 50 && Math.abs(there.x - here.x) < 80, `${query}: the one that was named is straight ahead`);
+    await h.press("#clockwise");
+    await wait(100);
+    assert.ok(!(await find(told)) || (await find(told)).x > there.x + 40, `${query}: and goes round with the rest`);
+  }
+  await chrome.size(1300, 820);
 });
 
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
@@ -117,7 +136,7 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
   await chrome.evaluate(`(() => { const { connect } = AudioNode.prototype; AudioNode.prototype.connect = function (to, ...rest) { if (to instanceof AudioDestinationNode) connect.call(this, window.tap = new AnalyserNode(to.context, { fftSize: 16384 })); return connect.call(this, to, ...rest); }; return 1; })()`);
   const loud = `(() => { const a = new Float32Array(16384); window.tap?.getFloatTimeDomainData(a); return Math.max(...a.map(Math.abs)); })()`, last = loud.replace("...a.map", "...a.slice(-1024).map"), tune = () => h.read(`document.getElementById("tune").textContent`);
   assert.ok(await h.read(`document.getElementById("deck").hidden`));
-  await h.press("#speaker");
+  await h.take("speaker");
   await words("play", "Stop");
   await h.until(`${loud} > 0.03`);
 
@@ -135,19 +154,19 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
   assert.ok(await h.read(last) < 0.004, "silence");
   await words("play", "Play");
   await h.press("#play");
-  await words("sound", "Sound on");
+  await words("sound", "Turn sound off");
   await h.until(`${loud} > 0.03`);
 
   await h.press("#play");
   await words("play", "Play");
-  await h.press("#speaker");
-  await h.until(`document.getElementById("deck").hidden`);
+  await h.press("#away");
+  await h.until(`document.getElementById("deck").hidden && document.querySelector("[data-errand=speaker]").className === ""`);
   assert.deepEqual(chrome.messages, []);
 });
 
 test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day, #cloudless")) { if (!b.getClientRects().length || b.closest("#benches, #list")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
+  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day, #cloudless")) { if (!b.getClientRects().length || b.closest("#benches, #list, .quiet")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
   try {
     await chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
     await h.press("#sit");
@@ -156,11 +175,14 @@ test("on a phone, either way up, every button is on the page, uncovered and as b
       await chrome.size(w, tall, 2, true);
       await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=37&t=15:40&thing=crossword`, "window.game?.frames > 5 && game.mode === 'seat'");
       assert.ok(await h.read(`matchMedia("(pointer: coarse)").matches`));
-      await chrome.evaluate(`document.getElementById("speaker").click(), game.round.state.units = 12.25, 1`);
+      await chrome.evaluate(`document.querySelector("[data-errand=speaker]").click(), game.round.state.units = 12.25, 1`);
       await words("play", "Stop");
       await h.until("!document.getElementById('steady').hidden");
       assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}`);
-      await chrome.evaluate(`document.getElementById("feed").click()`);
+      await chrome.evaluate(`game.round.open(), document.getElementById("open").click()`);
+      await wait(200);
+      assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}, with the bag open`);
+      await chrome.evaluate(`document.querySelector("[data-errand=feed]").click()`);
       await wait(200);
       assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}, with the food out`);
       await chrome.evaluate(`document.getElementById("when").click()`);
@@ -168,7 +190,7 @@ test("on a phone, either way up, every button is on the page, uncovered and as b
       assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}, with the clock open`);
       await chrome.go(`http://127.0.0.1:${PORT}/?place=catford`, "window.game?.frames > 3 && game.mode === 'opening' && !document.getElementById('dial').hidden");
       await chrome.evaluate(`document.getElementById("sweep").value = 640, document.getElementById("sweep").dispatchEvent(new Event("input")), 1`);
-      assert.match(await h.read("document.getElementById('about').textContent"), /best.+gives up the one you left/, "in its longest words");
+      assert.match(await h.read("document.getElementById('about').textContent"), /best.+ends the one you left/, "in its longest words");
       await wait(100);
       assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}, choosing an afternoon`);
       assert.ok(await h.read("document.getElementById('print').clientHeight - document.getElementById('dial').offsetHeight > 60"), `${w} by ${tall}, with something of the picture to be seen`);
@@ -302,7 +324,7 @@ test("two fingers turn the picture from above and draw it closer, and what is be
     await wait(150);
     assert.ok(Math.abs(between(from, await bearing()) + 60) < 1.5, `turned ${between(from, await bearing())}`);
     const now = await under();
-    assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) < 8, `the ground slipped by ${Math.hypot(now[0] - was[0], now[1] - was[1])} m`);
+    assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) < 1, `the ground slipped by ${Math.hypot(now[0] - was[0], now[1] - was[1])} m`);
     for (let i = 1; i <= 12; i++) { await touch("touchMove", ...place(Math.PI / 3, 1 + i / 24)); await wait(16); }
     await wait(150);
     assert.ok((await under())[2] < now[2] - 20, "drawing them apart comes closer");
@@ -337,12 +359,12 @@ test("a bench without a back is sat on facing the view, and either way that is a
   await at("seat=44");
   assert.equal(await side(), 1, "and one that does not opens on the view");
   await swings(() => h.press("#round"));
-  await swings(() => key("o"));
+  await swings(() => key("x"));
   assert.ok(await h.drag() > 5, "dragging still looks around");
 
   await h.getUp();
   assert.deepEqual(await h.read(`${ways}.map((b) => [b.textContent, b.getAttribute("aria-pressed")])`), [["Face south", "false"], ["Face north", "true"]]);
-  await key("o");
+  await key("x");
   await h.until(`${ways}[0].getAttribute("aria-pressed") === "true"`);
   await h.press("#ways button:first-child");
   await h.seated();
@@ -389,9 +411,9 @@ test("an afternoon chosen after another has everything the first had, and leaves
   const from = async (id) => { await h.press(`#list [data-id="${id}"]`); await h.until(`game.mode === "opening" && document.querySelector('#list [data-id="${id}"]').ariaPressed === "true"`); await wait(200); await h.press("#begin"); await h.until("game.mode === 'seat'", 8000); };
   const asked = async (button) => {
     await chrome.evaluate(`(() => { const { state, plan } = game.round; state.settled = 5; plan.callers.forEach((c, i) => { c.t = i ? 1e9 : 0; }); })()`);
-    await h.until(`game.round.state.caller && !document.getElementById("ask").hidden`, 8000);
+    await h.until(`game.round.state.caller && !document.getElementById("yes").hidden && document.getElementById("open").hidden`, 8000);
     await h.press(button);
-    await h.until("!game.round.state.caller && document.getElementById('ask').hidden", 2000);
+    await h.until("!game.round.state.caller && document.getElementById('yes').hidden", 2000);
   };
   await h.press("#other-one");
   const left = [];
@@ -419,17 +441,17 @@ test("an afternoon is gone on with after the page is opened again, and one can d
   assert.ok(await hidden("go-on"), "there is nothing to go back to at first");
   await h.press("#sit");
   await h.until("game.mode === 'seat' && game.round.state.out?.kind === 'tea'");
-  await h.until("!document.querySelector('[data-kind=lager]').disabled");
-  await h.press("[data-kind=lager]");
-  await h.until("document.querySelector('[data-kind=lager] b').textContent === 'Swig'");
-  await h.press("[data-kind=lager]");
+  await h.until("!document.getElementById('open').disabled");
+  await h.take("lager");
+  await h.until("!document.getElementById('swig').hidden");
+  await h.press("#swig");
   await h.until("game.round.state.units === 0.25 && document.querySelector('[data-kind=lager] b').textContent === 'Swig'");
   assert.equal(await h.read("game.round.state.out.kind"), "tea", "the tea stays out");
   await chrome.evaluate("game.round.state.dog = true, game.round.state.company = { who: 2, until: 1200 }, game.round.pass(3), game.round.state.well = 40, 1");
   const left = await h.read("(({ t, seat, end, out }) => ({ t, seat, end, done: out.done }))(game.round.state)");
   await open();
   assert.ok(!await hidden("go-on"));
-  assert.match(await h.read("document.querySelector('#cover p').textContent"), /^It's 1\d:\d\d on 1 October, in .+ tea\. Sitting down afresh gives it up\.$/);
+  assert.match(await h.read("document.querySelector('#cover p').textContent"), /^It's 1\d:\d\d on 1 October, in .+ tea\. Sitting down afresh ends it\.$/);
   await h.press("#go-on");
   await h.until("game.mode === 'seat'");
   const found = await h.read("(({ t, seat, end, out, units, dog, company }) => ({ t, seat, end, done: out.done, units, dog, who: company.who }))(game.round.state)");
@@ -500,6 +522,18 @@ test("a result stays to be read, and birds say who they are", { skip, timeout: 6
   assert.ok(bird, "a bird stands still in sight");
   await h.click(bird.x, bird.y);
   await h.until(`/ Likes .+\\./.test(document.getElementById("says").textContent)`, 3000);
+
+  // A page held up between the press and the release has still been tapped.
+  await wait(300);
+  await chrome.evaluate(`document.getElementById("says").textContent = "", 1`);
+  await h.until(`${place} !== null`, 15000);
+  const again = await h.read(place);
+  await chrome.mouse.down(again.x, again.y);
+  const busy = chrome.evaluate(`(() => { for (const end = performance.now() + 450; performance.now() < end;); return 1; })()`);
+  await wait(50);
+  await chrome.mouse.up(again.x, again.y);
+  await busy;
+  await h.until(`/ Likes .+\\./.test(document.getElementById("says").textContent)`, 3000);
 });
 
 test("a thing put away is there again as it was, and somebody dozing hears that time can be hurried", { skip, timeout: 60000 }, async () => {
@@ -511,16 +545,16 @@ test("a thing put away is there again as it was, and somebody dozing hears that 
   await space("keydown");
   await h.until("document.getElementById('note').hidden", 3000);
   await space("keyup");
-  await h.press("#pack");
+  await h.press("#wake");
   await h.until("!game.round.state.out");
   assert.match(await says(), /^You sit up/);
-  const left = await h.read("document.querySelector('[data-kind=doze] span').textContent");
-  assert.match(left, /^\d\d min left$/);
+  const left = await h.read("document.querySelector('[data-kind=doze]').ariaLabel");
+  assert.match(left, /^Doze, \d\d minutes left$/);
   await h.getUp();
   await chrome.evaluate(`document.querySelector("#benches [data-seat='13']").click(), 1`);
   await h.seated();
-  assert.equal(await h.read("document.querySelector('[data-kind=doze] span').textContent"), left, "on the next bench as well");
-  assert.deepEqual(await h.read(`[...document.querySelectorAll("#bag button")].filter((b) => b.disabled).length`), 0);
+  assert.equal(await h.read("document.querySelector('[data-kind=doze]').ariaLabel"), left, "on the next bench as well");
+  assert.deepEqual(await h.read(`[...document.querySelectorAll("#bag button")].filter((b) => b.disabled && b.dataset.kind).length`), 0);
   await forget();
   assert.deepEqual(chrome.messages, []);
 });
@@ -612,11 +646,11 @@ test("the football is turned off by its button or by the radio itself, and turne
   const label = (q) => h.read(`document.querySelector("#bag [data-kind=radio] ${q}").textContent`), done = () => h.read("(({ out, bag }) => (out ?? bag.radio).done)(game.round.state)");
   assert.equal(await label("b"), "Turn off");
   const before = await done();
-  await h.press("#bag [data-kind=radio]");
+  await h.take("radio");
   await h.until("!game.round.state.out");
   assert.match(await says(), /^You switch off/);
-  assert.match(await label("span"), /^3\d min left$/);
-  await h.press("#bag [data-kind=radio]");
+  assert.match(await h.read("document.querySelector('[data-kind=radio]').ariaLabel"), /^Football, 3\d minutes left$/);
+  await h.take("radio");
   await h.until("game.round.state.out?.kind === 'radio'");
   assert.match(await says(), /^Still nil-nil/);
   assert.ok(await done() >= before);
@@ -626,10 +660,11 @@ test("the football is turned off by its button or by the radio itself, and turne
   await h.click(...radio);
   await h.until("!game.round.state.out");
   // Food goes with whatever is out, and anything else takes its place.
-  await h.press("#bag [data-kind=chapter]");
-  await h.press("#bag [data-kind=orange]");
+  await h.take("chapter");
+  await h.take("orange");
   await h.until("game.stage.seats.hands.drinking && game.round.state.out.kind === 'chapter'");
-  await h.press("#bag [data-kind=knitting]");
+  await h.until("!game.stage.seats.hands.drinking");
+  await h.take("knitting");
   await h.until("game.round.state.out.kind === 'knitting' && game.round.state.bag.chapter");
   assert.deepEqual(chrome.messages, []);
 });
@@ -639,18 +674,19 @@ test("the margin says how it is to sit there, and when the minutes count", { ski
   await forget();
   const open = async (query) => { await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&${query}&calm`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate("game.round.plan.callers.length = 0, 1"); }, mood = () => h.read("document.getElementById('mood').textContent");
   await open("seat=8&t=15:38");
-  assert.deepEqual(await h.read(`[...document.querySelectorAll("#bag button span")].map((s) => s.textContent)`), ["12 min", "20 min", "25 min shade", "28 min", "35 min", "45 min", "50 min", "75 min"]);
-  assert.match(await mood(), /^settled in \d min$/);
+  assert.equal(await h.read(`[...document.querySelectorAll("#bag button span")].map((s) => s.textContent).join("")`), "shade-proof", "nothing else in the bag has anything to do with the sun");
+  assert.equal(await mood(), "settling in");
+  assert.ok(await h.read("document.querySelector('#tally b').hidden"), "there are no minutes to show yet");
   await wait(5600);
   await chrome.evaluate("game.round.pass(5), 1");
   await words("says", "That's you settled");
-  await h.until("document.getElementById('mood').textContent === 'comfortable' && +document.querySelector('#tally b').textContent > 0", 9000);
+  await h.until("document.getElementById('mood').textContent === 'comfortable' && /^[1-9]\\d* min$/.test(document.querySelector('#tally b').textContent)", 9000);
   await open("seat=8&t=15:46");
   await chrome.evaluate("game.round.state.settled = 5, game.round.pass(1), 1");
   await h.until("/^cold in \\d min$/.test(document.getElementById('mood').textContent)", 15000);
-  await h.until("game.round.state.cold && document.getElementById('mood').textContent === 'too cold to count'", 20000);
+  await h.until("game.round.state.cold && document.getElementById('mood').textContent === 'too cold' && document.getElementById('tally').classList.contains('stopped')", 20000);
   assert.match(await says(), /Nothing counts till you've warmed up/);
-  await h.press("[data-kind=lager]");
+  await h.take("lager");
   await h.until("document.getElementById('mood').textContent === \"can's good for 25 min\"");
   await h.until("!game.round.state.cold", 4000);
   await forget();
@@ -672,22 +708,25 @@ test("getting up and sitting down again costs nothing, whatever the mouse went o
 
 test("the space bar hurries after a button has been clicked, and does not press it again", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=13&t=15:40&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
-  const end = await h.read("game.round.state.end"), space = (type) => chrome.send("Input.dispatchKeyEvent", { type, key: " ", code: "Space", text: type === "keyDown" ? " " : undefined, windowsVirtualKeyCode: 32 });
-  await chrome.evaluate("game.round.plan.naps.length = 0, 1");
-  await h.press("#shuffle");
-  assert.equal(await h.read("game.round.state.end"), 1 - end);
+  const space = (type) => chrome.send("Input.dispatchKeyEvent", { type, key: " ", code: "Space", text: type === "keyDown" ? " " : undefined, windowsVirtualKeyCode: 32 });
+  const open = () => h.read("!document.getElementById('bag').hidden");
+  await h.press("#open");
+  assert.ok(await open());
+  await h.press("#open");
+  assert.ok(!await open());
   const t = await h.read("game.round.state.t");
   await space("keyDown");
   await h.until(`game.round.state.t > ${t} + 4`, 3000);
   await space("keyUp");
-  assert.equal(await h.read("game.round.state.end"), 1 - end, "still at the end it was moved to");
+  assert.ok(!await open(), "the bag stays shut");
 });
 
 test("what is said goes away once it has been read, and a question or an instruction stays", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?title`, "window.game?.frames > 1");
   await chrome.evaluate(`(() => { const k = "park-bench-simulator"; localStorage[k] = JSON.stringify({ ...JSON.parse(localStorage[k] ?? "{}"), cold: 1, settled: 1 }); return 1; })()`);
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=13&t=15:40&thing=tea&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
-  await chrome.evaluate("game.round.plan.callers.length = 0, 1");
+  // Nobody comes to sit down, and no bird turns up to be remarked on, which would be something new to read.
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.flock.step = () => {}, game.round.state.settled = 5, 1");
   await wait(5600);
   await chrome.evaluate("game.round.state.log.push({ type: 'cold', kind: 'tea', seat: 13, t: game.round.state.t }), 1");
   await h.until("/tea is cold/.test(document.getElementById('says').textContent)");
@@ -695,10 +734,25 @@ test("what is said goes away once it has been read, and a question or an instruc
   await wait(1500);
   assert.equal(await h.read("document.getElementById('says').className"), "", "there is time to read it");
   await h.until("getComputedStyle(document.getElementById('says')).opacity === '0'", 6000);
-  await chrome.evaluate(`document.getElementById("feed").click()`);
+  await chrome.evaluate(`document.querySelector("[data-errand=feed]").click()`);
   await chrome.evaluate("game.round.state.t += 60, 1");
   await wait(6500);
   assert.equal(await h.read("document.getElementById('says').className"), "", "what the feeder is told stays while there is food in hand");
+});
+
+test("the first word about the cold is said once, though the tea is finished meanwhile", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?title`, "window.game?.frames > 1");
+  await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k] ?? "{}"); delete s.cold; localStorage[k] = JSON.stringify(s); return 1; })()`);
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=13&t=15:40&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.flock.step = () => {}, game.round.pass = () => 0, game.round.state.cold = true, 1");
+  await chrome.evaluate(`window.told = [], new MutationObserver(() => told.push(document.getElementById("says").textContent)).observe(document.getElementById("says"), { childList: true, characterData: true, subtree: true }), 1`);
+  await chrome.evaluate("game.round.state.log.push({ type: 'cold', kind: 'tea', seat: 13, t: game.round.state.t }), 1");
+  await wait(1000);
+  await chrome.evaluate("game.round.state.log.push({ type: 'finished', kind: 'tea', seat: 13, t: game.round.state.t }), 1");
+  await wait(13500);
+  const told = await h.read("told");
+  assert.equal(told.filter((words) => words.includes("The tea is cold.")).length, 1, JSON.stringify(told));
+  assert.ok(told.some((words) => words.startsWith("You finish the tea cold")), JSON.stringify(told));
 });
 
 test("the light is told as the rules have it, and an edge to reckon is only offered where there is one", { skip, timeout: 60000 }, async () => {
@@ -706,29 +760,68 @@ test("the light is told as the rules have it, and an edge to reckon is only offe
   for (const query of ["seat=8&t=15:40", "seat=26&t=16:30", "seat=20&t=16:34", "place=catford&seat=91&t=15:40"]) {
     await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&${query}&still`, "window.game?.frames > 5 && game.mode === 'seat' && document.getElementById('near').textContent");
     near.push(await h.read("document.getElementById('near').textContent"));
-    offered.add(await h.read("document.getElementById('reckon').disabled"));
+    offered.add(await h.read("document.querySelector('[data-errand=twig]').disabled"));
   }
   for (const words of near) assert.ok(!/^You are in the sun\. (Sun|No sun)|^You are in (the|dappled) shade\. (Shade|No shade)/.test(words), words);
   assert.deepEqual([...offered].sort(), [false, true], JSON.stringify(near));
 });
 
-test("a click on Look back shows the shade as it was for a while, and holding it for as long as it is held", { skip, timeout: 60000 }, async () => {
+test("a tap of B shows the shade as it was for a while, and holding it for as long as it is held, as does the button of a dozer's eye", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=13&t=15:40&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
-  const looking = () => h.read("game.stage.plate.uChalk.value === 1 && document.getElementById('back').classList.contains('held')");
-  await h.press("#back");
+  const b = (type) => chrome.evaluate(`dispatchEvent(new KeyboardEvent("${type}", { key: "b" })), 1`), looking = () => h.read("game.stage.plate.uChalk.value === 1");
+  await b("keydown"); await b("keyup");
   await wait(1500);
-  assert.ok(await looking(), "still there after the click");
-  await h.until("!document.getElementById('back').classList.contains('held')", 6000);
-  const [x, y] = await h.read(`(() => { const r = document.getElementById("back").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
-  await chrome.mouse.down(x, y);
+  assert.ok(await looking(), "still there after the tap");
+  await h.until("game.stage.plate.uChalk.value < 1", 6000);
+  await b("keydown");
   await wait(5500);
   assert.ok(await looking(), "for as long as it is held");
-  await chrome.mouse.up(x, y);
+  await b("keyup");
   await wait(100);
   assert.ok(!await looking(), "and no longer");
+
+  await h.take("doze");
+  await h.until("!document.getElementById('back').hidden");
   await h.press("#back");
+  await wait(300);
+  assert.ok(await h.read("document.getElementById('back').classList.contains('held')"));
   await h.press("#back");
-  assert.ok(!await looking(), "a second click ends it");
+  assert.ok(!await h.read("document.getElementById('back').classList.contains('held')"), "a second click shuts it");
+});
+
+test("the bag opens and shuts by mouse and by key, and the other end of the bench can be touched", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await chrome.evaluate("game.round.plan.callers.length = game.round.plan.naps.length = 0, 1");
+  const shut = () => h.read("document.getElementById('bag').hidden"), b = await h.box(), end = () => h.read("game.round.state.end"), was = await end();
+  await h.press("#open");
+  assert.ok(!await shut());
+  await h.click(b.x + b.w / 2, b.y + b.h / 3);
+  assert.ok(await shut(), "touching the picture shuts it");
+  const press = async (k, code) => { for (const type of ["keyDown", "keyUp"]) await chrome.send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: code, text: type === "keyDown" && k === "Enter" ? "\r" : undefined }); };
+  await press("o", 79);
+  assert.equal(await h.read("document.activeElement.dataset.kind"), "orange");
+  await press("Escape", 27);
+  assert.deepEqual([await shut(), await h.read("document.activeElement.id")], [true, "open"]);
+  await press("Enter", 13);
+  await press("Tab", 9);
+  await press("Enter", 13);
+  await h.until("game.round.state.out?.kind === 'tea'");
+  assert.deepEqual([await shut(), await h.read("document.activeElement.id")], [true, "print"]);
+
+  // Its label is only out where the light at the other end is better, and is there for the keyboard whenever it is free.
+  const quiet = () => h.read("document.getElementById('tag-end').classList.contains('quiet')");
+  await h.until("!document.getElementById('tag-end').hidden");
+  assert.ok(await quiet());
+  await chrome.evaluate("document.getElementById('tag-end').focus(), 1");
+  await press("Enter", 13);
+  assert.equal(await end(), 1 - was);
+  await chrome.evaluate("(() => { const { afternoon: a, round: { state: s } } = game; for (let t = s.t; ; t++) if (a.chill(a.at(s.seat, s.end, t)) !== a.chill(a.at(s.seat, 1 - s.end, t))) { s.t = t + 0.4; s.end = a.chill(a.at(s.seat, 0, t)) ? 0 : 1; game.round.pass(0.2); return; } })()");
+  const dark = await end();
+  await h.until("!document.getElementById('tag-end').classList.contains('quiet')", 4000);
+  await h.press("#tag-end");
+  assert.equal(await end(), 1 - dark);
+  await h.until("document.getElementById('tag-end').classList.contains('quiet')", 4000);
+  assert.deepEqual(chrome.messages, []);
 });
 
 test("an afternoon can be ended early, on the bench or from above, and has its postcard", { skip, timeout: 60000 }, async () => {
@@ -739,7 +832,7 @@ test("an afternoon can be ended early, on the bench or from above, and has its p
     if (above) await h.getUp();
     const p = await h.read(`(() => { const r = document.getElementById("home").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     for (let i = 0; i < 3; i++) { await chrome.mouse.down(...p); await chrome.mouse.up(...p); }
-    await words("says", "Go home? That's your afternoon, with 11 minutes well spent.");
+    await words("says", "Home, with 11 minutes well spent?");
     await wait(500);
     await h.press("#home");
     await h.until("game.mode === 'end' && game.screen === 'ending' && !!document.getElementById('card')", 3000);
@@ -770,8 +863,10 @@ test("an afternoon that ends on the walk is over at once, and counts, even if th
 
   // An address that fixes a moment is a photograph, and no score. A swig that lands after sunset is nobody's.
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=9&t=18:31&calm`, "window.game?.frames > 3 && game.mode === 'seat'");
-  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.state.t = game.afternoon.sunset - 0.1, 1");
-  await h.press("[data-kind=lager]");
+  await h.take("lager");
+  await h.until("!document.getElementById('swig').hidden");
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.state.t = game.afternoon.sunset - 0.3, 1");
+  await h.press("#swig");
   await h.until("game.screen === 'ending'");
   await wait(2500);
   const { well, played: after } = await saved() ?? {};
@@ -779,16 +874,58 @@ test("an afternoon that ends on the walk is over at once, and counts, even if th
   assert.deepEqual(chrome.messages, []);
 });
 
-test("beginning another afternoon says that it gives up the one that was left", { skip, timeout: 60000 }, async () => {
+test("every afternoon that ends leaves a postcard, however it ends", { skip, timeout: 90000 }, async () => {
+  const cards = async () => JSON.parse(await chrome.evaluate(`import("./src/cards.js").then((m) => m.shoebox()).then((all) => JSON.stringify(all.map(({ warm, front, back, date }) => ({ warm, size: front.size, first: back.lines[0], y: date.y }))))`));
+  const cover = () => chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'"), sit = async () => { await h.press("#sit"); await h.until("game.mode === 'seat'", 9000); await chrome.evaluate("game.round.plan.callers.length = 0, 1"); await wait(300); };
+  const pass = () => chrome.evaluate("(() => { for (let i = 0; i < 9; i++) game.round.pass(1); })()"), until = async (n) => { for (let i = 0; i < 40 && (await cards()).length < n; i++) await wait(100); const all = await cards(); assert.equal(all.length, n); assert.ok(all.every((c) => c.size > 20000 && c.first)); return all; };
+  await cover();
+  await chrome.evaluate(`localStorage.clear(), new Promise((r) => { indexedDB.deleteDatabase("park-bench-shoebox").onsuccess = () => r(1); })`);
+  await cover();
+  await sit();
+  await pass();
+  await chrome.evaluate("game.round.goHome(), 1");
+  await h.until("game.screen === 'ending' && !document.getElementById('card').disabled");
+  const [home] = await until(1);
+  assert.ok(home.warm >= 3 && /^\d+ minutes on the bench/.test(home.first), JSON.stringify(home));
+  await h.press("#card");
+  await h.until("document.querySelectorAll('#shoebox .sides > *').length === 2");
+  await h.press("#shoebox [data-do=close]");
+
+  // The sun goes on the walk to another bench, and the page before anybody gets there.
+  await cover();
+  await sit();
+  await chrome.evaluate("game.round.state.t = game.afternoon.sunset - 1.5, 1");
+  await h.getUp();
+  await chrome.evaluate("document.querySelector(`#benches [data-seat='${game.round.state.seat ? 0 : 1}']`).click(), 1");
+  await cover();
+  await until(2);
+
+  // Another is begun over one that was left, but not over one in which nobody had settled.
+  await sit();
+  await pass();
+  await wait(2300);
+  await cover();
+  await sit();
+  await until(3);
+  await cover();
+  await sit();
+  await wait(500);
+  await until(3);
+  await cover();
+  await chrome.evaluate(`localStorage.clear(), new Promise((r) => { indexedDB.deleteDatabase("park-bench-shoebox").onsuccess = () => r(1); })`);
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("beginning another afternoon says that it ends the one that was left", { skip, timeout: 60000 }, async () => {
   const cover = () => chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
   await cover();
   await h.press("#sit");
   await h.seated();
   await h.press("#leave");
   await h.until("game.screen === 'cover'");
-  assert.match(await h.read("document.querySelector('#cover p').textContent"), /Sitting down afresh gives it up\.$/);
+  assert.match(await h.read("document.querySelector('#cover p').textContent"), /Sitting down afresh ends it\.$/);
   await h.press("#other-one");
-  await h.until("game.mode === 'opening' && /gives up the one you left at 15:3\\d\\.$/.test(document.getElementById('about').textContent)");
+  await h.until("game.mode === 'opening' && /ends the one you left at 15:3\\d\\.$/.test(document.getElementById('about').textContent)");
   await forget();
 });
 
@@ -811,7 +948,7 @@ test("the crossword is clear of the speaker and of a note, at every size", { ski
 
 test("minutes left on a long thing are counted down", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=14:40&thing=doze`, "window.game?.frames > 3 && game.mode === 'seat'");
-  await h.until(`(() => { const { out } = game.round.state, n = parseInt(document.querySelector("#bag .out span").textContent); return n < 73 && n === Math.ceil(out.minutes - out.done); })()`, 6000);
+  await h.until(`(() => { const { out } = game.round.state, n = parseInt(document.querySelector("#bag .out").ariaLabel.split(", ")[1]); return n < 73 && n === Math.ceil(out.minutes - out.done); })()`, 6000);
 });
 
 test("the picture keeps its size whatever buttons turn up", { skip, timeout: 60000 }, async () => {
@@ -823,11 +960,14 @@ test("the picture keeps its size whatever buttons turn up", { skip, timeout: 600
     await chrome.evaluate(`${key("r")}, 0`);
     assert.deepEqual(await measured(), bare, "with a twig in hand");
     // Everything at once, in its longest words.
-    await chrome.evaluate(`(() => { ${key("Escape")}; const { round } = game; round.state.ahead = 2; round.takeOut("tea"); round.open(); round.state.can.left = 0; round.state.units = 12.25; ${key("l")}; ${key("f")}; })()`);
-    await words("speaker", "Speaker away");
-    assert.deepEqual(await measured(), bare, "with everything out");
-    await chrome.evaluate(`(() => { const { round } = game; round.state.out = null; round.takeOut("crossword"); round.state.well = 125; round.state.chill = 1; ${key("f")}; })()`);
-    assert.deepEqual(await measured(), bare, "with a long thing out");
+    await chrome.evaluate(`(() => { ${key("Escape")}; const { round } = game; round.takeOut("tea"); round.open(); round.state.units = 12.25; round.state.well = 125; game.stage.seats.hands.smoking = { burnt: 0.1, lit: false, act: null }; ${key("l")}; ${key("f")}; document.getElementById("says").textContent = "Keith. Takes one, goes away to eat it, and comes back for one more. Never two. Likes peanuts and walnuts, and dub. Can't stand the one with the ducks."; })()`);
+    assert.deepEqual(await measured(), bare, "with the food out, and a lot said");
+    await chrome.evaluate(`(() => { const { round } = game; ${key("Escape")}; round.takeOut("crossword"); round.state.chill = 1; ${key("o")}; })()`);
+    assert.deepEqual(await h.read("['swig', 'toke', 'open', 'up', 'bag'].filter((id) => document.getElementById(id).hidden)"), []);
+    assert.deepEqual(await measured(), bare, "with the bag open and everything out");
+    await chrome.evaluate(`(() => { ${key("Escape")}; const { state } = game.round; state.caller = { type: "stranger", who: 1, stays: 9 }; ${key("o")}; })()`);
+    assert.deepEqual(await measured(), bare, "with somebody asking");
+    await chrome.evaluate(`game.round.state.caller = null, 1`);
     await chrome.evaluate(`document.getElementById("when").click()`);
     assert.deepEqual(await measured(), bare, "with the clock open");
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
@@ -928,10 +1068,15 @@ test("a day with no sun says so, offers one that had, and every word on the benc
 
   await h.press("#begin");
   await h.seated();
-  assert.ok(await h.read(`["back", "reckon"].every((id) => document.getElementById(id).disabled)`), "there is no edge to look at");
-  assert.match(await h.read(`document.querySelector("[data-kind=lager] span").textContent`), /rain$/);
+  await h.press("#open");
+  assert.ok(await h.read(`document.querySelector("[data-errand=twig]").disabled`), "there is no edge to reckon");
+  await h.press("[data-kind=lager]");
+  assert.match(await text("says"), /rain/);
+  await h.press("#open");
+  assert.equal(await h.read(`document.querySelector("[data-kind=lager] span").textContent`), "rain-proof");
+  await h.press("#open");
   await h.getUp();
-  assert.match(await text("says"), /^It's raining/);
+  assert.match(await text("says"), /^Pick a dry bench/);
   assert.doesNotMatch(await h.read(`document.getElementById("benches").textContent`), /sun till/);
   await h.press("#up");
   await h.seated();
