@@ -85,7 +85,7 @@ What plays is one small object, described at `createTape` in `music/tape.js`: `o
 over there instead. One that cannot give a mood or a beat may return null for them: then everybody nods, by how loud it is.
 
 Every sound goes through one gate, which the sound button shuts, and then a limit it cannot pass. Blasting is about -15 LUFS
-on the bench with peaks near half of full scale; the first setting is about -29.
+on the bench with peaks near half of full scale; the setting it comes with is about -29.
 
 ## How it is put together
 
@@ -123,7 +123,8 @@ railing is lower than a sitter's heart, so the rules ignore it; it does stop any
 
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 The park's own sounds and the title's tune are made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
-noise and plain waves; there are no recordings. Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent.
+noise and plain waves; there are no recordings. Postcards are kept in the browser's own storage and go nowhere
+unless they are saved or sent.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat

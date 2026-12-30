@@ -152,7 +152,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     const reach = (s) => { let u = 8; for (; u < 34; u += 0.8) { const [x, y] = local(s * u, -(best.d + s * u * best.tilt)), kind = ground.kind(x, y); if (!free(x, y) || kind === "water" || kind === "road") break; } return u - 1; };
     return { ...best, left: -reach(-1), right: reach(1) };
   }
-  const onLane = (u) => local(u, -(lane.d + u * lane.tilt)), look = new THREE.Vector3();
+  const onLane = (u, back = 0) => local(u, -(lane.d + u * lane.tilt + back)), look = new THREE.Vector3();
   /** Well inside the picture, where what somebody does can be watched. */
   const watched = (x, y) => { look.set(x, at(x, y) + 1, -y).project(camera); return look.z < 1 && Math.abs(look.x) < 0.5 && look.y > -1 && look.y < 0.55; };
   const seen = (x, y) => { look.set(x, at(x, y) + 1, -y).project(camera); return look.z < 1 && Math.abs(look.x) < 1.15 && Math.abs(look.y) < 1.3; };
@@ -202,7 +202,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       if (act.what === "asks" && music.mood === WANTS[w.kind]) { Object.assign(act, { what: "dances", left: 9 }); events.push({ kind: w.kind, what: "thanks" }); }
       if (act.left <= 0) w.act = null;
       else return { speed: 0, still: true, dance: act.what === "dances" || act.what === "sits" ? (music.calm ? 2 : [0, 1, 2, 1][Math.floor(music.steps) & 3]) : null };
-    } else if (!w.heard && !(w.done ??= {})[music.title] && Math.abs(w.u) < 6 && watched(...onLane(w.u))) {
+    } else if (!w.heard && !(w.done ??= {})[music.title] && Math.abs(w.u) < 6 && watched(...onLane(w.u)) && !walks.some((o) => o?.act && Math.abs(o.u - w.u) < 2.4)) {
       w.done[music.title] = true;
       const what = Math.random() < 0.8 ? passing(w.kind, music) : null;
       if (what) {
@@ -288,7 +288,10 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
         const { speed, cycle, still, dance = null } = listens(w, music, dt);
         w.u += w.dir * speed * dt;
         if (!still) w.f = (w.f + dt / cycle + 1) % 1;
-        const [x, y] = onLane(w.u);
+        // Whoever stops steps back off the path, so that others can get by.
+        const aside = still && free(...onLane(w.u, 0.7)) && ground.kind(...onLane(w.u, 0.7)) !== "water" ? 0.7 : 0;
+        w.back = (w.back ?? 0) + Math.max(-dt, Math.min(dt, aside - (w.back ?? 0)));
+        const [x, y] = onLane(w.u, w.back);
         if (w.u < lane.left || w.u > lane.right) { if (!seen(x, y) || w.u ** 2 > 500) { walks[i] = null; cards[i].hide(); return; } w.dir = -w.dir; } // forgot something
         cards[i].pose(x, y, at(x, y), w.dir, still ? null : w.f, dance);
       });
