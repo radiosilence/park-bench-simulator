@@ -129,7 +129,9 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           vec3 p = from + dir * t;
           if (p.y > ${world.top.toFixed(1)}) break;
           vec4 f = texture(uField, vec2(p.x, -p.z) / uWorld);
-          if (f.b - f.a > 0.5 && p.y < f.b) {
+          // A crown is ragged at its rim, and there is sky under it. Only a look that meets one has to work out how.
+          if (f.b - f.a > 0.1 && p.y < f.b) f = texture(uField, (vec2(p.x, -p.z) + (vec2(noise2(p.xz * 1.9 + p.y), noise2(p.zx * 1.9 + 17.0 - p.y)) - 0.5) * 2.4) / uWorld);
+          if (f.b - f.a > 0.5 && p.y < f.b && p.y > f.a) {
             float lit = step(p.y - f.r, shadeHeights(vec2(p.x, -p.z)).a);
             return plate(mix(mix(uLawnDark, uLeafA, 0.25 * hash21(floor(p.xz * 0.2))), SNOW, uGround.z * 0.6), 0.55 + 0.4 * lit, hazeStep(t) * 0.8);
           }
