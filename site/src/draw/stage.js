@@ -159,7 +159,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       ground.centre(x, -z);
       camera.updateMatrixWorld();
       bins.watch(camera.position);
-      if (town) { town.drive(dt, camera); town.watch(camera, world.seats[afternoon.last.seat]); }
+      if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
