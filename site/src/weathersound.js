@@ -29,12 +29,14 @@ function pool(ctx, { rate, tone, long, noise }, thin) {
 export function createWeatherSound({ ctx, now, rnd, glide, bed, puff, note }) {
   const wash = bed({ type: "highpass", frequency: 3200, Q: 0.2 }, { name: "rain" }), roar = bed({ type: "lowpass", frequency: 480, Q: 0.3 }, { name: "rain" }), blow = bed({ type: "lowpass", frequency: 300, Q: 0.6 }, { name: "wind" }), howl = bed({ type: "bandpass", frequency: 460, Q: 5 }, { name: "wind" });
   const falls = new Map();
-  let drop = 0;
-  /** The bed of one thing that rain falls on, made the first time that any does. */
-  function fall(name, thin) {
+  let drop = 0, filled = false;
+  /** Has the bed of one thing that rain falls on as loud as it is to be. It is made the first time that any does, and no two in the same frame. */
+  function fall(name, thin, level) {
     const key = `${name}${thin ? " thin" : ""}`;
+    if (!falls.has(key) && (filled || level < 0.002)) return;
+    filled ||= !falls.has(key);
     if (!falls.has(key)) falls.set(key, bed({ type: "lowpass", frequency: 12000, Q: 0.3 }, { buffer: pool(ctx, FALLS[name], thin ? 0.22 : 1), name }));
-    return falls.get(key);
+    falls.get(key).set(level, 0.8);
   }
   /** Thunder is several long swells, the first the loudest. It has no crack, and comes as long after the light as it is far off. */
   function thunder({ far = 5 }, loud) {
@@ -59,10 +61,11 @@ export function createWeatherSound({ ctx, now, rnd, glide, bed, puff, note }) {
       howl.set(loud * Math.max(0, hard - 0.35) * 0.11, 0.8);
       glide(howl.f.frequency, 330 + 330 * hard, 0.9);
       // Light rain is separate drops, and hard rain is all of them at once.
+      filled = false;
       for (const name of Object.keys(FALLS)) {
         const level = above ? 0 : loud * (rain[name] ?? 0) * LOUD[name], thick = Math.min(1, Math.max(0, (much - 0.3) / 0.35));
-        if (level > 0 || falls.has(name)) fall(name, false).set(level * thick, 0.8);
-        if (level > 0 || falls.has(`${name} thin`)) fall(name, true).set(level * (1 - 0.7 * thick) * 1.3, 0.8);
+        fall(name, false, level * thick);
+        fall(name, true, level * (1 - 0.7 * thick) * 1.3);
       }
       if (above || loud < 0.5) return;
       // What falls off the trees, the gutters and the roof of the shelter afterwards, each from its own side.

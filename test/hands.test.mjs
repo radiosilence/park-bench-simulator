@@ -635,7 +635,7 @@ test("the street, a shelter in the rain, a shop and the park at night are each h
   const { x, y, f } = loadPlace("catford").north.shelters[0], told = "window.told", listen = async (query) => {
     await chrome.go(`http://127.0.0.1:${PORT}/?${query}&calm`, "window.game?.frames > 5");
     assert.equal(await h.read("game.sound.on"), false, "silent until it is asked for");
-    await h.read(`(() => { const { sound } = game, told = (window.told = { calls: 0 }); for (const k of ["scene", "near"]) { const was = sound[k]; sound[k] = (m) => { told[k] = m; told.calls++; was.call(sound, m); }; } })(), 1`);
+    await h.read(`((() => { const { sound } = game, told = (window.told = { calls: 0 }); for (const k of ["scene", "near"]) { const was = sound[k]; sound[k] = (m) => { told[k] = m; told.calls++; was.call(sound, m); }; } })(), 1)`);
     await h.press("#sound");
     await h.until(`game.sound.on && ${told}.scene?.near && ${told}.near`, 4000);
     await wait(600);
