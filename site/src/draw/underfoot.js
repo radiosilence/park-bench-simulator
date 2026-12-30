@@ -5,6 +5,7 @@ uniform sampler2D uPuddle; // the street upside down, as draw/weather.js draws i
 uniform mat4 uPuddleMatrix;
 uniform vec2 uPuddleAt; // the height it is drawn for, and whether there is one
 uniform float uRain;
+uniform vec3 uDip; // where paving has sunk, and how far across
 
 /** The rings of drops on water: how the surface leans, and a line round each. \`px\` is the size of a pixel. */
 vec3 rings(vec2 at, float much, float px) {
@@ -36,5 +37,6 @@ float snowOn(vec2 at, float trodden, float wood) {
 float poolOn(vec2 at, float hard) {
   if (uGround.y <= 0.0) return 0.0;
   float n = noise2(at * 0.42 + 3.0) * 0.6 + noise2(at * 1.5) * 0.28 + noise2(at * 4.6) * 0.12, w = max(fwidth(n), 0.004), line = mix(0.12, mix(0.25, 0.39, hard), sqrt(uGround.y)) - 0.08 * (1.0 - hard);
+  if (uDip.z > 0.0) line += 0.34 * sqrt(uGround.y) * exp(-dot(at - uDip.xy, at - uDip.xy) / (uDip.z * uDip.z));
   return 1.0 - smoothstep(line - w, line + w, n);
 }`;

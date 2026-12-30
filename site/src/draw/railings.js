@@ -9,13 +9,16 @@ const BLACK = new THREE.Color("#36434d"), STEEL = new THREE.Color("#8d9797"), M 
 const BAR = 0.11, SPAN = 2.4; // metres between bars, and between posts
 const CLOSE = 5.5, ABOUT = 9, MOST = 8; // how far from the seat bars are solid and railings shade what is by it, and how many
 
+/** What tops a bar or a post, by the sum in bars.js. */
+const finial = (tall, r, sides) => new THREE.LatheGeometry([[0, 0.95], [0.1, 0.95], [0.11, 0.6], [0.18, 0.6], [0.24, 1], [0.76, 0.42], [0.8, 0.62], [0.87, 0.72], [0.94, 0.58], [1, 0.02]].map(([t, k]) => new THREE.Vector2(r * k, t * tall)), sides);
+
 /** Railings and the ways through them. Bars are sheets from a distance and solid beside the seat; either way their shadows are worked out by `bars.js`. */
 export function createRailings(world, plate, ground) {
   const group = new THREE.Group(), show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return mesh; };
   // The scan's ground is in steps of five centimetres, which a rail smooths out.
   const level = (x, y, dx, dy) => { let sum = 0; for (let k = -3; k <= 3; k++) sum += heightAt(world, x + dx * k * 0.7, y + dy * k * 0.7); return sum / 7; };
   const at = { panel: [], shadow: [] }, posts = [], edges = [], gates = world.gates ?? [], way = ([x, y]) => gates.some((g) => g.p.some(([u, v]) => Math.hypot(u - x, v - y) < 0.2));
-  const post = (x, y, z, yaw, sort, guard) => { if (posts.some((q) => Math.hypot(q.x - x, q.y - y) < 0.3)) return END.none; posts.push({ x, y, z, yaw, sort, guard }); return sort; };
+  const post = (x, y, z, yaw, sort, guard) => { if (posts.some((q) => Math.hypot(q.x - x, q.y - y) < (sort === END.gate ? 0.3 : 0.9))) return END.none; posts.push({ x, y, z, yaw, sort, guard }); return sort; };
 
   function run([ax, ay], [bx, by], h, { guard = false, leaf = false, last = false, first = false }) {
     const l = Math.hypot(bx - ax, by - ay);
@@ -25,7 +28,7 @@ export function createRailings(world, plate, ground) {
     const high = (u) => { const n = Math.min(steps - 1, Math.max(0, Math.floor((u / l) * steps))); return points[n].z + (points[n + 1].z - points[n].z) * ((u / l) * steps - n); };
     const ends = [first, last].map((gate, k) => (leaf ? END.stile : post(...(k ? [bx, by, points[steps].z] : [ax, ay, points[0].z]), yaw, gate ? END.gate : END.post, guard)));
     for (let n = 1; n < spans; n++) post(ax + dx * span * n, ay + dy * span * n, high(span * n), yaw, END.post, guard);
-    const kind = railKind(guard, ...ends), top = Math.max(h + 0.12, ...ends.map((e) => (e === END.gate ? 1.47 : 0)));
+    const kind = railKind(guard, ...ends), top = Math.max(h + 0.12, ...ends.map((e) => (e === END.gate ? 1.13 : e === END.post ? 1.07 : 0)));
     edges.push({ ax, ay, dx, dy, yaw, l, h, pitch, span, guard, leaf, kind, high, points });
     const put = (list, q, up) => list.push(q.x, q.z, -q.y, dx, -dy, q.u, up, h, pitch, span, l, kind), strip = (list, a, b, lo, hi) => { put(list, a, lo); put(list, b, lo); put(list, b, hi); put(list, a, lo); put(list, b, hi); put(list, a, hi); };
     const past = (q, by) => ({ u: q.u + by, x: q.x + dx * by, y: q.y + dy * by, z: q.z }), shaded = [past(points[0], -0.2), ...points, past(points[steps], 0.2)];
@@ -95,17 +98,17 @@ export function createRailings(world, plate, ground) {
   })));
   shadow.renderOrder = -1;
 
-  const paint = solidMaterial(plate), ball = (b, y, r) => b.add(new THREE.SphereGeometry(r, 12, 8), BLACK, new THREE.Matrix4().makeTranslation(0, y, 0));
+  const paint = solidMaterial(plate), knob = (b, y, tall, r) => b.add(finial(tall, r, 10), BLACK, new THREE.Matrix4().makeTranslation(0, y, 0));
   const set = (list, make) => { if (!list.length) return; const b = builder(); make(b); const mesh = new THREE.InstancedMesh(b.geometry(), paint, list.length); list.forEach((q, i) => mesh.setMatrixAt(i, M.makeRotationY(-q.yaw).setPosition(q.x, q.z, -q.y))); show(mesh); };
-  set(posts.filter((q) => q.sort === END.gate), (b) => { b.box(0, 0.6, 0, 0.1, 1.4, 0.1, BLACK); b.box(0, 1.3, 0, 0.13, 0.04, 0.13, BLACK); ball(b, 1.38, 0.075); });
-  set(posts.filter((q) => q.sort === END.post && !q.guard), (b) => { b.box(0, 0.43, 0, 0.05, 1.06, 0.05, BLACK); b.box(0, 0.965, 0, 0.075, 0.03, 0.075, BLACK); ball(b, 1.02, 0.045); });
+  set(posts.filter((q) => q.sort === END.gate), (b) => { b.box(0, 0.41, 0, 0.055, 1.02, 0.055, BLACK); knob(b, 0.92, 0.2, 0.036); });
+  set(posts.filter((q) => q.sort === END.post && !q.guard), (b) => { b.box(0, 0.39, 0, 0.036, 0.98, 0.036, BLACK); knob(b, 0.88, 0.17, 0.029); });
   set(posts.filter((q) => q.guard), (b) => b.box(0, 0.48, 0, 0.06, 1.16, 0.06, STEEL));
 
   const solid = show(new THREE.Mesh(new THREE.BufferGeometry(), solidMaterial(plate, { near: true, settles: true })));
   return {
     group, edges, shadow,
     settle(seat) {
-      const b = builder(), about = [], round = new THREE.CylinderGeometry(0.008, 0.008, 1, 6, 1, true), head = new THREE.ConeGeometry(0.017, 0.12, 4);
+      const b = builder(), about = [], round = new THREE.BoxGeometry(0.021, 1, 0.021), head = finial(0.12, 0.021, 8);
       for (const e of edges) {
         const { ax, ay, dx, dy, l, h, pitch, span, guard, leaf, high, points } = e, rail = guard ? h - 0.02 : h - 0.17, colour = guard ? STEEL : BLACK, near = (x, y) => Math.hypot(x - seat.x, y - seat.y);
         const mid = (seat.x - ax) * dx + (seat.y - ay) * dy, off = near(ax + dx * Math.min(l, Math.max(0, mid)), ay + dy * Math.min(l, Math.max(0, mid)));
@@ -119,7 +122,7 @@ export function createRailings(world, plate, ground) {
           const x = ax + dx * u, y = ay + dy * u, z = high(u), turn = Math.PI / 2 - e.yaw;
           if (near(x, y) > CLOSE) continue;
           stick(round, x, y, z + (rail + (guard ? 0 : 0.06)) / 2, turn, rail + (guard ? 0 : 0.06));
-          if (!guard) stick(head, x, y, z + h - 0.06, turn);
+          if (!guard) stick(head, x, y, z + h - 0.12, turn);
         }
         for (let n = 0; n + 1 < points.length; n++) {
           const p = points[n], q = points[n + 1];
@@ -129,7 +132,9 @@ export function createRailings(world, plate, ground) {
             for (const [s, t, v, w] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) b.quad(c(p, s, t), c(q, s, t), c(q, v, w), c(p, v, w), colour);
           }
         }
-        if (leaf) for (const q of [points[0], points.at(-1)]) b.add(new THREE.BoxGeometry(0.034, rail, 0.034), colour, new THREE.Matrix4().makeRotationY(Math.PI / 2 - e.yaw).setPosition(q.x, q.z + rail / 2, -q.y));
+        // The ring of the latch.
+        if (leaf) { const u = l - 0.02; for (const [g, by] of [[new THREE.TorusGeometry(0.062, 0.012, 6, 16), 0.085], [new THREE.BoxGeometry(0.15, 0.024, 0.02), 0.012], [new THREE.BoxGeometry(0.15, 0.024, 0.02), 0.158]]) b.add(g, colour, new THREE.Matrix4().makeRotationY(Math.PI / 2 - e.yaw).setPosition(ax + dx * (u - 0.07), high(u) + rail - by, -(ay + dy * (u - 0.07)))); }
+        if (leaf) for (const q of [points[0], points.at(-1)]) b.add(new THREE.BoxGeometry(0.05, h - 0.02, 0.018), colour, new THREE.Matrix4().makeRotationY(Math.PI / 2 - e.yaw).setPosition(q.x, q.z + h / 2, -q.y));
       }
       solid.geometry.dispose();
       solid.geometry = b.geometry();

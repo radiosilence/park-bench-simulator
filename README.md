@@ -277,13 +277,24 @@ other people's memorials and are left out of the data as well as the page; a tes
 `pipeline/greens.mjs` lists the small greens on the A21 from north to south with what stands round each and how that is
 known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into the data.
 
-- Confirmed by the map: the shape and place of all 26, their benches, 26 trees, 25 lamps, five flowerbeds, and the railings
+- Confirmed by first-hand photographs, December 2026, from about y 825 to 1025: a railing right round each green; a
+  paved bay let into it from the footway, with one open gate, one bin with a blue liner, a short black post and two
+  plank benches face to face; and the pigeons' green, which has a winding path of red brick, two benches side by side
+  with a bin between them, shrubs and a young tree between stakes. They are not in the repository.
+- Confirmed by the map: the shape and place of all 26, 26 trees, 25 lamps, five flowerbeds, and the railings
   by the kerb and the crossing at Brownhill Road.
 - Confirmed by openly licensed photographs: black railings round the greens by the almshouses, opposite Davenport Road,
   opposite Lewisham Park and by the cat; the two facing benches, their paving and the garden wall at Thackeray's
   Almshouses; and the two raised brick beds by Davenport Road. The scan shows a third bed, and the garden wall.
-- Guessed: railings round the other greens, every way in, the height of the railings (0.95 m), and which way three pairs of
-  benches face.
+- Guessed: the railings of the other greens, and that their benches have bays like the ones photographed. The pairs by the
+  brick beds are left as they were.
+
+A bay is a line under `bays` of its green: the side it is on, a point beside its middle, its two benches, and which of
+them has the bin. Its measurements are in `BAY`, from the photographs, and a line may change any of them. `rows` are
+benches side by side, `walk` is a brick path, and `ways` are ways in without a bay. A bench keeps its number wherever it
+is moved to, because saved afternoons and links use the numbers; new benches go at the end of the list. `node
+pipeline/catford.mjs <rushey-sun>` cuts it into the railing. `sim/gates.js` finds the way on foot through them, which
+whoever comes to a bench takes, dogs included.
 
 The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
 to places and tags. The photographs were looked at and are not in the game: Geograph

@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gunzip, unpackRows, pick, write } from "./pack.mjs";
+import { bins } from "./bins.mjs";
 
 const from = process.argv[2];
 if (!from) throw new Error("usage: node pipeline/park.mjs <bpp-sun>/site/data");
@@ -14,11 +15,12 @@ const steps = ground.map((g) => Math.round(g / 5));
 // OpenStreetMap does not say which way these face, and the guess had each looking into a bush 1.5 m away.
 const FACES_OUT = new Set([6610701247, 6610714795]);
 
+const seats = scene.benches.map((b) => ({ ...pick(b, ["id", "kind", "x", "y", "f", "material"]), back: b.backrest !== "no", ...(FACES_OUT.has(b.id) && { f: Math.round(((b.f + 180) % 360) * 10) / 10 }) }));
 write("park", {
   avoid: [6], // leaves hang in the sitter's face there, so it is nobody's first bench
   ...pick(scene, ["w", "h", "origin", "lat", "lon", "convergence", "minH", "maxH"]),
   outline: scene.park,
-  seats: scene.benches.map((b) => ({ ...pick(b, ["id", "kind", "x", "y", "f", "material"]), back: b.backrest !== "no", ...(FACES_OUT.has(b.id) && { f: Math.round(((b.f + 180) % 360) * 10) / 10 }) })),
+  seats, bins: bins("park", seats),
   buildings: scene.buildings.map((b) => pick(b, ["p", "h", "z", "name"])),
   ...pick(scene, ["trees", "water", "areas", "lines"]),
 }, steps, top.map((t, i) => Math.max(0, Math.round((t - steps[i] * 5) / 10))), gunzip(path.join(from, "under.u8.gz")));

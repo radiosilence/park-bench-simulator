@@ -10,22 +10,24 @@ float covered(float x, float pitch, float bar) { return floor(x / pitch) * bar +
 float bars(float x, float pitch, float bar, float wide) { return clamp((covered(x + wide * 0.5, pitch, bar) - covered(x - wide * 0.5, pitch, bar)) / wide, 0.0, 1.0); }
 float band(float x, float from, float to, float wide) { return clamp((min(x + wide * 0.5, to) - max(x - wide * 0.5, from)) / wide, 0.0, 1.0); }
 float slab(vec2 at, float mid, float across, float from, float to, vec2 wide) { return band(at.x, mid - across * 0.5, mid + across * 0.5, wide.x) * band(at.y, from, to, wide.y); }
-float bead(vec2 at, float mid, float up, float r, float turn, vec2 wide) { float y = max(abs(at.y - up) - wide.y * 0.5, 0.0), across = 2.0 * turn * sqrt(max(r * r - y * y, 0.0)); return band(at.x, mid - across * 0.5, mid + across * 0.5, wide.x) * clamp(across / turn / r, 0.0, 1.0); }
+/** How thick a finial is, from its foot at 0 to its tip at 1: a collar, a spike that tapers from a swelling, and a small ball. */
+float finial(float t) { return t < 0.1 ? 0.95 : t < 0.18 ? 0.6 : t < 0.26 ? 1.0 : t < 0.76 ? mix(1.0, 0.42, (t - 0.26) / 0.5) : 0.72 * sqrt(max(0.0, 1.0 - pow((t - 0.87) / 0.13, 2.0))); }
+float knob(vec2 at, float mid, float up, float tall, float r, float turn, vec2 wide) { float t = (at.y - up) / tall, across = t < 0.0 || t > 1.0 ? 0.0 : 2.0 * turn * r * finial(t); return band(at.x, mid - across * 0.5, mid + across * 0.5, wide.x) * band(at.y, up, up + tall, wide.y); }
 float railing(vec2 at, vec4 make, float kind, float turn, float skew, float thick, float most, bool posts, vec2 wide) {
   wide = max(wide, vec2(1e-4));
   float guard = mod(kind, 2.0), first = mod(floor(kind / 2.0), 4.0), last = floor(kind / 8.0), high = make.x, top = high - mix(0.17, 0.02, guard), light = 1.0;
   if (at.x > -wide.x && at.x < make.w + wide.x && at.y < high + wide.y) {
-    // A bar ends in a spear head above the top rail; a barrier's stops at the rail.
-    float t = at.y - (high - 0.12), girth = guard > 0.5 ? step(at.y, top) : t < 0.0 ? 1.0 : t < 0.045 ? 1.0 + t * 24.0 : 2.1 * max(0.0, 1.0 - (t - 0.045) / 0.075);
-    float bar = 0.016 * turn * girth, cap = most * make.y, inside = band(at.x, 0.0, make.w, wide.x);
+    // A bar ends in a small ball and spike above the top rail; a barrier's stops at the rail.
+    float t = at.y - (high - 0.12), girth = guard > 0.5 ? step(at.y, top) : t < 0.0 ? 1.0 : 2.0 * finial(min(1.0, t / 0.12));
+    float bar = 0.021 * turn * girth, cap = most * make.y, inside = band(at.x, 0.0, make.w, wide.x);
     bar /= sqrt(sqrt(1.0 + pow(bar / cap, 4.0)));
     light = (1.0 - inside * bars(at.x, make.y, bar, wide.x)) * (1.0 - inside * band(at.y, top - thick * 0.5, top + thick * 0.5, wide.y)) * (1.0 - inside * band(at.y, 0.13 - thick * 0.5, 0.13 + thick * 0.5, wide.y));
   }
   if (posts) {
     float n = floor(make.w / make.z + 0.5), i = clamp(floor(at.x / make.z + 0.5), 0.0, n), mid = i * make.z, sort = i < 0.5 ? first : i > n - 0.5 ? last : 1.0, square = turn + skew;
-    if (sort > 2.5) light *= 1.0 - slab(at, mid, 0.034 * square, 0.0, top, wide);
-    else if (sort > 1.5) light *= (1.0 - slab(at, mid, 0.1 * square, 0.0, 1.3, wide)) * (1.0 - bead(at, mid, 1.38, 0.075, turn, wide));
-    else if (sort > 0.5) light *= guard > 0.5 ? 1.0 - slab(at, mid, 0.06 * square, 0.0, 1.06, wide) : (1.0 - slab(at, mid, 0.05 * square, 0.0, 0.98, wide)) * (1.0 - bead(at, mid, 1.02, 0.045, turn, wide));
+    if (sort > 2.5) light *= 1.0 - slab(at, mid, 0.05 * square, 0.0, high, wide);
+    else if (sort > 1.5) light *= (1.0 - slab(at, mid, 0.055 * square, 0.0, 0.92, wide)) * (1.0 - knob(at, mid, 0.92, 0.2, 0.036, turn, wide));
+    else if (sort > 0.5) light *= guard > 0.5 ? 1.0 - slab(at, mid, 0.06 * square, 0.0, 1.06, wide) : (1.0 - slab(at, mid, 0.036 * square, 0.0, 0.88, wide)) * (1.0 - knob(at, mid, 0.88, 0.17, 0.029, turn, wide));
   }
   return 1.0 - light;
 }

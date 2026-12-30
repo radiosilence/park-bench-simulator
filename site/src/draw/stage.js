@@ -8,6 +8,7 @@ import { createHouses } from "./houses.js";
 import { createTown } from "./town.js";
 import { createGreens } from "./greens.js";
 import { createRailings } from "./railings.js";
+import { createBins } from "./bins.js";
 import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
@@ -48,7 +49,9 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, sky: () => skylight.now, calm });
   scene.add(life.group);
   const greens = town && createGreens(world, plate, palette, ground, casts, { month: afternoon.date.m }), railings = town && createRailings(world, plate, ground);
+  const bins = createBins(world, plate, casts, life.near);
   if (town) scene.add(greens, railings.group);
+  scene.add(bins.group);
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
@@ -90,7 +93,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       ground.settle(seat.x, seat.y, seat.f);
       life.settle(seat);
       weather.settle(seat, life.path);
-      chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => railings?.settle(seat)];
+      chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => { railings?.settle(seat); bins.settle(seat); }];
       if (!bit) for (const chore of chores.splice(0)) chore();
     },
     /** Makes way for the sun of an hour before the afternoon began: the leaves that would hide it from the seat are trimmed. */
@@ -134,6 +137,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       if (camera.near !== nearest) { camera.near = nearest; camera.updateProjectionMatrix(); }
       ground.centre(x, -z);
       camera.updateMatrixWorld();
+      bins.watch(camera.position);
       if (town) { town.drive(dt, camera); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);

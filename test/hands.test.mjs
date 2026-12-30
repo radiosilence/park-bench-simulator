@@ -469,11 +469,11 @@ test("an afternoon is gone on with after the page is opened again, and one can d
     held.push((await chrome.send("Runtime.getHeapUsage")).backingStorageSize / 1e6);
   }
   assert.ok(held[1] - held[0] < 5, `coming and going leaves ${held} MB behind`);
-  await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); s.sitting.round.seats = 9; localStorage[k] = JSON.stringify(s); return 1; })()`);
+  await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); s.sitting.round.seats = 900; localStorage[k] = JSON.stringify(s); return 1; })()`);
   await open();
   await h.press("#go-on");
   await h.until("game.mode === 'seat'");
-  assert.match(await says(), /^They've moved the benches/, "a place that has changed is begun afresh");
+  assert.match(await says(), /^They've moved the benches/, "a place that has lost benches is begun afresh");
   await h.press("#leave");
   await h.until("game.screen === 'cover'");
   // One begun when finishing things was what counted, as that version wrote it down, beside its best score.

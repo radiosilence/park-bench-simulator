@@ -3,6 +3,8 @@ import { heightAt, SOLID } from "./world.js";
 const ACROSS = 1.44; // metres from one side of a picnic table to the other
 const EYES = 1.25, FAR = 80, OPEN = 1.25; // how high eyes are, how far a view counts, and how many times as far the other side must see to be better
 
+/** Whether there is an arm at each end to put a can on. */
+export const armed = (seat) => !!seat.back && seat.kind !== "table" && seat.make !== "plank";
 /** Whether somebody can sit on it facing either way. Without a back you swing your legs over, and a table has a seat on both sides. */
 export const twoWay = (seat) => seat.kind === "table" || !seat.back;
 
