@@ -110,7 +110,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
     vertexShader: /* glsl */ `
       ${bends ? PLATE_GLSL.replaceAll("fwidth", "abs") : ""}
       attribute vec3 tint;
-      ${wall ? "attribute vec4 wall; varying vec4 vWall;" : ""}
+      ${wall ? "attribute vec4 wall, look; varying vec4 vWall, vLook;" : ""}
       attribute float base; // height of the ground the thing stands on
       #include <skinning_pars_vertex>
       varying vec3 vWorld, vNormal, vTint, vLocal;
@@ -131,7 +131,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         #endif
         p = modelMatrix * p;
         ${bends ? "p.xyz += bent(p.xyz, max(0.0, p.y - base - 1.5), 0.3);" : ""}
-        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall;" : ""}
+        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall; vLook = look;" : ""}
         gl_Position = projectionMatrix * (viewMatrix * p);
       }`,
     fragmentShader: /* glsl */ `

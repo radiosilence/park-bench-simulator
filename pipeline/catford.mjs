@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gunzip, unpackRows, unpackPlane, write } from "./pack.mjs";
+import { street } from "./street.mjs";
 import { bins } from "./bins.mjs";
 import { greens } from "./greens.mjs";
 
@@ -180,6 +181,7 @@ const map = {
 };
 console.log("greens", JSON.stringify(greens({ local, scene: map, w: W, h: H, ground, above, under })));
 map.bins.push(...bins("catford", map.seats));
+console.log("looks", street(map));
 let low = Infinity, high = 0;
 for (let i = 0; i < ground.length; i++) { low = Math.min(low, ground[i] * 0.05); high = Math.max(high, ground[i] * 0.05 + above[i] * 0.1); }
 write("catford", { ...map, minH: round(low - 0.1), maxH: round(high) }, ground, above, under);
