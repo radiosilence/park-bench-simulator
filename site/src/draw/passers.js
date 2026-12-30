@@ -6,6 +6,7 @@ import { along, linesOf, stroll } from "../sim/strollers.js";
 
 const DAY = 7, NIGHT = 3, RAIN = 3; // how many are about, and at the most after dark or in the wet
 const AROUND = 75, GONE = 125, ROOM = 0.3; // metres to either side that they are spread over at first, how far off they are forgotten, and how much room each needs
+const SHADOW = 24; // metres within which somebody out of view may still throw a shadow into it
 
 /** People who are only going somewhere, up and down the footways of the high street, in the clothes of `looks`. */
 export function createPassers({ world, material, casts, group, ground, looks, calm }) {
@@ -44,7 +45,9 @@ export function createPassers({ world, material, casts, group, ground, looks, ca
     },
     /** `others` are the shapes of everybody else who is up and about; `dark` and `rain` run from 0 to 1. */
     move(dt, camera, others = [], { dark = 0, rain = 0 } = {}) {
-      if (dt <= 0 || !nearby) return;
+      if (!nearby) return;
+      for (const one of all) if (one.on) { const [x, , z] = one.p.at; one.p.show(Math.hypot(x - camera.position.x, z - camera.position.z) < SHADOW || seen(camera, x, -z)); }
+      if (dt <= 0) return;
       wanted = Math.min(dark > 0.6 ? NIGHT : DAY, rain > 0.15 ? RAIN : DAY);
       const { position: { x, z } } = camera, at = { x, y: -z }, about = [...others, ...this.shapes];
       if ((due -= dt) < 0) {
