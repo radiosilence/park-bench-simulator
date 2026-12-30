@@ -260,7 +260,7 @@ footer nav button.sure { background: linear-gradient(var(--ink), var(--ink)) cen
 @media (hover: hover) { footer nav button.sure:hover { color: var(--paper); } }
 footer a { color: inherit; }
 /* The longest of the credits is read in full where there is room for it, and from a button where the picture needs the height. */
-footer p button { padding: 8px 4px; margin: -8px -4px; font-size: inherit; color: inherit; text-decoration: underline; }
+footer p button { padding: 8px 4px 0; margin: -8px -4px 0; font-size: inherit; color: inherit; text-decoration: underline; }
 #ordnance:popover-open { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; max-width: 420px; margin: 0 auto; padding: 10px 12px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font-size: 14px; line-height: 1.35; text-align: left; }
 @media (min-width: 1101px) {
   footer p button { display: none; }
