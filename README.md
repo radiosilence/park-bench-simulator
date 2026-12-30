@@ -422,12 +422,19 @@ to places and tags. The photographs were looked at and are not in the game: Geog
 by Bill Boaden and [7456130](https://www.geograph.org.uk/photo/7456130) by Jim Osley (CC BY-SA 2.0), and
 [Thackeray Almshouses](https://commons.wikimedia.org/wiki/File:Thackeray_Almshouses_(9178131632).jpg) by Reading Tom (CC BY 2.0).
 
+A front in the style `fitted` was measured from a photograph, and has nothing on it but what its entry lists in metres from its
+left and over the pavement: `wins`, `bows`, `panels`, `piers`, `parapets`, and `brow` for a roof over the front rooms.
+
+The two chicken shops, the food centre and the market are marked `enter`, for a player who may one day walk up to them. In the
+scene each has a `door` with the point to stand on and the bearing to face. `draw/takeaway.js` has what such shops put out: boards
+of food, menus over the counter, flags, a stall, a moped, and the light on the pavement after dark for any shop with a `glow`.
+
 ### The road south to the cat
 
 `pipeline/south.mjs` has the buildings and shops of the main road from y 825 down to the cat and what is seen beyond it, in the form that
-`pipeline/street.mjs` and `pipeline/shops.mjs` use further north. Nobody has photographed this stretch for the game yet, so
-every entry says how its look is known: `old` is from openly licensed photographs of 2007 to 2022, `photo` from first-hand
-ones that have it in the distance, and `map` is a guess that goes into the data as `guess`. The place, width, height and trade of each are from the map and the scan in both cases,
+`pipeline/street.mjs` and `pipeline/shops.mjs` use further north. Every
+entry says how its look is known: `photo` is from first-hand photographs, December 2026, which reach from y 550 to 730, `old` from openly
+licensed ones of 2007 to 2022, and `map` is a guess that goes into the data as `guess`. The place, width, height and trade of each are from the map and the scan in both cases,
 and the names on the signs are changed. To replace a guess, look for its `at`, which is a point just behind the middle of
 the front, and correct the line.
 
