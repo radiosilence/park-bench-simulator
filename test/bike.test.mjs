@@ -5,9 +5,10 @@ import { THREE, triangles, meet } from "./solids.mjs";
 import { parkBike, LONG, LEANS } from "../site/src/sim/bike.js";
 import { footing, sideOf, twoWay } from "../site/src/sim/sides.js";
 import { heightAt, fenced, SOLID } from "../site/src/sim/world.js";
+import { BENCHES, makeOf } from "../site/src/sim/benches.js";
 import { BIKE } from "../site/src/words.js";
 
-const [{ builder }, { bikeParts, poseOf }, { benchMakes, makeOf }, { bench, BENCH, EYES }] = await Promise.all(["solids", "bike", "sitter", "heading"].map((name) => import(`../site/src/draw/${name}.js`)));
+const [{ builder }, { bikeParts, poseOf }, { benchMakes }, { bench, BENCH, EYES }] = await Promise.all(["solids", "bike", "sitter", "heading"].map((name) => import(`../site/src/draw/${name}.js`)));
 
 const rad = Math.PI / 180, turned = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) / rad;
 const PLACES = [["catford", () => "paving"], ["park", () => "grass"]].map(([place, kind]) => { const world = loadPlace(place); return { world, kind, trunks: world.trees.map(([x, y, h]) => [x + 0.5, y + 0.5, Math.max(0.13, Math.min(0.55, h / 40))]) }; });
@@ -68,6 +69,15 @@ function beside(world, seat, bike) {
   return triangles(bicycle, own.multiply(new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(rotation), ONE)));
 }
 const FLAT = { place: "title", w: 240, h: 240, field: new Float32Array(240 * 240 * 4), seats: [] };
+
+test("each make of bench is made of the parts that the rules have it made of", () => {
+  for (const [make, geometry] of Object.entries(makes)) {
+    const p = geometry.attributes.position.array, SPARE = 0.02;
+    const outside = (x, y, z) => !BENCHES[make].some(([u, v, w, d, low, high]) => Math.abs(x - u) < w / 2 + SPARE && Math.abs(-z - v) < d / 2 + SPARE && y > low - SPARE && y < high + SPARE);
+    const lost = []; for (let i = 0; i < p.length; i += 3) if (outside(p[i], p[i + 1], p[i + 2])) lost.push([p[i], p[i + 1], p[i + 2]].map((v) => v.toFixed(2)).join());
+    assert.deepEqual([...new Set(lost)].slice(0, 12), [], make);
+  }
+});
 
 test("leant on the end of a bench it touches it, and goes through no slat, leg or arm of it", () => {
   const wood = Object.fromEntries(Object.entries(makes).map(([make, b]) => [make, triangles(b)])), rests = (world, seat, bike, make, name) => {
