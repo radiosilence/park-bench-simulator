@@ -423,7 +423,7 @@ if it is not, `notice` in `draw/stage.js` has to be told of it. When pictures co
 before the rate gives way, and takes them back when there is time.
 
 The buses are those of TfL's timetable: the 47, 54, 75, 136, 185, 199, 208, N136 and N199, each on the lane, at the stops and with the destination that it has. A minute in the game is a minute outside, and
-while it is, every bus of the timetable is on the road and at each stop in the minute the timetable gives, within what traffic allows: it drives slower or stands a little when it is early. When the clock is
+while it is, every bus of the timetable is on the road and at each stop in the minute the timetable gives, within what traffic allows: it drives slower or stands a little when it is early. One that finds no room when it is due comes in late, where the road begins, and still serves every stop. When the clock is
 hurried, buses keep their speed, one that is due sets out if there is room, and the rest are left out; none is ever made up. When the clock jumps, each is put where the timetable has it, and what
 has gone wrong is put right only where nobody can see it (`sim/traffic.js`, `sim/buses.js`). Sunday's times stand for bank holidays, there are no buses on Christmas Day, and the weeks of the school holidays, which change some of
 the times, are the usual ones and not looked up. Ten more routes that only touch the junction at Catford Road (124, 160, 171, 181, 202, 284, 320, 336, 660, N171) are left out.

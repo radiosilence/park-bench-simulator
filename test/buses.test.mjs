@@ -59,6 +59,33 @@ test("every bus of the timetable is there, at its stops in the minutes it gives,
   }
 });
 
+/** Who on a bench hides what from whom: what is near `seat`, or within 49 degrees of `dir`, is in sight, as in draw/town.js. */
+const sight = (seat, dir) => ({ x, y }, reach = Infinity) => { const dx = x - seat.x, dy = y - seat.y, away = Math.hypot(dx, dy); return away > reach || (away > 60 && Math.cos(Math.atan2(dx, dy) - (dir * Math.PI) / 180) < Math.cos(0.85)); };
+
+test("a bus that finds no room when it is due comes in late, and still serves every one of its stops", () => {
+  const seat = world.seats[58], date = day(2026, 12, 30);
+  for (const [name, nobody] of [["south-south-west", sight(seat, 199)], ["north-west", sight(seat, 315)], ["everywhere", () => false], ["nowhere", () => true]]) {
+    const { roads, timetable } = streetOf(world, date), stood = new Map(), T = 1 / 12, from = at(8), to = at(8, 40);
+    roads.clock(from, nobody); roads.advance(0);
+    for (let i = 1, t; (t = from + (i * T) / 60) < to; i++) {
+      // Now and then the page misses a few frames, which is no hurry.
+      if (i % 700 < 8) continue;
+      roads.clock(t, nobody); roads.advance(T);
+      for (const v of roads.pool) if (v.journey && v.at !== null) { const key = `${v.journey.id} ${v.next}`; if (!stood.has(key)) stood.set(key, t); }
+    }
+    for (const { id, route, at: first } of timetable.between(from + 3, to - 12)) routes[route].calls.forEach(([stop, on], n) => {
+      const came = stood.get(`${id} ${n}`), what = `the ${routes[route].number} of ${first - at(8)} past eight at ${stops[stop].letter}, looking ${name}`;
+      assert.ok(came !== undefined, `${what} never came`);
+      assert.ok(came - first - on < 4, `${what} came ${(came - first - on).toFixed(1)} minutes late`);
+    });
+  }
+});
+
+test("no two vehicles have the same name, whichever lane they are on", () => {
+  const { roads } = streetOf(world, day(2026, 12, 30)), all = [...roads.pool, ...roads.lanes.flatMap(({ fleet }) => fleet)];
+  assert.equal(new Set(all.map(({ id }) => id)).size, all.length);
+});
+
 test("when the clock jumps, forwards or back, every bus is where the timetable has it", () => {
   const { roads, timetable } = streetOf(world);
   for (const t of [at(12), at(12, 5), at(9), at(24, 30)]) {
