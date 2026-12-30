@@ -71,7 +71,7 @@ function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = 
       if (does("can") && state.cool > 0) round.open();
     }
     // A twig is right when the guess at ten minutes is near enough; not every bench has an edge worth guessing at.
-    if (does("twig") && state.t - planted >= TWIG) {
+    if (does("twig") && state.t - planted >= TWIG && a.shines(state.seat, state.t)) {
       planted = state.t;
       if (rnd() < 0.6 && Math.abs((rnd() * 2 - 1) * error * TWIG) <= NEAR_ENOUGH) known = state.t + AHEAD;
     }
