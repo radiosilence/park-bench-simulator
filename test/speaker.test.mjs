@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { lineOf } from "../site/src/regularwords.js";
 import { loadPlace } from "./load.mjs";
 import { TUNES } from "../site/src/music/tunes.js";
+import { STREET } from "../site/src/music/street.js";
 import { perform, beatOf, createTape } from "../site/src/music/tape.js";
 import { distance, LOUDNESS } from "../site/src/speaker.js";
 import { surroundings, reply } from "../site/src/sim/acoustics.js";
@@ -17,13 +18,13 @@ const park = loadPlace("park"), catford = loadPlace("catford"), sum = (a) => a.r
 
 test("every tune is written from end to end, in its own key, where a small speaker can be heard", () => {
   assert.ok(TUNES.length >= 5);
-  for (const tune of TUNES) {
+  for (const tune of [...TUNES, ...STREET]) {
     const long = (beatOf(tune) * tune.steps) / 4, bars = [];
     let strange = 0, all = 0;
     for (let bar = 0; bar < tune.bars; bar++) {
       let n = 0;
       const note = (at, keys, seconds, level) => { for (const key of [keys].flat()) { n++; all++; strange += !tune.scale.includes(key % 12); assert.ok(key >= 24 && key <= 100 && seconds > 0 && level > 0 && level <= 1, `${tune.id} bar ${bar} key ${key}`); assert.ok(at >= bar * long - 1e-6 && at < (bar + 1) * long + 0.01, `${tune.id} bar ${bar}`); } };
-      perform({ hit: () => n++, strike: (_, at, keys, s, level = 0.5) => note(at, keys, s, level), hold: (_, at, key, s, level = 0.5) => note(at, key, s, level), pad: (at, keys, s, level = 0.1) => note(at, keys, s, level), dip() {} }, tune, bar, bar * long);
+      perform({ hit: () => n++, strike: (_, at, keys, s, level = 0.5) => note(at, keys, s, level), hold: (_, at, key, s, level = 0.5) => note(at, key, s, level), pad: (at, keys, s, level = 0.1) => note(at, keys, s, level), dip() {}, feed: (at, much, seconds) => assert.ok(much < 0.95 && seconds < 6) }, tune, bar, bar * long);
       bars.push(n);
     }
     assert.ok(bars.filter((n) => !n).length <= 2, `${tune.id} stops playing`);
@@ -47,7 +48,8 @@ test("the tape is asked for no more than any other player would be", () => {
 });
 
 test("the speaker gets quieter and thinner the further off it is, and louder by the button", () => {
-  const far = [0.6, 2, 6, 20, 60].map(distance);
+  const far = [0.6, 2, 6, 20, 60].map((m) => distance(m));
+  for (const [i, m] of [2, 6, 20, 60].entries()) assert.ok(distance(m, 11).direct > far[i + 1].direct, "a big one carries");
   for (let i = 1; i < far.length; i++) { assert.ok(far[i].direct < far[i - 1].direct && far[i].top < far[i - 1].top && far[i].bottom > far[i - 1].bottom); assert.ok(far[i].place / far[i].direct > far[i - 1].place / far[i - 1].direct, "more of it comes off the trees"); }
   for (let i = 1; i < 4; i++) assert.ok(LOUDNESS[i].out > LOUDNESS[i - 1].out);
 });

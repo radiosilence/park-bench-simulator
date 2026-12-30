@@ -144,6 +144,16 @@ export function createBand(ctx, out, { beat, echo = 0.75, wet = 0.35, stock = ne
     },
     /** Everything `pumped` makes way for the drum, and comes back. */
     dip(t, depth = 0.6, long = 0.24) { pump.gain.setTargetAtTime(1 - depth, t, 0.006); pump.gain.setTargetAtTime(1, t + 0.05, long / 2.5); },
+    /** Has the echo feed on itself for a while, so that whatever is in it goes round and round, and sinks in pitch by `sink` of an octave or so if it is wound down. */
+    feed(t, much, long, sink = 0) {
+      back.gain.setTargetAtTime(much, t, 0.08);
+      back.gain.setTargetAtTime(0.52, t + long, 0.25);
+      if (!sink) return;
+      const { value } = loop.delayTime;
+      loop.delayTime.setValueAtTime(value, t + long * 0.5);
+      loop.delayTime.linearRampToValueAtTime(value * (1 + sink), t + long);
+      loop.delayTime.linearRampToValueAtTime(value, t + long + 1.5);
+    },
     /** Ends it, over `seconds`, with whatever was still to come. */
     stop(seconds = 0.12) { const t = ctx.currentTime; mix.gain.setValueAtTime(1, t); mix.gain.linearRampToValueAtTime(0, t + seconds); setTimeout(() => { mix.disconnect(); loop.disconnect(); drift.stop(); }, seconds * 1000 + 120); },
   };
