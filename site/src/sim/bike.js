@@ -51,8 +51,8 @@ export function parkBike(world, from, { kind = () => "paving", trunks = [] } = {
     return { x, y, f: ((f % 360) + 360) % 360, lean: side * Math.atan2(off, TOP), ...more };
   };
 
-  // A stand for bicycles is what it is for: beside the hoop, which runs the way `f` says.
-  for (const o of near(stands, 14)) for (const side of [-1, 1]) for (const way of [0, 180]) {
+  // A stand for bicycles is what it is for: beside the hoop, which runs the way `f` says, where nobody else's is.
+  for (const o of near(stands, 14)) for (const side of [-1, 1].filter((s) => !o.bikes?.some((b) => b.side === s))) for (const way of [0, 180]) {
     const x = o.x + Math.cos(o.f * rad) * side * 0.2, y = o.y - Math.sin(o.f * rad) * side * 0.2, spot = against(x, y, o.f + way, [o.x, o.y], 0.09, { on: "stand" });
     if (fits(x, y, spot.f, { past: o, wide: 0.12 })) consider(score(x, y), spot);
   }

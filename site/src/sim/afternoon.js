@@ -149,10 +149,11 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
     }
     return m;
   }
-  /** Whether one bench can be made out from another. */
+  const place = (one) => (typeof one === "number" ? world.seats[one] : one);
+  /** Whether one bench can be made out from another, or from any { x, y }. */
   function sees(a, b, t) {
     const mist = now(t)?.mist ?? 0;
-    return mist < MIST || a === b || Math.hypot(world.seats[a].x - world.seats[b].x, world.seats[a].y - world.seats[b].y) < SIGHT[0] + (SIGHT[1] - SIGHT[0]) * (mist - MIST) / (1 - MIST);
+    return mist < MIST || a === b || Math.hypot(place(a).x - place(b).x, place(a).y - place(b).y) < SIGHT[0] + (SIGHT[1] - SIGHT[0]) * (mist - MIST) / (1 - MIST);
   }
   let last = { seat: 0, end: 0, t: from };
   for (let s = 0; s < n; s++) for (let e = 0; e < 2; e++) for (let t = sunset; t > last.t; t--) if (at(s, e, t) === SUN) { last = { seat: s, end: e, t }; break; }
@@ -164,8 +165,8 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
     get kind() { return holder?.sky ? kindOf(holder.sky) : "clear"; },
     get sunny() { return SUNNY.includes(this.kind); },
     last,
-    /** Whole minutes on foot, allowing a quarter extra for paths that wander. */
-    walk: (a, b) => (a === b ? 0 : Math.max(1, Math.round((Math.hypot(world.seats[a].x - world.seats[b].x, world.seats[a].y - world.seats[b].y) * 1.25) / 80))),
+    /** Whole minutes on foot between seats, or from any { x, y }, allowing a quarter extra for paths that wander. */
+    walk: (a, b) => (a === b ? 0 : Math.max(1, Math.round((Math.hypot(place(a).x - place(b).x, place(a).y - place(b).y) * 1.25) / 80))),
   };
 }
 

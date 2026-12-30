@@ -10,7 +10,8 @@ import { createPaint } from "./paint.js";
 import { createSouth } from "./south.js";
 import { createNorth } from "./north.js";
 import { heightAt } from "../sim/world.js";
-import { createTraffic } from "../sim/traffic.js";
+import { createTraffic, crossingsOf } from "../sim/traffic.js";
+import { kerbside } from "../sim/kerbside.js";
 
 const c = (hex) => new THREE.Color(hex);
 const POST = c("#5d6b6c"), BLACK = c("#2f373d"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff");
@@ -55,10 +56,7 @@ function catParts(body, head) {
 
 export function createTown(world, plate, palette, casts, { calm = false } = {}) {
   const group = new THREE.Group(), material = solidMaterial(plate, { marks: LAMPS }), ground = (x, y) => heightAt(world, Math.max(1, Math.min(world.w - 2, x)), Math.max(1, Math.min(world.h - 2, y)));
-  const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   const place = (x, y, yaw) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), new THREE.Vector3(1, 1, 1));
-  const clearOfSeats = (x, y, room) => world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > room), open = (x, y) => heightAt(world, x, y, 1) - heightAt(world, x, y) < 0.5;
-  const inTown = (x, y) => x > 4 && y > 4 && x < world.w - 4 && y < world.h - 4;
   const show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return casts.add(mesh); };
   const stand = (parts, spots) => {
     const mesh = new THREE.InstancedMesh(parts.geometry(), material, spots.length);
@@ -66,50 +64,21 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
     return show(mesh);
   };
 
-  // Lamp posts down both sides of the main roads, and cars wherever people have found a space.
-  const posts = [], lit = [], parked = [];
-  world.lines.forEach((line, n) => {
-    if (line.k !== "road") return;
-    let carry = hash(n) * 14;
-    for (let i = 0; i + 1 < line.p.length; i++) {
-      const [ax, ay] = line.p[i], [bx, by] = line.p[i + 1], l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
-      for (; carry < l; carry += line.main ? 15 : 6.4) {
-        const x = ax + dx * carry, y = ay + dy * carry, side = hash(x, y) > 0.5 ? 1 : -1, yaw = Math.atan2(dx, dy);
-        if (line.main) {
-          const s = posts.length % 2 ? 1 : -1, px = x - dy * s * (line.w / 2 + 0.9), py = y + dx * s * (line.w / 2 + 0.9);
-          if (inTown(px, py) && open(px, py) && Math.hypot(px - world.cat[0], py - world.cat[1]) > 16 && clearOfSeats(px, py, 2.2) && world.lamps.every(([u, v]) => Math.hypot(u - px, v - py) > 30)) posts.push(place(px, py, yaw + (s * Math.PI) / 2));
-        } else if (hash(y, x) > 0.42 && carry > 7 && carry < l - 5) {
-          const px = x - dy * side * (line.w / 2 - 1.05), py = y + dx * side * (line.w / 2 - 1.05);
-          if (inTown(px, py) && open(px, py)) parked.push([place(px, py, yaw + (side > 0 ? 0 : Math.PI)), hash(px, 3)]);
-        }
-      }
-      carry -= l;
-    }
-  });
-  for (const { k, x, y, f, paint } of world.street ?? []) if (k === "car") parked.push([place(x, y, (f * Math.PI) / 180), paint]);
-  // Mapped lamps stand where they are, and lean over the nearest road.
-  for (const [x, y, f] of world.lamps) {
-    if (!inTown(x, y) || !clearOfSeats(x, y, 0.8)) continue;
-    let best = 30, yaw = 0;
-    for (const { k, p } of world.lines) if (k === "road") for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), u = ax + dx * t - x, v = ay + dy * t - y, d = Math.hypot(u, v); if (d < best) { best = d; yaw = Math.atan2(u, v); } }
-    lit.push(place(x, y, f === undefined ? yaw : (f * Math.PI) / 180));
-  }
-  // One of them has had something back into it.
-  for (const { k, x, y, f, lean } of world.street ?? []) if (k === "lamp") lit.push(place(x, y, (f * Math.PI) / 180).multiply(new THREE.Matrix4().makeRotationZ(lean)));
+  const { posts, parked, lamps } = kerbside(world), at = ({ x, y, yaw }) => place(x, y, yaw);
   const slim = builder();
   slim.tube([[0, -0.3, 0, 0.085], [0, 1.2, 0, 0.08], [0, 1.3, 0, 0.052], [0, 6.5, 0, 0.04], [0, 6.68, -0.16, 0.034], [0, 6.72, -0.5, 0.03]], BLACK, { sides: 7 });
   slim.box(0, 6.72, -0.82, 0.22, 0.07, 0.66, BLACK); slim.box(0, 6.678, -0.86, 0.16, 0.02, 0.46, CREAM, -1);
-  stand(slim, lit);
+  stand(slim, lamps.map((lamp) => (lamp.lean ? at(lamp).multiply(new THREE.Matrix4().makeRotationZ(lamp.lean)) : at(lamp))));
   const post = builder();
   post.tube([[0, -0.3, 0, 0.1], [0, 1.1, 0, 0.095], [0, 1.2, 0, 0.06], [0, 6.6, 0, 0.05], [0, 7.0, -0.25, 0.045], [0, 7.12, -0.9, 0.04]], POST, { sides: 7 });
   post.box(0, 7.1, -1.2, 0.24, 0.09, 0.66, POST);
   post.box(0, 7.045, -1.2, 0.18, 0.03, 0.56, CREAM, -1);
-  stand(post, posts);
+  stand(post, posts.map(at));
 
   const car = builder();
   carParts(car);
   const carShape = car.geometry(), rank = new THREE.InstancedMesh(carShape, material, parked.length);
-  parked.forEach(([m, r], i) => { rank.setMatrixAt(i, m); rank.setColorAt(i, PAINTS[Math.floor(r * 7.99)]); });
+  parked.forEach((one, i) => { rank.setMatrixAt(i, at(one)); rank.setColorAt(i, PAINTS[Math.floor(one.paint * 7.99)]); });
   show(rank);
 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground));
@@ -119,7 +88,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   if (world.paint?.length) group.add(createPaint(world, plate, ground));
   if (world.south) group.add(createSouth(world, material, casts, ground));
   if (world.north) group.add(createNorth(world, plate, casts, ground));
-  const traffic = createTraffic(world.routes, ground), { lanes } = traffic;
+  const traffic = createTraffic(world.routes, ground, crossingsOf(world)), { lanes } = traffic;
   const { drive: roll } = createVehicles(traffic, { plate, show, group, calm }), stops = createStops({ world, traffic, material, casts, group, ground, calm });
 
   // The cat, and which way it is looking.
@@ -134,13 +103,20 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   for (const m of [torso, head]) { m.frustumCulled = false; casts.add(m); }
   group.add(statue);
   const eyeSpot = new THREE.Vector3(), frustum = new THREE.Frustum(), view = new THREE.Matrix4();
-  let watched = null;
+  let watched = null, walked = false;
+  const STAYS = 70; // metres from a seat within which a stop is kept that somebody has walked past
 
   return {
-    group, lanes,
+    group, lanes, traffic,
+    /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
+    shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes],
     /** Where every bus is. */
     get buses() { return lanes.flatMap((lane) => lane.traffic.filter((v) => v.bus).map((v, i) => { const p = traffic.place(lane, v); return { id: `${lanes.indexOf(lane)}-${i}`, x: p.x, y: p.y }; })); },
     settle(seat) {
+      if (seat.kind === "foot") { walked = true; return; }
+      const stays = walked && lanes.some((lane) => { if (lane.stop === null) return false; const [x, y] = traffic.on(lane, lane.stop); return Math.hypot(x - seat.x, y - seat.y) < STAYS; });
+      walked = false;
+      if (stays) return;
       lanes.forEach((lane) => {
         let best = 34, at = null;
         for (let s = 40; s < lane.length - 40; s += 2) { const [x, y] = traffic.on(lane, s), d = Math.hypot(x - seat.x, y - seat.y); if (d < best) { best = d; at = s; } }
