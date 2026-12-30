@@ -196,7 +196,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   }
 
   // --- the street upside down, for the wet to show
-  const upside = world.town && !phone ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, generateMipmaps: false }) : null, under = new THREE.PerspectiveCamera(), looked = new THREE.Matrix4(), dir = new THREE.Vector3(), level = { y: 0 };
+  const upside = world.town && !phone ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) : null, under = new THREE.PerspectiveCamera(), looked = new THREE.Matrix4(), dir = new THREE.Vector3(), level = { y: 0 };
   ground.uniforms.uPuddle.value = upside?.texture ?? null;
   let drawnAt = -1, since = 0;
   /** How far the view has gone from the one that was drawn, in metres and, near enough, radians. */

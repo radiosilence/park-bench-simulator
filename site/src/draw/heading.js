@@ -38,7 +38,7 @@ function place() {
   fillGaps(field, W, H);
   const line = (y, bow = 0) => Array.from({ length: 25 }, (_, i) => [i * 10, y + bow * Math.sin(i * 0.5)]);
   return {
-    place: "title", w: W, h: H, minH: 0, field, top: 30, seats: [], buildings, trees: trees.map(([x, y, tall, wide]) => [x - 0.5, y - 0.5, tall, wide]), water: [], areas: [],
+    place: "title", w: W, h: H, minH: 0, field, top: 30, seats: [], fences: [], buildings, trees: trees.map(([x, y, tall, wide]) => [x - 0.5, y - 0.5, tall, wide]), water: [], areas: [],
     lines: [{ k: "path", p: line(66.6) }, { k: "path", p: line(67.9) }, { k: "road", p: line(90) }, { k: "road", p: line(86) }], ground,
   };
 }

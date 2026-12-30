@@ -380,6 +380,8 @@ export function createSeats(world, plate) {
     },
     /** Gives the sharp shadow to something else, standing at `at`, where nobody sits. */
     pose(object, at) { model = { object, at }; },
+    /** Has the map there before a shadow is drawn in it: whatever looks at one that is not is not drawn itself. */
+    ready(renderer) { renderer.initRenderTarget(target); },
     /** `near` is anybody else close enough to need as sharp a shadow. */
     drawSmall(renderer, sun, near, afoot = false) {
       if (!model && (!hero || (!sitter.visible && !afoot))) return;

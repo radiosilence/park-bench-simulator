@@ -33,10 +33,10 @@ vec3 rings(vec2 at, float much, float px) {
   }
   return sum;
 }
-/** The colour of the street seen in the wet at a point. \`up\` looks that much further up it. */
-vec3 upsideDown(vec3 world, vec2 lean, float up) {
+/** The colour of the street seen in the wet at a point. \`up\` looks that much further up it, and \`dull\` is how far it runs together: 0 is sharp, and each whole number is half as fine. */
+vec3 upsideDown(vec3 world, vec2 lean, float up, float dull) {
   vec4 q = uPuddleMatrix * vec4(world.x, uPuddleAt.x, world.z, 1.0);
-  return texture(uPuddle, clamp(q.xy / q.w + lean + vec2(0.0, -up), 0.002, 0.998)).rgb;
+  return textureLod(uPuddle, clamp(q.xy / q.w + lean + vec2(0.0, -up), 0.002, 0.998), dull).rgb;
 }
 /** Where snow lies on the ground, from 0 to 1. */
 float snowOn(vec2 at, float trodden, float wood) {

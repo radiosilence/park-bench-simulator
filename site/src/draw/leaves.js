@@ -118,6 +118,8 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
         vec3 c = paper.rgb;
         float through = max(dot(normalize(at - cameraPosition), uSunDir), 0.0);
         c = mix(c, uGlow, (1.0 - ink) * (0.12 + 0.45 * through * through) * lit);
+        // Towards the sun a leaf passes on what falls on the back of it, even with another over it.
+        ink *= 1.0 - 0.45 * through * through * lit * (1.0 - smoothstep(0.6, 3.0, deep));
         // Under cloud the inside of a crown is still darker than its outside.
         ink = mix(ink * 0.45 + 0.3 * smoothstep(0.5, 5.0, crown - at.y), ink, lit);
         vSnow = uGround.z * (spray.w < 0.0 ? 1.0 : smoothstep(2.4, 0.2, crown - at.y) * 0.9 + 0.1);

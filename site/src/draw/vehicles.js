@@ -14,8 +14,16 @@ export const PRINT = -6; // and something with a light behind it, which keeps it
 export const INDOORS = -7; // and what is seen in a shop with its lights on, by day as well, where no sun falls on the glass
 export const SHOWN = -8; // and something with a lamp over it, which has them after dark
 export const HALTS = -9, GOES = -10; // and what is lit on a signal while the traffic is held, and while it is not
+export const CLOTH = -15; // and cloth that the sun comes through
 const NEVER = 0.02; // less than `packed` in sim/hours.js adds to any of these for a shop, whose lights are on by its hours
 export const LAMPS = /* glsl */ `
+  if (vBase < -14.5 && vBase > -15.5 && facing < 0.0 && uStrong > 0.0 && d < 90.0) {
+    // The side that is off the sun takes the colour of what comes through from the other.
+    vec3 behind = vWorld - n * 0.12;
+    float comes = (1.0 - max(shadeInk(behind, behind.y - ground), midInk(behind))) * smoothstep(0.0, 0.2, -facing);
+    paper = mix(paper, paper * (0.5 + 0.65 * paper / max(0.2, max(paper.r, max(paper.g, paper.b)))), comes);
+    ink = mix(ink, 0.3, comes);
+  }
   float put = vBase - floor(vBase + 0.5), on = 1.0;
   if (put > ${NEVER}) {
     float hours = floor((put - 0.05) / 0.37 * ${PACKED.steps}.0 + 0.5), shuts = floor(hours / 32.0) * 5.0 + ${PACKED.shuts}.0, opens = mod(hours, 32.0) * 15.0 + ${PACKED.opens}.0;
