@@ -41,7 +41,7 @@ function sheet() { const canvas = Object.assign(document.createElement("canvas")
 
 export function paintFront({ place, date, t, picture }) {
   const [canvas, ctx] = sheet(), edge = 42, tall = 790, scale = Math.max((W - 2 * edge) / picture.width, tall / picture.height), w = (W - 2 * edge) / scale, h = tall / scale;
-  ctx.drawImage(picture, (picture.width - w) / 2, (picture.height - h) * 0.6, w, h, edge, edge, W - 2 * edge, tall);
+  ctx.drawImage(picture, (picture.width - w) / 2, (picture.height - h) * 0.4, w, h, edge, edge, W - 2 * edge, tall);
   ctx.fillStyle = INK;
   paintWord(ctx, PLACES[place], edge, 930, 62);
   ctx.textAlign = "right";

@@ -29,7 +29,7 @@ there is better light on it. Whatever is out can be touched in the picture as we
 | T | Roll one in the bag, then Toke, or the rollup itself | roll it, smoke it, light it again |
 | S | the empty end of the bench | slide along to it. Its label is out while the light there is better, and otherwise appears under the mouse or the keyboard |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
-| F | Feed the birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile |
+| F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile |
 | G | the label on it | pick up something a crow has brought |
 | R | Plant a twig, in the bag | plant it where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then. One that is right shows the shade half an hour from now |
 | L | Speaker, in the bag | puts the little speaker on the bench and starts it, or puts it away. Touching it brings back its buttons |

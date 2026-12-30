@@ -1,6 +1,9 @@
 @font-face { font-family: Cabin; src: url("fonts/cabin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 /* `--left` and `--right` are the margins of the page, never narrower than a phone's notch. */
-:root { --edge: 26px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --paper: #fbf7ec; --ink: #24384c; --soft: #6d7b86; --rule: #d9d3c2; --red: #c8452f; --lit: #ffe36e; --glow: #ffc62e; color-scheme: light; }
+:root { --edge: 26px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --paper: #fbf7ec; --ink: #24384c; --soft: #6d7b86; --rule: #d9d3c2; --red: #c8452f; --lit: #ffe36e; --glow: #ffc62e; color-scheme: light;
+  /* Around paper that lies on the picture, for when the picture is snow. */
+  --rim: 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent);
+}
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, sans-serif; display: grid; grid-template-rows: 1fr auto; overflow: hidden; }
@@ -71,8 +74,8 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 @media (pointer: coarse), (hover: none), (max-width: 600px), (max-height: 480px) and (orientation: landscape) { kbd { display: none; } }
 
 /* A paper label on what the hand can use. */
-.tag { position: absolute; left: 0; top: 0; z-index: 2; background: var(--paper); padding: 5px 13px 6px; font-weight: 700; font-size: 18px; white-space: nowrap; }
-.tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 22px; background: var(--paper); }
+.tag { position: absolute; left: 0; top: 0; z-index: 2; background: var(--paper); padding: 5px 13px 6px; font-weight: 700; font-size: 18px; white-space: nowrap; box-shadow: var(--rim); }
+.tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 22px; background: var(--paper); box-shadow: var(--rim); }
 @media (hover: hover) { button.tag:hover { background: var(--red); color: var(--paper); } }
 /* What it names is out of the picture on that side. */
 .tag.left::after, .tag.right::after { top: 50%; width: 24px; height: 2px; }
@@ -130,20 +133,21 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #letters { box-sizing: content-box; display: block; font: 600 26px/34px ui-monospace, Menlo, monospace; letter-spacing: 0.4em; text-indent: 0.2em; padding: 0; border: 2px solid var(--ink); border-radius: 0; color: var(--ink); text-transform: uppercase; background: repeating-linear-gradient(90deg, #fffaf0 0 calc(1.002em - 2px), var(--ink) calc(1.002em - 2px) 1.002em); }
 #letters::placeholder { color: #9aa4a6; opacity: 1; }
 
-#benches { position: absolute; inset: 0; pointer-events: none; }
+#benches { position: absolute; inset: 0; isolation: isolate; pointer-events: none; }
 #benches[hidden] { display: none; }
 #benches button { position: absolute; left: 0; top: 0; width: 28px; height: 28px; margin: -14px 0 0 -14px; pointer-events: auto; }
-#benches button i { position: absolute; left: 13px; top: 14px; width: 2px; background: var(--paper); transform-origin: 1px 0; pointer-events: none; }
+#benches button i { position: absolute; left: 13px; top: 14px; width: 2px; background: var(--paper); box-shadow: var(--rim); transform-origin: 1px 0; pointer-events: none; }
 #benches svg { width: 28px; height: 28px; display: block; position: relative; }
+#benches button > svg :is(circle, path:first-child) { stroke: color-mix(in srgb, var(--ink) 50%, transparent); stroke-width: 1.2; }
 #benches .told svg circle { fill: var(--lit); }
-#benches button b { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(calc(-50% + var(--slip, 0px))); background: var(--paper); padding: 3px 9px; width: max-content; max-width: 260px; font-weight: 600; display: none; pointer-events: none; }
+#benches button b { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(calc(-50% + var(--slip, 0px))); background: var(--paper); padding: 3px 9px; width: max-content; max-width: 260px; font-weight: 600; box-shadow: var(--rim); display: none; pointer-events: none; }
 #benches button.low b { bottom: auto; top: calc(100% + 5px); }
 #benches button em { display: none; position: absolute; left: 4px; bottom: 23px; pointer-events: none; }
 #benches button em svg { width: 27px; height: 23px; }
 #benches .scouted em { display: block; }
 #benches .scouted b { bottom: calc(100% + 24px); }
 #benches button small { display: block; font-weight: 500; font-size: 13px; color: var(--soft); }
-#benches button.chosen { z-index: 2; }
+#benches button.chosen { z-index: 9999 !important; }
 #benches button.chosen svg circle { fill: var(--ink); }
 #benches button.chosen svg path { fill: var(--paper); }
 #benches button.chosen b { display: block; }

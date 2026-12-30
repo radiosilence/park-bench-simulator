@@ -82,6 +82,19 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   assert.deepEqual(chrome.messages, []);
 });
 
+test("a bench that somebody has named is in the picture on getting up, near or far", { skip, timeout: 60000 }, async () => {
+  for (const [query, told, w, tall] of [["d=2026-10-01&seat=8&t=16:10", 2, 1300, 820], ["place=catford&d=2026-03-21&seat=85&t=16:10", 12, 390, 844]]) {
+    await chrome.size(w, tall);
+    await chrome.go(`http://127.0.0.1:${PORT}/?${query}`, "window.game?.frames > 5 && game.mode === 'seat'");
+    await chrome.evaluate(`game.round.state.tips.push({ seat: ${told}, until: game.round.state.t + 60 })`);
+    const sat = await h.seat();
+    await h.getUp();
+    const seen = (await h.signs()).map((s) => s.seat);
+    assert.ok(seen.includes(told) && seen.includes(sat), `${query}: ${seen}`);
+  }
+  await chrome.size(1300, 820);
+});
+
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=lager&still`, "window.game?.frames > 5 && game.mode === 'seat'");
   const lifts = JSON.parse(await chrome.evaluate(`import("./src/draw/lager.js").then(({ LID }) => {

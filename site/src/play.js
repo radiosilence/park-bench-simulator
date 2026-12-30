@@ -100,9 +100,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const turn = ((((b.yaw - a.yaw) % 360) + 540) % 360) - 180;
     return pose(a.position.clone().lerp(b.position, k), a.yaw + turn * k, a.pitch + (b.pitch - a.pitch) * k, a.fov + (b.fov - a.fov) * k);
   }
-  /** Centres the view from above on some places, and rises until they all fit on the print, whatever its shape. */
+  /** Raises the view from above until some places all fit on the print, whatever its shape. */
   function rise(places, most) {
-    for (const key of ["x", "y"]) { const all = places.map((p) => p[key]); over[key] = (Math.min(...all) + Math.max(...all)) / 2; }
     const fits = () => { aim(above()); stage.camera.updateMatrixWorld(); return places.every((p) => { const q = project(p.x, p.y, 3); return q.x > 24 && q.y > 40 && q.x < print.clientWidth - 24 && q.y < print.clientHeight - 24 && q.shown; }); };
     while (!fits() && over.high < most) over.high *= 1.08;
   }
@@ -348,9 +347,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     $("note").hidden = true;
     flock.startle(1.2);
     send();
-    // A bench that somebody has spoken of, or a crow has gone to, is in the picture from the start.
-    over = { yaw: seat().f + look.yaw, high: 95 };
-    rise([state.seat, state.tips.findLast((t) => t.until > state.t)?.seat, sent[0]?.seat].filter((s) => s !== undefined).map((s) => world.seats[s]), 300);
+    // A bench that somebody has spoken of, or a crow has gone to, is straight ahead and in the picture.
+    const { x, y } = seat(), told = world.seats[state.tips.findLast((t) => t.until > state.t && t.seat !== state.seat)?.seat ?? sent[0]?.seat];
+    over = { x, y, yaw: told ? Math.atan2(told.x - x, told.y - y) / rad : seat().f + look.yaw, high: 95 };
+    if (told) rise([seat(), told], 300);
     look.pitch = clamp(look.pitch, -40, 10);
     stage.seats.enlarge(3);
     fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(W.PICK); choose(state.seat); goneAhead(); });
@@ -779,7 +779,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     put($("up").firstChild, up ? "Sit" : "Get up");
     if (tallied !== state.warm) { $("tally").classList.toggle("up", tallied !== null && state.warm > tallied); $("tally").firstChild.textContent = `${(tallied = state.warm)} min`; }
     $("tally").firstChild.hidden = !state.warm;
-    $("tally").classList.toggle("stopped", mood.is === "cold" || mood.is === "settling");
+    $("tally").classList.toggle("stopped", mode !== "seat" || mood.is === "cold" || mood.is === "settling");
     put($("mood"), mode === "seat" ? W.MOOD[mood.is](mood.left) : "");
     $("mood").className = mood.is === "cold" || (mood.is === "chilly" && mood.left <= SOON) ? "bad" : "";
     $("units").textContent = state.units ? W.unitWords(state.units) : "";
@@ -935,6 +935,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (!p.shown) return;
       const [x, y] = p.at, dx = p.x - x, dy = p.y - y;
       b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      // The nearer sign covers the stem of the one behind it.
+      b.style.zIndex = Math.max(0, Math.round(y));
       b.firstChild.style.height = `${Math.hypot(dx, dy).toFixed(1)}px`;
       b.firstChild.style.transform = `rotate(${(-Math.atan2(dx, dy)).toFixed(3)}rad)`;
       b.classList.toggle("low", y < 90);
@@ -981,8 +983,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (box.out) { box.out = box.on = false; tunes.pause(box.loud); stage.seats.box.show(false, true); drawDeck(); }
     aiming = solving = march = null;
     const best = state.byHand ? null : bestRoute(afternoon, plan.seat), sits = state.log.filter((e) => e.type === "sit").map((e) => e.seat), places = [plan.seat, ...sits, ...(best?.steps ?? []).map((s) => s.seat)].map((s) => world.seats[s]);
-    const from = high ? above() : seated();
-    over = { yaw: 0, high: 130, tilt: 62 };
+    const mid = (key) => (Math.min(...places.map((p) => p[key])) + Math.max(...places.map((p) => p[key]))) / 2, from = high ? above() : seated();
+    over = { x: mid("x"), y: mid("y"), yaw: 0, high: 130, tilt: 62 };
     rise(places, 1500);
     over.high *= 1.06;
     const from1 = Math.min(afternoon.start, ...state.log.filter((e) => e.type === "sit").map((e) => Math.floor(e.t)));
