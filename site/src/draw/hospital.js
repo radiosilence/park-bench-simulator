@@ -4,7 +4,7 @@
 import { face } from "./shopfronts.js";
 import { BLACK, c, chance, DIM, hedge, lit, mass, mix, PALEST, PANE, RAILS, SHADED, SPECKLE, STEEL, WHITE } from "./kit.js";
 
-const STOCK = c("#ae9a6e"), DULL = c("#8c7c5e"), RED = c("#93604d"), DEEP = c("#7d4f40"), ARCH = c("#a58d5f"), STONE = c("#cfc9b8"), COPING = c("#8f8a7c"), SLATE = c("#5d6063"), INK = c("#2a2d30"), TIMBER = c("#33343a"), GILT = c("#c9a55c"), LEAF = c("#505f3c"), BLUE = c("#6ba6d6"), SIGN = c("#c4322f");
+const STOCK = c("#ae9a6e"), DULL = c("#8c7c5e"), RED = c("#8c6151"), DEEP = c("#775044"), ARCH = c("#a58d5f"), STONE = c("#cfc9b8"), COPING = c("#8f8a7c"), SLATE = c("#5d6063"), INK = c("#2a2d30"), TIMBER = c("#33343a"), GILT = c("#c9a55c"), LEAF = c("#505f3c"), BLUE = c("#6ba6d6"), SIGN = c("#c4322f");
 
 /** A sash window of so many panes across, the lower half set back, with a curtain drawn in some of them. */
 function sash(f, s, h0, h1, wide, { d = 0, across = 2, sill = WHITE, arch = ARCH } = {}) {
