@@ -1,0 +1,115 @@
+// The fronts of the shops, one by one, from pipeline/shops.mjs: a board of painted wood against the wall, what is behind
+// the glass or the shutter that is down, and the sign. All of it is one piece with no pictures in it, so a name can be read from any bench.
+import * as THREE from "three";
+import { builder } from "./solids.js";
+import { boards } from "./letters.js";
+
+const c = (hex) => new THREE.Color(hex), GLASS = c("#5f7480"), DIM = c("#46545e"), INK = c("#2b3238"), STEEL = c("#a9b0ae"), LIT = -1;
+export const TOP = 3.7; // metres from the pavement to the ledge over the signs, which belongs to the wall
+const SIGN = 0.72, STRIP = 0.34, DEEP = { wall: 0.03, wood: 0.06, glass: 0.085, goods: 0.115, bar: 0.145, pier: 0.165, sign: 0.185 };
+
+/** How wide a row of words is when it is `size` tall, and the row drawn with its middle at `u` and its feet at `up`. */
+const GAP = 0.45;
+export function row(words, size, style = {}) {
+  const cut = words.map(([text, colour, big = 1]) => ({ ...boards(text, size * big, { solid: 0.86, space: 0.11, ...style }), colour, big }));
+  return { cut, width: cut.reduce((w, k) => w + k.width, 0) + GAP * size * (cut.length - 1) };
+}
+
+export function createShopfronts(world, material, casts, ground) {
+  const b = builder();
+  for (const shop of world.shops) {
+    front(b, shop, ground);
+  }
+  const mesh = new THREE.Mesh(b.geometry(), material);
+  mesh.frustumCulled = false;
+  return casts.add(mesh);
+}
+
+/** A face of a building to put things on: `quad` in metres along it from the left, up from the pavement and out from the wall. */
+function face(b, [ax, ay, bx, by], ground) {
+  const l = Math.hypot(bx - ax, by - ay), [dx, dy] = [(bx - ax) / l, (by - ay) / l], z = ground((ax + bx) / 2 + dy * 0.6, (ay + by) / 2 - dx * 0.6), n = [dy, 0, dx];
+  const at = (s, h, d) => [ax + dx * s + dy * d, z + h, -(ay + dy * s - dx * d)];
+  const quad = (s0, s1, h0, h1, d, colour, base) => b.quad(at(s0, h0, d), at(s1, h0, d), at(s1, h1, d), at(s0, h1, d), colour, base, n);
+  /** The same with sides to it, back to `from`. */
+  const slab = (s0, s1, h0, h1, d, colour, from = DEEP.wall, base) => {
+    quad(s0, s1, h0, h1, d, colour, base);
+    b.quad(at(s0, h1, d), at(s1, h1, d), at(s1, h1, from), at(s0, h1, from), colour); b.quad(at(s0, h0, from), at(s1, h0, from), at(s1, h0, d), at(s0, h0, d), colour);
+    b.quad(at(s0, h0, from), at(s0, h0, d), at(s0, h1, d), at(s0, h1, from), colour); b.quad(at(s1, h0, d), at(s1, h0, from), at(s1, h1, from), at(s1, h1, d), colour);
+  };
+  /** A row of words with its middle at `s`, made smaller if it is wider than `room`. */
+  const words = (list, s, h, size, room, d, { slant = 0, serif = 0, lit = 0 } = {}) => {
+    const wide = row(list, size, { serif }).width, fit = Math.min(1, room / wide), { cut, width } = row(list, size * fit, { serif }), middle = h + (size * (1 - fit)) / 2;
+    let x = s - width / 2;
+    for (const { boards: letters, width: w, colour, big } of cut) {
+      for (const four of letters) b.quad(...four.reverse().map(([u, v]) => at(x + u + slant * (v - (size * fit) / 2), middle + v - (big - 1) * size * fit * 0.5, d)), c(colour), lit ? LIT : 0, n);
+      x += w + GAP * size * fit;
+    }
+  };
+  /** A sign: its board, and one row of words or a second smaller one under it. */
+  const sign = ({ on, says = [], sub, slant, serif, lit, panel }, s0, s1, h0, h1, d, deep = true) => {
+    const h = h1 - h0, m = (s0 + s1) / 2, room = (s1 - s0) * 0.9;
+    if (on) (deep ? slab : quad)(s0, s1, h0, h1, d, c(on));
+    if (panel) quad(s0 + 0.22, s1 - 0.22, h0 + h * 0.13, h1 - h * 0.13, d + 0.02, c(panel));
+    const out = d + (panel ? 0.05 : 0.035);
+    if (says.length) words(says, m, h0 + h * (sub ? 0.42 : 0.26), h * (sub ? 0.42 : 0.48), room, out, { slant, serif, lit });
+    if (sub) words(sub, m, h0 + h * 0.13, h * 0.17, room, out);
+  };
+  return { l, at, quad, slab, words, sign };
+}
+
+function front(b, shop, ground) {
+  const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
+  if (open) {
+    const wood = c(shop.front), edge = 0.2, s0 = edge, s1 = l - edge, name = shop.sign ? TOP - SIGN : TOP, head = name - (shop.strip ? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
+    quad(0.02, l - 0.02, -0.3, TOP, DEEP.wood, wood);
+    for (const s of [0.02, l - 0.02 - edge]) slab(s, s + edge, -0.3, name, DEEP.pier, piers ? c(piers) : wood);
+    if (shop.sign) sign(shop.sign, 0.02, l - 0.02, name, TOP - 0.02, DEEP.sign + 0.03);
+    if (shop.strip) sign(shop.strip, 0.02, l - 0.02, head, name, DEEP.sign);
+    if (open === "shutter") {
+      // Down for the afternoon, as some of them always are.
+      const metal = c(shop.metal), line = metal.clone().multiplyScalar(0.86), rows = Math.round(head / 0.17);
+      quad(s0, s1, 0, head, DEEP.glass, metal);
+      for (let i = 1; i < rows; i++) quad(s0, s1, (i / rows) * head - 0.03, (i / rows) * head + 0.015, DEEP.goods, line);
+      slab(s0, s1, head - 0.24, head, DEEP.bar + 0.04, metal.clone().lerp(INK, 0.25));
+      quad(l / 2 - 0.12, l / 2 + 0.12, 0.62, 0.7, DEEP.bar, INK);
+    }
+    if (open === "glass") {
+      const { panes, door, sill = 0.5, goods, blinds, tints } = shop, w = (s1 - s0) / panes, bar = 0.055, top = head - 0.1, transom = Math.min(2.35, top - 0.4);
+      for (let i = 0; i < panes; i++) {
+        const p0 = s0 + i * w + bar, p1 = s0 + (i + 1) * w - bar, way = i === door, low = way ? 0.1 : sill;
+        const pane = blinds && !way ? c(blinds) : tints ? c(tints[(i * 5 + 1) % tints.length]) : way ? DIM : GLASS;
+        quad(p0, p1, low, transom - bar, DEEP.glass, pane, LIT);
+        quad(p0, p1, transom + bar, top, DEEP.glass, tints ? c(tints[(i * 3 + 2) % tints.length]) : GLASS, LIT);
+        // A broad streak of the sky in each.
+        if (!blinds && !tints) b.quad(at(p0 + (p1 - p0) * 0.12, transom - bar, DEEP.goods - 0.012), at(p0 + (p1 - p0) * 0.42, transom - bar, DEEP.goods - 0.012), at(p0 + (p1 - p0) * 0.2, low + (transom - low) * 0.42, DEEP.goods - 0.012), at(p0, low + (transom - low) * 0.42, DEEP.goods - 0.012), GLASS.clone().lerp(c("#dfe9ea"), 0.3), LIT);
+        if (way) {
+          slab(p0, p0 + 0.09, 0, transom, DEEP.bar, light); slab(p1 - 0.09, p1, 0, transom, DEEP.bar, light);
+          quad(p0, p1, 0, 0.24, DEEP.bar, light); quad(p1 - 0.2, p1 - 0.15, 0.85, 1.35, DEEP.bar + 0.05, STEEL);
+        } else if (goods) {
+          // Whatever they sell, in rows behind the glass.
+          const many = Math.max(2, Math.round((p1 - p0) / 0.26)), each = (p1 - p0 - 0.1) / many;
+          for (let k = 0; k < many; k++) { const r = (n) => { const v = Math.sin((shop.wall[1] + i * 7.3 + k) * n) * 43758.5; return v - Math.floor(v); }, x = p0 + 0.05 + k * each; quad(x, x + each * (0.6 + r(3) * 0.32), low + 0.03, low + 0.16 + r(5) * 0.3, DEEP.goods, c(goods[Math.floor(r(9) * goods.length)])); }
+        }
+      }
+      for (let i = 0; i <= panes; i++) quad(s0 + i * w - bar, s0 + i * w + bar, 0, head, DEEP.bar - 0.012, light);
+      quad(s0, s1, transom - bar, transom + bar, DEEP.bar, light);
+      if (sill > 0.25) for (let i = 0; i < panes; i++) if (i !== door) quad(s0 + i * w + bar + 0.1, s0 + (i + 1) * w - bar - 0.1, 0.12, sill - 0.12, DEEP.glass, dark);
+    }
+    if (open === "wall") {
+      const m = l * shop.door, wide = 0.55, timber = c(shop.timber ?? "#4a4f52");
+      slab(m - wide - 0.08, m + wide + 0.08, 0, 2.42, DEEP.goods, light); quad(m - wide, m + wide, 0, 2.32, DEEP.bar, timber);
+      quad(m - wide + 0.14, m + wide - 0.14, 1.05, 2.12, DEEP.bar + 0.025, DIM, LIT); quad(m + wide - 0.16, m + wide - 0.11, 0.85, 1.2, DEEP.bar + 0.05, STEEL);
+    }
+    if (awning) {
+      const cloth = c(awning.on), hi = name - 0.02, lo = hi - 0.42, reach = 1.15, from = DEEP.sign + 0.04, drop = 0.34, wide = [0.12, l - 0.12];
+      b.quad(at(wide[0], lo, reach), at(wide[1], lo, reach), at(wide[1], hi, from), at(wide[0], hi, from), cloth);
+      quad(wide[0], wide[1], lo - drop, lo, reach, cloth.clone().multiplyScalar(0.93));
+      for (const s of wide) b.quad(at(s, lo, reach), at(s, hi, from), at(s, lo, from), at(s, lo, from), cloth);
+      if (awning.says) words(awning.says, l / 2, lo - drop + 0.1, 0.16, l * 0.9, reach + 0.035);
+    }
+  } else if (shop.sign) sign(shop.sign, 0.1, l - 0.1, TOP - SIGN, TOP, DEEP.sign);
+  for (const board of shop.boards ?? []) {
+    const f = board.wall ? face(b, board.wall, ground) : { l, quad, slab, sign }, { u, up, wide, high, out = up > TOP - SIGN ? 0.25 : 0.175 } = board, s0 = f.l * u - wide / 2, h0 = up - high / 2;
+    if (board.glass) { f.slab(s0, s0 + wide, h0, h0 + high, out, c(board.on)); f.quad(s0 + 0.08, s0 + wide / 2 - 0.03, h0 + 0.08, h0 + high - 0.08, out + 0.025, GLASS, LIT); f.quad(s0 + wide / 2 + 0.03, s0 + wide - 0.08, h0 + 0.08, h0 + high - 0.08, out + 0.025, GLASS, LIT); } else f.sign(board, s0, s0 + wide, h0, h0 + high, out);
+  }
+}

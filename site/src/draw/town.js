@@ -4,6 +4,7 @@ import { solidMaterial } from "./plate.js";
 import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops } from "./stops.js";
 import { createStreet } from "./street.js";
+import { createShopfronts } from "./shopfronts.js";
 import { heightAt } from "../sim/world.js";
 import { createTraffic } from "../sim/traffic.js";
 
@@ -108,6 +109,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   show(rank);
 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground));
+  if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
   const traffic = createTraffic(world.routes, ground), { lanes } = traffic;
   const { drive: roll } = createVehicles(traffic, { plate, show, group, calm }), stops = createStops({ world, traffic, material, casts, group, ground, calm });
 
