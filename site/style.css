@@ -14,13 +14,14 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 
 /* The print is only as wide as the height left over allows, so the words below keep a width of their own: at the print's they would grow taller and shrink it again. */
 #sheet > section { justify-self: center; width: max(100%, min(700px, 100vw - var(--left) - var(--right))); }
-#sheet > #margin { width: max(100%, min(1100px, 100vw - var(--left) - var(--right))); }
-#margin { display: grid; grid-template-columns: auto 1fr minmax(300px, 500px); grid-template-areas: "moment bag moves" "talk talk talk"; gap: 6px 16px; align-items: center; min-height: 116px; }
+#sheet > #margin { width: max(100%, min(1230px, 100vw - var(--left) - var(--right))); }
+/* Every button that can turn up fits in two rows and a remark in two lines, so that the picture keeps its size. */
+#margin { display: grid; grid-template-columns: auto 1fr minmax(300px, 620px); grid-template-areas: "moment bag moves" "talk talk talk"; gap: 6px 16px; align-items: center; min-height: 116px; }
 #moment { grid-area: moment; }
 #clock { display: block; font-size: 34px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 #place, #units { color: var(--soft); font-size: 15px; }
 #units { display: block; font-size: 14px; min-height: 19px; white-space: nowrap; }
-#talk { grid-area: talk; display: flex; gap: 14px; align-items: center; min-height: 40px; }
+#talk { grid-area: talk; display: flex; gap: 14px; align-items: center; min-height: 49px; }
 #place { white-space: nowrap; }
 #says { margin: 0; font-size: 18px; }
 #ask { display: flex; gap: 8px; }
@@ -59,7 +60,7 @@ button:disabled { cursor: default; }
 @media (hover: hover) { #moves button:not(:disabled):hover, .plain:hover, .line:hover { background: var(--ink); color: var(--paper); } }
 #moves button:disabled { opacity: 0.35; }
 kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
-@media (pointer: coarse) { kbd { display: none; } }
+@media (pointer: coarse), (hover: none), (max-width: 600px), (max-height: 480px) and (orientation: landscape) { kbd { display: none; } }
 
 /* A paper label on what the hand can pick up, until it has been picked up once. */
 .tag { position: absolute; left: 0; top: 0; z-index: 2; background: var(--paper); padding: 5px 13px 6px; font-weight: 700; font-size: 18px; white-space: nowrap; }
@@ -186,8 +187,9 @@ body.bare #sheet { padding: 0; height: 100%; display: block; }
 body.bare #print { width: 100%; height: 100%; }
 body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; }
 
-@media (max-width: 1151px) {
-  #sheet > #margin { width: max(100%, min(700px, 100vw - var(--left) - var(--right))); }
+@media (min-width: 1231px) and (max-width: 1279px) { #moves svg { display: none; } }
+@media (max-width: 1230px) {
+  #sheet > #margin { width: max(100%, min(790px, 100vw - var(--left) - var(--right))); }
   #margin { grid-template-columns: 1fr auto; grid-template-areas: "talk talk" "moment moves" "bag bag"; gap: 6px 8px; }
 }
 @media (max-width: 860px) {
@@ -264,7 +266,7 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
 }
 
 /* Where there is no room beside the speaker's buttons for a note, they go below it. */
-@media (max-width: 1151px) { body:has(#note:not([hidden])) #deck { top: auto; bottom: 10px; } }
+@media (max-width: 1230px) { body:has(#note:not([hidden])) #deck { top: auto; bottom: 10px; } }
 
 /* Whatever a finger has to press is as big as one. */
 @media (pointer: coarse) {

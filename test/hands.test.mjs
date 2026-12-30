@@ -156,3 +156,80 @@ test("a finger drags the view, and its first tap on a bench names it and its sec
     assert.equal(await h.read("game.round.state.seat"), seat);
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
 });
+
+test("an afternoon chosen after another has everything the first had, and leaves nothing behind", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?title&calm`, "window.game?.frames > 3");
+  await chrome.evaluate("localStorage.clear()");
+  const from = async (id) => { await h.press(`#list [data-id="${id}"]`); await h.until(`game.mode === "opening" && document.querySelector('#list [data-id="${id}"]').ariaPressed === "true"`); await wait(200); await h.press("#begin"); await h.until("game.mode === 'seat'", 8000); };
+  const asked = async (button) => {
+    await chrome.evaluate(`(() => { const { state, plan } = game.round; state.used.clear(); state.out = null; state.bag.tea = 1; game.round.takeOut("tea"); plan.callers.forEach((c, i) => { c.t = i ? 1e9 : 0; }); })()`);
+    await h.until(`game.round.state.caller && !document.getElementById("ask").hidden`, 8000);
+    await h.press(button);
+    await h.until("!game.round.state.caller && document.getElementById('ask').hidden", 2000);
+  };
+  await h.press("#other-one");
+  const left = [];
+  for (const id of ["first", "gaps", "short"]) {
+    await from(id);
+    if (id === "gaps") { await asked("#yes"); assert.ok(await h.read("!!game.round.state.company"), "budging up lets them sit down"); }
+    if (id === "short") { await asked("#no"); assert.equal(await h.read("game.round.state.refused"), 1); }
+    if (id === "first") await h.until(`document.getElementById("near").textContent.startsWith("You are in")`, 6000);
+    left.push(await h.read("game.renderer.info.memory.textures"));
+    await h.press("#leave");
+    await h.until("game.screen === 'cover'");
+    assert.equal(await h.read(`document.getElementById("near").textContent`), "", "nobody at home is told about the shade");
+    await h.press("#other-one");
+  }
+  assert.equal(left[2], left[1], "no pictures are left on the graphics card");
+});
+
+test("minutes left on a long thing are counted down", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=14:40&thing=doze`, "window.game?.frames > 3 && game.mode === 'seat'");
+  await h.until(`(() => { const { out } = game.round.state, n = parseInt(document.querySelector("#bag .out span").textContent); return n < 73 && n === Math.ceil(out.minutes - out.done); })()`, 6000);
+});
+
+test("the picture keeps its size whatever buttons turn up", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-09-30&seat=8&t=15:40&still`, "window.game?.frames > 3 && game.mode === 'seat'");
+  const key = (k) => `dispatchEvent(new KeyboardEvent("keydown", { key: "${k}" }))`, sizes = [[1920, 1080], [1280, 720], [1231, 800], [1230, 800], [1024, 768], [862, 700], [768, 1024]];
+  const measured = async () => { const all = []; for (const [w, tall] of sizes) { await chrome.size(w, tall, 1); await wait(60); all.push(await h.read(`(({ clientWidth: w, clientHeight: h }) => w + "x" + h)(document.getElementById("print"))`)); } return all; };
+  try {
+    const bare = await measured();
+    await chrome.evaluate(`${key("r")}, 0`);
+    assert.deepEqual(await measured(), bare, "with a twig in hand");
+    // Everything at once, in its longest words.
+    await chrome.evaluate(`(() => { ${key("Escape")}; const { round } = game; round.state.ahead = 2; round.takeOut("tea"); round.open(); round.state.can.left = 0; round.state.units = 12.25; ${key("l")}; ${key("f")}; })()`);
+    await words("speaker", "Speaker away");
+    assert.deepEqual(await measured(), bare, "with everything out");
+  } finally { await chrome.size(1300, 820); }
+});
+
+test("damaged saves and nonsense in the address still open the game", { skip, timeout: 90000 }, async () => {
+  const { seats } = JSON.parse(fs.readFileSync(new URL("../site/data/park/scene.json", import.meta.url))), markup = "<img src=x onerror=window.hacked=1>", at = `http://127.0.0.1:${PORT}/`;
+  const card = { id: 5, place: "park", date: { y: 2026, m: 10, d: 1 }, warm: 40, strip: [], back: { lines: ["x"], to: ["y"] } };
+  const cards = [card, { ...card, id: 6, warm: markup, tally: { units: markup, cans: 2 }, back: null }, { ...card, id: 7, place: markup }, { id: 8 }, { ...card, id: 9, date: "yesterday" }];
+  await chrome.go(`${at}?title`, "window.game?.frames > 3");
+  await chrome.evaluate(`new Promise((done, fail) => { const r = indexedDB.open("park-bench-shoebox", 1); r.onupgradeneeded = () => r.result.createObjectStore("cards", { keyPath: "id" }); r.onerror = fail; r.onsuccess = async () => { const c = document.createElement("canvas"); c.width = c.height = 4; const front = await new Promise((b) => c.toBlob(b)), t = r.result.transaction("cards", "readwrite"); for (const card of ${JSON.stringify(cards)}) t.objectStore("cards").put({ ...card, ...(card.id === 8 ? {} : { front }) }); t.oncomplete = () => { r.result.close(); done(1); }; }; })`);
+  const saves = [() => "123", () => `{"place":"nowhere","played":1}`, (ids) => JSON.stringify({ played: 1, place: "park", birds: { known: { keith: { t: 0.6, n: 3 } }, tin: [{ k: "button", by: "nobody" }] }, book: -2, clues: "many", best: { "park 2026-10-1 8": markup }, notes: { park: Object.fromEntries(ids.map((id) => [id, markup])) } })];
+  for (const save of saves) {
+    await chrome.evaluate(`localStorage.setItem("park-bench-simulator", ${JSON.stringify(save(seats.map((s) => s.id)))})`);
+    await chrome.go(`${at}?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
+    await h.press("#box");
+    await h.until(`document.querySelectorAll("#shoebox [data-card]").length === 2`, 3000);
+    await h.press("#shoebox [data-card='0']");
+    await h.until(`document.querySelectorAll("#shoebox .sides > *").length === 2`, 3000);
+    await h.press("#shoebox [data-do=close]");
+    await h.press("#other-one");
+    await h.until("game.mode === 'opening'", 8000);
+    await h.press("#begin");
+    await h.until("game.mode === 'seat'", 8000);
+  }
+  await h.getUp();
+  await h.until(`document.querySelector("#benches").textContent.includes("onerror")`, 2000);
+  assert.ok(!await h.read("!!window.hacked"), "words that were saved stay words");
+  await chrome.evaluate(`localStorage.clear(), new Promise((r) => { indexedDB.deleteDatabase("park-bench-shoebox").onsuccess = () => r(1); })`);
+  for (const query of ["d=not-a-date", "seat=abc&yaw=abc&fov=abc&t=x", "thing=bogus", "title=abc", "seat=8&flock=army&flockfor=999999", "seat=8&thing=tea&swig=999999", "place=constructor&seat=1"]) {
+    await chrome.go(`${at}?${query}`, "window.game?.frames > 3");
+    assert.ok(await h.read("(({ position: p, rotation: r, fov }) => [p.x, p.y, p.z, r.x, r.y, fov].every(Number.isFinite))(game.stage.camera)"), query);
+  }
+  assert.deepEqual(chrome.messages, []);
+});
