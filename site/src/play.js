@@ -918,7 +918,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   if (crowd) { crowd.place(wished ? (wished === "roof" ? "roof" : "green") : undefined, seat()); if (wished === "up") { crowd.lift(...crowd.middle, { home: false }); for (let i = 0; i < number("aloft", 7, 0, 60) * 60; i++) crowd.step(1 / 60); } }
   function movePigeons(dt, t) {
     if (!crowd) return;
-    const late = afternoon.sunset - t < ROOST;
+    const late = afternoon.sunset - t < ROOST && t < afternoon.dawn - 20;
     if (!wished && Math.abs(t - street.t) > 6 && crowd.state === "down") crowd.place(late ? "roof" : undefined, seat());
     street.t = t;
     stage.pigeons.move(still ? 0 : dt, { late, air: airNow(), dogs: stage.company.dogs, folk: foot ? [...stage.company.folk, foot] : stage.company.folk, sitter: foot ? null : seat(), buses: stage.town.buses, food: flock.food.filter((f) => f.state === "ground") });
@@ -952,7 +952,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     stage.company.fox(dt, fox.about ? fox : null, foot ? [x, -z, y] : [seat().x, seat().y, footing(world, seat()) + 1.1]);
     for (const e of fox.events.splice(0)) if (N.FOX[e] && about() && Math.hypot(fox.x - (foot?.x ?? seat().x), fox.y - (foot?.y ?? seat().y)) < 14) mutter(any(N.FOX[e]));
   }
-  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
+  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5 && t < afternoon.dawn - 25, lamp: dark(t) && lamplit(), speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
   /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
   function airNow() {
     const { now, gust: most } = stage.skylight, gust = calm ? 0 : most;
@@ -2007,7 +2007,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     hangTags();
     hangNames();
     if (mode === "end" && !flight) drawRoutes();
-    sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, sunset: afternoon.sunset, place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end", sky: stage.skylight.now, strike: stage.weather.strike(), gust: stage.skylight.gust });
+    sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, sunset: afternoon.sunset, dawn: afternoon.dawn, lamp: dark(t) && lamplit(), place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end", sky: stage.skylight.now, strike: stage.weather.strike(), gust: stage.skylight.gust });
     if (now - toldAt > 4000) { toldAt = now; tellShade(); }
     $("clock").textContent = W.clockWords(afternoon.wall(t));
     put($("place"), W.dayWords(afternoon.dateAt(t)));
