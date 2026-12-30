@@ -101,7 +101,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
   scene.add(weather.group);
   const vapour = town && createVapour(world, plate, { calm, phone });
-  const moths = town && !calm && createMoths(world, plate, night.fixed);
+  const moths = town && !calm ? createMoths(world, plate, night.fixed) : null;
   if (vapour) scene.add(vapour.mesh);
   if (moths) scene.add(moths.mesh);
   const cells = createCells();
