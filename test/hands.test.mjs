@@ -1074,6 +1074,9 @@ test("damaged saves and nonsense in the address still open the game", { skip, ti
   const card = { id: 5, place: "park", date: { y: 2026, m: 10, d: 1 }, warm: 40, strip: [], back: { lines: ["x"], to: ["y"] } };
   const cards = [card, { ...card, id: 6, warm: markup, tally: { units: markup, cans: 2 }, back: null }, { ...card, id: 7, place: markup }, { id: 8 }, { ...card, id: 9, date: "yesterday" }];
   await chrome.go(`${at}?title`, "window.game?.frames > 3");
+  // Tests before this one have ended afternoons, and each of those leaves a card.
+  await chrome.evaluate(`localStorage.clear(), new Promise((r) => { indexedDB.deleteDatabase("park-bench-shoebox").onsuccess = () => r(1); })`);
+  await chrome.go(`${at}?title`, "window.game?.frames > 3");
   await chrome.evaluate(`new Promise((done, fail) => { const r = indexedDB.open("park-bench-shoebox", 1); r.onupgradeneeded = () => r.result.createObjectStore("cards", { keyPath: "id" }); r.onerror = fail; r.onsuccess = async () => { const c = document.createElement("canvas"); c.width = c.height = 4; const front = await new Promise((b) => c.toBlob(b)), t = r.result.transaction("cards", "readwrite"); for (const card of ${JSON.stringify(cards)}) t.objectStore("cards").put({ ...card, ...(card.id === 8 ? {} : { front }) }); t.oncomplete = () => { r.result.close(); done(1); }; }; })`);
   const saves = [() => "123", () => `{"place":"nowhere","played":1}`, (ids) => JSON.stringify({ played: 1, place: "park", birds: { known: { keith: { t: 0.6, n: 3 } }, tin: [{ k: "button", by: "nobody" }] }, book: -2, clues: "many", best: { "park 2026-10-1 8": markup }, well: { "park 2026-10-1 8": markup }, notes: { park: Object.fromEntries(ids.map((id) => [id, markup])) } })];
   for (const save of saves) {
