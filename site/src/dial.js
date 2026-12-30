@@ -41,6 +41,8 @@ export const dial = {
   away() { clearTimeout(typing); told = null; $("dial").hidden = true; },
 };
 
+// Safari takes the keyboard away from a slider that is dragged with the mouse.
+$("sweep").addEventListener("input", () => { if (document.activeElement !== $("sweep")) $("sweep").focus({ preventScroll: true }); });
 $("sweep").addEventListener("input", () => { const t = $("sweep").valueAsNumber; show(t); told?.turn(t); });
 for (const type of ["pointerdown", "focus"]) $("sweep").addEventListener(type, () => told?.hold?.(true));
 $("sweep").addEventListener("blur", () => told?.hold?.(false));
