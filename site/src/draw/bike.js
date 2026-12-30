@@ -227,6 +227,7 @@ export function createBike(world, plate, casts, ground, near) {
       return { x: p.x, y: -p.z, z: p.y, yaw: (parked.f * Math.PI) / 180 + 1.2 };
     },
     settle(seat, trunks) {
+      if (seat.kind === "foot") return; // it stays where it was left by somebody who is only walking about
       parked = parkBike(world, seat, { kind: ground.kind, trunks });
       const { x, y, f, lean, on } = parked, a = (f * Math.PI) / 180, flat = on === "grass", at = (u, v) => heightAt(world, x + Math.sin(a) * u + Math.cos(a) * v, y + Math.cos(a) * u - Math.sin(a) * v), rise = Math.atan2(at(0.49, 0) - at(-0.49, 0), 0.985), roll = flat ? Math.atan2(at(0, 0.1) - at(0, -0.8), 0.9) : 0;
       body.position.set(x, (at(0.49, 0) + at(-0.49, 0)) / 2 - (flat ? 0.012 : 0.002), -y);
@@ -244,6 +245,8 @@ export function createBike(world, plate, casts, ground, near) {
       stout.visible = !close;
       body.updateWorldMatrix(true, true);
     },
+    /** What there is of it to walk into, as a shape for sim/walk.js. */
+    get shape() { if (!parked) return null; const { x, y, f, on } = parked, a = (f * Math.PI) / 180, over = on === "grass" ? 0.42 : 0; return { x: x - Math.cos(a) * over, y: y + Math.sin(a) * over, f, w: over ? 0.95 : 0.4, d: 1.7 }; },
     dispose() { unseen.dispose(); },
   };
 }

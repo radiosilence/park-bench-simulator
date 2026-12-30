@@ -58,7 +58,7 @@ try {
   await time("looking back");
   await key("b", "keyup");
   await wait(700);
-  await key("u", "keydown");
+  await key("h", "keydown");
   await wait(2600);
   await time("above the trees, picking a bench");
   await open(`${town ? "place=catford&" : ""}t=15:40&seat=13&thing=doze`);

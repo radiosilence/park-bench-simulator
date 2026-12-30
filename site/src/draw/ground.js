@@ -65,7 +65,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const { p, w } of world.bricks ?? []) if (near(p, 10)) { trace(p, !w); if (w) { ctx.strokeStyle = BRICK; ctx.lineWidth = w * k; ctx.stroke(); } else { ctx.fillStyle = BRICK; ctx.fill(); } }
   for (const a of areas) if (a.k === "parking") { trace(a.p, true); ctx.fillStyle = ROAD; ctx.fill(); }
   for (const l of of("rail")) stroke(l, ROAD, l.w);
-  for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.36);
+  for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.3);
   for (const l of of("road", "service")) stroke(l, ROAD, l.w);
   ctx.lineCap = "butt";
   for (const l of of("road")) if (!l.painted && (l.main && l.w < 12) || (!l.main && !l.one)) { ctx.setLineDash(l.main ? [4 * k, 2 * k] : [2 * k, 4 * k]); trace(l.p); ctx.strokeStyle = PAINT; ctx.lineWidth = Math.max(0.6, 0.13 * k); ctx.stroke(); }
@@ -149,13 +149,14 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
       void main() {
         vec2 at = vec2(vWorld.x, -vWorld.z);
         float d = distance(vWorld, cameraPosition);
-        // A cutter's hand wanders a few centimetres.
-        vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35;
-        if (d < 60.0) wander += (vec2(noise2(at * 7.0), noise2(at * 7.0 + 9.0)) - 0.5) * 0.08;
         #ifdef TOWN
-          wander *= 0.3;
+          vec3 plan = planOf(at); // kerbs and paving are laid to a line
+        #else
+          // A cutter's hand wanders a few centimetres.
+          vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35;
+          if (d < 60.0) wander += (vec2(noise2(at * 7.0), noise2(at * 7.0 + 9.0)) - 0.5) * 0.08;
+          vec3 plan = planOf(at + wander);
         #endif
-        vec3 plan = planOf(at + wander);
         vec4 f = texture(uField, at / uWorld);
         #ifdef TOWN
           float grass = cut(min(plan.r, plan.g)), path = cut(plan.r) * (1.0 - grass), brick = path * cut(plan.b + 0.42), setts = brick * cut(plan.b + 0.14), kerb = cut(plan.b + 0.32) * (1.0 - path) * (1.0 - smoothstep(0.02, 0.12, plan.r)), road = cut(plan.b - 0.04), paint = cut(plan.b - 0.36), water = 0.0;

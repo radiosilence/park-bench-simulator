@@ -70,9 +70,10 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     caller: null, called: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0, // `called` is how many minutes had gone when somebody last asked
     can: null, cans: 0, units: 0, rollups: 0, // the open can and what is left in it, and what has been had so far
     smoking: false, // a lit rollup, which keeps strangers off the bench
+    afoot: null, // where somebody has got to who is up and about, as { x, y }, with `seat` still the bench that they left
     // `gone` is how many minutes have been spent. It is what the clock says less what it said at the start, until somebody moves its hands.
   };
-  const callers = plan.callers.slice();
+  const callers = plan.callers.slice(), from = () => state.afoot ?? state.seat;
   const note = (type, more = {}) => state.log.push({ type, t: state.t, seat: state.seat, end: state.end, ...more });
   const light = (t = state.t) => afternoon.at(state.seat, state.end, t, state.side);
   /** What it is like here: `sun`, `leaves`, `shade`, `cloud`, `rain` or `dry`. */
@@ -129,6 +130,30 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   const limit = () => (state.dog ? CHILL * DOG : CHILL);
   /** Whether the can is what is keeping the shade off, in this light. */
   const held = (rate = harm()) => rate > 0 && state.cool > EPS && fresh();
+  /** Sits down somewhere after so many minutes on the way. Anywhere but the bench that was left is begun afresh. */
+  function sit(next, side, minutes, end = state.end) {
+    const t = state.t + minutes, there = sitter(next, t), same = next === state.seat;
+    if (!same) { clearCan(); note("leave", { to: next }); }
+    for (let i = 0; i < minutes; i++) state.strip.push("walk");
+    Object.assign(state, { t, gone: state.gone + minutes, afoot: null, seat: next, side: twoWay(world.seats[next]) && side ? 1 : 0, end, settled: 0, here: 0, chill: 0, cold: false, wet: false, peace: 0, water: null, paper: false, twig: null, caller: null, company: null, dog: false });
+    makeRoom(cat() ?? there);
+    note("sit");
+    // Whoever is on it already makes room without being asked.
+    if (there) { state.met.push({ type: "stranger", who: there.who }); state.shared++; state.company = { until: Math.max(there.to, state.t + STORY.every * 2), who: there.who, told: 0, next: state.t + STORY.every }; note("joined", { who: there.who }); }
+    if (state.t >= afternoon.sunset) finish("sunset");
+    return true;
+  }
+  /** Time that goes by on foot. It is worth nothing and costs nothing else, and gets the cold out of the bones. */
+  function strolls(step) {
+    if (Math.floor(state.gone + 1e-6) >= state.strip.length) state.strip.push("walk");
+    state.t += step;
+    state.gone += step;
+    state.chill = Math.max(0, state.chill - step);
+    if (state.chill <= limit() - 1 + EPS) state.cold = false;
+    watch();
+    if (state.company && state.t >= state.company.until) { const { who, told } = state.company; state.company = null; note("alone", { company: who, told }); }
+    if (state.t >= afternoon.sunset - EPS) finish("sunset");
+  }
   function finish(why) {
     if (state.out) putAway(why);
     state.over = why;
@@ -156,10 +181,10 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
 
   const round = {
     state, afternoon, plan, light, feel, cat, sitter, sitters, resumed, fresh,
-    /** All that is needed to go on from here another time. Whoever is standing there asking will come back and ask again. */
+    /** All that is needed to go on from here another time. Whoever is standing there asking will come back and ask again, and whoever is up and about begins from the bench they left. */
     keep() {
       if (state.phase !== "sitting") return null;
-      const { phase, over, caller, warm, reckoned, smoking, log, ...rest } = state;
+      const { phase, over, caller, warm, reckoned, smoking, afoot, log, ...rest } = state;
       return { ...rest, called: caller ? null : state.called, rules: RULES, seats: afternoon.seats, sits: log.filter((e) => e.type === "sit").map(({ t, seat, end }) => ({ t, seat, end })), waiting: callers.length + (caller ? 1 : 0) };
     },
     /** Whether the bench is wet and there is nothing between it and whoever is on it. */
@@ -175,7 +200,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
 
     /** Takes something out of the bag, and puts away whatever was out. It goes on from where it was left; a can is stood beside you. */
     takeOut(kind) {
-      if (state.phase !== "sitting" || state.out?.kind === kind) return false;
+      if (state.phase !== "sitting" || state.afoot || state.out?.kind === kind) return false;
       if (kind === "lager") return round.open();
       if (state.out) putAway("swapped");
       state.out = state.bag[kind] ?? fetched(kind);
@@ -196,7 +221,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
 
     /** Slides to the other end of the bench, unless somebody is on it. Nobody does it asleep. */
     shuffle() {
-      if (state.phase !== "sitting" || state.out?.kind === "doze" || state.company || cat()) return false;
+      if (state.phase !== "sitting" || state.afoot || state.out?.kind === "doze" || state.company || cat()) return false;
       state.end = 1 - state.end;
       note("shuffle");
       return true;
@@ -204,30 +229,40 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
 
     /** Turns to face the other way, where there is no back in the way. The end of the bench stays the same. */
     turn() {
-      if (state.phase !== "sitting" || !twoWay(world.seats[state.seat])) return false;
+      if (state.phase !== "sitting" || state.afoot || !twoWay(world.seats[state.seat])) return false;
       state.side = 1 - state.side;
       note("turned");
       return true;
     },
 
     /** Whether a bench can be gone to: mist hides those far off, unless somebody has told you of one. */
-    knows: (seat) => afternoon.sees(state.seat, seat, state.t) || state.tips.some((tip) => tip.seat === seat),
+    knows: (seat) => afternoon.sees(from(), seat, state.t) || state.tips.some((tip) => tip.seat === seat),
 
-    /** Walks to another seat, packing up whatever is out, and sits down on the side given or on the one with the view. An `escort` saves that many minutes of it. */
+    /**
+     * Walks to another seat, packing up whatever is out, and sits down on the side given or on the one with the view. An
+     * `escort` saves that many minutes of it. From somewhere on foot it may be back to the same seat.
+     */
     walkTo(next, { escort = 0, side = afternoon.sides[next] } = {}) {
-      if (state.phase !== "sitting" || next === state.seat || !round.knows(next)) return false;
+      if (state.phase !== "sitting" || (next === state.seat && !state.afoot) || !round.knows(next)) return false;
       if (state.out) putAway("left");
-      clearCan();
-      const minutes = Math.max(1, afternoon.walk(state.seat, next) - escort);
-      const there = sitter(next, state.t + minutes);
-      note("leave", { to: next });
-      for (let i = 0; i < minutes; i++) state.strip.push("walk");
-      Object.assign(state, { t: state.t + minutes, gone: state.gone + minutes, seat: next, side: twoWay(world.seats[next]) && side ? 1 : 0, settled: 0, here: 0, chill: 0, cold: false, wet: false, peace: 0, water: null, paper: false, twig: null, caller: null, company: null, dog: false });
-      makeRoom(cat() ?? there);
-      note("sit");
-      // Whoever is on it already makes room without being asked.
-      if (there) { state.met.push({ type: "stranger", who: there.who }); state.shared++; state.company = { until: Math.max(there.to, state.t + STORY.every * 2), who: there.who, told: 0, next: state.t + STORY.every }; note("joined", { who: there.who }); }
-      if (state.t >= afternoon.sunset) finish("sunset");
+      return sit(next, side, Math.max(1, afternoon.walk(from(), next) - escort));
+    },
+
+    /** Gets up and stands at a place beside the bench. Whatever was out goes back in the bag, and a dog goes about its business. */
+    getUp({ x, y }) {
+      if (state.phase !== "sitting" || state.afoot) return false;
+      if (state.out) putAway("left");
+      Object.assign(state, { afoot: { x, y }, dog: false });
+      return true;
+    },
+    /** Sits down on a seat that has been walked up to, at one end of it unless somebody is there. Back where they were, whoever it is goes on as they were. */
+    sitDown(next, { side = afternoon.sides[next], end = state.end } = {}) {
+      if (state.phase !== "sitting" || !state.afoot) return false;
+      if (next !== state.seat) return sit(next, side, 0, end);
+      state.afoot = null;
+      state.side = twoWay(world.seats[next]) && side ? 1 : 0;
+      if (!state.company) state.end = end;
+      makeRoom();
       return true;
     },
 
@@ -347,13 +382,15 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     },
 
     /**
-     * Lets time go by on the bench, stopping early when something happens. Returns the minutes that passed. With `peeking`
+     * Lets time go by on the bench, or on foot, stopping early when something happens. Returns the minutes that passed. With `peeking`
      * a dozer has one eye open, and the sleep gets no further.
      */
     pass(minutes, { peeking = false } = {}) {
       let left = minutes;
       while (left > EPS && state.phase === "sitting") {
-        const step = Math.min(left, Math.floor(state.t * 2 + 1 + 1e-6) / 2 - state.t), is = feel(), rain = is === "rain" && harm(is) > 0;
+        const step = Math.min(left, Math.floor(state.t * 2 + 1 + 1e-6) / 2 - state.t);
+        if (state.afoot) { const noted = state.log.length; strolls(step); left -= step; if (state.log.length > noted) break; continue; }
+        const is = feel(), rain = is === "rain" && harm(is) > 0;
         state.water = Math.min(state.water ?? 1, afternoon.damp(state.seat, state.t));
         const seat = chills(), rate = harm(is) + seat, can = held(rate), spoils = afternoon.spoils(state.seat, state.end, state.t, state.side);
         if (Math.floor(state.gone + 1e-6) >= state.strip.length) state.strip.push(can ? HELD : is === "cloud" || is === "dry" ? CLOUD : is === "rain" ? RAIN : light());

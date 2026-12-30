@@ -108,8 +108,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
     for (const [o, visible, culled, many, key, n] of was) { o.visible = visible; o.frustumCulled = culled; if (many) many[key] = n; }
   }
 
-  // Where everything drawn closely has got to, and whether somebody came there on foot; where the buses were last told to stop.
-  const HOP = 4, LOCAL = 40, here = { x: Infinity, y: Infinity, f: 0, on: false }, stops = { x: Infinity, y: Infinity }, away = (a, x, y) => Math.hypot(a.x - x, a.y - y), facing = new THREE.Vector3();
+  // Where everything drawn closely has got to, and whether somebody came there on foot.
+  const HOP = 4, here = { x: Infinity, y: Infinity, f: 0, on: false }, away = (a, x, y) => Math.hypot(a.x - x, a.y - y), facing = new THREE.Vector3();
   let settled = null, before = 0, chores = [], soaked = {}, warm = false;
   /** Has the bins, the bicycle and what is lying about in the sharp shadow of a bench, if they are beside it. */
   function sharpen(seat) { bins.settle(seat); bike.by(seat); empties.settle(seat); }
@@ -145,22 +145,23 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       plate.uSeat.value.y = seat ? 1 : 0;
       if (!seat || settled === seat) return;
       settled = seat;
-      const { x, y } = seat, near = () => trunks.stems.filter((t) => Math.hypot(t[0] - x, t[1] - y) < 24), buses = () => { if (away(stops, x, y) > (here.on ? LOCAL : 0)) { town?.settle(seat); Object.assign(stops, { x, y }); } };
+      const { x, y } = seat, near = () => trunks.stems.filter((t) => Math.hypot(t[0] - x, t[1] - y) < 24);
       if (here.on && away(here, x, y) < HOP) {
         // What was drawn on the way here stays as it is, and the leaves draw aside.
         Object.assign(here, { x, y, f: seat.f });
         life.settle(seat);
         weather.settle(seat, life.path, true);
         leaves.settle(x, y, sunBeams(seat), true);
-        buses();
-        if (bike.parked) sharpen(seat); else { sharpen(seat); bike.settle(seat, near()); }
+        town?.settle(seat);
+        sharpen(seat);
+        bike.settle(seat, near());
         return;
       }
       arrive(seat);
       life.settle(seat);
       empties.settle(seat);
       weather.settle(seat, life.path);
-      chores = [() => leaves.settle(x, y, sunBeams(seat)), () => { trunks.settle(x, y); buses(); }, () => { railings?.settle(seat); bins.settle(seat); bike.settle(seat, near()); }];
+      chores = [() => leaves.settle(x, y, sunBeams(seat)), () => { trunks.settle(x, y); town?.settle(seat); }, () => { railings?.settle(seat); bins.settle(seat); bike.settle(seat, near()); }];
       if (!bit) for (const chore of chores.splice(0)) chore();
     },
     /**
@@ -178,7 +179,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
         leaves.settle(x, y);
         trunks.settle(x, y);
         railings?.settle({ x, y });
-        weather.settle({ x, y, f }, null);
+        weather.settle({ x, y, f, kind: "foot" }, [], false);
         seats.pass(x, y, Infinity);
         plate.uSmallOn.value = 1;
         sharpen(seats.sharp);

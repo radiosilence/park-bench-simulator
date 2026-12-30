@@ -287,6 +287,8 @@ export function createRegulars({ date, person, go, free, parted, seen, heightOf,
     /** Brings somebody in now; `there` for already standing where they are going. */
     bring,
     settle(to, by) { for (const m of here) show(m, false); here.length = 0; pigeon.gone(); seat = to; lane = by; ways = new Map(); due = 5 + Math.random() * 7; road = findRoad(); },
+    /** Has the next to come go by another place, and leaves whoever is about to what they are doing. */
+    follow(to, by) { seat = to; lane = by; ways = new Map(); road = findRoad(); },
     /** Hands over somebody who is about, because they want to sit down. */
     release(id) { const i = here.findIndex((m) => m.id === id); if (i < 0) return null; const [m] = here.splice(i, 1); if (id === "dennis") pigeon.leave(); return m.p; },
     /** Takes back somebody who has got up, and has them leave the way anybody does. */

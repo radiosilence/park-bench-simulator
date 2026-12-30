@@ -238,16 +238,18 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     get water() { return upside && plate.uGround.value.x > 0.12 ? level.y : null; },
     /** Hears of a stroke of lightning as it is seen: { far }, in kilometres. */
     strike() { const s = told; told = null; return s; },
-    /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along. Somebody who came on foot finds it as it was. */
-    settle(to, lane, onFoot = false) {
+    /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along, and an empty one leaves the snow as it has been trodden. Somebody who came on foot finds the drips and the puddles as they were. */
+    settle(to, lane, onFoot = to.kind === "foot") {
       seat = to;
       const f = (to.f * Math.PI) / 180, z = at(to.x, to.y), table = to.kind === "table";
       uniforms.uHere.value.set(to.x, z, -to.y);
-      uniforms.uBench.value.set(Math.cos(f), Math.sin(f), table ? 0.765 : 0.472, table ? 0 : 1);
+      uniforms.uBench.value.set(Math.cos(f), Math.sin(f), table ? 0.765 : 0.472, table || to.kind === "foot" ? 0 : 1);
       trail = lane;
-      if (onFoot) return;
-      level.y = at(to.x + Math.sin(f) * 6, to.y + Math.cos(f) * 6);
-      gather(to.x, to.y);
+      if (!onFoot) {
+        level.y = at(to.x + Math.sin(f) * 6, to.y + Math.cos(f) * 6);
+        gather(to.x, to.y);
+      }
+      if (lane?.length === 0) return;
       for (const b of bits) b.p = null;
       seen.clear();
       fresh.array.fill(0);

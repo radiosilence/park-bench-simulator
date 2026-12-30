@@ -38,8 +38,8 @@ export function createEmpties(world, plate, near) {
   }
   return {
     group, make, stands: (k) => MAKES[k].stands,
-    /** Has those near a bench in the sharp shadow map; they are put there when they are next shown. */
-    settle(to) { if (seat !== to) for (const m of drawn.values()) m.removeFromParent(); seat = to; },
+    /** Has those near a bench in the sharp shadow map; they are put there when they are next shown. Somebody on foot is not one: the bench they are nearest to is. */
+    settle(to) { if (to.kind === "foot") return; if (seat !== to) for (const m of drawn.values()) m.removeFromParent(); seat = to; },
     /** Shows what is lying about, and whatever is in the `air`. */
     show(litter, air) {
       const now = new Set([...litter, ...air]);

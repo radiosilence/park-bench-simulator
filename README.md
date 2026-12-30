@@ -29,7 +29,11 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | T | Roll one in the bag, then Toke, or the rollup itself | roll it, smoke it, light it again |
 | S | the empty end of the bench | slide along to it. Its label is out while the light there is better, and otherwise appears under the mouse or the keyboard. While somebody is standing there the label is Budge up, and touching it or them lets them sit down |
 | X | Turn round, or Other side at a table | on a bench without a back, or a picnic table, sit facing the other way. From above, such a bench has a button for each way, and the key changes which it would be |
-| U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
+| U | Get up | stand up beside the bench and walk about |
+| W A S D, arrows | the left thumb, on a phone | on foot, walk. The left and right arrows turn, as do Q and E, and Page Up and Page Down look up and down. Shift goes quicker, and so does pushing the thumb further |
+| the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
+| U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
+| H | the map | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
 | E | the empty itself, or its label | with a bin in reach, pick up what is finished with. Then look at the bin, hold E or the picture, and let go: the longer it is held, the harder it goes. A tap drops it, and Escape or Never mind puts it back |
@@ -49,7 +53,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
-right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
+right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up`, `view=end` or `view=foot` (with `x` and `y` in metres of the scan, beside the bench if left out), `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen`, `damp` or `gale`: made up in place of the
 day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
@@ -66,6 +70,10 @@ whenever what is kept stops meaning what it did. One opened from an address is n
 A bench without a back and a picnic table can be sat on from both sides. OpenStreetMap gives such a seat one direction or none, so
 `openSide` in `sim/sides.js` begins on the other side where that sees a quarter as far again. The end of the bench stays the
 same whichever way one faces, and the light at a table is that of the side sat on.
+
+Time goes on at its usual pace on foot, eighteen minutes to each one of the clock on the wall, so a hundred metres take
+about twenty minutes of the afternoon; a bench picked from above is reached in the minutes the walk would take. Being on foot neither counts as
+comfortable nor costs anything else. What was in hand goes back in the bag, and the bicycle stays where it is until another bench is sat on.
 
 ## What counts
 
@@ -278,6 +286,29 @@ The buses are the ones TfL runs along the whole of the drawn road by day, each s
 Traffic, people and birds live in real seconds, so hurrying the afternoon does not hurry them. The rules of the street
 and the birds run twelve times a second, and whatever travels is moved between them in every frame. Leaves and grass
 change twelve times a second on purpose, as a drawn film does.
+
+### What stands in the way
+
+`sim/solid.js` makes one list of everything that cannot be walked through, from the same data that the drawing is made of,
+and `sim/walk.js` slides whoever is on foot along it. The rules for a new thing are:
+
+- A kind in `street` or `north.kerb` gets its size in `FEET`: one shape, a list of parts, or `null` if it can be stepped over or hangs overhead.
+- A new part of `north` or `south` gets an entry in `PARTS`.
+- A railing, wall, bed, bin, bench, tree or building needs nothing beyond being in the list of its kind.
+- Anything else goes in the scene's own list `solid`, as a shape: round, square, or a stretch of wall.
+
+`test/walk.test.mjs` fails for a kind or a part that has been left out, and walks from every bench to every other at ten frames a
+second, so a railing without its gap is found there. Hedges and bushes that only the scan knows are solid where they are drawn. What moves is asked for in every frame: vehicles
+and people at stops (`shapes` in `draw/town.js`), passers-by, dogs and the bicycle. Twenty-six metres from the end of the
+scan each step begins to get shorter, and at fourteen there are none, so nobody meets the end of the drawing.
+
+Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and lets people over at the
+studs on the road for as long as fourteen seconds. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
+can step out where it could not.
+
+A scene may have `doors`, each `{ x, y, f, does }`: a place on the ground in front of a door, the way it faces out of its
+building, and what is to be done there. `DOINGS` in `play.js` says what each `does` is, as `{ words, act }`; the words are
+the label that appears to whoever walks up to the door. There are none yet.
 
 ### What moves
 
