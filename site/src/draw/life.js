@@ -200,7 +200,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   leaves.visible = FALL > 0;
   flakes.forEach((_, i) => leaves.setColorAt(i, palette.leaves[[3, 5, 1, 5][i % 4]]));
   group.add(leaves);
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = v3(1, 1, 1);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = v3(1, 1, 1), SIZE = v3();
 
   const plainOf = (w) => { const m = w.p.look.manner, haste = w.haste ?? 1; return { speed: (m.speed ?? 1.25) * haste, cycle: (m.cycle ?? 1.05) * haste ** -0.45 }; };
   /**
@@ -279,7 +279,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       walks = [];
       call = guest = hound = null;
       regulars?.settle(to, lane);
-      for (const f of flakes) f.p = null;
+      for (const f of flakes) { f.p = null; f.lies = 0; }
     },
     /** Whoever is on foot has got as far as this. Those who are about go on with what they are doing, and the next to come go by here. */
     follow(to) { trodden = true; seat = to; lane = findLane(); here = { seat, lane }; regulars?.follow(to, lane); },
@@ -421,11 +421,17 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       flakes.forEach((f, i) => {
         if ((f.wait -= dt) > 0) return M.makeScale(0, 0, 0), leaves.setMatrixAt(i, M);
         if (!f.p) { const [x, y] = local((Math.random() - 0.5) * 12, -1 - Math.random() * 9), ground = at(x, y), under = heightAt(world, x, y, 3); f.p = v3(x, Math.max(ground + 2.8, Math.min(under, ground + 7)), -y); }
+        // It lies a while where it has come down, and is blown on from there or trodden in.
+        if (f.lies > 0) {
+          if ((f.lies -= dt) <= 0) { f.p = null; f.wait = 2 + Math.random() * 9; }
+          else leaves.setMatrixAt(i, M.compose(f.p, Q.setFromEuler(E.set(0.05, f.spin * 0.7, 0.06)), SIZE.setScalar(Math.min(1, f.lies))));
+          return;
+        }
         f.spin += dt * 3;
         f.p.x += (wx * 1.3 + 0.35 * Math.sin(f.spin)) * dt;
         f.p.z += (-wy * 1.3 + 0.35 * Math.cos(f.spin * 0.8)) * dt;
         f.p.y -= 0.72 * dt;
-        if (f.p.y < at(f.p.x, -f.p.z) + 0.02) { f.p = null; f.wait = 2 + Math.random() * 14; return; }
+        if (f.p.y < at(f.p.x, -f.p.z) + 0.02) { f.p.y = at(f.p.x, -f.p.z) + 0.015; f.lies = 14 + Math.random() * 20; return; }
         leaves.setMatrixAt(i, M.compose(f.p, Q.setFromEuler(E.set(Math.sin(f.spin) * 0.9, f.spin * 0.7, Math.cos(f.spin * 1.3) * 0.7)), ONE));
       });
       leaves.instanceMatrix.needsUpdate = true;
