@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { createCan, LID } from "./lager.js";
 import { paperCup, RIM } from "./coffee.js";
+import { HAND, handAt } from "../sim/lob.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
 const SKIN = c("#d0956f"), NAIL = c("#eec0a0"), WOOL = c("#3f7580"), CUFF = c("#e9dcb8"), PAPER = c("#f8f1df"), ASH = c("#a9a7a0");
@@ -95,7 +96,7 @@ export function createHands(material, plate, things) {
   canHand.wrist = v3(0.067, 0.07, 0.055); cupHand.wrist = v3(0.07, 0.022, 0.055); sliceHand.wrist = v3(0.046, 0.006, 0.055); paperHand.wrist = v3(0.0695, 0.038, 0.055); warmHand.wrist = v3(0.081, 0.032, 0.055);
   held.add(can, cup, paperOne, slice, canHand, cupHand, paperHand, sliceHand);
   const drinks = { lager: [can, canHand], tea: [cup, cupHand], coffee: [paperOne, paperHand], orange: [slice, sliceHand] };
-  let drink = null, throwing = null;
+  let drink = null, throwing = null, empty = null;
 
   // --- smoking
   const smokeArm = aimed(createArm()), pinch = new THREE.Group(), fingers = shape(smokeHand), roll = new THREE.Group();
@@ -121,6 +122,8 @@ export function createHands(material, plate, things) {
     held,
     smoking: null,
     get drinking() { return !!drink; },
+    /** Whether the drinking hand is still busy with something it is throwing or has just thrown. */
+    get flinging() { return !!(empty?.then || empty?.gone); },
     /** Brings the drink up, tips it by how little is left, and puts it back; then calls `then`. A `loose` one comes out of the bag and goes back in, and a `cosy` one is held for a while in both hands. */
     swig(kind, { left = 1, last = false, loose = false, cosy = false } = {}, then) {
       if (drink || !drinks[kind]) return false;
@@ -128,6 +131,19 @@ export function createHands(material, plate, things) {
       drink = { kind, t: 0, left, last, loose, cosy, then, drunk: false };
       return true;
     },
+    /** Holds something finished with, ready to be thrown, or puts it down. `thing` has its middle at the origin, and stands `high`. */
+    take(kind, thing, high) {
+      if (empty) held.remove(empty.thing);
+      throwing = null;
+      empty = kind && { kind, thing, pull: 0, yaw: 0, t: 0, then: null };
+      if (!empty) { held.visible = drinkArm.visible = false; return; }
+      thing.position.set(0, high, 0);
+      held.add(thing);
+    },
+    /** How far back it is drawn, from 0 to 1, and which way, in degrees round from the front. */
+    draw(pull, yaw) { if (empty && !empty.then) Object.assign(empty, { pull, yaw }); },
+    /** Throws it, and calls `then` as it leaves the hand. */
+    fling(then) { if (empty) Object.assign(empty, { then, t: 0 }); },
     /** Throws something small out in front, and calls `then` as it leaves the hand. */
     toss(then) { if (drink) return void then(); throwing = { t: 0, then }; },
     /** A new rollup, or a dead one lit again. */
@@ -175,6 +191,28 @@ export function createHands(material, plate, things) {
         api.nod = ease((t - 0.3) / 0.16) * (1 - ease((t - 0.7) / 0.14)) * (drink.kind === "orange" ? 0.15 : 0.5 + 0.5 * (1 - drink.left));
         if (!drink.drunk && t > 0.56) { drink.drunk = true; drink.then?.("drunk"); }
         if (t >= 1) { const { then, kind, loose } = drink; drink = null; held.visible = drinkArm.visible = false; if (!loose) things.hold(kind, false); api.nod = 0; then?.("down"); }
+      } else if (empty) {
+        const at = (where) => v3(...handAt(where, side, empty.yaw)), back = at(HAND.ready).lerp(at(HAND.back), empty.pull);
+        if (empty.then || empty.gone) empty.t += dt / 0.3;
+        const { t } = empty;
+        // It comes up from the bench, and once it has gone the arm follows it through.
+        empty.up = Math.min(1, (empty.up ?? 0) + dt / 0.25);
+        position.copy(v3(side * 0.34, 0.52, 0.16).lerp(back, ease(empty.up)));
+        if (t) position.lerpVectors(back, at(HAND.loose), Math.min(1, t / 0.4));
+        if (t > 0.5) position.lerp(v3(side * 0.3, 0.6, 0.1), ease((t - 0.5) / 1.2));
+        rotation.set(t ? -0.7 * Math.min(1, t) : 0.35 * empty.pull, -empty.yaw * (Math.PI / 180), 0, "YXZ");
+        held.position.copy(position);
+        held.rotation.copy(rotation);
+        const grip = { can: cupHand, cup: paperHand }[empty.kind] ?? sliceHand;
+        for (const [thing, hand] of Object.values(drinks)) { thing.visible = false; hand.visible = hand === grip; hand.scale.copy(flip); hand.position.set(0, 0, 0); }
+        wrist.copy(grip.wrist).multiply(flip).applyEuler(rotation).add(position);
+        drinkArm.position.set(0, 0, 0);
+        drinkArm.reach(wrist, side);
+        held.visible = drinkArm.visible = true;
+        if (t > 0.4 && empty.then) { const { then } = empty; empty.then = null; empty.gone = true; empty.thing.visible = false; then(); }
+        if (t >= 1.7) api.take(null);
+        rotation.order = "XYZ";
+        api.nod = 0;
       } else if (throwing) {
         const low = v3(side * 0.34, 0.52, 0.16);
         throwing.t += dt / 0.62;

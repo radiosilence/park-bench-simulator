@@ -32,6 +32,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
+| E | the empty itself, or its label | with a bin in reach, pick up what is finished with. Then look at the bin, hold E or the picture, and let go: the longer it is held, the harder it goes. A tap drops it, and Escape or Never mind puts it back |
 | R | the twig by your boots | pick it up, and plant it where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then. One that is right shows the shade half an hour from now, there and then |
 | L | Speaker, in the bag | puts the little speaker on the bench and starts it, or puts it away. Touching it brings back its buttons |
 | J, K, V | Play, Skip, Turn up | plays and stops, goes on to the next tune, and goes round four levels |
@@ -93,6 +94,15 @@ Units are counted by the swig: a swig is 50 ml, and a 500 ml can
 at 5% holds 500 × 5 / 1000 = 2.5. The running total is beside the date, and the units, cans and rollups go on the postcard;
 cards kept before they were counted leave the line out. From one unit up the picture swims a little. The footer turns
 that off, and reduced motion never has it.
+
+An empty can or cup, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
+Nothing depends on it and nothing is counted. `sim/lob.js` has the flight, with half of the day's wind in it, and the rim, and says
+which bins can be reached from which end of a bench (`binFor`): within the hardest throw of that thing, no further round
+than a head turns, and with nothing tall in the way. The furthest wants about three quarters
+of the strength there is, let go within a tenth of a second.
+What misses lies where it stops, and a crow may walk over to look at it. A neighbour has one line for the first that goes
+in and one for the first that does not. A bin marked as a `guess` in `pipeline/bins.mjs` is drawn but not thrown at, so
+where there are no others the bench is as it was; giving it a `why` of `photo` is all it takes to change that.
 
 ## The weather
 
