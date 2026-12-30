@@ -27,6 +27,8 @@ export function createCasts(plate, { size = 2048 } = {}) {
       scene.add(twin);
       return mesh;
     },
+    /** Whatever has a shadow in its own shape. */
+    meshes: () => twins.filter(([, twin]) => twin.material === plain).map(([mesh]) => mesh),
     /** `parts` are drawn from now on in the place of a mesh that never moves, and only those within the window have a shadow in it. */
     cut(mesh, parts) {
       const at = twins.findIndex(([m]) => m === mesh);

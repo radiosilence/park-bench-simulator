@@ -88,7 +88,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   if (world.south) group.add(createSouth(world, material, casts, ground));
   if (world.north) group.add(createNorth(world, plate, casts, ground));
   const traffic = createTraffic(world.routes, ground, crossingsOf(world)), { lanes } = traffic;
-  const { drive: roll } = createVehicles(traffic, { plate, show, group, calm }), folk = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
+  const { drive: roll } = createVehicles(traffic, { plate, show: (mesh) => { mesh.userData.moves = true; return show(mesh); }, group, calm }), folk = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
   const stops = createStops({ world, traffic, material, casts, group, ground, looks: folk.slice(0, MOST), calm }), passers = createPassers({ world, material, casts, group, ground, looks: folk.slice(MOST), calm });
 
   // The cat, and which way it is looking.

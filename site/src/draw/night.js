@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { lightsOf, isLit } from "../sim/hours.js";
 import { MOONLIT } from "../sim/moon.js";
+import { createLamplit, LAMPLIT_GLSL } from "./lamplit.js";
 
 // The street after dark. By day it is paper with shade printed on it; at night the paper is dark and the light is printed.
 // The colours that everything shares are turned down, and where a lamp reaches comes from a map of light seen from above,
@@ -19,12 +20,19 @@ uniform vec3 uAway; // towards the sun that lights it
 uniform float uNight, uLamps, uTown; // how far the day has gone out, how far the lamps have come on, and how much of a town there is under the sky
 uniform sampler2D uPools, uPoolsNear; // light on the ground: its colour, and how near its middle a place is
 uniform vec4 uPoolBox, uPoolNearBox; // corner, extent
-vec3 faces = vec3(0.0); // which way what is being printed faces, or nothing for the ground
+${LAMPLIT_GLSL}vec3 faces = vec3(0.0); // which way what is being printed faces, or nothing for the ground
 float above = 0.0; // and how high over the ground it is
 float body = 0.0; // 1 for somebody, whom a lamp overhead lights all round
 vec4 poolAt(vec2 at) {
   vec2 n = (at - uPoolNearBox.xy) / uPoolNearBox.zw, rim = min(n, 1.0 - n);
   return min(rim.x, rim.y) > 0.01 ? textureLod(uPoolsNear, n, 0.0) : textureLod(uPools, (at - uPoolBox.xy) / uPoolBox.zw, 0.0);
+}
+/** The light on the ground itself, where close by things throw shadows in it. */
+vec4 groundPoolAt(vec2 at) {
+  float k = uPoolCloseAt.w > 0.0 ? uPoolCloseAt.w * (1.0 - smoothstep(uPoolCloseAt.z - 3.5, uPoolCloseAt.z, distance(at, uPoolCloseAt.xy))) : 0.0;
+  if (k <= 0.0) return poolAt(at);
+  vec4 p = textureLod(uPoolsClose, (at - uPoolCloseBox.xy) / uPoolCloseBox.zw, 0.0);
+  return k < 1.0 ? mix(poolAt(at), p, k) : p;
 }
 /** The same paper after dark: \`c\` is how the last of the day leaves it, and lamplight is laid on in flat steps with cut edges. */
 vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
@@ -32,7 +40,7 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   c = mix(c, c * mix(1.3, 1.72, uTown) + mix(vec3(0.007, 0.0095, 0.019), vec3(0.021, 0.026, 0.046), uTown), uNight); // dark paper is never black
   if (uLamps <= 0.0) return c;
   vec2 at = vec2(world.x, -world.z) + vec2(faces.x, -faces.z) * 0.5;
-  vec4 p = poolAt(at);
+  vec4 p = dot(faces, faces) > 0.0 ? poolAt(at) : groundPoolAt(at);
   float level = p.a - max(0.0, above - 3.2) * 0.13, w = clamp(fwidth(level), 0.002, 0.1);
   if (level <= 0.02) return c;
   vec3 hue = p.rgb / p.a;
@@ -87,12 +95,12 @@ function painter(room) {
       lies.setXYZW(n, x, y, e, north); size.setXYZW(n, half, deep, spread, round); tone.set(colour); hue.setXYZ(n, tone.r, tone.g, tone.b);
       n++;
     },
-    paint(renderer, target, to) {
+    paint(renderer, target, to, fresh = true) {
       g.instanceCount = n;
       lies.needsUpdate = size.needsUpdate = hue.needsUpdate = true;
       box.value.copy(to);
       const was = renderer.getRenderTarget(), auto = renderer.autoClear, tint = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
-      renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.autoClear = true;
+      renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.autoClear = fresh;
       renderer.render(scene, camera);
       renderer.setRenderTarget(was); renderer.setClearColor(tint, alpha); renderer.autoClear = auto;
     },
@@ -100,13 +108,14 @@ function painter(room) {
   };
 }
 
-export const nightUniforms = () => ({ uNight: { value: 0 }, uMoon: { value: 0 }, uAway: { value: new THREE.Vector3(0, -1, 0) }, uLamps: { value: 0 }, uTown: { value: 0 }, uPools: { value: null }, uPoolsNear: { value: null }, uPoolBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolNearBox: { value: new THREE.Vector4(0, 0, 1, 1) } });
+export const nightUniforms = () => ({ uNight: { value: 0 }, uMoon: { value: 0 }, uAway: { value: new THREE.Vector3(0, -1, 0) }, uLamps: { value: 0 }, uTown: { value: 0 }, uPools: { value: null }, uPoolsNear: { value: null }, uPoolBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolNearBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolsClose: { value: null }, uPoolCloseBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolCloseAt: { value: new THREE.Vector4() } });
 
 /** Keeps the map of light, and turns the day down. `town` is null where there are no lamps. */
 export function createNight(renderer, world, plate, palette, town) {
   const NIGHT = town ? TOWN : DARK, ink = palette.ink.clone(), glow = palette.glow.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
   const sheet = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  let far = null, near = null, lit = -1, minute = 0;
+  const passing = [];
+  let far = null, near = null, close = null, lit = -1, minute = 0;
   plate.uTown.value = town ? 1 : 0;
   if (town) {
     const xs = fixed.map((l) => l.x), ys = fixed.map((l) => l.y), x0 = Math.min(...xs) - 16, y0 = Math.min(...ys) - 16, w = Math.max(...xs) + 16 - x0, h = Math.max(...ys) + 16 - y0;
@@ -114,10 +123,15 @@ export function createNight(renderer, world, plate, palette, town) {
     far = { target: sheet(Math.round(w), Math.round(h)), stale: true };
     near = sheet(FINE, FINE);
   }
+  const burning = () => fixed.filter((one) => !one.shop || isLit(one.shop, minute));
   return {
     fixed,
+    /** Has the lamps throw shadows, of whatever `things` has the meshes of. */
+    shadows(things) { if (town) close = createLamplit(renderer, plate, fixed, { world, ...things }); },
+    /** Has what the lamps' shadows are drawn with made ready, without waiting for it. */
+    ready() { close?.ready(); },
     /** Paints the fixed map afresh before the next picture. */
-    again() { if (far) far.stale = true; },
+    again() { if (far) far.stale = true; close?.again(); },
     /** Turns the shared colours down for the `sun` at the minute `t`, once the light of the day has been worked out, and `moon` up if it is that which throws the shadows. */
     light(sun, t, moon = null) {
       const { altitude } = sun, strong = plate.uStrong.value;
@@ -142,26 +156,29 @@ export function createNight(renderer, world, plate, palette, town) {
       plate.uSunTint.value.lerp(MOON, power);
     },
     /** Paints the light round the eye, with whatever is driving about in it and whatever else `glows`. */
-    draw(at, glows = []) {
+    draw(at, glows = [], up = Infinity) {
       if (!town || plate.uLamps.value <= 0) return;
       const still = fixed.reduce((n, one) => n + (one.shop && isLit(one.shop, minute) ? 1 : 0), 0);
-      if (still !== lit) { lit = still; far.stale = true; }
-      if (far.stale) { brush.count = 0; for (const one of fixed) if (!one.shop || isLit(one.shop, minute)) brush.add(one); brush.paint(renderer, far.target, plate.uPoolBox.value); far.stale = false; far.count = brush.count; }
+      if (still !== lit) { lit = still; this.again(); }
+      if (far.stale) { brush.count = 0; for (const one of burning()) brush.add(one); brush.paint(renderer, far.target, plate.uPoolBox.value); far.stale = false; far.count = brush.count; }
       const step = SPAN / FINE, x = Math.round((at.x - SPAN / 2) / step) * step, y = Math.round((-at.z - SPAN / 2) / step) * step;
       plate.uPoolNearBox.value.set(x, y, SPAN, SPAN);
-      brush.count = far.count;
-      for (const { x, y } of town.flags) brush.add({ x, y, out: [0, 1], half: 5, deep: 5, hue: COLD, round: 1 });
+      passing.length = 0;
+      for (const { x, y } of town.flags) passing.push({ x, y, out: [0, 1], half: 5, deep: 5, hue: COLD, round: 1 });
       for (const { x: vx, y: vy, yaw, bus } of town.driving(at.x, -at.z, SPAN)) {
         const e = Math.sin(yaw), n = Math.cos(yaw), nose = bus ? 5.4 : 2.1, tail = bus ? 5.4 : 2.1;
-        brush.add({ x: vx + e * nose, y: vy + n * nose, out: [e, n], half: 0.9, deep: 17, spread: 0.2, hue: BEAM });
-        brush.add({ x: vx - e * tail, y: vy - n * tail, out: [-e, -n], half: 0.8, deep: 3.4, spread: 0.12, hue: TAIL });
-        if (bus) for (const s of [-1, 1]) brush.add({ x: vx + n * s * 1.25, y: vy - e * s * 1.25, out: [n * s, -e * s], half: 4.6, deep: 3.2, spread: 0.2, hue: WINDOW });
+        passing.push({ x: vx + e * nose, y: vy + n * nose, out: [e, n], half: 0.9, deep: 17, spread: 0.2, hue: BEAM });
+        passing.push({ x: vx - e * tail, y: vy - n * tail, out: [-e, -n], half: 0.8, deep: 3.4, spread: 0.12, hue: TAIL });
+        if (bus) for (const s of [-1, 1]) passing.push({ x: vx + n * s * 1.25, y: vy - e * s * 1.25, out: [n * s, -e * s], half: 4.6, deep: 3.2, spread: 0.2, hue: WINDOW });
       }
-      for (const one of glows) brush.add(one);
+      passing.push(...glows);
+      brush.count = far.count;
+      for (const one of passing) brush.add(one);
       brush.paint(renderer, near, plate.uPoolNearBox.value);
       plate.uPools.value = far.target.texture;
       plate.uPoolsNear.value = near.texture;
+      close?.draw(at.x, -at.z, up, brush, burning, passing);
     },
-    dispose() { far?.target.dispose(); near?.dispose(); brush?.dispose(); },
+    dispose() { close?.dispose(); far?.target.dispose(); near?.dispose(); brush?.dispose(); },
   };
 }
