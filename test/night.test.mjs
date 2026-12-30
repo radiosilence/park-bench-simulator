@@ -179,3 +179,20 @@ test("somebody comes by now and then after dark, later in the town than in the p
   const kept = checkedRound(JSON.parse(JSON.stringify(round.keep())));
   assert.deepEqual(kept.tips, [tip]);
 });
+
+test("the last light by a bench is one that is on until then, and the card says when it went", () => {
+  const { afternoon } = evening(catford, 20), lit = [...catford.seats.keys()].filter((s) => afternoon.litTill(s) > afternoon.sunset && afternoon.litTill(s) < afternoon.dawn);
+  assert.ok(lit.length > 5);
+  for (const s of lit) {
+    const till = afternoon.litTill(s), by = (t) => [0, 1].some((e) => afternoon.front(s, e, t));
+    assert.ok(by(till - 1) && !by(till + 1), `bench ${s} at ${till}`);
+  }
+  const last = lit.sort((a, b) => afternoon.litTill(b) - afternoon.litTill(a))[0], back = (seat, minutes) => {
+    const round = evening(catford, 20, { seat });
+    wait(round, minutes);
+    return message({ state: round.state, afternoon: round.afternoon, world: catford }).lines.join(" ");
+  };
+  const till = afternoon.litTill(last) - afternoon.sunset + 10;
+  assert.match(back(last, till + 30), /last window went dark at .+, and nobody minded/);
+  assert.doesNotMatch(back(last, till - 20), /last window/, "not while it is lit");
+});

@@ -132,7 +132,7 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
   /** By when the last light close to a bench is out, at whichever end of it: `dawn` for one that never is, and 0 where there is none. */
   function litTill(seat) {
     let last = 0;
-    for (const e of [0, 1]) { front(seat, e, sunset); for (const { shop } of fronts[seat][spot(seat, e, sides[seat])]) last = Math.max(last, shop.hours?.always ? dawn : shop.hours?.shuts ?? 0); }
+    for (const e of [0, 1]) { front(seat, e, sunset); for (const { shop } of fronts[seat][spot(seat, e, sides[seat])]) { const till = shop.hours?.always ? dawn : shop.hours?.shuts ?? 1080; if (isLit(shop, till - 1)) last = Math.max(last, till); } }
     return Math.min(dawn, last);
   }
   /** Whether a lamp or a shop has its light on somebody there. */

@@ -70,7 +70,7 @@ export const TALLY = (warm, after) => (!after ? `${warm} min` : warm ? `${warm} 
 export const CARD = {
   both: (warm, after) => `${some(warm, "minute")} before the sun went down, and ${after} after it.`,
   dark: "It was dark when I sat down.",
-  stayed: (time) => `Stayed till ${time}.`,
+  stayed: (time, shut) => `Stayed till ${time}.${shut ? ` The last window went dark at ${shut}, and nobody minded.` : ""}`,
   dawn: "Stayed till it got light again. It does, in the end.",
 };
 export const DOZED_CARD = "Slept on a bench in the middle of the night and nobody rang the council.";

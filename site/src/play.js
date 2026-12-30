@@ -950,7 +950,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     fox.step(dt, { night: dark(t) && t > afternoon.sunset + 45 && t < afternoon.dawn - 40, food: flock.food, dog: !!state.dog || state.caller?.type === "dog", stir: Math.max(flock.alarm, music1?.loud > 2 ? 1 : 0), foot });
     const { x, y, z } = stage.camera.position;
     stage.company.fox(dt, fox.about ? fox : null, foot ? [x, -z, y] : [seat().x, seat().y, footing(world, seat()) + 1.1]);
-    for (const e of fox.events.splice(0)) if (N.FOX[e] && about() && Math.hypot(fox.x - (foot?.x ?? seat().x), fox.y - (foot?.y ?? seat().y)) < 14) mutter(any(N.FOX[e]));
+    for (const e of fox.events.splice(0)) if (N.FOX[e] && about() && Math.hypot(fox.x - (foot?.x ?? seat().x), fox.y - (foot?.y ?? seat().y)) < 14) { mutter(any(N.FOX[e])); if (e === "looks" && !foot) snap(38); }
   }
   const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5 && t < afternoon.dawn - 25, lamp: dark(t) && lamplit(), speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
   /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
@@ -1213,6 +1213,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const put = (el, words) => { if (el.textContent !== words) el.textContent = words; };
   const SOON = 8; // minutes off being cold that are worth a warning
   let tallied = null, shaded = false, overcast = false; // whether the last to be felt was no sun at all
+  let early = left?.moved === "dawn"; // whoever has sat through the night knows that there is no sun, until there has been some
   /** What there is to be done about it. */
   const wayOut = (wet) => (dark() && !wet ? (world.place === "park" ? N.FIND_PARK : N.FIND) : wet ? (sunnier() ? S.OTHER_END : S.FIND_DRY) : sunnier() ? W.OTHER_END : W.FIND_SUN);
   /** Says once for each time the shade or the rain comes how long it can be sat in; the margin goes on saying so. */
@@ -1221,7 +1222,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     overcast = felt === "cloud" || (overcast && felt === "shade" && !state.chill);
     const night = dark() && !wet;
     if (is === "cold") shaded = true;
-    if (!state.chill) shaded = false;
+    if (felt === "sun" || felt === "leaves") early = false;
+    if (!state.chill) shaded = early;
+    if (early && !wet) return;
     // A wet bench has been remarked on, and the margin counts it down.
     if (damp || shaded || is === "held" || !state.chill || chilly > SOON) return;
     shaded = true;
@@ -1297,7 +1300,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function photograph() {
     const from = renderer.domElement, wide = Math.min(1500, from.width), canvas = Object.assign(document.createElement("canvas"), { width: wide, height: Math.round((wide * from.height) / from.width) });
     canvas.getContext("2d").drawImage(from, 0, 0, canvas.width, canvas.height);
-    return { picture: canvas, t: state.t, seat: state.seat };
+    return { picture: canvas, t: state.t, seat: state.seat, night: dark() };
   }
 
   const doneWords = (kind) => { const is = round.feel(), wet = state.cold ? state.wet : is === "rain" && state.peace > 0; return (wet && S.DONE_WET[kind]) || (state.cold && !state.wet && W.DONE_COLD[kind]) || (kind === "doze" && is === "dark" ? N.DOZED : kind === "doze" && is !== "sun" && is !== "leaves" ? S.DOZED : W.DONE[kind]); };
@@ -1539,6 +1542,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (!later?.asks) later = null;
     cut(any(N.SUNSET[afternoon.sunny ? "seen" : "hidden"]));
     onSunset({ state }, afternoon.kind);
+    // The night has a picture of its own to look for.
+    taken = wanted = null;
+    snap(1);
     keepBirds();
     drawBag();
   }

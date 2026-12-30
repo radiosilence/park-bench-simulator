@@ -124,6 +124,12 @@ for whatever is left of its 25 minutes. `sim/hours.js` says which fronts are lit
 `afternoon.dateAt` the date. At dawn the card is posted and the next day begins on the same bench with everything on it
 (`tomorrow`). A page opened between sunset and sunrise offers the night that is going on, at the time that it is (`present` in `afternoons.js`).
 
+Regulars keep their own hours and go home at them. Somebody else comes by now and then, until eleven at night in the park and half past two
+in the town (`planDay`), and tells a sitter which bench has the last light by it (`litTill` in `sim/afternoon.js`). The birds
+roost before dark, except for a robin where there is a lamp, and an owl can be heard in the park. A fox does a round of either
+place (`sim/fox.js`): it stops to look, eats what is thrown to it or carries it off, and runs from a dog, loud music or anybody who
+walks at it. It is never one of the friends that are made. Everything that is said after dark is in `nightwords.js`.
+
 An empty can or cup, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
 Nothing depends on it and nothing is counted. `sim/lob.js` has the flight, with half of the day's wind in it, and the rim, and says
 which bins can be reached from which end of a bench (`binFor`): within the hardest throw of that thing, no further round
@@ -383,7 +389,7 @@ The park's own sounds and the title's tune are made in `site/src/sound.js`, and 
 noise and plain waves; there are no recordings. Every afternoon that ends leaves a postcard: by going home, at
 the next sunrise, or by beginning another over it once there has been time to settle. The best
 picture so far is put aside as the afternoon goes on, with its front already printed, and what goes on the back is kept
-with the afternoon, so that a page that goes before the end still leaves one (`putAside` and `post` in `site/src/cards.js`).
+with the afternoon, so that a page that goes before the end still leaves one (`putAside` and `post` in `site/src/cards.js`). The night has a picture of its own, and the card is of whichever half had more minutes that counted.
 Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
 `checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
 
