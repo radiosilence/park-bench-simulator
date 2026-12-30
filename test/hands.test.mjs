@@ -147,7 +147,7 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
 
 test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day")) { if (!b.getClientRects().length || b.closest("#benches, #list")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
+  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day, #cloudless")) { if (!b.getClientRects().length || b.closest("#benches, #list")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
   try {
     await chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
     await h.press("#sit");

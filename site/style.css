@@ -348,6 +348,8 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #when #clock { margin: 0; }
   #units { margin: 0; font-size: 11px; order: 3; }
   #tally { margin-left: auto; text-align: right; line-height: 1.2; }
+  #dial { flex-wrap: wrap; gap: 4px 12px; }
+  #hours { flex: 1 1 60%; }
 }
 
 @media (max-height: 480px) and (orientation: landscape) {
@@ -372,7 +374,7 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
 
 /* Whatever a finger has to press is as big as one. */
 @media (pointer: coarse) {
-  button, #letters, #day { min-height: 44px; }
+  button, #letters, #day, #cloudless { min-height: 44px; }
   #sweep { height: 44px; }
   #benches button { min-height: 0; }
   #print { --ways: 56px; }
