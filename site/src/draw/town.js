@@ -6,6 +6,7 @@ import { createStops } from "./stops.js";
 import { createStreet } from "./street.js";
 import { createShopfronts } from "./shopfronts.js";
 import { createPaint } from "./paint.js";
+import { createSouth } from "./south.js";
 import { createNorth } from "./north.js";
 import { heightAt } from "../sim/world.js";
 import { createTraffic } from "../sim/traffic.js";
@@ -14,27 +15,27 @@ const c = (hex) => new THREE.Color(hex);
 const POST = c("#5d6b6c"), BLACK = c("#2f373d"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff");
 
 /** The big cat over the way into the shops, lying along its sign. The head is separate, because it keeps an eye out. */
+const CAT_BEAM = 5.5;
 function catParts(body, head) {
-  const FUR = c("#39434b"), WOOL = c("#f8efdb"), PINK = c("#e09a86"), ball = (b, x, y, z, sx, sy, sz, colour, turn = 0, base = 0) => b.add(new THREE.SphereGeometry(1, 22, 14), colour, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), turn), new THREE.Vector3(sx, sy, sz)), base);
-  const T = 5.2;
-  for (const x of [-3.7, 3.7]) { body.box(x, T / 2 - 0.6, 0, 0.34, T + 1.0, 0.34, POST); body.box(x, 0.25, 0, 0.8, 0.5, 0.8, POST); }
-  body.box(0, T - 0.45, 0, 8.2, 0.95, 0.42, c("#d6503a"));
-  body.box(0, T + 0.06, 0, 8.4, 0.1, 0.6, WOOL);
-  for (const s of [-1, 1]) letter(body, "CATFORD", 0.62, (u, v) => [-s * -u, T - 0.76 + v, s * 0.225], WOOL);
-  // Lying along the beam, hips to the right.
-  ball(body, 0.5, T + 0.98, 0, 2.5, 0.92, 0.95, FUR);
-  ball(body, 2.1, T + 1.05, 0, 1.25, 1.05, 1.02, FUR);
-  ball(body, 1.0, T + 0.72, -0.28, 1.9, 0.62, 0.78, WOOL);
-  ball(body, 0.6, T + 1.52, 0.28, 0.95, 0.4, 0.62, WOOL);
-  ball(body, -1.55, T + 1.05, -0.05, 0.95, 0.95, 0.88, WOOL);
-  // One arm hangs over the sign, and one is tucked.
-  body.tube([[-1.5, T + 0.9, -0.55, 0.36], [-1.62, T + 0.55, -0.82, 0.32], [-1.7, T - 0.35, -0.8, 0.27], [-1.72, T - 1.05, -0.74, 0.25]], WOOL, { sides: 14 });
-  ball(body, -1.74, T - 1.22, -0.8, 0.34, 0.27, 0.36, WOOL);
-  for (const x of [-0.13, 0, 0.13]) body.box(-1.74 + x, T - 1.33, -1.14, 0.02, 0.14, 0.05, FUR);
-  body.tube([[-2.1, T + 0.6, -0.5, 0.33], [-2.75, T + 0.35, -0.5, 0.29]], WOOL, { sides: 14 });
-  ball(body, -2.95, T + 0.33, -0.5, 0.36, 0.25, 0.32, WOOL);
-  body.tube([[2.4, T + 0.5, -0.4, 0.42], [1.7, T + 0.3, -0.6, 0.3]], WOOL, { sides: 12 });
-  body.tube([[3.15, T + 0.8, 0.1, 0.28], [3.75, T + 0.6, 0.3, 0.25], [4.0, T - 0.2, 0.42, 0.23], [3.85, T - 1.2, 0.45, 0.21], [4.15, T - 1.9, 0.42, 0.19], [4.55, T - 2.1, 0.4, 0.13]], FUR, { sides: 12 });
+  const FUR = c("#39434b"), WOOL = c("#f8efdb"), PINK = c("#e09a86"), BEAM = c("#2d2c30"), TEAL = c("#2fa58a"), ball = (b, x, y, z, sx, sy, sz, colour, turn = 0, base = 0) => b.add(new THREE.SphereGeometry(1, 22, 14), colour, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), turn), new THREE.Vector3(sx, sy, sz)), base);
+  const T = CAT_BEAM;
+  // The sign, held up by two girders between the houses on either side of the passage. Its free end is over the shop to the south.
+  body.box(-0.9, T - 0.5, 0, 9.2, 0.98, 0.46, BEAM); body.box(-0.9, T - 0.01, 0, 9.3, 0.06, 0.54, BEAM);
+  body.box(-2.1, T - 1.2, 0.34, 8, 0.26, 0.26, BEAM); body.box(-2.1, T - 0.42, 1.7, 8, 0.24, 0.24, BEAM); body.box(-2.6, T - 1.04, 0.15, 0.3, 0.3, 0.4, BEAM); body.box(-4.4, T - 0.42, 0.9, 0.22, 0.22, 1.6, BEAM);
+  for (const s of [-1, 1]) letter(body, "CATFORD CENTRE", 0.56, (u, v) => [s * u - 0.55, T - 0.77 + v, s * 0.245], TEAL);
+  // Hips high, shoulders down, and one arm round the front of the sign after whatever is under it.
+  body.tube([[-0.42, T + 2.95, 0.5, 0.3], [-0.42, T + 2.6, 0.46, 0.68], [-0.32, T + 2.1, 0.28, 0.8], [-0.14, T + 1.55, 0.04, 0.78], [0.02, T + 1.1, -0.2, 0.68], [0.08, T + 0.75, -0.45, 0.5]], FUR, { sides: 18 });
+  ball(body, 0.6, T + 1.12, -0.08, 0.34, 0.56, 0.42, FUR);
+  body.tube([[0.62, T + 0.9, -0.12, 0.27], [0.76, T + 0.4, -0.2, 0.2], [0.78, T + 0.16, -0.28, 0.17]], FUR, { sides: 12 });
+  ball(body, 0.8, T + 0.13, -0.36, 0.21, 0.14, 0.27, WOOL);
+  ball(body, -0.5, T + 1.08, -0.3, 0.36, 0.5, 0.42, FUR);
+  body.tube([[-0.55, T + 1.0, -0.38, 0.33], [-0.86, T + 0.45, -0.56, 0.28], [-0.84, T - 0.2, -0.66, 0.24], [-0.52, T - 0.7, -0.66, 0.21], [-0.02, T - 0.93, -0.6, 0.18], [0.3, T - 0.96, -0.55, 0.17]], FUR, { sides: 14 });
+  ball(body, 0.42, T - 0.96, -0.55, 0.28, 0.18, 0.21, FUR);
+  body.tube([[-0.95, T + 2.15, 0.42, 0.42], [-1.08, T + 1.35, 0.42, 0.34], [-0.98, T + 0.75, 0.3, 0.2], [-1.02, T + 0.2, 0.1, 0.17]], FUR, { sides: 12 });
+  ball(body, -1.02, T + 0.13, -0.06, 0.2, 0.14, 0.3, WOOL);
+  body.tube([[0.1, T + 2.1, 0.5, 0.4], [0.24, T + 1.3, 0.62, 0.32], [0.2, T + 0.2, 0.34, 0.17]], FUR, { sides: 12 });
+  body.tube([[-0.45, T + 2.9, 0.6, 0.27], [-0.56, T + 3.5, 0.72, 0.2], [-0.7, T + 4.3, 0.7, 0.17], [-0.78, T + 4.95, 0.6, 0.155]], FUR, { sides: 12 });
+  body.tube([[-0.78, T + 4.95, 0.6, 0.155], [-0.77, T + 5.2, 0.52, 0.13], [-0.72, T + 5.34, 0.42, 0.05]], WOOL, { sides: 12 });
   // The head, facing -z, turned about its own neck.
   ball(head, 0, 0.12, 0, 0.95, 0.84, 0.82, FUR);
   ball(head, 0, -0.18, -0.42, 0.6, 0.46, 0.52, WOOL);
@@ -113,6 +114,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground));
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
   if (world.paint?.length) group.add(createPaint(world, plate, ground));
+  if (world.south) group.add(createSouth(world, material, casts, ground));
   if (world.north) group.add(createNorth(world, plate, casts, ground));
   const traffic = createTraffic(world.routes, ground), { lanes } = traffic;
   const { drive: roll } = createVehicles(traffic, { plate, show, group, calm }), stops = createStops({ world, traffic, material, casts, group, ground, calm });
@@ -123,7 +125,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   const torso = new THREE.Mesh(body.geometry(), material), head = new THREE.Mesh(skull.geometry(), material), [cx, cy] = world.cat, facing = 1.95; // the way its sign faces, clockwise from north
   statue.position.set(cx, ground(cx, cy), -cy);
   statue.rotation.y = -facing;
-  head.position.set(-2.25, 7.15, -0.25);
+  head.position.set(0.12, CAT_BEAM + 0.5, -0.95);
+  head.scale.setScalar(0.68);
   statue.add(torso, head);
   for (const m of [torso, head]) { m.frustumCulled = false; casts.add(m); }
   group.add(statue);
@@ -151,7 +154,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
       if (watched !== null && frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(new THREE.Sphere(eyeSpot, 2))) return;
       watched = seat;
       const turn = Math.atan2(seat.x - eyeSpot.x, seat.y + eyeSpot.z) - facing;
-      head.rotation.set(0, -Math.max(-2.3, Math.min(2.3, Math.atan2(Math.sin(turn), Math.cos(turn)))), 0);
+      head.rotation.set(-0.2, -Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(turn), Math.cos(turn)))), 0);
     },
   };
 }
