@@ -28,6 +28,9 @@ import { sunDay } from "./sim/sun.js";
 import { share } from "./sim/weather.js";
 import { known } from "./skies.js";
 import { numberIn, clockIn, companyIn, oneOf } from "./address.js";
+import { createTalk } from "./regulartalk.js";
+import { lineOf } from "./regularwords.js";
+import { WET } from "./sim/regulars.js";
 
 const $ = (id) => document.getElementById(id);
 const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
@@ -87,9 +90,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   function sayLater() {
     if (!later || holding() || state.caller || mode !== "seat") return;
-    const { words, by, owed } = later;
+    const { words, by, owed, next } = later;
     later = null;
-    if (performance.now() < by) say(words, owed ? READ : 0);
+    if (performance.now() < by) say(words, owed ? READ : 0, next);
   }
 
   // --- the camera
@@ -271,17 +274,25 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     else if (since > 1) box.last = { title, steps, clock, beat: beats === null ? null : since / (steps - last.steps) };
     return { mood, title, loud: box.loud, steps, beat: box.last.beat, nod: calm ? 0 : beats === null ? tunes.push() : (0.5 + 0.5 * Math.cos(steps * Math.PI * 2)) ** 1.5, calm };
   }
+  /** Whether there is room for a remark about something going on. */
+  const room = () => mode === "seat" && !flight && !state.caller && state.out?.kind !== "doze" && !holding() && performance.now() - murmured > 3800;
+  /** The regulars, who are only in Catford. A photograph is not remembered. */
+  const posed = still ? {} : null, talk = createTalk(() => posed ?? latest("regulars", {}), (saved) => { if (!posed) remember("regulars", saved); });
+  function hearRegulars(dt) {
+    const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground"), rain: (stage.skylight.now?.rain ?? 0) > WET, sun: edges() }, room);
+    if (words) mutter(words);
+  }
   /** Who has something to say about it, one at a time and none of them twice. */
   function hearPark(dt, music) {
     if (!tunes) return;
-    const passed = stage.company.events.splice(0), room = () => mode === "seat" && !flight && !state.caller && state.out?.kind !== "doze" && !holding() && performance.now() - murmured > 3800;
+    const passed = stage.company.events.splice(0);
     if (!music || mode !== "seat") { box.listener = null; return; }
     if (music.title !== box.title && !still && !holding()) begins();
     const once = (key, words, after) => { if (!words || box.told.has(key) || !room()) return false; box.told.add(key); say(words); after?.(); return true; };
     for (const { kind, what } of passed) if (what !== "thanks" || box.told.has(`${kind} asks`)) once(`${kind} ${what}`, kind === "coat" && what === "waits" && !edges() ? S.COAT_WAITS : L.PASSING[kind]?.[what]);
     if (state.company && box.who !== state.company) { box.who = state.company; box.listener = createListener(state.company.who); }
     if (!state.company) box.who = box.listener = null;
-    const what = box.listener?.step(dt, music), words = state.company && L.BESIDE[state.company.who][what];
+    const what = box.listener?.step(dt, music), words = state.company && (L.BESIDE[state.company.who] ?? lineOf(state.company.who, "beside"))[what];
     if (what === "leaves") { round.excuse(); heard = state.log.length; stage.company.left(); mutter(words); drawBag(); } else if (words) { mutter(words); if (what === "tuts") sound.play("tut"); }
     box.heard += dt;
     const dog = stage.company.dog;
@@ -540,6 +551,24 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     countOf[best.type] = (countOf[best.type] ?? 0) + 1;
     mutter(B.TELL[best.type]({ ...best, kind: byId[best.who]?.kind, known: birds.known, any }));
   }
+  /** The crowd of pigeons, which goes by the seconds that pass on the bench and not by the clock. After a jump of the clock they are wherever they would have got to. */
+  const crowd = stage.pigeons?.crowd, street = { t: startAt ?? afternoon.start, far: 0, near: false };
+  const wished = crowd && oneOf(params, "pigeons", ["green", "roof", "up"]), ROOST = 14; // minutes before the sun is gone
+  if (crowd) { crowd.place(wished ? (wished === "roof" ? "roof" : "green") : undefined, seat()); if (wished === "up") { crowd.lift(...crowd.middle, { home: false }); for (let i = 0; i < number("aloft", 7, 0, 60) * 60; i++) crowd.step(1 / 60); } }
+  function movePigeons(dt, t) {
+    if (!crowd) return;
+    const late = afternoon.sunset - t < ROOST;
+    if (!wished && Math.abs(t - street.t) > 6 && crowd.state === "down") crowd.place(late ? "roof" : undefined, seat());
+    street.t = t;
+    stage.pigeons.move(still ? 0 : dt, { late, air: airNow(), dogs: stage.company.dogs, folk: stage.company.folk, sitter: seat(), buses: stage.town.buses, food: flock.food.filter((f) => f.state === "ground") });
+    // Heard from where it happens, and once more if they come over.
+    const from = (x, y, z) => { eye.set(x, z, -y).sub(stage.camera.position); const far = eye.length(); aside.setFromMatrixColumn(stage.camera.matrixWorld, 0); return { far, side: clamp(aside.dot(eye) / (far || 1), -0.9, 0.9) }; };
+    for (const e of crowd.events.splice(0)) if (e.type === "lift") sound?.play("clatter", { ...from(e.x, e.y, e.z), long: e.long }); else if (sound && Math.random() < 0.3) sound.play("alights", from(e.x, e.y, e.z));
+    const g = crowd.guide, now = g && from(g.x, g.y, g.z);
+    if (now && g.age > 4 && now.far > street.far && !street.near && now.far < 45) { street.near = true; sound?.play("overhead", now); }
+    if (!now || now.far > 50 || now.far < street.far) street.near = false;
+    street.far = now ? now.far : Infinity;
+  }
   /** Moves the birds on, in twelfths of a second, and draws them wherever the view is from. */
   function moveBirds(clock, t, dt) {
     const beat = Math.floor(clock * 12), steps = stepped === null ? 0 : Math.min(3, beat - stepped);
@@ -553,7 +582,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; mutter(B.ARMY.roost); }
     stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat, still ? 0 : dt);
   }
-  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, quiet: afternoon.kind === "grey" });
+  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
+  /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
+  function airNow() {
+    const { now, gust: most } = stage.skylight, gust = calm ? 0 : most;
+    return now ? { wind: (now.wind + (now.gust - now.wind) * gust) * 0.42, gust, to: Math.atan2(now.east, now.north), rain: now.rain, cold: clamp((4 - now.temp) / 6, 0, 1) } : undefined;
+  }
   let music1 = null;
   /** The name of a bird that is being looked at, or has just been given one. */
   function hangNames() {
@@ -567,13 +601,20 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     for (const { hidden, offsetLeft: a, offsetTop: b, offsetWidth: w, offsetHeight: h } of [$("note"), $("deck")]) if (!hidden && x + long > a && x - long < a + w && y > b && y - tall < b + h) y = b < 40 ? b + h + tall + 8 : b - 8;
     tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
-  let pointed = null;
-  function birdAt(ev) {
-    if (mode !== "seat") return null;
-    const [u, v] = inPrint(ev);
-    let best = null, near = 46;
-    stage.camera.updateMatrixWorld();
-    for (const b of flock.birds) { const p = !b.hidden && stage.flock.find(b.id, spot); if (!p || p.z > 1) continue; const d = Math.hypot((p.x - u) * print.clientWidth, (p.y - v) * print.clientHeight) / 2; if (d < near) { near = d; best = b.id; } }
+  // A bird does not wait to be clicked on, so a click counts where one was drawn a moment ago as well as where it is.
+  const MOMENT = 800, BY = 64; // milliseconds, and how near in pixels is near enough
+  let pointed = null, lately = [];
+  function noteBirds() {
+    const now = performance.now();
+    lately = mode === "seat" && !flight ? lately.filter((l) => now - l.at < MOMENT) : [];
+    if (mode === "seat" && !flight) for (const b of flock.birds) { const p = !b.hidden && stage.flock.find(b.id, spot); if (p && p.z < 1) lately.push({ id: b.id, x: p.x, y: p.y, at: now }); }
+  }
+  /** The bird at a place in the picture. `back` also looks where they have just been, though not as readily as where they are. */
+  function birdAt(ev, back = false) {
+    if (mode !== "seat" || !lately.length) return null;
+    const [u, v] = inPrint(ev), last = lately.at(-1).at;
+    let best = null, near = BY;
+    for (const { id, x, y, at } of lately) { if (at < last && !back) continue; const d = Math.hypot((x - u) * print.clientWidth, (y - v) * print.clientHeight) / 2 + (last - at) * 0.03; if (d < near) { near = d; best = id; } }
     birdAt.far = near;
     return best;
   }
@@ -582,10 +623,13 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const told = round.answer(yes);
     if (!told) return;
     const { type } = told.caller;
-    const guarded = type === "stranger" && flock.army;
+    const guarded = type === "stranger" && flock.army, known = type === "stranger" ? talk.answered(told.caller.who, yes) : null;
     if (guarded) flock.stareAt(standsAt());
     const owed = later?.owed ? { ...later, by: performance.now() + 25000 } : null;
-    say(guarded && !yes ? B.ARMY.refuse : guarded && !told.tip ? B.ARMY.accept : !yes ? W.NO[type] : type === "dog" ? W.FED : told.tip ? (told.tip.dry ? S.TOLD_DRY : W.TOLD)(seatName(told.tip.seat), W.spokenTime(told.tip.until)) : "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
+    const where = told.tip && (told.tip.dry ? S.TOLD_DRY : W.TOLD)(seatName(told.tip.seat), W.spokenTime(told.tip.until));
+    // Somebody you know sits down first, and then says where the sun will be, or where it is dry.
+    if (where && known && !guarded) say(known, 3200, { words: where, by: performance.now() + 25000, owed: true, next: owed });
+    else say(guarded && !yes ? B.ARMY.refuse : guarded && !told.tip ? B.ARMY.accept : !yes ? known ?? W.NO[type] : type === "dog" ? W.FED : told.tip ? where : known ?? "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
     heard = state.log.length;
     stage.company?.answered(told.caller, yes);
     if (yes) snap(30);
@@ -885,9 +929,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (e.type === "warm") mutter(any(warmWords(e)));
       if (e.type === "spent" && state.log[heard + 1]?.type !== "cold") cut(round.feel() === "rain" ? S.SPENT_WET : W.SPENT);
       if (e.type === "soup") mutter(W.SOUP);
-      if (e.type === "caller") { cut(W.ASK[e.who].words(state.caller)); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); }
+      if (e.type === "caller") { cut((e.who === "stranger" && talk.asks(state.caller.who)) || W.ASK[e.who].words(state.caller)); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); }
       if (e.type === "putoff") mutter(W.ROLLUP.putoff);
-      if (e.type === "alone") { mutter(e.told && e.told < STORY.parts ? CUT_SHORT : W.ALONE); stage.company?.left(); }
+      if (e.type === "alone") { mutter(lineOf(e.company, "leaves") ?? (e.told && e.told < STORY.parts ? CUT_SHORT : W.ALONE)); stage.company?.left(); }
       if (e.type === "story") mutter(STORIES[e.who][e.part]);
       if (e.type === "reckoned") {
         // One that comes right shows at once what it has earned.
@@ -1183,7 +1227,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   /** What a hand could pick up under the pointer: taking hold of the thing itself is as good as its button. */
   function under(ev) {
     if (!handsFree() || state.caller || hands.drinking) return null;
-    const [u, v] = inPrint(ev), id = birdAt(ev), within = id ? birdAt.far : 55;
+    const [u, v] = inPrint(ev), id = birdAt(ev, true), within = id ? Math.min(55, birdAt.far) : 55;
     // A bird that is nearer to the pointer than a thing is has the better claim to it.
     const near = (p) => { p.project(stage.camera); return p.z < 1 && Math.hypot((p.x - u) * print.clientWidth, (p.y - v) * print.clientHeight) / 2 < within; };
     const rests = (kind) => stage.seats.sitter.localToWorld(spot.copy(things.anchor(kind)).add(apart.set(0, 0.08, 0))), stands = (kind) => near(rests(kind)), { can, out } = state;
@@ -1421,8 +1465,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const clock = now / 1000;
     music1 = tunes ? musicNow(clock) : null;
     if (tunes) { placeSound(dt, clock, music1); hearPark(dt, music1); drawDeck(); }
-    stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode, music: music1 });
+    stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode, music: music1, can: !!state.can?.left, crows: flock.birds.filter((b) => b.kind === "crow" && b.at === "ground") });
+    hearRegulars(dt);
     moveBirds(clock, t, dt);
+    movePigeons(dt, t);
     stage.fidget(still ? 0 : dt);
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
@@ -1432,6 +1478,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       onPicture(photograph());
     }
     if (mode === "up") { placeBenches(); placeWays(); }
+    noteBirds();
     hangTags();
     hangNames();
     if (mode === "end" && !flight) drawRoutes();

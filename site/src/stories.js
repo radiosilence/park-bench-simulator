@@ -1,5 +1,6 @@
 // What whoever sits down beside you has to tell, a part at a time. The last part needs an afternoon that nobody has to
-// get up in the middle of, and most of them only have that when there is no sun to follow. The order is STRANGERS'.
+// get up in the middle of, and most of them only have that when there is no sun to follow. The order is STRANGERS'
+// in words.js, with the regulars of Catford at the end.
 export const STORIES = [
   ["“I only ever wanted the one bag for life,” they say.", "“Then I went in for milk, and they said, have you got your bag? And I hadn't.”", "“So that's two. You can't have two. Whose life's the second one for?”", "“I've a hundred and forty now. My sister has them in the loft. I'm planning on being about for a good while.”"],
   ["“There's a letter I've had in this bag since 1994,” says the postman.", "“No number on it. ‘The one with the blue door.’ Every door in that road was blue.”", "“They've painted most of them since. I've kept a list.”", "“Last week somebody did theirs blue again. I haven't been up there yet. You get used to having a letter.”"],
@@ -7,6 +8,11 @@ export const STORIES = [
   ["“I'm not a runner,” says the jogger, when there's breath for it. “I was late for a bus.”", "“I missed it, but I was going quite well by then, so I kept on.”", "“People wave. You can't stop when people are waving. I've been to Croydon.”", "“I saw that bus again today. Same driver. He'd waited.”"],
   ["“It was my uncle's coat,” they say. “He left it to me, with a note in the pocket.”", "“The note said, look in the other pocket.”", "“It has eleven pockets, this. He was a careful man.”", "“The last one said, nice, isn't it? And it is, you know. It's a very nice coat.”"],
   ["“I won this trolley in a raffle,” they say. “Second prize.”", "“First prize was two nights in Rhyl, and the woman who won it never came back.”", "“She writes. She's got a little place, and a dog, and a man called Idris.”", "“I found my ticket the other day. It was me that won. They'd read it out upside down. I've never told her.”"],
+  ["“I only went in for the lead,” says Tony. “It was half price.”", "“The lad on the till says, what's he called? And it just came out. Duke.”", "“He was waiting outside when I'd paid.”", "“I went back years after and paid the other half. You don't want a thing like that hanging over him.”"],
+  ["“It wasn't always pigeons,” says Dennis. “I started on a goldfish.”", "“They don't blink, goldfish. Nobody tells you. I was at it eleven weeks.”", "“Pigeons do blink. They just wait till you're doing it.”", "“The goldfish is still going. I look in on him of a Sunday. We don't bring it up.”"],
+  ["“It came off a Volvo,” says Colette, about the mirror. “I was looking in it when it left.”", "“I ran after him with it. That was forwards. I've not cared for it since.”", "“He came by again in the spring, with no mirror on that side. He didn't see me.”", "“So Thursdays I follow him as far as the lights and hold it up for him. He waves.”"],
+  ["“I don't lend as a rule,” says Doreen. “But he'd a look about him.”", "“There was a robin before Len. Fifty pence. He paid it back in buttons.”", "“I gave him a receipt. It's in his nest. I've seen it.”", "“Now Len wants to know what a button's worth. I looked it up. I'd sooner he hadn't asked.”"],
+  ["“I got in by one vote,” says Perry. “It was mine, but it was counted properly.”", "“There was a recount. I had to be there, to do it.”", "“It came out at two. We've never got to the bottom of that.”", "“So I get round everybody, and open what they've got, in case it's one of them.”"],
 ];
 /** Said when they go before they have got to the end. */
 export const CUT_SHORT = "They look at the time, say “anyway”, and go, with the end of it still in them. You can shuffle again.";

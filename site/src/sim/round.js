@@ -3,6 +3,7 @@ import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, HOLD, HELD, CLOUD, RAIN, PEAC
 import { twoWay, sideOf } from "./sides.js";
 import { EMPTIES, nook, REACH } from "./lob.js";
 import { planDay, catOn, dice } from "./plan.js";
+import { OTHERS, SITTERS } from "./regulars.js";
 
 const EPS = 1e-9, MOST = 80; // things lying about, at most
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
@@ -34,7 +35,7 @@ export function checkedRound(kept) {
     tips: list(kept.tips).filter((s) => bench(s.seat) && num(s.until)).map((s) => ({ seat: s.seat, until: s.until, dry: !!s.dry })),
     can: can && num(can.left, CAN.ml) && num(can.heat, 1e4) ? { left: can.left, heat: can.heat } : null,
     twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
-    company: company && whole(company.who, 5) && num(company.until) ? { who: company.who, until: company.until, told: whole(company.told, STORY.parts) ? company.told : 0, next: num(company.next) ? company.next : company.until } : null,
+    company: company && whole(company.who, OTHERS + SITTERS.length - 1) && num(company.until) ? { who: company.who, until: company.until, told: whole(company.told, STORY.parts) ? company.told : 0, next: num(company.next) ? company.next : company.until } : null,
     ahead: whole(kept.ahead, 3) ? kept.ahead : 0, units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
     called: num(kept.called, 1e5) ? kept.called : null, gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
     ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
@@ -355,7 +356,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         left -= step;
         const before = state.log.length, comfortable = can || !state.cold;
         watch();
-        if (state.company && state.t >= state.company.until) { const { told } = state.company; state.company = null; note("alone", { told }); }
+        if (state.company && state.t >= state.company.until) { const { who, told } = state.company; state.company = null; note("alone", { company: who, told }); }
         // Nobody tells a story to somebody asleep, and the last part is only for a day when they can stay for it.
         if (state.company && state.out?.kind !== "doze" && state.t >= state.company.next && state.company.told < STORY.parts) {
           const { company } = state;

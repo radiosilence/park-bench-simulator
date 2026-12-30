@@ -46,7 +46,7 @@ export function createPlate(shade, palette, light) {
   return {
     ...shade.uniforms, ...light,
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
-    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
+    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uMidFar: { value: 90 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
     uAir: { value: 1 }, uDusk: { value: 0 }, uCoal: { value: 0 },
   };
 }
@@ -59,6 +59,7 @@ uniform sampler2D uSmall; // the bench and whatever is on it, seen from the sun
 uniform mat4 uSmallMatrix;
 uniform sampler2D uMid; // whatever moves or was never scanned, within a street's width
 uniform mat4 uMidMatrix;
+uniform float uMidFar; // and how far from the eye it is still looked for
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk; // how many windows have a light on
 uniform float uChalkFar, uAir; // uAir thins the haze when the view leaves the ground
@@ -145,7 +146,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         float d = distance(vWorld, cameraPosition), facing = dot(n, uSunDir);
         float ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
         float ink = max(shadeInk(vWorld + n * 0.03, vWorld.y - ground), smoothstep(0.03, -0.03, facing));
-        if (d < 90.0) ink = max(ink, midInk(vWorld + n * 0.05));
+        if (d < uMidFar) ink = max(ink, midInk(vWorld + n * 0.05));
         ${near ? "float across = fineness(vWorld); if (ink < 1.0) ink = max(ink, max(smallInk(vWorld + n * 0.006), railInk(vWorld, across)));" : ""}
         vec3 paper = vTint;
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on

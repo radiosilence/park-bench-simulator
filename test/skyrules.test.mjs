@@ -10,7 +10,8 @@ import { madeSky, kindOf, fine } from "../site/src/sim/weather.js";
 import { STORY, SETTLE, PEACE, CLOUD, RAIN } from "../site/src/sim/things.js";
 import { scoreKey } from "../site/src/afternoons.js";
 import { STORIES } from "../site/src/stories.js";
-import { STRANGERS } from "../site/src/words.js";
+import { STRANGERS, MET } from "../site/src/words.js";
+import { seenDoing } from "../site/src/regularwords.js";
 import * as S from "../site/src/skywords.js";
 
 const world = loadPlace("park"), JUNE = { y: 2026, m: 6, d: 21 }, DECEMBER = { y: 2026, m: 12, d: 21 };
@@ -132,7 +133,9 @@ test("a day begins on the same bench whatever the weather, and has a best for ea
 });
 
 test("there is something to say for every kind of day and everybody's story", () => {
-  assert.equal(STORIES.length, STRANGERS.length);
+  assert.deepEqual([STORIES.length, MET.stranger.length], [STRANGERS.length, STRANGERS.length]);
+  assert.match(seenDoing("doreen", "can", 0), /shade/);
+  assert.doesNotMatch(seenDoing("doreen", "can", 0, false), /shade/);
   for (const parts of STORIES) assert.equal(parts.length, STORY.parts);
   for (const kind of ["clear", "broken", "grey", "mist", "snow", "wet"]) assert.ok(kind in S.KIND && kind in S.BEST_IN && !S.TODAY(kind, false).includes("undefined"));
   for (const is of ["sun", "leaves", "shade", "cloud", "rain", "dry"]) assert.ok(S.SHUFFLED[is]);

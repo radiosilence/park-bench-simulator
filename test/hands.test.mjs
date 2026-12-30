@@ -516,10 +516,9 @@ test("a result stays to be read, and birds say who they are", { skip, timeout: 6
   await words("says", "The dog leaves");
   await h.until(`document.getElementById("says").textContent.startsWith("The shade's there already")`);
   const place = `(() => { const { stage, flock } = game, r = document.getElementById("print").getBoundingClientRect(), v = stage.camera.position.clone(); for (const b of flock.birds) { const p = !b.hidden && !b.fly && stage.flock.find(b.id, v); if (p && p.z < 1 && Math.abs(p.x) < 0.8 && Math.abs(p.y) < 0.7) return { id: b.id, x: r.x + ((p.x + 1) / 2) * r.width, y: r.y + ((1 - p.y) / 2) * r.height }; } return null; })()`;
-  // One that is walking would be gone before the mouse got to it.
-  let bird = null;
-  for (let was, tries = 0; !bird && tries < 100; tries++) { const now = await h.read(place); if (was && now?.id === was.id && Math.hypot(now.x - was.x, now.y - was.y) < 2) bird = now; was = now; await wait(150); }
-  assert.ok(bird, "a bird stands still in sight");
+  await h.until(`${place} !== null`, 15000);
+  const bird = await h.read(place);
+  await wait(200); // and it may have moved on by the time the finger comes down
   await h.click(bird.x, bird.y);
   await h.until(`/ Likes .+\\./.test(document.getElementById("says").textContent)`, 3000);
 
@@ -1005,6 +1004,35 @@ test("no part of a bus trades places with another, near or far or from above", {
     assert.ok(n < 3, `${n.toFixed(1)} pixels in a thousand change places ${from} m off`);
   }
   await chrome.go("about:blank", "true");
+});
+
+test("a regular of Catford asks, sits down, drinks your health, and knows you another time", { skip, timeout: 60000 }, async () => {
+  const open = async () => { await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&seat=25&t=14:30`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate(`game.round.plan.callers.forEach((c) => { c.t = 1e9; }), game.stage.company.regulars.move = () => {}, 1`); };
+  const perry = (n) => chrome.evaluate(`(() => { const { round } = game, { state, plan } = round; state.out = null; state.called = null; state.settled = 99; round.takeOut("tea"); Object.assign(plan.callers[${n}], { type: "stranger", who: 10, t: 0, stays: 1e4 }); return 1; })()`);
+  const guest = "!!game.stage.company.group.getObjectByProperty('isSkinnedMesh', true)";
+  await open();
+  await chrome.evaluate("localStorage.clear(), 1");
+  await perry(0);
+  await words("says", "Perry asks if the bench");
+  await h.press("#no");
+  await words("says", "Perry thanks you");
+  await perry(1);
+  await words("says", "Perry's brought your last answer");
+  await h.press("#yes");
+  await words("says", "Perry takes his seat");
+  await h.until(guest, 1000);
+  await wait(5000);
+  await h.take("lager");
+  await h.until(`document.getElementById("says").textContent.startsWith("“Your health,” says Perry")`, 20000);
+  await chrome.evaluate("game.round.state.company.until = 0, 1");
+  await h.until(`document.getElementById("says").textContent.startsWith("Perry says it's been an honour")`, 12000);
+  await wait(300);
+  assert.deepEqual(await h.read(`JSON.parse(localStorage.getItem("park-bench-simulator")).regulars`), { perry: { s: 0, n: 1, no: 0 } });
+  await open();
+  await perry(0);
+  await words("says", "Perry's back for the second reading");
+  await chrome.evaluate("localStorage.clear(), 1");
+  assert.deepEqual(chrome.messages, []);
 });
 
 test("damaged saves and nonsense in the address still open the game", { skip, timeout: 90000 }, async () => {

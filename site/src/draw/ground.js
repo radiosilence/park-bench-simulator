@@ -229,7 +229,7 @@ export function createGround(world, plate, palette, { cells = 200, upside = fals
         }
 
         float ink = max(shadeInk(vWorld, 0.0), d < 25.0 ? smallInk(vWorld) : 0.0);
-        if (d < 90.0) ink = max(ink, midInk(vWorld));
+        if (d < uMidFar) ink = max(ink, midInk(vWorld));
         vec3 c = plate(paper, ink, hazeSmooth(d));
 
         if (d < 160.0 && (pool > 0.0 || damp * hard > 0.0) && water < 1.0) {

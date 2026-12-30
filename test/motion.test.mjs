@@ -73,7 +73,7 @@ test("the head turns no further than a neck does, and to where it is told by the
 const CROW = { size: 1, at: 0.17, pitch: 0.5, hipAt: [0.03, 0.12, 0.01], neck: [0, 0.06, -0.1], gape: [0, 0.01, -0.04], tip: [0, 0, -0.1], eye: [0, 0.02, -0.03], tail: { root: [0, 0, 0.13] }, shoulder: [0.04, 0.03, -0.05], open: { inner: 0.2 }, foot: { shank: 0.06 } };
 
 test("a bird's feet stay put on foot, and its wings open and fold without a snap", () => {
-  for (const kind of ["crow", "magpie", "robin"]) {
+  for (const kind of ["crow", "magpie", "robin", "pigeon"]) {
     const b = new BirdBody(CROW, kind, {}), at = (i) => [...b.bones.slice(i * 16 + 12, i * 16 + 15)], spread = () => length(sub(at(WING.wrist[0]), at(WING.shoulder[0]))) / CROW.open.inner;
     let put = [], was = null, widest = 0;
     b.move(0, [0, 0, 0], 0, 1);
@@ -113,3 +113,12 @@ test("a bus kneels before its doors open, waits within reason for whoever is get
 });
 
 test("every bone of a body has a place in the skeleton", () => assert.equal(new Set(Object.values(BONE).flat()).size, BONE.extra + 1));
+
+test("somebody already on a bench when it comes into view is there to be seen", () => {
+  for (const first of [0, 1 / 60]) {
+    const b = new Body({}, { ground: () => 5 }), sit = { at: [0, 5.53, 0], yaw: 1, stand: [0.35, -0.23] };
+    b.sitDown(sit);
+    for (let i = 0; i < 60; i++) { b.move(i ? 1 / 60 : first, { sit, to: sit.stand }); assert.ok(Object.values(b.joints).flat(2).every(Number.isFinite), `frame ${i}`); }
+    assert.ok(Math.abs(b.joints.hips[0][1] - 5.53) < 0.12);
+  }
+});

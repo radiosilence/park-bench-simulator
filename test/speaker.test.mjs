@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { lineOf } from "../site/src/regularwords.js";
 import { loadPlace } from "./load.mjs";
 import { TUNES } from "../site/src/music/tunes.js";
 import { perform, beatOf, createTape } from "../site/src/music/tape.js";
@@ -71,7 +72,7 @@ test("everybody has an opinion, in words, and nobody has one of a speaker they c
   for (const kind of Object.keys(WANTS)) assert.ok(SAID[kind].thanks);
   const listen = (who, mood, loud, seconds = 40) => { const l = createListener(who), out = []; for (let i = 0; i < seconds * 10; i++) { const w = l.step(0.1, { mood: typeof mood === "function" ? mood(i / 10) : mood, loud }); if (w) out.push(w); if (w === "leaves") break; } return out; };
   NEIGHBOURS.forEach((n, who) => {
-    for (const mood of moods) for (const what of listen(who, mood, 3)) assert.ok(BESIDE[who][what], `${who} ${what}`);
+    for (const mood of moods) for (const what of listen(who, mood, 3)) assert.ok((BESIDE[who] ?? lineOf(who, "beside"))[what], `${who} ${what}`);
     if (n.wants) assert.deepEqual(listen(who, (t) => (t < 12 ? "daft" : n.wants), 2).slice(0, 2), ["asks", "thanks"]);
   });
   const quiet = NEIGHBOURS.findIndex((n) => n.leaves);

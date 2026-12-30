@@ -29,8 +29,9 @@ export const eats = (kind) => KIND[kind].likes;
 export function createFlock({ place, saved = {}, seed = 1 }) {
   const known = (saved.known ??= {}), tin = (saved.tin ??= []), stolen = (saved.stolen ??= []), rnd = dice(`flock ${seed}`), any = (list) => list[Math.floor(rnd() * list.length)], between = (a, b) => a + rnd() * (b - a);
   const today = {}; // what each has had, and learnt, this afternoon
+  const calmly = { wind: 0, gust: 0, to: 0, rain: 0, cold: 0 };
   const flock = { birds: [], food: [], gifts: [], events: [], known, tin, still: 0, alarm: 0 };
-  let t = 0, dt = 0, seat = null, ground = null, sitter = null, mood = {}, fresh = 0, brought = 0, next = {}, robbed = 0, drill = 0;
+  let t = 0, dt = 0, seat = null, ground = null, sitter = null, mood = {}, air = calmly, gale = 0, foul = 0, fresh = 0, brought = 0, next = {}, robbed = 0, drill = 0;
   const tell = (type, more = {}) => flock.events.push({ type, ...more });
 
   // --- who knows whom
@@ -86,7 +87,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     }
     return null;
   }
-  const perchFor = (b) => { const free = ground.perches.filter((p) => !flock.birds.some((o) => o !== b && o.at !== "ground" && gap(o, p) < 0.9)); if (!free.length) return null; const near = free.slice(0, b.kind === "robin" ? 3 : 7); return any(near); };
+  /** Somewhere high up to go, though not so high when it blows. */
+  const perchFor = (b) => { const free = ground.perches.filter((p) => !flock.birds.some((o) => o !== b && o.at !== "ground" && gap(o, p) < 0.9)); if (!free.length) return null; const near = free.slice(0, b.kind === "robin" ? 3 : 7); return any(gale > 0.4 ? near.sort((p, q) => p.z - ground.height(p.x, p.y) - q.z + ground.height(q.x, q.y)).slice(0, 3) : near); };
   const towards = (b, p) => Math.atan2(p.x - b.x, p.y - b.y), turnTo = (a, b) => ((((b - a) % TAU) + TAU * 1.5) % TAU) - Math.PI;
 
   // --- the body
@@ -110,6 +112,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     return { turn: b.turn, nod: b.nod, tilt: b.tilt };
   }
   function* rest(b, seconds, { watch = sitter, face = null, ...pose } = {}) {
+    // Nobody with feathers stands with their back to a wind.
+    if (face === null && gale > 0.3 && !b.spot) face = air.to + Math.PI + between(-0.35, 0.35);
     for (const end = t + seconds; t < end;) {
       if (face !== null) b.yaw += clamp(turnTo(b.yaw, face), -dt * 7, dt * 7);
       const dip = b.kind === "robin" && b.glance > 0.5 && b.glance < 0.68 ? 0.013 : 0;
@@ -149,7 +153,10 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   }
   /** Through the air to a place, in a shallow arc, ending with the brakes on. */
   function* fly(b, to, { spot = null, high = 1, hush = false } = {}) {
-    const from = { x: b.x, y: b.y, z: b.z }, far = Math.hypot(gap(from, to), to.z - from.z), long = Math.max(0.6, far / KIND[b.kind].air + 0.45), start = Math.min(0.4, long * 0.35), stop = Math.min(0.55, long * 0.4), full = 1 / (long - (start + stop) / 2), up = clamp(far * 0.1, 0.15, 2.2) * high, veer = clamp(far * 0.12, 0, 2.5) * (rnd() < 0.5 ? -1 : 1), way = Math.atan2(to.x - from.x, to.y - from.y);
+    const from = { x: b.x, y: b.y, z: b.z }, far = Math.hypot(gap(from, to), to.z - from.z), way = Math.atan2(to.x - from.x, to.y - from.y);
+    // A wind behind gets it there sooner and one ahead later, and one from the side takes it wide with its nose turned into it.
+    const own = KIND[b.kind].air, along = air.wind * Math.cos(air.to - way), across = air.wind * Math.sin(air.to - way), crab = Math.asin(clamp(across / own, -0.8, 0.8));
+    const long = Math.max(0.6, far / clamp(own * Math.cos(crab) + along, own * 0.4, own * 1.6) + 0.45), start = Math.min(0.4, long * 0.35), stop = Math.min(0.55, long * 0.4), full = 1 / (long - (start + stop) / 2), up = clamp(far * 0.1, 0.15, 2.2) * high * (1 - 0.45 * gale), veer = clamp(far * 0.12, 0, 2.5) * (rnd() < 0.5 ? -1 : 1) * (1 - gale) + clamp(across * far * 0.05, -4, 4);
     b.spot = spot;
     // Down on its legs first, turning to where it is going.
     if (b.at !== "air") for (const end = t + (b.kind === "robin" ? 0.09 : 0.2); t < end;) { b.yaw += clamp(turnTo(b.yaw, way), -dt * 9, dt * 9); b.pose = { down: 0.1 * KIND[b.kind].wide, lean: 0.12, nod: 0.1 }; yield; }
@@ -162,11 +169,11 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
       b.x = from.x + (to.x - from.x) * e + Math.cos(way) * side;
       b.y = from.y + (to.y - from.y) * e - Math.sin(way) * side;
       b.z = Math.max(from.z + (to.z - from.z) * e + 4 * up * e * (1 - e), ground.height(b.x, b.y) * (k < 0.9 ? 1 : 0) + (k < 0.9 ? 0.05 : -1e9));
-      const head = Math.hypot(b.x - before.x, b.y - before.y) > 0.005 ? Math.atan2(b.x - before.x, b.y - before.y) : b.yaw, bank = turnTo(b.yaw, head), land = clamp((s - long + 0.5) / 0.5, 0, 1), rise = clamp(1 - s / 0.4, 0, 1);
+      const head = Math.hypot(b.x - before.x, b.y - before.y) > 0.005 ? Math.atan2(b.x - before.x, b.y - before.y) : b.yaw, land = clamp((s - long + 0.5) / 0.5, 0, 1), nose = head - crab, bank = turnTo(b.yaw, nose + turnTo(nose, air.to + Math.PI) * land * gale), rise = clamp(1 - s / 0.4, 0, 1);
       b.yaw += clamp(bank, -dt * 8, dt * 8);
       // A crow rows, and rests on its wings now and then; a magpie flaps in bursts with a glide between; a robin shuts its wings between bursts.
-      const rests = !land && !rise && (b.kind === "crow" ? s % 2.6 > 1.9 : b.kind === "magpie" ? s % 1.1 > 0.65 : s % 0.5 > 0.34), glide = rests || (b.kind !== "robin" && land > 0 && land < 0.4);
-      b.pose = { air: 1, land, tuck: land > 0.25 || rise > 0.5 ? 0 : 1, lean: 0.04 + 0.8 * land + 0.4 * rise, roll: clamp(bank * 1.6, -0.6, 0.6), power: glide ? 0 : 0.72 + 0.35 * Math.max(land, rise), reach: rests && b.kind === "robin" ? 0.2 : 1, fan: 0.15 + 0.85 * land, nod: -0.1 };
+      const rests = !land && !rise && (b.kind === "crow" ? s % 2.6 > 1.9 : b.kind === "magpie" ? s % 1.1 > 0.65 : s % 0.5 > 0.34) && along > -2, glide = rests || (b.kind !== "robin" && land > 0 && land < 0.4);
+      b.pose = { air: 1, land, tuck: land > 0.25 || rise > 0.5 ? 0 : 1, lean: 0.04 + 0.8 * land + 0.4 * rise, roll: clamp(bank * 1.6, -0.6, 0.6), power: glide ? 0 : 0.72 + 0.35 * Math.max(land, rise, clamp(-along / 5, 0, 1)), reach: rests && b.kind === "robin" ? 0.2 : 1, fan: 0.15 + 0.85 * land, nod: -0.1 };
       yield;
     }
     Object.assign(b, { x: to.x, y: to.y, z: to.z, at: spot || to.perch ? "perch" : "ground" });
@@ -352,6 +359,18 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     b.pose = b.swayed = { ...b.pose, nod: (b.pose.nod ?? 0) + 0.3 * k, down: (b.pose.down ?? 0) + 0.055 * KIND[b.kind].wide * k };
     if (keen && !b.said && b.kind === "crow" && !army() && gap(b, sitter) < 9) { b.said = true; tell("nodding", { who: b.id }); }
   }
+  // --- weather
+  /** What the wind and the wet do to a bird on top of whatever it is about. */
+  function weathers(b) {
+    if (b.pose === b.felt || b.pose === b.swayed || b.hidden) return;
+    const flying = b.at === "air", wet = clamp((air.rain - 0.1) / 1.5, 0, 1);
+    if (flying) { if (gale > 0.05) b.pose = b.felt = { ...b.pose, buffet: gale * (0.5 + 0.5 * air.gust) }; return; }
+    // A gust finds out whoever is not holding on, and they put their wings out for it.
+    if (air.gust < 0.4) b.rocked = false; else if (gale > 0.45 && air.gust > 0.7 && !b.rocked) { b.rocked = true; if (rnd() < 0.6) b.balance = t + between(0.25, 0.6); }
+    if (wet > 0) { b.shake ??= t + between(3, 12); if (t > b.shake + 0.7) b.shake = t + between(6, 18); } else b.shake = undefined;
+    if (gale < 0.05 && wet <= 0 && air.cold <= 0) return;
+    b.pose = b.felt = { ...b.pose, fluff: Math.max(wet, air.cold) * (1 - 0.6 * gale), tip: 0.2 * wet * (1 - gale) - 0.34 * gale, buffet: 0.6 * gale * (0.4 + 0.6 * air.gust), shake: t > b.shake ? 1 : 0, ...(t < b.balance ? { air: 1, reach: 0.6, power: 0.7, fan: 0.6 } : null) };
+  }
   let agreed = null;
   const partner = (b) => flock.birds.find((o) => o.id === byId[b.id].pair && o.at === "ground" && !o.hidden);
   /** Nose to nose over a nut that one of them already has. */
@@ -490,7 +509,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     })();
     return b;
   }
-  const here = (kind) => flock.birds.filter((b) => b.kind === kind).length, due = (name, wait) => { next[name] ??= t + wait; if (t < next[name]) return false; next[name] = undefined; return true; };
+  const here = (kind) => flock.birds.filter((b) => b.kind === kind).length, due = (name, wait) => { next[name] ??= t + wait * (1 + 1.5 * foul); if (t < next[name]) return false; next[name] = undefined; return true; };
   function arrivals() {
     const nuts = flock.food.some((f) => loose(f) && f.kind !== "crumb"), crumbs = flock.food.some((f) => loose(f) && f.kind === "crumb"), home = (kind) => CAST.filter((c) => c.kind === kind && c.place === place), hour = mood.minute % 60;
     if (mood.roosting) return;
@@ -576,7 +595,9 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     /**
      * Lets `seconds` go by. `now` says what else is going on: the minute of the day, whether a hand is busy with the can,
      * whether there is a can or a cup on the arm, a dog about, whether it is time to go home, whether the `speaker` is on the
-     * bench, and if it is playing the `music`: { title, mood, loud, nod }, with `nod` from 0 to 1 and back on every beat.
+     * bench, and if it is playing the `music`: { title, mood, loud, nod }, with `nod` from 0 to 1 and back on every beat. The
+     * `air` is { wind, gust, to, rain, cold }: metres a second near the ground, how much of a gust there is from 0 to 1, where
+     * the wind blows to clockwise from north, millimetres an hour, and from 0 to 1 how much of a coat it calls for.
      */
     step(seconds, now = {}) {
       if (!seat) return;
@@ -584,6 +605,9 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
       t += dt;
       const dusk = now.roosting && !mood.roosting;
       mood = now;
+      air = now.air ?? calmly;
+      gale = clamp((air.wind - 1.5) / 5, 0, 1);
+      foul = Math.max(gale * 0.7, clamp((air.rain - 0.5) / 5, 0, 1));
       flock.still += dt;
       flock.alarm *= Math.exp(-dt / 5);
       for (const f of flock.food) {
@@ -601,6 +625,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
       if (drill < 0 && t > -drill) { if (flock.birds.filter((b) => b.kind === "crow" && b.at !== "air").length >= ARMY) { drill = t + 2.4; tell("drill"); for (const b of flock.birds) b.glance = 0; } else drill = 0; }
       if (drill > 0 && t > drill) drill = 0;
       for (const b of flock.birds) if (!b.script || b.script.next().done) b.script = BRAIN[b.kind](b);
+      for (const b of flock.birds) weathers(b);
       if (mood.music) {
         for (const b of flock.birds) sway(b);
         if (army() && agreed !== mood.music.title && flock.birds.filter((b) => b.kind === "crow" && b.at === "ground" && !b.claim).length >= ARMY) { agreed = mood.music.title; tell("agreed"); }
