@@ -50,7 +50,7 @@ float railInk(vec3 world, float fine) {
     float s = max(abs(across) / flat_, 0.03), blur = 0.0093 * t;
     ink = max(ink, railing(at, r[2], r[3].x, 1.0 / s, abs(dot(uSunDir.xz, along)) / flat_ / s, 0.024, 1.0, true, max(vec2(blur / s, blur / flat_), vec2(fine))));
   }
-  return ink;
+  return ink * mix(0.1, 1.0, lightHere(world));
 }`;
 
 /** Ends of a railing: nothing, a post, the taller post of a way in, or the edge of a gate. */

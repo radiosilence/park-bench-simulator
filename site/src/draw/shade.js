@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FIRST, HEART, LEAF_LIMIT } from "../sim/shade.js";
+import { LIGHT_GLSL } from "./skylight.js";
 
 /**
  * How the shade stands over every patch of ground, in metres:
@@ -55,6 +56,8 @@ uniform vec2 uWorld;
 uniform float uBlend, uLeaf; // uLeaf: how much leaf the season has left on the trees
 uniform vec3 uSunDir; // towards the sun: east, up, south
 uniform vec3 uAnchor;
+uniform float uClock;
+${LIGHT_GLSL}
 
 vec4 shadeHeights(vec2 at) {
   vec2 n = (at - uNearBox.xy) / uNearBox.zw;
@@ -82,16 +85,17 @@ float coins(vec3 world, float depth) {
   return mix(smoothstep(line - w, line + w, n), mix(0.5, 0.2, uLeaf), smoothstep(0.15, 0.5, w));
 }
 
-/** Ink laid down by the scanned world: 0 in sun, 1 in shade. */
+/** Ink laid down by the scanned world: 0 in sun, 1 in shade. Cloud softens its edges to both sides and moves none of them. */
 float shadeInk(vec3 world, float reach) {
+  float cloud = 1.0 - lightHere(world), loose = cloud * 0.55 * min(1.0, uSunDir.y);
   vec2 at = vec2(world.x, -world.z), off = min(at, uWorld - at);
   if (min(off.x, off.y) < 1.0) return 0.0; // nothing was scanned out there
   vec4 s = shadeHeights(at);
-  float a = s.r - reach, w = max(fwidth(a), 0.002) * 0.75;
+  float a = s.r - reach, w = max(fwidth(a), 0.002) * 0.75 + loose;
   float ink = smoothstep(-w, w, a);
-  float b = mix(s.g, s.b, reach / ${HEART.toFixed(1)}), v = max(fwidth(b), 0.002) * 0.75;
+  float b = mix(s.g, s.b, reach / ${HEART.toFixed(1)}), v = max(fwidth(b), 0.002) * 0.75 + loose;
   float leaf = smoothstep(-v, v, b);
-  return max(ink, leaf * (1.0 - coins(world, b)) * mix(0.82, 1.0, uLeaf));
+  return max(ink, leaf * (1.0 - mix(coins(world, b), 0.25, cloud * 0.85)) * mix(0.82, 1.0, uLeaf));
 }`;
 
 const QUAD = /* glsl */ `in vec3 position; out vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;

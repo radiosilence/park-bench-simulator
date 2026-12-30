@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial, PLATE_GLSL } from "./plate.js";
 import { END, railKind } from "./bars.js";
+import { UNDERFOOT_GLSL } from "./underfoot.js";
 import { heightAt } from "../sim/world.js";
 
 const BLACK = new THREE.Color("#36434d"), STEEL = new THREE.Color("#8d9797"), M = new THREE.Matrix4();
@@ -9,7 +10,7 @@ const BAR = 0.11, SPAN = 2.4; // metres between bars, and between posts
 const CLOSE = 5.5, ABOUT = 9, MOST = 8; // how far from the seat bars are solid and railings shade what is by it, and how many
 
 /** Railings and the ways through them. Bars are sheets from a distance and solid beside the seat; either way their shadows are worked out by `bars.js`. */
-export function createRailings(world, plate) {
+export function createRailings(world, plate, ground) {
   const group = new THREE.Group(), show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return mesh; };
   // The scan's ground is in steps of five centimetres, which a rail smooths out.
   const level = (x, y, dx, dy) => { let sum = 0; for (let k = -3; k <= 3; k++) sum += heightAt(world, x + dx * k * 0.7, y + dy * k * 0.7); return sum / 7; };
@@ -56,12 +57,13 @@ export function createRailings(world, plate) {
         // The far side of a round bar is out of the sun, so a sheet of them is part one tone and part the other.
         float ink = max(shadeInk(vWorld, max(0.0, vWorld.y - ground)), vAt.y < -0.5 ? 0.0 : 0.5 + 0.5 * dot(normalize(uSunDir.xz), v));
         if (d < 60.0) ink = max(ink, midInk(vWorld));
-        gl_FragColor = vec4(plate(mix(uBlack, uSteel, mod(vKind, 2.0)), ink, hazeSmooth(d)), a);
+        vec3 paper = weathered(mix(uBlack, uSteel, mod(vKind, 2.0)), vAt.y < -0.5 ? vec3(0.0, 1.0, 0.0) : vec3(-v.x, 0.0, -v.y), vWorld, 1.0);
+        gl_FragColor = vec4(plate(paper, ink, hazeSmooth(d)), a);
       }`,
   })));
   // The shadow on the ground: the same railing sheared by the sun, and softer the further it falls.
-  show(new THREE.Mesh(sheet(at.shadow), new THREE.ShaderMaterial({
-    uniforms: plate, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -30,
+  const shadow = show(new THREE.Mesh(sheet(at.shadow), new THREE.ShaderMaterial({
+    uniforms: ground.uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -30,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
     vertexShader: /* glsl */ `uniform vec3 uSunDir; uniform vec2 uWorld; uniform sampler2D uField; ${takes}
       void main() {
@@ -72,16 +74,26 @@ export function createRailings(world, plate) {
         vWorld.y = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r + 0.012;
         gl_Position = distance(position, cameraPosition) > 130.0 || uSunDir.y < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
       }`,
-    fragmentShader: /* glsl */ `${PLATE_GLSL} ${carried}
+    fragmentShader: /* glsl */ `${PLATE_GLSL} ${UNDERFOOT_GLSL} ${carried} uniform sampler2D uFarPlan, uNearPlan; uniform vec4 uPlanBox;
       void main() {
         float low = length(uSunDir.xz), s = max(abs(uSunDir.x * vDir.y - uSunDir.z * vDir.x) / low, 0.03), lean = abs(dot(uSunDir.xz, vDir)) / low, blur = 0.0093 * vAt.y / uSunDir.y;
         float a = railing(vAt, vMake, vKind, 1.0 / s, lean / s, 0.012 + 0.03 * uSunDir.y / low * s, 1.0, true, max(fwidth(vAt), vec2(blur / s, blur / low)));
         if (a < 0.004) discard;
-        a *= (1.0 - max(shadeInk(vWorld, 0.0), max(midInk(vWorld), smallInk(vWorld)))) * (1.0 - hazeSmooth(distance(vWorld, cameraPosition)));
+        float d = distance(vWorld, cameraPosition);
+        a *= (1.0 - max(shadeInk(vWorld, 0.0), max(midInk(vWorld), smallInk(vWorld)))) * (1.0 - hazeSmooth(d)) * (1.0 - mistTo(vWorld)) * mix(0.1, 1.0, sunned) * mix(0.55, 1.0, sunned);
         if (a < 0.004) discard;
-        gl_FragColor = vec4(mix(vec3(1.0), uInk / uSunTint, a), 1.0);
+        if (uGround.x > 0.0 && d < 160.0) {
+          // Standing water and wet paving show the street and not what falls across them.
+          vec2 at = vec2(vWorld.x, -vWorld.z), near = (at - uPlanBox.xy) / uPlanBox.zw;
+          vec3 plan = min(min(near.x, near.y), min(1.0 - near.x, 1.0 - near.y)) > 0.01 ? texture(uNearPlan, near).rgb : texture(uFarPlan, at / max(uWorld.x, uWorld.y)).rgb;
+          float hard = 1.0 - smoothstep(0.45, 0.55, min(plan.r, plan.g)), graze = pow(1.0 + normalize(vWorld - cameraPosition).y, 3.0);
+          float pool = poolOn(at, hard), wet = uGround.x * hard * (1.0 - uGround.z) * max(0.0, 0.72 * graze - 0.03);
+          a *= 1.0 - max(pool * (0.62 + 0.35 * graze), wet) * (1.0 - smoothstep(60.0, 160.0, d));
+        }
+        gl_FragColor = vec4(mix(vec3(1.0), mix(uGreyInk, uInk, sunned) / mix(uGrey, uSunTint, sunned), a), 1.0);
       }`,
-  }))).renderOrder = -1;
+  })));
+  shadow.renderOrder = -1;
 
   const paint = solidMaterial(plate), ball = (b, y, r) => b.add(new THREE.SphereGeometry(r, 12, 8), BLACK, new THREE.Matrix4().makeTranslation(0, y, 0));
   const set = (list, make) => { if (!list.length) return; const b = builder(); make(b); const mesh = new THREE.InstancedMesh(b.geometry(), paint, list.length); list.forEach((q, i) => mesh.setMatrixAt(i, M.makeRotationY(-q.yaw).setPosition(q.x, q.z, -q.y))); show(mesh); };
@@ -89,9 +101,9 @@ export function createRailings(world, plate) {
   set(posts.filter((q) => q.sort === END.post && !q.guard), (b) => { b.box(0, 0.43, 0, 0.05, 1.06, 0.05, BLACK); b.box(0, 0.965, 0, 0.075, 0.03, 0.075, BLACK); ball(b, 1.02, 0.045); });
   set(posts.filter((q) => q.guard), (b) => b.box(0, 0.48, 0, 0.06, 1.16, 0.06, STEEL));
 
-  const solid = show(new THREE.Mesh(new THREE.BufferGeometry(), solidMaterial(plate, { near: true })));
+  const solid = show(new THREE.Mesh(new THREE.BufferGeometry(), solidMaterial(plate, { near: true, settles: true })));
   return {
-    group, edges,
+    group, edges, shadow,
     settle(seat) {
       const b = builder(), about = [], round = new THREE.CylinderGeometry(0.008, 0.008, 1, 6, 1, true), head = new THREE.ConeGeometry(0.017, 0.12, 4);
       for (const e of edges) {
