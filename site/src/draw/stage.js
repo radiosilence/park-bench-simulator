@@ -111,9 +111,9 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       const drawn = shade.show(day, from, to, blend, next), now = from + (to - from) * blend, altitude = day.at(now).altitude;
       plate.uSunTint.value.copy(palette.sun).lerp(warm, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
       skylight.show(now, altitude);
-      // Benches are looked at every other minute, and again when there is another sky.
+      // Benches are looked at every other minute, and again when there is another sky. The title has none that can be wet.
       const { sky } = skylight, look = Math.floor(now / 2) * 2;
-      if (soaked.sky !== sky || soaked.look !== look) {
+      if (afternoon.damp && (soaked.sky !== sky || soaked.look !== look)) {
         soaked = { sky, look };
         const ice = sky && afternoon.wetted(look) === "frost" ? -1 : 1;
         seats.soak(world.seats.map((_, i) => ice * afternoon.damp(i, look)));
