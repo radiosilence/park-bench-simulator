@@ -22,6 +22,7 @@ export const DOG = 2; // times as long, with a dog lying on your feet
 export const HOLD = THINGS.lager.minutes; // minutes of an afternoon, in shade or under leaves, that a sitter with a cold can does not mind
 export const HELD = 3; // how a minute of those goes down among the light sat in
 export const CLOUD = 4, RAIN = 5; // the same for a minute with no sun to be out of, and for one out in the rain
+export const DARK = 6, LAMP = 7; // the same after sunset, and for one in the light of a lamp or a shop
 export const SOAKED = 3; // millimetres an hour that wets a sitter as fast as full shade chills one
 export const PEACE = 25; // minutes of being soaked on a bench after which a sitter stops minding
 export const DAMP = { felt: 0.15, chills: 1, dries: 20 }; // how wet a bench has to be to be felt, the harm a wet one does in a minute, and the minutes it takes to dry under somebody
@@ -34,6 +35,9 @@ export const SIP = 2; // minutes' worth of a cup of coffee in a sip
 export const heatOf = (minutes, temp = 12) => 0.5 ** (minutes / Math.max(5, 7 + temp * 0.35));
 /** Units of alcohol: millilitres times strength in per cent, divided by a thousand. */
 export const unitsIn = (ml, strength = CAN.strength) => (ml * strength) / 1000;
+
+/** The harm a minute of the night does, by the temperature: none on a warm one, enough to be cold after 40 minutes at ten degrees, and after 10 at freezing. */
+export const nip = (temp) => (temp >= 13 ? 0 : temp > 10 ? 0.025 * (13 - temp) : Math.min(1, 0.075 + 0.0225 * (10 - temp)));
 
 export const TWIG = 10; // minutes ahead a twig is planted for
 export const NEAR_ENOUGH = 2.5; // minutes out it may be and still count

@@ -40,8 +40,14 @@ export function isDate(date) {
   return at.getUTCMonth() === m - 1 && at.getUTCDate() === d;
 }
 export const today = () => london(Date.now());
+/** The date so many days after another. */
+export const dayAfter = ({ y, m, d }, days = 1) => { const at = new Date(Date.UTC(y, m - 1, d + days)); return { y: at.getUTCFullYear(), m: at.getUTCMonth() + 1, d: at.getUTCDate() }; };
 
-/** The sun over a place on one date: `at(minutes)` takes London wall-clock minutes and may be fractional. It is up from `sunrise` until `sunset`. */
+/**
+ * The sun over a place on one date: `at(minutes)` takes London wall-clock minutes and may be fractional. It is up from `sunrise` until
+ * `sunset`, and again from `dawn`, which is after the midnight and so more than 1440. `wall` is what a clock says at any of
+ * those minutes: it goes round at midnight, and is put on or back in the night when the others are.
+ */
 export function sunDay(place, date) {
   const start = dayStart(date), turn = place.convergence * rad;
   const at = (minutes) => {
@@ -52,5 +58,9 @@ export function sunDay(place, date) {
   let sunset = 12 * 60, sunrise = sunset;
   while (sunset < 24 * 60 && at(sunset).altitude > 0) sunset++;
   while (sunrise > 0 && at(sunrise - 1).altitude > 0) sunrise--;
-  return { date, at, sunrise, sunset };
+  const next = dayAfter(date), changes = Date.UTC(next.y, next.m - 1, next.d, 1), put = (dayStart(next) - start) / 60000 - 1440;
+  let dawn = 1440;
+  while (dawn < 2160 && !(at(dawn).altitude > 0)) dawn++;
+  const wall = (minutes) => (minutes < 1440 ? minutes : minutes - 1440 - (start + minutes * 60000 >= changes ? put : 0));
+  return { date, at, sunrise, sunset, dawn, next, wall };
 }

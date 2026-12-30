@@ -1,15 +1,16 @@
 import { paintWord } from "./draw/letters.js";
 import { SUN, DAPPLE } from "./sim/shade.js";
-import { HELD, CLOUD, RAIN } from "./sim/things.js";
+import { HELD, CLOUD, RAIN, DARK, LAMP } from "./sim/things.js";
 import { CARD } from "./skywords.js";
+import { CARD as NIGHT, DOZED_CARD } from "./nightwords.js";
 import { PLACES } from "./afternoons.js";
 import { cardLine } from "./birdwords.js";
-import { isDate } from "./sim/sun.js";
-import { clockWords, dateWords, seatWords, listed, tallyWords, MET } from "./words.js";
+import { isDate, dayAfter } from "./sim/sun.js";
+import { clockWords, dateWords, spokenTime, seatWords, listed, tallyWords, MET } from "./words.js";
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
 export const CREDIT = "© OpenStreetMap contributors, ODbL. Contains public sector information licensed under the Open Government Licence v3.0: LIDAR © Environment Agency.";
-const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : s === HELD ? "#d98a5b" : s === CLOUD ? "#b7c1c4" : s === RAIN ? "#6d92b0" : "#3d5672");
+const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : s === HELD ? "#d98a5b" : s === CLOUD ? "#b7c1c4" : s === RAIN ? "#6d92b0" : s === LAMP ? "#c98f3c" : s === DARK ? "#182432" : "#3d5672");
 const face = (size, weight = 500) => `${weight} ${size}px Cabin, sans-serif`;
 
 /** What was drunk and smoked, for the bottom of the card. */
@@ -21,17 +22,22 @@ const joined = (words) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} 
 const more = (afternoon, { seat, t }) => { for (; t < afternoon.sunset - 1; t += 3) if (afternoon.shines(seat, t)) return true; return false; };
 /** What somebody would write on the back of it: the longest sit, who came, what they did and how the light went. It can be written before the end. */
 export function message({ state, afternoon, world, made = [] }) {
-  const sat = Math.floor(state.longest), at = world.seats[state.longestAt ?? state.seat], bench = seatWords(world, at), dozed = state.finished.some((f) => f.kind === "doze"), lines = [];
+  const sat = Math.floor(state.longest), at = world.seats[state.longestAt ?? state.seat], bench = seatWords(world, at), dozed = state.finished.filter((f) => f.kind === "doze"), night = afternoon.dark(state.t), began = state.log[0].t, lines = [];
   lines.push(sat ? `${long(sat)} on the ${bench.replace(/^./, (c) => c.toLowerCase())}, without moving.` : "Sat down. Got up again. Lovely.");
   if (state.met.length) lines.push(`Shared it with ${joined([...new Set(state.met.map(({ type, who }) => MET[type][who % MET[type].length]))].slice(0, 4))}.`);
   if (state.finished.length) lines.push(`Got through: ${listed(state.finished)}.`);
-  if (dozed) lines.push("Slept on a bench in broad daylight and nobody rang the council.");
+  if (dozed.some((f) => afternoon.dark(f.t))) lines.push(DOZED_CARD);
+  else if (dozed.length) lines.push("Slept on a bench in broad daylight and nobody rang the council.");
   if (cardLine(made)) lines.push(cardLine(made));
   if (state.log.some((e) => e.type === "cold" && e.wet)) lines.push(CARD.soaked);
   else if (!afternoon.sunny) lines.push(afternoon.kind === "wet" ? CARD.rain : CARD.still);
-  if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
-  else if (state.over === "sunset") lines.push(afternoon.shines(state.seat, afternoon.sunset - 2) ? `Saw the sun off at ${clockWords(afternoon.sunset)}.` : CARD.sunset(clockWords(afternoon.sunset)));
+  if (night && afternoon.dark(began)) lines.push(NIGHT.dark);
+  else if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
+  else if (night) lines.push(afternoon.shines(state.seat, afternoon.sunset - 2) ? `Saw the sun off at ${clockWords(afternoon.sunset)}.` : CARD.sunset(clockWords(afternoon.sunset)));
   else lines.push(more(afternoon, state) ? `Went home at ${clockWords(state.t)} and left the rest of the sun for you.` : CARD.left(clockWords(state.t), afternoon.rains(state.t)));
+  if (night && state.warm && state.after) lines.push(NIGHT.both(state.warm, state.after));
+  if (state.over === "dawn") lines.push(NIGHT.dawn);
+  else if (state.after) lines.push(NIGHT.stayed(spokenTime(afternoon.wall(state.t))));
   lines.push("Wish you'd been here. There was room, if you'd budged up.");
   return { lines, to: ["Whoever's next", bench, PLACES[world.place]] };
 }
@@ -51,7 +57,7 @@ export function paintFront({ place, date, t, picture }) {
   paintWord(ctx, PLACES[place], edge, 930, 62);
   ctx.textAlign = "right";
   ctx.font = face(30, 600);
-  ctx.fillText(`${dateWords(date)}, ${clockWords(t)}`, W - edge, 892);
+  ctx.fillText(`${dateWords(t < 1440 ? date : dayAfter(date))}, ${clockWords(t)}`, W - edge, 892);
   ctx.font = face(17);
   ctx.fillStyle = SOFT;
   ctx.textAlign = "left";
@@ -59,7 +65,7 @@ export function paintFront({ place, date, t, picture }) {
   return canvas;
 }
 
-export function paintBack({ place, date, warm, strip, back, tally }) {
+export function paintBack({ place, date, warm, after, strip, back, tally }) {
   const [canvas, ctx] = sheet(), mid = 800;
   ctx.fillStyle = "#d9d3c2";
   ctx.fillRect(mid, 70, 2.5, H - 180);
@@ -89,7 +95,7 @@ export function paintBack({ place, date, warm, strip, back, tally }) {
   ctx.fillStyle = PAPER;
   ctx.font = face(66, 700);
   ctx.textAlign = "center";
-  ctx.fillText(String(warm), ix + iw / 2, iy + ih - 19);
+  ctx.fillText(String(warm + after), ix + iw / 2, iy + ih - 19);
 
   // The postmark goes round the place and the day.
   ctx.save();
@@ -137,7 +143,7 @@ const strings = (v) => (Array.isArray(v) ? v.filter((s) => typeof s === "string"
 export function checkedCard(card) {
   const { id, place, date, front, warm, strip, back, tally } = card ?? {};
   if (!Number.isFinite(id) || !Object.hasOwn(PLACES, place) || !isDate(date) || !(front instanceof Blob)) return null;
-  return { ...card, warm: whole(warm), strip: Array.isArray(strip) ? strip : [], back: { lines: strings(back?.lines), to: strings(back?.to) }, tally: tally ? { units: whole(tally.units), cans: whole(tally.cans), rollups: whole(tally.rollups) } : undefined };
+  return { ...card, warm: whole(warm), after: whole(card.after), strip: Array.isArray(strip) ? strip : [], back: { lines: strings(back?.lines), to: strings(back?.to) }, tally: tally ? { units: whole(tally.units), cans: whole(tally.cans), rollups: whole(tally.rollups) } : undefined };
 }
 let memory = null; // cards of this visit, where the browser keeps nothing
 const open = () => new Promise((done, fail) => { const r = indexedDB.open("park-bench-shoebox", 1); r.onupgradeneeded = () => r.result.createObjectStore("cards", { keyPath: "id" }); r.onsuccess = () => done(r.result); r.onerror = () => fail(r.error); });

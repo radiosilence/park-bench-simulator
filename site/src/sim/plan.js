@@ -53,6 +53,7 @@ function catNaps(afternoon, rnd, avoid, clear = true) {
   return naps;
 }
 
+const LINGER = 60; // minutes that a shop is still to be open for, where somebody first sits down at night
 const STAY = 20; // minutes that somebody sits for, at least
 /**
  * Where those of the regulars you have sat with (`known`) are sitting themselves, one after another. Each has benches they
@@ -87,6 +88,11 @@ export function planDay(afternoon, { name = "", seat, end, side, avoid = [], kno
   for (let s = 0; s < afternoon.seats; s++) for (const e of [0, 1]) {
     const left = afternoon.lasts(s, e, start, { clear: true });
     if (!avoid.includes(s) && afternoon.at(s, e, start) === SUN && left >= 14 && left <= 70) first.push([s, e]);
+  }
+  // After dark it is one with a light by it, where there is one.
+  if (!first.length && afternoon.dark(start)) {
+    const free = [...Array(afternoon.seats).keys()].filter((s) => !avoid.includes(s)).flatMap((s) => [[s, 0], [s, 1]]), by = [([s, e]) => afternoon.front(s, e, start + LINGER), ([s, e]) => afternoon.lamplit(s, e, start), () => true];
+    first.push(...by.map((good) => free.filter(good)).find((some) => some.length));
   }
   const [s0, e0] = first.length ? pick(rnd, first) : [afternoon.last.seat, afternoon.last.end];
   const from = seat ?? s0;

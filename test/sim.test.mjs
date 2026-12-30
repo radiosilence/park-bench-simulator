@@ -219,10 +219,10 @@ test("the clock's hands go either way, and everything that was under way still i
   }
   const late = sit(13);
   assert.ok(late.setClock(1e6));
-  assert.equal(late.state.t, october.sunset - 1);
+  assert.equal(late.state.t, october.dawn - 1);
   assert.equal(late.setClock(NaN), false);
   wait(late, 5);
-  assert.equal(late.state.over, "sunset");
+  assert.equal(late.state.over, "dawn");
   assert.equal(late.setClock(900), false, "nobody brings back an afternoon that is over");
 });
 
@@ -230,7 +230,7 @@ test("the light is there from sunrise, and an afternoon may begin at any of it",
   assert.ok(october.sunrise > 6 * 60 + 50 && october.sunrise < 7 * 60 + 15);
   for (const date of [{ y: 2026, m: 6, d: 21 }, { y: 2026, m: 12, d: 21 }, { y: 1987, m: 3, d: 1 }]) for (const start of [0, 10 * 60, 1430]) {
     const a = createAfternoon(world, date, { start }), round = createRound(a, planDay(a, { name: "park", avoid: world.avoid }), null, { byHand: true });
-    assert.ok(a.start >= a.sunrise && a.start < a.sunset);
+    assert.ok(a.start >= a.sunrise && a.start < a.dawn);
     assert.ok(a.day.at(a.sunrise).altitude > 0 && a.day.at(a.sunrise - 1).altitude <= 0);
     assert.equal(round.state.t, a.start);
     for (const t of [a.sunrise, 720, a.sunset - 1]) assert.equal(a.at(3, 1, t), lightAt(world, ...Object.values(sitterAt(world.seats[3], 1)), a.day.at(t)));
