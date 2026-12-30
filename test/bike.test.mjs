@@ -17,7 +17,7 @@ test("the bicycle is a few steps from every bench, against something, and there 
     seen.add(bike.on);
     assert.ok(BIKE[bike.on], `${name}: ${bike.on}`);
     const d = Math.hypot(bike.x - seat.x, bike.y - seat.y);
-    assert.ok(d > 0.9 && d < (bike.on === "stand" ? 14.5 : 9), `${name} is ${d.toFixed(1)} m off`);
+    assert.ok(d > 0.9 && d < (bike.on === "stand" ? 25.5 : 9), `${name} is ${d.toFixed(1)} m off`);
     assert.ok([bike.x, bike.y, bike.f, bike.lean].every(Number.isFinite) && bike.lean !== 0, name);
   });
   assert.ok(seen.has("rail") && seen.size > 2, [...seen].join());
@@ -45,4 +45,14 @@ test("a bicycle stand near a bench is used before anything else", () => {
   const spots = [4, 6, 8, 10].map((d) => ({ k: "stand", x: seat.x + Math.sin(a) * d, y: seat.y + Math.cos(a) * d, f: 20 })), bikes = spots.map((stand) => [stand, parkBike({ ...world, street: [stand] }, seat, { kind })]), used = bikes.filter(([, b]) => b.on === "stand");
   assert.ok(used.length > 1, bikes.map(([, b]) => b.on).join());
   for (const [stand, b] of used) { assert.ok(Math.abs(Math.hypot(b.x - stand.x, b.y - stand.y) - 0.2) < 1e-6); assert.ok(Math.abs(Math.sin((b.f - stand.f) * rad)) < 1e-6); }
+  const [[stand]] = used, taken = (...sides) => parkBike({ ...world, street: [{ ...stand, bikes: sides.map((side) => ({ side })) }] }, seat, { kind }), right = (b) => Math.sign((b.x - stand.x) * Math.cos(stand.f * rad) - (b.y - stand.y) * Math.sin(stand.f * rad));
+  for (const side of [-1, 1]) assert.ok(taken(side).on !== "stand" || right(taken(side)) === -side, "somebody else's bicycle is on that side");
+  assert.notEqual(taken(-1, 1).on, "stand");
+});
+
+test("a stand further off is used if it is walked past on the way, and not one over the road", () => {
+  const { world, kind } = PLACES[1], uses = (seat, d, on) => [100, 140, 180, 220, 260].some((turn) => { const a = (seat.f + turn) * rad, stand = { k: "stand", x: seat.x + Math.sin(a) * d, y: seat.y + Math.cos(a) * d, f: 20 }; return parkBike({ ...world, street: [stand] }, seat, { kind: on(seat, a) }).on === "stand"; });
+  const open = () => kind, road = (seat, a) => (x, y) => { const s = (x - seat.x) * Math.sin(a) + (y - seat.y) * Math.cos(a); return s > 8 && s < 14 ? "road" : kind(x, y); };
+  assert.ok(world.seats.some((seat) => uses(seat, 20, open)));
+  assert.ok(!world.seats.some((seat) => uses(seat, 20, road) || uses(seat, 28, open)));
 });

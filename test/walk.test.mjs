@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
 import { heightAt } from "../site/src/sim/world.js";
 import { createSolids, roomFor, gap, FEET, PARTS } from "../site/src/sim/solid.js";
-import { createWalker, upFrom, seatBy, doorBy, WIDE, SPEED } from "../site/src/sim/walk.js";
+import { createWalker, minutesOn, upFrom, seatBy, doorBy, WIDE, SPEED } from "../site/src/sim/walk.js";
 import { createTraffic, crossingsOf } from "../site/src/sim/traffic.js";
 import { sideOf, twoWay } from "../site/src/sim/sides.js";
 import { createAfternoon } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
-import { SETTLE } from "../site/src/sim/things.js";
+import { SETTLE, PACE } from "../site/src/sim/things.js";
 
 const PLACES = ["catford", "park"], worlds = Object.fromEntries(PLACES.map((p) => [p, loadPlace(p)])), solids = Object.fromEntries(PLACES.map((p) => [p, createSolids(worlds[p])]));
 const random = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -56,6 +56,12 @@ function threaded(place, from, reached, size = 0.1) {
   }
   return null;
 }
+/** A way with its corners cut, as anybody would who can see where they are going. */
+function taut(place, way) {
+  const open = ([ax, ay], [bx, by]) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.2); for (let i = 1; i < n; i++) if (!roomFor(solids[place], ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n, WIDE)) return false; return true; }, out = [way[0]];
+  for (let i = 0; i < way.length - 1; ) { let far = i + 1; for (let step = 64; step >= 1; step /= 2) while (far + step < way.length && open(way[i], way[far + step])) far += step; out.push(way[(i = far)]); }
+  return out;
+}
 /** Walks a walker along a way, `dt` seconds to a frame. Says where they gave up, or nothing. */
 function follow(me, way, dt, place) {
   let k = 0, still = 0;
@@ -78,6 +84,11 @@ for (const place of PLACES) test(`every bench in ${place} can be walked to from 
     if (!way) { const out = threaded(place, spot(i), (p) => map.from(p)); assert.ok(out, `bench ${i} is shut in`); way = [...out, ...map.from(out.at(-1))]; }
     ways.set(i, [spot(i), ...way]);
   });
+  // Whether a bench is walked to or picked from above, it takes about as long.
+  const { walk } = createAfternoon(world, { y: 2026, m: 10, d: 1 }), costs = [...ways].filter(([i]) => i !== hub).map(([i, way]) => { const p = taut(place, way); return [p.slice(1).reduce((sum, [x, y], k) => sum + minutesOn(Math.hypot(x - p[k][0], y - p[k][1]), 0, 0), 0), walk(i, hub), i]; });
+  for (const [foot, above, i] of costs) assert.ok(Math.abs(foot - above) < 3, `bench ${i}: ${foot.toFixed(1)} minutes on foot and ${above} from above`);
+  const [foot, above] = [0, 1].map((k) => costs.reduce((sum, c) => sum + c[k], 0));
+  assert.ok(Math.abs(foot / above - 1) < 0.15, `${foot.toFixed(0)} minutes on foot and ${above} from above`);
   // Each bench to the one in the middle and back is a way from every one to every other.
   for (const [i, way] of ways) for (const there of [way, way.toReversed()]) {
     const me = createWalker(world, solids[place], { x: there[0][0], y: there[0][1] }), stuck = follow(me, there, 0.1, place);
@@ -178,6 +189,19 @@ test("a bench can be sat down on by whoever walks up to it, on the side they com
       if (Math.hypot(p.x - seat.x, p.y - seat.y) < 1) assert.equal(found.seat, i);
     }
   });
+});
+
+test("time on foot goes by the metre, and back at a bench's pace once somebody has stood a while", () => {
+  const me = createWalker(worlds.park, { near: () => [] }, { x: 500, y: 500 });
+  for (const brisk of [false, true]) {
+    let minutes = 0;
+    const from = me.far, tick = (move) => { const was = me.far, step = (me.go(1 / 30, move), minutesOn(me.far - was, me.stood, 1 / 30)); minutes += step; return step * 30; };
+    while (me.far - from < 100) tick({ ahead: 1, yaw: 90, brisk });
+    assert.ok(minutes > 1.2 && minutes < 1.4, `${minutes}`);
+    const paces = Array.from({ length: 300 }, () => tick({ yaw: 90 }));
+    assert.ok(paces[60] < 0.001 && Math.abs(paces.at(-1) - PACE.idle) < 1e-9, `${paces[60]}`);
+    assert.ok(paces.slice(20).every((p, i, all) => !i || (p >= all[i - 1] - 1e-9 && p - all[i - 1] < 0.01)), "and comes to it gently");
+  }
 });
 
 const sitting = () => { const round = createRound(createAfternoon(worlds.park, { y: 2026, m: 10, d: 1 })); round.takeOut("tea"); for (let i = 0; i < 40; i++) round.pass((SETTLE + 6) / 40); return round; };
