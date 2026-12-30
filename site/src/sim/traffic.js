@@ -2,7 +2,7 @@ import { bustle } from "./routes.js";
 
 const TICK = 1 / 12, CRUISE = 8.5, WAITS = 7, PATIENCE = 5; // seconds, metres a second, seconds at a stop, and the most that somebody still getting on adds to them
 const SLOW = 4.5, SOON = 4, SHUTS = 2.2, QUEUE = 27, FLEET = 30; // the least a bus with time in hand drives at, seconds into its minute that it means to be at a stop, seconds from its doors shutting to its going, metres behind the flag that a second bus lets people off, and how many buses there are to draw
-const HURRY = 3, JUMP = 1 / 3, LATE = 45, ROOMY = 250; // times the real pace from which the clock is hurried, minutes in one step that are a jump, metres out of its place that a bus nobody sees is put right, and metres between buses while the clock is hurried
+const HURRY = 3, JUMP = 1 / 3, LATE = 45, ROOMY = 250, SMALL = 350; // times the real pace from which the clock is hurried, minutes in one step that are a jump, metres out of its place that a bus nobody sees is put right, metres between buses while the clock is hurried, and how far off a bus is too small for anybody to miss
 const PULL = 1.7, BRAKE = 1.5, JERK = 3.2, LEAN = 2.2; // metres a second a second, how fast either may come on, and the pull to the side in a bend
 const HARD = 9, NOSE = { bus: 5.3, car: 2.1 }, HALF = { bus: 1.27, car: 0.93 }, BERTH = 0.75, SHORT = 1.3, HORN = 2.6; // the most a brake can do, metres to the front and to the side of each, how much room somebody on foot gets beside and before one, and seconds until a driver says something
 const PATIENT = 14; // seconds that a crossing is kept clear for somebody who is standing at it
@@ -191,7 +191,7 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
 
   // --- the buses
   const pool = Array.from({ length: FLEET }, (_, i) => ({ ...FRESH, id: i, way: 0, bus: true, paint: hash(3, i), journey: null, calls: null })), idle = [...pool];
-  let timetable = null, halts = [], ways = [], hurried = false, sent = 0, hidden = () => false, told = null;
+  let timetable = null, ways = [], hurried = false, sent = 0, hidden = () => false, told = null;
   /** Whether nobody is within `far` metres of a place on a lane. */
   const clear = (way, s, far, but = null) => { const v = { way, s, bus: true, speed: 0 }; return lanes.every((lane) => lane.traffic.every((o) => { if (o === but) return true; const d = ahead(v, { ...o, speed: 9 }); return d === null || Math.abs(d) > far; })); };
   /**
@@ -229,7 +229,7 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
     return v;
   }
   const running = () => timetable.between(minute - ways.longest, minute + ways.lead).map((journey) => ({ journey, at: planned(journey) })).filter(({ at }) => at);
-  const unseen = (way, s) => s < 30 || s > lanes[way].length - 30 || hidden(spot(lanes[way], s));
+  const unseen = (way, s) => s < 30 || s > lanes[way].length - 30 || hidden(spot(lanes[way], s), SMALL);
   const spot = (lane, s) => { const [x, y, z] = on(lane, s); return { x, y, z }; };
   /** Puts every bus where the timetable has it, and whatever would be under one out of its way. */
   function place() {
@@ -270,15 +270,15 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
     /** How far along a lane the place nearest to one is, and how far to the left of it. */
     along: (lane, x, y) => whereOn(lane, x, y, Infinity),
     /** Gives the street its buses: a timetable from sim/buses.js, and where they stop, from sim/stops.js. */
-    serve(table, stops) {
-      timetable = table; halts = stops;
+    serve(table, halts) {
+      timetable = table;
       ways = table.routes.map(({ lane, calls }) => { const list = calls.map(([stop, on]) => ({ stop, on, ...halts[stop].at[lane] })); return { way: lane, calls: list, points: plan(list, lanes[lane].length) }; });
       ways.longest = Math.max(...ways.map(({ points }) => points.at(-1)[0])) / 60 + 1; ways.lead = Math.max(...ways.map(({ points }) => -points[0][0])) / 60 + 1;
       minute = null;
     },
     /**
-     * Tells the street the time, in minutes after the midnight before the afternoon. A car too many for it goes at the end of its lane, or before that where `unseen(v)` says that
-     * nobody can see it. When the time has jumped, as it has on a new page, the street is as it would be by then.
+     * Tells the street the time, in minutes after the midnight before the afternoon. A car too many for it goes at the end of its lane, or before that where `nobody(place, reach)` says that
+     * it cannot be seen, or is further than `reach` metres off. When the time has jumped, as it has on a new page, the street is as it would be by then.
      */
     clock(t, nobody = () => false) {
       const jumped = told === null || minute === null || Math.abs(t - minute) > 60;

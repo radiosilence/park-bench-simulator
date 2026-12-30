@@ -135,7 +135,10 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
     drive(dt, camera, others, air) {
       const about = bustle(plate.uHour.value);
       shutters.show(plate.uHour.value, counters.find((c) => c.group.visible)?.shop);
-      traffic.clock(plate.uHour.value, ({ x, y, z }) => Math.hypot(x - camera.position.x, y + camera.position.z) > 60 && !(frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, z + 2, -y), 8))));
+      traffic.clock(plate.uHour.value, ({ x, y, z }, reach = Infinity) => {
+        const away = Math.hypot(x - camera.position.x, y + camera.position.z);
+        return away > reach || (away > 60 && !frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, z + 2, -y), 8)));
+      });
       roll(dt); plate.uHeld.value = traffic.clear ? 1 : 0; stops.move(dt, camera, about.waiting); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], about.walkers, air);
     },
     /** The cat turns to the bench that will have the last of the sun, though nobody ever sees it move. */
