@@ -141,5 +141,7 @@ export function createSolids(world) {
   };
 }
 
+/** How many metres it is from a place to whatever stands nearest, up to the metre that is looked at. */
+export const clearance = (solids, x, y) => solids.near(x, y).reduce((least, s) => Math.min(least, gap(s, x, y)[0]), REACH);
 /** Whether somebody `wide` from their middle to their shoulder has room at a place. */
 export const roomFor = (solids, x, y, wide) => solids.near(x, y).every((s) => gap(s, x, y)[0] >= wide);

@@ -148,7 +148,7 @@ export function createNight(renderer, world, plate, palette, town) {
     ready() { close?.ready(); },
     /** Paints the fixed map afresh before the next picture. */
     again() { if (far) far.stale = true; close?.again(); },
-    /** Turns the shared colours down for the `sun` at the minute `t`, once the light of the day has been worked out, and `moon` up if it is that which throws the shadows. */
+    /** Turns the shared colours down for the `sun` when the clocks say `t`, once the light of the day has been worked out, and `moon` up if it is that which throws the shadows. */
     light(sun, t, moon = null) {
       const { altitude } = sun, strong = plate.uStrong.value;
       minute = t;

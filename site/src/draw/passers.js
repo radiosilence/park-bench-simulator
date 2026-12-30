@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { createPerson } from "./people.js";
 import { heightAt } from "../sim/world.js";
-import { roomFor, solidsOf } from "../sim/solid.js";
-import { along, linesOf, stroll } from "../sim/strollers.js";
+import { clearance, roomFor, solidsOf } from "../sim/solid.js";
+import { along, gait, keepOut, linesOf, stroll } from "../sim/strollers.js";
 
 const RAIN = 3; // how many are about at the most in the wet
 const AROUND = 75, GONE = 125, ROOM = 0.3; // metres to either side that they are spread over at first, how far off they are forgotten, and how much room each needs
@@ -10,7 +10,7 @@ const SHADOW = 24; // metres within which somebody out of view may still throw a
 
 /** People who are only going somewhere, up and down the footways of the high street, in the clothes of `looks`. */
 export function createPassers({ world, material, casts, group, ground, looks, calm }) {
-  const lines = linesOf(world), solids = solidsOf(world), room = (x, y) => roomFor(solids, x, y, ROOM), eye = new THREE.Vector3(), all = [];
+  const lines = linesOf(world), solids = solidsOf(world), room = (x, y) => roomFor(solids, x, y, ROOM), clear = (x, y) => clearance(solids, x, y), eye = new THREE.Vector3(), all = [];
   if (!lines.length) return { shapes: [], settle() {}, move() {} };
   const seen = (camera, x, y) => { eye.set(x, heightAt(world, x, y) + 1, -y).project(camera); return eye.z < 1 && Math.abs(eye.x) < 1.1 && Math.abs(eye.y) < 1.3; };
   const spot = (one) => along(one.line, one.u, one.aside), far = (one, at) => { const q = spot(one); return Math.hypot(q.x - at.x, q.y - at.y); };
@@ -59,8 +59,9 @@ export function createPassers({ world, material, casts, group, ground, looks, ca
         if (!one.on) continue;
         const { p } = one, here = { x: p.at[0], y: -p.at[2] };
         if (far(one, at) > GONE || (all.filter((o) => o.on).length > wanted && !seen(camera, here.x, here.y))) { off(one); continue; }
-        const goes = stroll(one, dt, about.filter((o) => Math.hypot(o.x - here.x, o.y - here.y) > 0.05), room), next = along(one.line, one.u + one.dir * 1.3, one.aside);
-        p.move(dt, goes ? { to: [next.x, -next.y], through: true, speed: one.speed } : {});
+        const goes = stroll(one, dt, about.filter((o) => Math.hypot(o.x - here.x, o.y - here.y) > 0.05), clear);
+        p.move(dt, gait(one, goes, p.at));
+        keepOut(solids, p.at);
       }
     },
   };

@@ -39,11 +39,11 @@ const SLOPE = 0.35; // metres either way that the ground's fall is taken over: t
 
 /**
  * One thing in the air, in grid metres with the height last, from the hand that let go of it to where it stops. `floor` gives the
- * ground's height at a place, `kind` what it is made of, `blocks` what stands there, as in sim/hang.js, and `wind` the air's own
- * speed. Call `move` with seconds; what happened on the way is in `events`: { type: "rim" | "side" | "ground" | "in" | "splash" | "rest", hard }.
+ * ground's height at a place, `kind` what it is made of, `blocks` what stands there, as in sim/hang.js, `bins` those that it can go
+ * into, or be stopped by, and `wind` the air's own speed. Without `bins` they are only in the way like everything else. Call `move` with seconds; what happened on the way is in `events`: { type: "rim" | "side" | "ground" | "in" | "splash" | "rest", hard }.
  */
-export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "grass", wind = [0, 0], blocks = () => [] }) {
-  const { r, drag, bounce, rolls, odd, round, cone } = k === "ball" ? BALL : EMPTIES[k], near = bins.map((b) => ({ ...b, z: floor(b.x, b.y) }));
+export function createLob({ k, at, v, bins = null, floor = () => 0, kind = () => "grass", wind = [0, 0], blocks = () => [] }) {
+  const { r, drag, bounce, rolls, odd, round, cone } = k === "ball" ? BALL : EMPTIES[k];
   const lob = { k, at: [...at], v: [...v], from: [...at], spin: 0, turn: 0, wind, t: 0, still: false, way: 0, in: null, rims: 0, touched: false, events: [] };
   const happen = (type, hard = 0) => lob.events.push({ type, hard });
   const hand = Math.sin(at[0] * 13 + at[1] * 7) < 0 ? -1 : 1; // which way round a cone goes
@@ -77,9 +77,12 @@ export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "
     for (let i = 0; i < 3; i++) at[i] += v[i] * STEP;
     lob.t += STEP;
     lob.turn += lob.spin * STEP;
-    for (const b of near) if (binned(b)) return;
+    if (!about || Math.hypot(at[0] - about.x, at[1] - about.y) > 0.4) about = {
+      x: at[0], y: at[1], list: blocks(at[0], at[1]).filter(({ shape }) => !shape.bin || !bins),
+      bins: (bins ?? []).filter((b) => Math.hypot(b.x - at[0], b.y - at[1]) < 1.5).map((b) => ({ ...b, z: floor(b.x, b.y) })),
+    };
+    for (const b of about.bins) if (binned(b)) return;
     // Whatever it falls on, if it came from above it, or else the ground; and whatever it meets on the way it goes round.
-    if (!about || Math.hypot(at[0] - about.x, at[1] - about.y) > 0.4) about = { x: at[0], y: at[1], list: blocks(at[0], at[1]).filter(({ shape }) => !shape.bin) };
     const g = floor(at[0], at[1]);
     let low = g;
     for (const { shape, low: from = -1e9, high = 1e9, foot = g } of about.list) {

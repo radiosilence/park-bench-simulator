@@ -630,9 +630,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   // --- on foot
   const solids = solidsOf(world), STRIDE = 0.72, AWAY = 14; // metres to a step, and how far somebody goes before those about them hear of it
   const counters = stage.town?.counters ?? [];
-  const stock = (counter) => stockOf(counter.shop.room, afternoon.date.m), small = () => { const m = state.t % 1440; return m < 300; };
+  const stock = (counter) => stockOf(counter.shop.room, afternoon.date.m), small = () => afternoon.wall(state.t) < 300;
   /** What there is to do at each of the scene's `doors`: { words, act }. */
-  const DOINGS = new Map((world.doors ?? []).map((door) => [door, counters.find(({ shop }) => shop.room === door.does && Math.hypot(shop.door.x - door.x, shop.door.y - door.y) < 1)]).filter(([, c]) => c).map(([door, c]) => [door, { words: W.SHOPS[c.shop.room].go, act: () => goIn(c), open: () => isLit(c.shop, state.t) && closed(c.shop, state.t) < 0.3, shut: () => W.COUNTER.shut(W.spokenTime(c.shop.hours.opens)) }]));
+  const DOINGS = new Map((world.doors ?? []).map((door) => [door, counters.find(({ shop }) => shop.room === door.does && Math.hypot(shop.door.x - door.x, shop.door.y - door.y) < 1)]).filter(([, c]) => c).map(([door, c]) => [door, { words: W.SHOPS[c.shop.room].go, act: () => goIn(c), open: () => { const t = afternoon.clock(state.t); return isLit(c.shop, t) && closed(c.shop, t) < 0.3; }, shut: () => W.COUNTER.shut(W.spokenTime(c.shop.hours.opens)) }]));
   const gossip = new Set(); // what whoever is behind a counter has said already
   hands.lights(recall("lighter", 0));
   const bought = new Set(); // what has been had over a counter since somebody last sat down
@@ -936,7 +936,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   // --- empties, and a bin that is near enough to be thrown at
   const ADRIFT = 30; // metres round whoever is there that the wind is let at what lies about
-  const lies = { floor: (u, w) => heightAt(world, u, w), kind: stage.ground.kind, blocks: blocksOf(world) };
+  const lies = { floor: (u, w) => heightAt(world, u, w), kind: stage.ground.kind, blocks: blocksOf(world), bins: world.bins ?? [] };
   const flying = [], reachable = new Map(); // what is in the air, and the bin there is from each end of each bench
   const binFrom = (k, s = seat(), end = handOf()) => { const key = `${world.seats.indexOf(s.of ?? s)} ${s.f} ${end} ${k}`; if (!reachable.has(key)) reachable.set(key, binFor(world, s, end, k)); return reachable.get(key); };
   /** Whether somebody on foot has a hand to pick something up with. */
@@ -996,7 +996,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     hands.fling(() => {
       things.hold("lager", false);
       if (!round.letFly(which)) return;
-      const lob = createLob({ k, at: [...hand, from.y], v, wind, bins: world.bins.filter((b) => Math.hypot(b.x - hand[0], b.y - hand[1]) < 12), ...lies });
+      const lob = createLob({ k, at: [...hand, from.y], v, wind, ...lies });
       flying.push(Object.assign(lob, { way: -yaw * rad, spin: 3 + power * 9, meant: power > 0.08 }));
       sound?.play("toss");
       drawBag();
@@ -1211,7 +1211,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function unhurried() { hurry = false; if (drag) drag.spent = true; }
 
   // --- the clock's hands. While they are held nothing goes by; letting go, or doing anything else, sets the time.
-  const shownAt = () => setting?.t ?? state.t;
+  const shownAt = () => setting?.t ?? state.t, clockAt = (t) => W.clockWords(afternoon.wall(t));
   function clock(open = !setting) {
     if (!open) return letGo();
     if (setting || flight || aiming || still || (!about() && mode !== "up")) return;
@@ -1240,7 +1240,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if ($("dial").contains(document.activeElement)) print.focus({ preventScroll: true });
     dial.away();
     $("when").setAttribute("aria-expanded", "false");
-    if (to !== null && to !== state.t) moveTo(to);
+    if (to === null || to === state.t) return;
+    moveTo(to);
+    if (round.had) queue(W.HAD(clockAt(round.had)));
   }
   function moveTo(t, how) {
     const { caller } = state;
@@ -1271,7 +1273,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (today && !options.sky) {
       stage.morning(now.t);
       moveTo(now.t, { now: true });
-      return say(round.had ? W.HAD(W.clockWords(round.had)) : "", READ);
+      return say(round.had ? W.HAD(clockAt(round.had)) : "", READ);
     }
     // Another day, or a sky that was made up for this one, is laid out afresh; what was sat through of another day is over.
     if (today) round.setClock(now.t, { now: true });
@@ -1290,7 +1292,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const { sunrise, dawn } = sunDay(world, day), t = Math.floor(clamp(shownAt(), sunrise, dawn - 1));
     letGo();
     const kept = round.keep();
-    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true }, ...besides(), moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
+    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true, ...(day !== date && { since: t, had: [] }) }, ...besides(), moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
   }
   listen($("when"), "click", () => clock());
   listen($("let-go"), "click", () => letGo());
@@ -1557,7 +1559,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         else cut(e.kind === "chapter" ? NOVEL[book % NOVEL.length].at(-1) : words);
         if (e.kind === "chapter") remember("book", book + 1);
         if (e.kind !== "doze") snap(ALL[e.kind].minutes);
-        jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${W.clockWords(e.t)}`);
+        jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${clockAt(e.t)}`);
         sound?.play("done");
       }
       if (e.type === "packed" && e.why === "early") cut(W.PACKED[e.kind]);
@@ -1567,7 +1569,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         if (!recall(knows)) { remember(knows, 1); say(`${words} ${e.wet ? S.WET_FIRST : W.COLD_FIRST}${e.damp ? ` ${S.DRIES}` : advice(e.wet)}`, READ); }
         else if (!recall("find") && !e.wet && !e.damp && !e.night) say(`${words}${advice(false)}`, READ);
         else cut(words);
-        jot(e.seat, `${e.wet ? "soaked" : "cold"} by ${W.clockWords(e.t)}`);
+        jot(e.seat, `${e.wet ? "soaked" : "cold"} by ${clockAt(e.t)}`);
         sound?.play("lost");
       }
       if (e.type === "damp") { cut(`${S.DAMP[round.feel() === "rain" ? "raining" : e.why]}${recall("damp") ? "" : ` ${S.DRIES}`}`); remember("damp", 1); }
@@ -1792,6 +1794,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     // The night has a picture of its own to look for.
     taken = wanted = null;
     snap(1);
+    store();
     keepBirds();
     drawBag();
   }
@@ -2111,10 +2114,11 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     return { made, speaker: box.out, tune: tunes?.title, ...(clue && { clue: { n: clue.n, typed: clue.typed, given: clue.given, since: clue.since } }), ...(s && { rollup: { burnt: s.burnt, lit: s.lit } }) };
   }
   function store() {
-    const now = `${state.t} ${state.log.length} ${box.out} ${tunes?.title} ${clue?.n} ${clue?.typed} ${hands.smoking?.lit}`;
-    if (!keep || now === stored || mode === "opening" || mode === "end" || state.phase !== "sitting") return;
+    if (!keep || mode === "opening" || mode === "end" || state.phase !== "sitting") return;
+    const sitting = { round: round.keep(), ...besides() }, now = JSON.stringify(sitting);
+    if (now === stored) return;
     stored = now;
-    keep({ round: round.keep(), ...besides(), back: written(), worth: taken ?? undefined });
+    keep({ ...sitting, back: written(), worth: taken ?? undefined });
     keepBirds();
   }
   /** The page may never come back, so a time that is being set counts as set. */
@@ -2284,12 +2288,12 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode === "end" && !flight) drawRoutes();
     const strike = stage.weather.strike();
     if (sound?.on) {
-      const high = mode === "up" || mode === "end", { x, z } = stage.camera.position, ahead = stage.camera.getWorldDirection(eye), me = { x, y: -z, yaw: Math.atan2(ahead.x, -ahead.z) / rad }, sky = stage.skylight.now, how = { t, sky, above: high, inside: foot?.in ?? null, foot: !!foot };
+      const high = mode === "up" || mode === "end", { x, z } = stage.camera.position, ahead = stage.camera.getWorldDirection(eye), me = { x, y: -z, yaw: Math.atan2(ahead.x, -ahead.z) / rad }, sky = stage.skylight.now, how = { t, clock: afternoon.clock(t), sky, above: high, inside: foot?.in ?? null, foot: !!foot };
       if (mode !== "opening") hearing.move(dt, me, how);
-      sound.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: high, t, place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end", sky, strike, gust: stage.skylight.gust, ...hearing.about(me, how) });
+      sound.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: high, t: how.clock, place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end", sky, strike, gust: stage.skylight.gust, ...hearing.about(me, how) });
     }
     if (now - toldAt > 4000) { toldAt = now; tellShade(); }
-    $("clock").textContent = W.clockWords(afternoon.wall(t));
+    $("clock").textContent = clockAt(t);
     put($("place"), W.dayWords(afternoon.dateAt(t)));
   }
 

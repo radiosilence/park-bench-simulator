@@ -1,7 +1,7 @@
 // The regulars of Catford: who they are, when and where they are out, and what they do about you. Nobody here is anybody.
 // How they look and move is in draw/regulars.js, and what is said about it in regularwords.js.
 
-import { dayAfter } from "./sun.js";
+import { clocksOf, dayAfter } from "./sun.js";
 
 const AT = 60, hash = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
@@ -33,7 +33,7 @@ export const OTHERS = 6;
 export const regularOf = (who) => SITTERS[who - OTHERS] ?? null;
 
 /** Everybody who is out on a day at a minute of it. The day decides, so that it is the same for everybody. */
-export const about = (date, t, { road = true } = {}) => { if (t >= 1440) return about(dayAfter(date), t - 1440, { road }); const { y, m, d } = date; return REGULARS.filter((r) => (road || !r.road) && hash(`${r.id} ${y}-${m}-${d}`) < r.days && r.hours.some(([from, to]) => t >= from && t < to)).map((r) => r.id); };
+export const about = (date, t, { road = true } = {}) => { if (t >= 1440) return about(dayAfter(date), clocksOf(date).clock(t) - 1440, { road }); const { y, m, d } = date; return REGULARS.filter((r) => (road || !r.road) && hash(`${r.id} ${y}-${m}-${d}`) < r.days && r.hours.some(([from, to]) => t >= from && t < to)).map((r) => r.id); };
 
 /** Who comes along, one after another. `seen` is told who is in view already. */
 export function createRota(date, rnd = Math.random) {

@@ -175,7 +175,7 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
     if ((since += 1) % 6 === 0) dispatch();
   }
   let late = 0, minute = null, checked = 0, since = 0;
-  const wants = (lane) => { const { cars } = bustle(minute); return Math.min(lane.fleet.length, Math.max(1, Math.round(lane.fleet.length * cars))); };
+  const wants = (lane) => { const { cars } = bustle(timetable ? timetable.clock(minute) : minute); return Math.min(lane.fleet.length, Math.max(1, Math.round(lane.fleet.length * cars))); };
   const remove = (v) => { const { traffic } = lanes[v.way]; traffic.splice(traffic.indexOf(v), 1); if (v.bus) { v.journey = v.calls = null; idle.push(v); } };
   /** At the end of its lane, far outside the map, a car that is no longer wanted at this hour stays away, one that is wanted again comes back, and a bus has gone. */
   function turnOver(lane) {

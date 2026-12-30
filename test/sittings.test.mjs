@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSittings } from "../site/src/sittings.js";
+import { satThrough } from "../site/src/sim/round.js";
 
 const KEY = "park-bench-simulator", kept = {}, had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { if (kept.full) throw new Error("full"); kept[k] = v; } } });
@@ -90,4 +91,18 @@ test("the clue with its letters, the rollup and the piece of music are kept as f
   assert.deepEqual(part({}), more);
   assert.deepEqual(part({ clue: { n: 4, typed: "<b>", given: -1 }, rollup: { burnt: 7 }, tune: 5 }), { clue: { n: 4, typed: "", given: 0, since: 0 }, rollup: undefined, tune: undefined });
   assert.deepEqual(part({ clue: { n: "x" }, rollup: null, tune: "" }), { clue: undefined, rollup: undefined, tune: undefined });
+});
+
+test("what an afternoon was settled as is kept with it, and nothing that makes no sense", async () => {
+  const [one] = await open(1), kept = (settled) => { one.remember("sitting", at(1100, { settled })); return one.find().settled; };
+  assert.deepEqual(kept({ kind: "grey", last: 31 }), { kind: "grey", last: 31 });
+  assert.deepEqual(kept({ kind: "mist", last: -4 }), { kind: "mist", last: 0 });
+  for (const wrong of [null, "grey", { kind: "toString" }, { last: 3 }]) assert.equal(kept(wrong), undefined);
+});
+
+test("an older save says by where it has been whether it has seen the sun go down", () => {
+  assert.ok(satThrough({ since: 900, t: 1100, had: [] }, 1000));
+  assert.ok(!satThrough({ since: 900, t: 990, had: [] }, 1000), "not yet");
+  assert.ok(!satThrough({ since: 1050, t: 1100, had: [[900, 960]] }, 1000), "the present was gone back to on the other side of it, so it has still to be settled");
+  assert.ok(satThrough({ since: 960, t: 970, had: [[900, 1010]] }, 1000), "it had been, before somebody went back to the present");
 });

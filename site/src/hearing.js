@@ -21,33 +21,33 @@ export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
   }
   return {
     /**
-     * `me` is { x, y, yaw } in degrees, `t` the minute, `sky` what sim/weather.js says of it, `above` whether they look at the place
+     * `me` is { x, y, yaw } in degrees, `t` the minute, `clock` what the clocks say then, `sky` what sim/weather.js says of it, `above` whether they look at the place
      * from the air, `inside` the shop they are in, and `foot` whether they are on their feet. Returns what `sound.scene` wants to know.
      */
-    about(me, { t, sky, above = false, inside = null, foot = false }) {
+    about(me, { t, clock = t, sky, above = false, inside = null, foot = false }) {
       if (!sound?.on || performance.now() < told) return last;
       told = performance.now() + 180;
       const { month: m = afternoon.date.m, sunset, dawn, leaf } = afternoon, town = world.place === "catford", here = settle(me), lamp = lampBy(world, me.x, me.y, afternoon.dark(t)), { rail } = here;
       const bearing = (x, y) => { const { far, side } = whereFrom(world, me, x, y); return { far, side }; }, way = rail && [-150, 150].map((d) => bearing(rail.at[0] + rail.along[0] * d, rail.at[1] + rail.along[1] * d).side), signal = above ? null : crossings.map((c) => bearing(c.x, c.y)).filter(({ far }) => far > 30 && far < 110).sort((a, b) => a.far - b.far)[0];
       return (last = {
-        often: often(t, { town, m, sunset, dawn }), birds: birdsAt(t, { m, sunset, dawn, sky, lamp: !!lamp }), winter: m === 12 || m <= 2, soon: asked,
+        often: often(clock, { town, m, sunset, dawn: afternoon.clock(dawn) }), birds: birdsAt(t, { m, sunset, dawn, sky, lamp: !!lamp }), winter: m === 12 || m <= 2, soon: asked,
         near: { inside: !!inside, walls: here.walls, signal, rail: rail && { far: rail.far, from: way[0], to: way[1] }, rain: rainOn(sky, { cover: here.cover, grass: here.grass, trees: here.trees, leaf, seated: !foot }) },
       });
     },
     /** Follows what moves, ten times a second. */
-    move(dt, me, { t, sky, above = false, inside = null }) {
+    move(dt, me, { t, clock = t, sky, above = false, inside = null }) {
       if (!sound?.on || (since += dt) < EVERY) return;
       since = 0;
       if (above) return sound.near({});
-      const from = (x, y) => whereFrom(world, me, x, y), cars = [], lamp = lampBy(world, me.x, me.y, afternoon.dark(t)), motor = inside ? null : motorBy(world, me.x, me.y, t);
+      const from = (x, y) => whereFrom(world, me, x, y), cars = [], lamp = lampBy(world, me.x, me.y, afternoon.dark(t)), motor = inside ? null : motorBy(world, me.x, me.y, clock);
       // Somebody going in or out of a grocer's sets off its door.
-      if (motor?.cool && (door -= EVERY) < 0) { door = comings(t) * (0.5 + Math.random()); const { far, side } = from(motor.x, motor.y); sound.play("chime", { far: Math.max(3, far), side }); }
+      if (motor?.cool && (door -= EVERY) < 0) { door = comings(clock) * (0.5 + Math.random()); const { far, side } = from(motor.x, motor.y); sound.play("chime", { far: Math.max(3, far), side }); }
       traffic?.lanes.forEach((lane, i) => lane.traffic.forEach((v) => { const p = v.shown; if (p && Math.abs(p.x - me.x) < 72 && Math.abs(p.y - me.y) < 72) cars.push({ id: v.bus ? 1000 + v.id : i * 100 + v.id, bus: v.bus, speed: v.speed, pull: v.pull, kneels: v.kneels, opens: v.opens, ...from(p.x, p.y) }); }));
       const feet = inside ? [] : (stage.town?.folk ?? []).map(({ x, y }) => ({ x, y, soft: false, ...(Math.hypot(x - me.x, y - me.y) < 14 ? from(x, y) : { far: 99, side: 0 }) }));
       sound.near({
         cars, feet, inside: !!inside, cool: !!inside?.aisle, hot: !!inside?.busy, wet: sky?.wet ?? 0,
         lamp: lamp && { ...lamp, ...from(lamp.x, lamp.y), far: Math.hypot(lamp.far, 1.5) }, motor: motor && { ...motor, ...from(motor.x, motor.y) },
-        rolling: rollingBy(world, me.x, me.y, t).map(({ shop, x, y, down }) => ({ id: shop.wall.join(), down, ...from(x, y) })),
+        rolling: rollingBy(world, me.x, me.y, clock).map(({ shop, x, y, down }) => ({ id: shop.wall.join(), down, ...from(x, y) })),
       });
     },
   };
