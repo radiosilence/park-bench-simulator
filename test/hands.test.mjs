@@ -262,7 +262,7 @@ test("the roads have their names on the picture from above, and not from the ben
   assert.equal(await h.read(lettered), false);
   await h.goUp();
   await h.until(lettered, 3000);
-  await h.press("#up");
+  await h.press("#high");
   await h.seated();
   assert.equal(await h.read(lettered), false, "the names stay on the ground from the bench");
 });
@@ -1143,7 +1143,7 @@ test("getting up and sitting down again costs nothing, whatever the mouse went o
   const other = (await h.benches()).find((b) => b.seat !== 13);
   await chrome.mouse.move(other.x, other.y);
   await h.until(`+document.querySelector("#benches .chosen").dataset.seat === ${other.seat}`, 1000);
-  await h.press("#up");
+  await h.press("#high");
   await h.seated();
   assert.deepEqual(await h.read("[game.round.state.seat, game.round.state.out?.kind, Math.floor(game.round.state.t), game.round.state.log.some((e) => e.type === 'packed')]"), [13, "tea", 940, false]);
 });
@@ -1623,7 +1623,7 @@ test("a day with no sun says so, offers one that had, and every word on the benc
   await h.goUp();
   assert.match(await text("says"), /^Pick a dry bench/);
   assert.doesNotMatch(await h.read(`document.getElementById("benches").textContent`), /sun till/);
-  await h.press("#up");
+  await h.press("#high");
   await h.seated();
   await h.press("#when");
   await h.press("#fair");

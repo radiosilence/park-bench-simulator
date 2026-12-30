@@ -1897,7 +1897,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       return;
     }
     sat += dt;
-    if (sat < 10 || (said && sat < 60) || !learnt() || empty || feeding || !$("note").hidden || still || params.has("bare") || recall("hurried") || (state.out && state.out.minutes - state.out.done < 6)) return;
+    if (sat < 10 || (said && sat < 60) || !(learnt() || state.out?.kind === "doze") || empty || feeding || !$("note").hidden || still || params.has("bare") || recall("hurried") || (state.out && state.out.minutes - state.out.done < 6)) return;
     sat = -90;
     telling = 14;
     $("note").textContent = phone ? W.HURRY.finger : W.HURRY.mouse;
