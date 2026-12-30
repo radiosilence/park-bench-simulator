@@ -213,7 +213,7 @@ export function listed(things) {
 export const VIEW = {
   foot: "The view on foot. W A S D or the up and down arrows walk, the left and right arrows and a drag look around, Shift goes quicker, and Enter sits down on a bench that is near.",
   bench: "The view from the bench. Drag or use the arrow keys to look around.",
-  above: "The place from above. Drag to move over it. The arrow keys go from bench to bench, Q and E turn the picture, and Home puts north at the top.",
+  above: "The place from above. Drag or use W A S D to move over it. The arrow keys go from bench to bench, Q and E turn the picture, and Home puts north at the top.",
 };
 
 /** The way a seat faces, in words. */

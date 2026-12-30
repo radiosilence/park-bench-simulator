@@ -257,7 +257,7 @@ test("on a phone the left thumb walks while the right one looks, and the label s
 });
 
 test("the roads have their names on the picture from above, and not from the bench", { skip, timeout: 60000 }, async () => {
-  const lettered = "(({ mesh }) => mesh.visible && mesh.geometry.drawRange.count > 0)(game.stage.names)";
+  const lettered = "((c) => !c.hidden && c.width >= c.clientWidth && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v))(document.getElementById('names'))";
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
   assert.equal(await h.read(lettered), false);
   await h.goUp();
@@ -588,6 +588,22 @@ test("the picture from above turns under the mouse, by its buttons and by the ke
   assert.ok(await hold("ArrowLeft", "ArrowLeft", { modifiers: 8, windowsVirtualKeyCode: 37 }) > 8);
   await h.press("#north");
   assert.ok(Math.abs(between(0, await bearing())) < 0.1, "north is one press away");
+  // W A S D goes the way the picture faces, as far over a corner as along a side.
+  const goes = async (...keys) => {
+    const from = await middle();
+    for (const [type, on] of [["keyDown", true], ["keyUp", false]]) { for (const k of keys) await chrome.send("Input.dispatchKeyEvent", { type, key: k, code: `Key${k.toUpperCase()}` }); if (on) await wait(500); }
+    await wait(80);
+    const to = await middle();
+    return [to[0] - from[0], to[1] - from[1]];
+  };
+  for (const [keys, way] of [[["w"], 0], [["d"], 90], [["s"], 180], [["a"], 270], [["w", "d"], 45]]) {
+    const [e, n] = await goes(...keys), far = Math.hypot(e, n);
+    assert.ok(far > 20 && far < 400 && Math.abs(between((Math.atan2(e, n) * 180) / Math.PI, way)) < 3, `${keys}: ${e}, ${n}`);
+  }
+  await h.press("#clockwise");
+  const [e, n] = await goes("w");
+  assert.ok(Math.abs(between((Math.atan2(e, n) * 180) / Math.PI, await bearing())) < 3, `up the picture once it is turned: ${e}, ${n}`);
+  await h.press("#anticlockwise");
 
   let tried = 0;
   for (const turns of [1, 2, 3]) {

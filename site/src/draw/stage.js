@@ -10,7 +10,6 @@ import { createGreens } from "./greens.js";
 import { createRailings } from "./railings.js";
 import { createBins } from "./bins.js";
 import { createEmpties } from "./empties.js";
-import { createNames } from "./names.js";
 import { createBike } from "./bike.js";
 import { createCasts } from "./casts.js";
 import { createCells } from "./cells.js";
@@ -77,8 +76,6 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   if (town) scene.add(greens, railings.group);
   const bike = createBike(world, plate, casts, ground, life.near);
   scene.add(bins.group, bike.group, empties.group);
-  const names = createNames(world);
-  scene.add(names.mesh);
   await step("birds");
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
   const pigeons = createPigeonsView({ world, plate, casts, camera, seed, calm });
@@ -175,7 +172,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   }
 
   return {
-    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, night, twig, names, bike, empties,
+    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, night, twig, bike, empties,
     get settling() { return chores.length > 0; },
     /** Has it ready to be looked at, a part at a time, with what is round `seat` drawn closely if there is to be somebody on it. If the rest is to be left undone, what there is of it is let go. */
     async warmUp(step = () => {}, seat = null) { try { await warmUp(step); if (seat) this.settle(seat, true); while (chores.length) { await step("bench"); chores.shift()(); } } catch (error) { this.dispose(); throw error; } },

@@ -44,6 +44,7 @@ is broken into comes back afterwards, and what only a newcomer needs is said onc
 | L | Speaker, in the bag | puts the little speaker on the bench and starts it, or puts it away. Touching it brings back its buttons |
 | J, K, V | Play, Skip, Turn up | plays and stops, goes on to the next tune, and goes round four levels |
 | hold B | Open one eye, while dozing | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk. A tap shows it for a few seconds |
+| W A S D | | from above, move over the place. The arrow keys go from bench to bench there |
 | Q, E, Shift with left and right | the arrows on the picture | from above, turn it. So does a drag with the right button, or with Shift, Ctrl, Alt or Cmd held, and so do two fingers, which also bring it closer |
 | Home | the needle on the picture | from above, put north at the top |
 | M | Turn sound on | off until asked for |
@@ -450,7 +451,7 @@ address in the page is therefore relative, except the preview picture in `index.
 `pipeline/catford.mjs`. Only listed fields are copied, and pubs and shops lose their names; the ones on the shop fronts are made up. Bench inscriptions are
 other people's memorials and are left out of the data as well as the page; a test holds that line.
 
-The names lettered on the view from above are in `names.json`, beside each scene. `pipeline/names.mjs` picks them out of the
+The names written over the view from above, by `draw/names.js`, are in `names.json`, beside each scene. `pipeline/names.mjs` picks them out of the
 raw OpenStreetMap answers that the two sun projects keep, by class for roads and paths and from a list for public places, so
 that no shop, pub or house is named. `site/src/draw/lettering.js` lays them out for the view: along the road, never upside
 down, clear of the benches and their signs, in the sun where it can, and by rank, so that from high up only the main roads

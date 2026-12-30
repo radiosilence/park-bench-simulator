@@ -12,6 +12,7 @@ import { THINGS, KINDS, RULES, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY,
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
 import { layNames } from "./draw/lettering.js";
+import { createNames } from "./draw/names.js";
 import { ICONS } from "./icons.js";
 import { NOVEL, FOOTBALL, KNITTING, DOZE, CLUES, BOOK } from "./reading.js";
 import * as W from "./words.js";
@@ -1496,8 +1497,11 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   listen($("anticlockwise"), "click", () => face((heading ?? over.yaw) + 45));
   listen($("clockwise"), "click", () => face((heading ?? over.yaw) - 45));
   listen($("north"), "click", () => face(0));
+  const SLIDES = 620; // pixels a second that the ground goes by under a key, so it is quicker the further out
   function turnOver(dt) {
     if (spin) swing(spin * 80 * dt);
+    const right = pushed("d") - pushed("a"), ahead = pushed("w") - pushed("s"), far = (SLIDES * dt) / (Math.hypot(right, ahead) || 1);
+    if (right || ahead) pan(right * far, ahead * far);
     if (heading !== null) {
       const left = ((((heading - over.yaw) % 360) + 540) % 360) - 180;
       over.yaw += left * Math.min(1, dt * 8);
@@ -1563,24 +1567,23 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     });
   }
 
-  let lettered = null, resting = 0; // the names on the ground, and the view that they were laid out for
-  /** Letters the roads from above. They stay where they are on the ground until the view has changed enough to matter, or has come to rest. */
+  const names = createNames($("names"));
+  let lettered = null, resting = 0; // the names there are, and the view that they were laid out for
+  /** Names the roads from above. Each keeps its place along the road until the view has changed enough to matter, or has come to rest. */
   function nameRoads(dt) {
-    const on = mode === "up" && !flight;
-    stage.names.mesh.visible = on;
-    if (!on) { lettered = null; return; }
-    const { x, y, yaw, high } = over, wide = print.clientWidth, tall = print.clientHeight, was = lettered, same = was && was.x === x && was.y === y && was.yaw === yaw && was.high === high && was.chosen === chosen && was.wide === wide && was.tall === tall && was.t === state.t;
-    if (same) return;
+    if (mode !== "up" || flight) { if (lettered) names.clear(); lettered = null; return; }
+    const { x, y, yaw, high } = over, wide = print.clientWidth, tall = print.clientHeight, was = lettered, night = dark(), seen = `${x} ${y} ${yaw} ${high} ${wide} ${tall} ${chosen} ${night} ${devicePixelRatio}`;
+    if (was?.laidFor === seen) return;
+    const { camera } = stage, at = (u, v) => project(u, v), { left, top } = print.getBoundingClientRect();
     const far = !was || Math.abs(Math.atan2(Math.sin((yaw - was.yaw) * rad), Math.cos((yaw - was.yaw) * rad))) > 0.3 || Math.abs(Math.log(high / was.high)) > 0.14 || Math.hypot(x - was.x, y - was.y) > high * 0.3;
-    if (!was || was.seen !== `${x} ${y} ${yaw} ${high}`) { resting = 0; if (was) was.seen = `${x} ${y} ${yaw} ${high}`; }
-    if (!far && (resting += dt) < 0.18) return;
-    const { camera } = stage, at = (u, v) => project(u, v), sky = edges(), sun = afternoon.day.at(Math.min(shownAt(), afternoon.sunset - 1)), page = print.getBoundingClientRect();
+    resting = was?.seen === seen ? resting + dt : 0;
+    if (!far && resting < 0.18) { if (was.seen !== seen) names.write(was.laid, at, { wide, tall, dark: night }); was.seen = seen; return; }
     // The benches come first, with their signs and the lines back to them, and so does whatever else is on the picture.
     const taken = projected.filter((p) => p.shown).map((p) => [Math.min(p.at[0] - 14, p.x), Math.min(p.at[1] - 14, p.y), Math.max(p.at[0] + 14, p.x), Math.max(p.at[1] + 14, p.y)]);
-    for (const el of [...[chosen, meant].map((i) => i !== null && projected[i].shown && benchButtons[i].querySelector("b")), $("ways"), $("compass"), $("up")]) { const r = el && el.getClientRects()[0]; if (r) taken.push([r.left - page.left, r.top - page.top, r.right - page.left, r.bottom - page.top]); }
-    const laid = layNames(world, { at, yaw, eye: [camera.position.x, -camera.position.z, camera.position.y], wide, tall }, { taken, shaded: (u, v) => sky && lightAt(world, u, v, sun, 0.05) !== SUN, before: was?.laid ?? [], most: Math.min(24, Math.round((wide * tall) / 24000)) });
-    stage.names.write(laid);
-    lettered = { x, y, yaw, high, chosen, wide, tall, t: state.t, laid, seen: `${x} ${y} ${yaw} ${high}` };
+    for (const el of [...[chosen, meant].map((i) => i !== null && projected[i].shown && benchButtons[i].querySelector("b")), $("tag-you"), $("ways"), $("compass")]) { const r = el && el.getClientRects()[0]; if (r) taken.push([r.left - left, r.top - top, r.right - left, r.bottom - top]); }
+    const laid = layNames(world, { at, yaw, eye: [camera.position.x, -camera.position.z, camera.position.y], wide, tall }, { taken, before: was?.laid ?? [], most: Math.min(24, Math.round((wide * tall) / 24000)), letter: names.letter });
+    names.write(laid, at, { wide, tall, dark: night });
+    lettered = { x, y, yaw, high, laid, seen, laidFor: seen };
   }
 
   // --- the end of the afternoon, which is not the end of the sitting
@@ -1802,12 +1805,13 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   /** The key for what is finished with: it picks one up, and then draws the arm back. */
   const grip = () => { if (!empty) takeEmpty(); else if (empty.since === null) Object.assign(empty, { since: performance.now(), key: true }); };
-  const pressed = new Set(), ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const pressed = new Set(), ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, MOVES = { w: [0, 1], a: [-1, 0], s: [0, -1], d: [1, 0] };
   listen(window, "keydown", (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey || mode === "opening" || mode === "end" || document.querySelector("dialog[open]")) return;
     const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key, onButton = ev.target.closest?.("button");
     if (mode === "up" && (key === "q" || key === "e" || (ev.shiftKey && ARROWS[key]?.[0]))) { ev.preventDefault(); if (!ev.repeat) { spin = key === "e" || key === "ArrowRight" ? 1 : -1; swing(spin * 3); } return; }
     if (mode === "up" && key === "Home") { ev.preventDefault(); return face(0); }
+    if (mode === "up" && MOVES[key]) { ev.preventDefault(); if (setting) letGo(); pressed.add(key); return; }
     if (mode === "foot") {
       if (WALKS.includes(key)) { ev.preventDefault(); if (setting) letGo(); pressed.add(key); return; }
       if (ev.repeat) return;
@@ -1953,7 +1957,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         look.yaw += ((down ? clamp(yaw, ...(stage.seats.box.group.position.x < 0 ? [-60, -22] : [22, 60])) : yaw) - look.yaw) * ease;
         if ((glance.left -= dt) <= 0 || pressed.size || drag) glance = null;
       }
-      for (const k of pressed) turn(ARROWS[k][0] * 55 * dt, -ARROWS[k][1] * 40 * dt);
+      for (const k of pressed) if (ARROWS[k]) turn(ARROWS[k][0] * 55 * dt, -ARROWS[k][1] * 40 * dt);
       slide += clamp(handOf() - slide, -dt * 4, dt * 4);
       const looking = held === "back" || held === "ahead" || (held === null && back > 0.02);
       if (!still && !looking && !aiming && !setting) {
