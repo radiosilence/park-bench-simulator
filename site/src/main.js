@@ -115,8 +115,12 @@ function finish() {
   if (mode === "end") return;
   mode = "end";
   const best = bestRoute(afternoon, firstSeat), places = [firstSeat, ...round.state.log.filter((e) => e.type === "sit").map((e) => e.seat), ...best.steps.map((s) => s.seat)].map((s) => world.seats[s]);
-  const xs = places.map((p) => p.x), ys = places.map((p) => p.y), wide = Math.max(150, Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * 1.25);
-  over = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, yaw: 0, high: wide * 0.95, tilt: 62 };
+  const mid = (key) => (Math.min(...places.map((p) => p[key])) + Math.max(...places.map((p) => p[key]))) / 2;
+  over = { x: mid("x"), y: mid("y"), yaw: 0, high: 130, tilt: 62 };
+  // Rise until both routes fit on the print, whatever its shape.
+  const fits = () => { aim(above()); stage.camera.updateMatrixWorld(); return places.every((p) => { const q = project(p.x, p.y, 3); return q.x > 24 && q.y > 24 && q.x < print.clientWidth - 24 && q.y < print.clientHeight - 24 && q.shown; }); };
+  while (!fits() && over.high < 1500) over.high *= 1.08;
+  over.high *= 1.06;
   replay = { t: afternoon.start, best, done: false };
   lids = 0;
   $("margin").hidden = true;

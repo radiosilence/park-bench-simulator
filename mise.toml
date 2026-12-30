@@ -20,3 +20,11 @@ run = "node tools/players.mjs"
 [tasks.shots]
 description = "Take the reference screenshots into shots/"
 run = "node tools/shots.mjs"
+
+[tasks.check]
+description = "Hold the drawing to the calculation at every seat, in headless Chrome"
+run = "node tools/check.mjs"
+
+[tasks.frames]
+description = "Time real frames in a visible Chrome window"
+run = "node tools/frames.mjs"
