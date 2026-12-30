@@ -132,12 +132,15 @@ is cleared, because the scan includes the bench itself.
 
 ## Checking it
 
-    mise run test       # the rules, the data and the opening, and a real mouse on the page if Chrome is installed
+    mise run test       # the rules, the data and the opening; with Chrome installed, a real mouse and phone-sized pages too
     mise run players    # simulated players, good and bad judges of shade: [afternoons per date] [place]
     node tools/feeder.mjs   # simulated feeders, over several afternoons: [people] [afternoons] [place]
     mise run check      # the drawing against the calculation, at every seat through the afternoon: [place] [date]
     mise run frames     # frame times in a visible window; HEADLESS=1 if the screen is locked
     mise run shots      # reference pictures into shots/
+
+The Chrome that these start is always muted. Nothing here drives Safari or Firefox, so try those by hand after a change to the
+layout or the sound.
 
 `check` looks from each seat straight at the sun in the drawn scene and compares what is there with the calculated light.
 Leaves that would hide a sun the calculation says is out are trimmed. A seat that contradicts the calculation more than a
