@@ -91,7 +91,7 @@ counts as comfortable nor costs anything else. Being at a counter is being on fo
 ## What counts
 
 A sitting of today keeps the time outside, on the bench, on foot and from above, and stands still while it is paused or the page is
-hidden. Once it is more than a minute and a half out, by hurrying, by setting the clock or by coming back to it later, "Back to now"
+hidden. What slow frames lose is made up by a clock that goes a quarter quicker until it is right. Once it is more than a minute and a half out, by hurrying, by setting the clock or by coming back to it later, "Back to now"
 beside the clock takes the same bench, with everything on it, to the present time and weather. Nothing counts for the time
 jumped, and a stretch that was sat through before going back (`had` in `sim/round.js`) does not count again. If the present is
 another day, the first one is ended with its card.
