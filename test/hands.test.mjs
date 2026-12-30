@@ -337,6 +337,18 @@ test("a result stays to be read, and birds say who they are", { skip, timeout: 6
   const bird = await h.read(place);
   await h.click(bird.x, bird.y);
   await h.until(`/ Likes .+\\./.test(document.getElementById("says").textContent)`, 3000);
+
+  // A page held up between the press and the release has still been tapped.
+  await wait(300);
+  await chrome.evaluate(`document.getElementById("says").textContent = "", 1`);
+  await h.until(`${place} !== null`, 15000);
+  const again = await h.read(place);
+  await chrome.mouse.down(again.x, again.y);
+  const busy = chrome.evaluate(`(() => { for (const end = performance.now() + 450; performance.now() < end;); return 1; })()`);
+  await wait(50);
+  await chrome.mouse.up(again.x, again.y);
+  await busy;
+  await h.until(`/ Likes .+\\./.test(document.getElementById("says").textContent)`, 3000);
 });
 
 test("a thing put away is there again as it was, and somebody dozing hears that time can be hurried", { skip, timeout: 60000 }, async () => {

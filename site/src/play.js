@@ -1023,7 +1023,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const sign = !!ev.target.closest("#benches button");
     if (!sign && ev.target.closest("button, #panel > *, #scrap, #dial, #bag")) return;
     // Touching the picture closes the bag, and does nothing more.
-    drag = { x: ev.clientX, y: ev.clientY, far: 0, since: performance.now(), sign, spent: !$("bag").hidden };
+    drag = { x: ev.clientX, y: ev.clientY, far: 0, since: ev.timeStamp, sign, spent: !$("bag").hidden };
     bag(false);
     const aim1 = aiming ?? feeding;
     if (aim1) [aim1.u, aim1.v] = inPrint(ev);
@@ -1060,7 +1060,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (slides() && near(endAt())) return { act: shuffle, end: true };
     return id && { act: () => { named = { id, until: performance.now() + 5000 }; say(B.about(id, birds.known), READ); } };
   }
-  listen(print, "pointerup", (ev) => { const tap = drag && !drag.sign && !drag.spent && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && flight?.path) flight.k = 1; if (tap && feeding && mode === "seat") { stage.camera.updateMatrixWorld(); findSpot(feeding); throwFood(); } else if (tap && !aiming && mode === "seat") { const on = under(ev); if (on) { touching = null; letGo(); on.act(); } } if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
+  listen(print, "pointerup", (ev) => { const tap = drag && !drag.sign && !drag.spent && drag.far < 8 && ev.timeStamp - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && flight?.path) flight.k = 1; if (tap && feeding && mode === "seat") { stage.camera.updateMatrixWorld(); findSpot(feeding); throwFood(); } else if (tap && !aiming && mode === "seat") { const on = under(ev); if (on) { touching = null; letGo(); on.act(); } } if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
   for (const type of ["pointercancel", "lostpointercapture"]) listen(print, type, (ev) => { if (ev.target === print) drag = null; });
   listen(print, "wheel", (ev) => { if (mode === "up") { ev.preventDefault(); over.high = clamp(over.high * Math.exp(ev.deltaY * 0.0012), 45, 420); } }, { passive: false });
   const turn = (yaw, pitch) => { look.yaw = clamp(look.yaw + yaw, -125, 125); look.pitch = clamp(look.pitch + pitch, -62, 38); };
