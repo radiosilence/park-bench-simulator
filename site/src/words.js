@@ -69,7 +69,7 @@ export const BAG = { shade: "shade-proof", soup: "gone warm", left: (name, n) =>
 /** What the rest of the bag is for. */
 export const ERRANDS = { roll: "Roll one", speaker: "Speaker", feed: "Feed birds" };
 /** How it is to sit there, beside the minutes that have counted. */
-export const MOOD = { settling: () => "settling in", chilly: (n) => `cold in ${n} min`, cold: () => "too cold", held: (n) => `can's good for ${n} min`, fine: () => "comfortable" };
+export const MOOD = { settling: (n) => `settled in ${n} min`, chilly: (n) => `cold in ${n} min`, cold: () => "too cold", held: (n) => `can's good for ${n} min`, fine: () => "comfortable" };
 /** Said the first time each of these happens, because it is how the afternoon works. After that they go by quicker. */
 export const SETTLED = { first: "That's you settled. Every comfortable minute counts from here.", again: ["Settled.", "That's you in.", "The bench has got used to you."] };
 export const SHADED = { first: (n) => `There goes the sun. ${some(n, "minute")} before you're cold.`, again: (n) => `Shade. ${some(n, "minute")} before you feel it.` };
@@ -275,7 +275,8 @@ export const COUNTER = {
 
 /** On foot. */
 export const FOOT = {
-  sit: "Sit down",
+  sit: "Sit down", over: { hop: "Hop over", hand: "Climb over" },
+  seen: ["“Nice one.”", "“Mind how you go.”", "“There is a way round, you know.”", "“I used to be able to do that.”"],
   up: "Walk about", high: "From above", down: "Back down",
   how: { mouse: "Walk with W A S D or the arrow keys. Click the picture to look round with the mouse.", finger: "The left thumb walks and the right thumb looks." },
   edge: ["There's nothing for you down there.", "That way it's all just more of it, with no benches.", "You've gone far enough for somebody who came to sit down."],

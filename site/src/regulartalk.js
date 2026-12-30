@@ -3,8 +3,8 @@ import { asks, comesBy, lineOf, seenDoing } from "./regularwords.js";
 
 const CHAT = [9, 30, 55]; // seconds on the bench before each of the things they say there
 
-/** When there is something to say about the regulars, and what they remember. `read` gives what was kept, as it is now, and `keep` keeps it. */
-export function createTalk(read, keep) {
+/** When there is something to say about the regulars, and what they remember. `read` gives what was kept, as it is now, and `keep` keeps it. `christmas` is whether it is Christmas Day. */
+export function createTalk(read, keep, christmas = false) {
   let waiting = [], beside = null;
   const seen = {}; // how often each had been seen before today's last visit
   const change = (how) => { const saved = read(); how(saved); keep(saved); };
@@ -26,7 +26,7 @@ export function createTalk(read, keep) {
       if (!room()) return null;
       while (waiting.length) {
         const { id: one, what, first } = waiting.shift();
-        if (first) { seen[one] = read()[one]?.s ?? 0; change((saved) => sawRegular(saved, one)); return comesBy(one, seen[one]); }
+        if (first) { seen[one] = read()[one]?.s ?? 0; change((saved) => sawRegular(saved, one)); return comesBy(one, seen[one], christmas); }
         const words = seenDoing(one, what, seen[one] ?? 0, sun);
         if (words) return words;
       }

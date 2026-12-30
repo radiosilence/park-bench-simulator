@@ -50,9 +50,9 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       if (uLamps > 0.0) {
         // After dark it is only where a lamp lights it that rain is seen well.
         vec4 q = textureLod(uPools, (vec2(p.x, -p.z) - uPoolBox.xy) / uPoolBox.zw, 0.0);
-        float lit = smoothstep(0.06, 0.5, q.a) * smoothstep(8.5, 6.5, p.y - texture(uField, vec2(p.x, -p.z) / uWorld).r);
+        float h = p.y - texture(uField, vec2(p.x, -p.z) / uWorld).r, lit = smoothstep(0.08, 0.5, q.a - 0.07 * max(h, 0.0)) * smoothstep(7.5, 6.0, h);
         vTone = mix(vTone, mix(vTone * 0.8, mix(q.rgb / max(q.a, 0.01), vec3(1.0), 0.25), lit), uLamps);
-        vA *= mix(1.0, mix(0.5, 1.7, lit), uLamps);
+        vA *= mix(1.0, mix(0.45, 1.4, lit), uLamps);
       }
       p += across * position.x * wide + uFall * (0.13 + 0.2 * seed.w) * mix(1.0, 2.6, away) * position.y;
       gl_Position = kept(p, seed.w) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(p, 1.0));

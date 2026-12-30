@@ -5,9 +5,9 @@ import { solidMaterial, PLATE_GLSL } from "./plate.js";
 import { END, railKind } from "./bars.js";
 import { UNDERFOOT_GLSL } from "./underfoot.js";
 import { heightAt } from "../sim/world.js";
+import { spacing } from "../sim/over.js";
 
 const BLACK = new THREE.Color("#36434d"), STEEL = new THREE.Color("#8d9797");
-const BAR = 0.11, SPAN = 2.4; // metres between bars, and between posts
 const CLOSE = 6, ABOUT = 9, MOST = 8, BARS = 500, STRIDE = 0.25; // how far from whoever is there bars are solid and railings shade what is by them, how many, and how far they go before that is seen to again
 
 /** What tops a bar or a post, by the sum in bars.js. */
@@ -24,7 +24,7 @@ export function createRailings(world, plate, ground) {
   function run([ax, ay], [bx, by], h, { guard = false, leaf = false, last = false, first = false }) {
     const l = Math.hypot(bx - ax, by - ay);
     if (l < 0.05) return;
-    const dx = (bx - ax) / l, dy = (by - ay) / l, yaw = Math.atan2(dx, dy), spans = leaf ? 1 : Math.max(1, Math.round(l / SPAN)), span = l / spans, pitch = span / Math.max(1, Math.round(span / BAR)), steps = Math.ceil(l);
+    const dx = (bx - ax) / l, dy = (by - ay) / l, yaw = Math.atan2(dx, dy), { spans, span, pitch } = spacing(l, leaf), steps = Math.ceil(l);
     const base = leaf ? level(ax, ay, 0, 0) : 0, points = Array.from({ length: steps + 1 }, (_, n) => { const u = (n / steps) * l, x = ax + dx * u, y = ay + dy * u; return { u, x, y, z: leaf ? base + 0.04 : level(x, y, dx, dy) }; });
     const high = (u) => { const n = Math.min(steps - 1, Math.max(0, Math.floor((u / l) * steps))); return points[n].z + (points[n + 1].z - points[n].z) * ((u / l) * steps - n); };
     const ends = [first, last].map((gate, k) => (leaf ? END.stile : post(...(k ? [bx, by, points[steps].z] : [ax, ay, points[0].z]), yaw, gate ? END.gate : END.post, guard)));

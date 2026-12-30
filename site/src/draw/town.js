@@ -16,6 +16,8 @@ import { createSouth } from "./south.js";
 import { createNorth } from "./north.js";
 import { heightAt } from "../sim/world.js";
 import { createTraffic, crossingsOf } from "../sim/traffic.js";
+import { placeStops } from "../sim/stops.js";
+import { createTimetable } from "../sim/buses.js";
 import { bustle } from "../sim/routes.js";
 import { kerbside } from "../sim/kerbside.js";
 
@@ -60,7 +62,7 @@ function catParts(body, head) {
   ball(head, 0, -0.03, -0.96, 0.11, 0.075, 0.07, PINK);
 }
 
-export function createTown(world, plate, palette, casts, { calm = false } = {}) {
+export function createTown(world, plate, palette, casts, { date, calm = false }) {
   const group = new THREE.Group(), material = solidMaterial(plate, { marks: LAMPS }), ground = (x, y) => heightAt(world, Math.max(1, Math.min(world.w - 2, x)), Math.max(1, Math.min(world.h - 2, y)));
   const place = (x, y, yaw) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), new THREE.Vector3(1, 1, 1));
   const show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return casts.add(mesh); };
@@ -93,10 +95,11 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   if (glow) group.add(glow);
   if (world.paint?.length) group.add(createPaint(world, plate, ground));
   if (world.south) group.add(createSouth(world, material, casts, ground));
-  if (world.north) group.add(createNorth(world, plate, casts, ground));
-  const traffic = createTraffic(world.routes, ground, crossingsOf(world)), { lanes } = traffic;
-  const { drive: roll } = createVehicles(traffic, { plate, show: (mesh) => { mesh.userData.moves = true; return show(mesh); }, group, calm }), folk = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
-  const stops = createStops({ world, traffic, material, casts, group, ground, looks: folk.slice(0, MOST), calm }), passers = createPassers({ world, material, casts, group, ground, looks: folk.slice(MOST), calm });
+  const traffic = createTraffic([...world.routes, ...world.buses.lines], ground, crossingsOf(world), { roads: world.routes.length }), { lanes } = traffic, halts = placeStops(world, traffic), timetable = createTimetable(world.buses, date);
+  traffic.serve(timetable, halts);
+  if (world.north) group.add(createNorth(world, plate, casts, ground, new Map(halts.map(({ shelter, name }) => [shelter, name]))));
+  const { drive: roll } = createVehicles(traffic, { plate, show: (mesh) => { mesh.userData.moves = true; return show(mesh); }, group, calm, routes: world.buses.routes }), folk = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
+  const stops = createStops({ halts, traffic, timetable, material, casts, group, ground, looks: folk.slice(0, MOST), calm }), passers = createPassers({ world, material, casts, group, ground, looks: folk.slice(MOST), calm });
 
   // The cat, and which way it is looking.
   const body = builder(), skull = builder(), statue = new THREE.Group();
@@ -111,36 +114,33 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   group.add(statue);
   const eyeSpot = new THREE.Vector3(), frustum = new THREE.Frustum(), ball = new THREE.Sphere(), view = new THREE.Matrix4();
   let watched = null, walked = false;
-  const STAYS = 70; // metres from a seat within which a stop is kept that somebody has walked past
 
   return {
-    group, lanes, traffic, counters,
+    group, lanes, traffic, timetable, counters,
     /** Whatever drives within `reach` metres of a place, and which way. */
     driving: (x, y, reach) => lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus, speed: v.speed, id: `${v.way}-${v.id}` })).filter((v) => Math.hypot(v.x - x, v.y - y) < reach)),
     /** The stops that have a post of their own, which has a light over it. */
     get flags() { return stops.flags; },
+    /** Whoever is walking by or waiting for a bus. */
+    get folk() { return [...stops.folk, ...passers.shapes]; },
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
     shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes, ...passers.shapes],
     /** Where every bus is. */
-    get buses() { return lanes.flatMap((lane) => lane.traffic.filter((v) => v.bus).map((v) => { const p = traffic.place(lane, v); return { id: `${v.way}-${v.id}`, x: p.x, y: p.y }; })); },
+    get buses() { return traffic.pool.filter((v) => v.journey).map((v) => { const { x, y } = traffic.place(lanes[v.way], v); return { id: v.journey.id, x, y }; }); },
     settle(seat) {
       if (seat.kind === "foot") { walked = true; return; }
       passers.settle(seat, bustle(plate.uHour.value).walkers);
-      const stays = walked && lanes.some((lane) => { if (lane.stop === null) return false; const [x, y] = traffic.on(lane, lane.stop); return Math.hypot(x - seat.x, y - seat.y) < STAYS; });
+      stops.settle(seat, bustle(plate.uHour.value).waiting, walked);
       walked = false;
-      if (stays) return;
-      lanes.forEach((lane) => {
-        let best = 34, at = null;
-        for (let s = 40; s < lane.length - 40; s += 2) { const [x, y] = traffic.on(lane, s), d = Math.hypot(x - seat.x, y - seat.y); if (d < best) { best = d; at = s; } }
-        lane.stop = at;
-      });
-      stops.settle(seat, bustle(plate.uHour.value).waiting);
     },
     /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere, `others` gives everybody else on foot, and `air` is how dark and how wet it is. */
     drive(dt, camera, others, air) {
       const about = bustle(plate.uHour.value);
       shutters.show(plate.uHour.value, counters.find((c) => c.group.visible)?.shop);
-      traffic.clock(plate.uHour.value, ({ x, y, z }) => Math.hypot(x - camera.position.x, y + camera.position.z) > 60 && !(frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, z + 2, -y), 8))));
+      traffic.clock(plate.uHour.value, ({ x, y, z }, reach = Infinity) => {
+        const away = Math.hypot(x - camera.position.x, y + camera.position.z);
+        return away > reach || (away > 60 && !frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, z + 2, -y), 8)));
+      });
       roll(dt); plate.uHeld.value = traffic.clear ? 1 : 0; stops.move(dt, camera, about.waiting); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], about.walkers, air);
     },
     /** The cat turns to the bench that will have the last of the sun, though nobody ever sees it move. */

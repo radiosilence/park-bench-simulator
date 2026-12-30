@@ -334,11 +334,11 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
             if (shows > 0.0) {
               // Seen along, tarmac draws a light out towards whoever looks, and its grain breaks that up from top to bottom.
               // The strokes keep to the way the eye looks, or they would lie across the road like waves.
-              vec2 r = vec2(atan(v.x, -v.z) * 46.0, log(d) * 5.0);
-              float strand = noise2(r) - 0.5, gaps = noise2(vec2(r.x * 2.3, r.y * 4.6) + 7.0), reach = 0.035 + 0.05 * graze;
+              vec2 r = vec2(atan(v.x, -v.z) * 46.0, -v.y * 9.0);
+              float strand = noise2(r) - 0.5, gaps = noise2(vec2(r.x * 2.3, r.y * 2.0) + 7.0), reach = 0.035 + 0.05 * graze;
               vec3 smear = vec3(0.0), best = vec3(0.0);
               for (int i = 0; i < 4; i++) { vec3 s = upsideDown(vWorld, vec2(strand * 0.004, 0.0), (float(i) - 0.6 + strand * 1.6) * reach); smear += s / 4.0; best = max(best, s); }
-              c = mix(c, mix(smear, best, 0.5) * mix(0.72, 1.0, smoothstep(0.36, 0.44, gaps)), shows * mix(1.0, 0.45, painted) * mix(1.0, mix(0.55, 0.85, smoothstep(0.36, 0.44, gaps)), road));
+              c = mix(c, mix(smear, best, 0.5) * mix(0.86, 1.0, smoothstep(0.3, 0.5, gaps)), shows * mix(1.0, 0.45, painted) * mix(1.0, mix(0.6, 0.82, smoothstep(0.3, 0.5, gaps)), road));
             }
           } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far);
           if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);

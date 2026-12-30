@@ -9,6 +9,7 @@ import { chances, thrower } from "./lobs.mjs";
 import { spokenTime } from "../site/src/words.js";
 import { SHELTER } from "../site/src/sim/lob.js";
 import { solidsOf, roomFor } from "../site/src/sim/solid.js";
+import { overBy } from "../site/src/sim/over.js";
 
 const PORT = 9100 + (process.pid % 900), skip = !fs.existsSync(BINARY) && "no Chrome here";
 let server, chrome, h;
@@ -509,6 +510,58 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
   await h.press("#away");
   await h.until(`document.getElementById("deck").hidden && document.querySelector("[data-errand=speaker]").className === ""`);
   assert.deepEqual(chrome.messages, []);
+});
+
+test("a low fence is got over by key and by finger, with what is in hand, and a tall one is not", { skip, timeout: 90000 }, async () => {
+  // Facing the middle of the longest straight piece of each kind.
+  const world = loadPlace("catford"), solids = solidsOf(world), facing = (kind) => world.fences.filter(kind).flatMap(({ p }) => p.slice(1).map((b, i) => {
+    const [ax, ay] = p[i], l = Math.hypot(b[0] - ax, b[1] - ay), n = [(b[1] - ay) / l, (ax - b[0]) / l], x = (ax + b[0]) / 2 - n[0] * 0.7, y = (ay + b[1]) / 2 - n[1] * 0.7;
+    return { l, n, x, y, yaw: (Math.atan2(...n) * 180) / Math.PI };
+  })).filter((at) => roomFor(solids, at.x, at.y, 0.3)).sort((a, b) => b.l - a.l);
+  const offered = (at) => overBy(world, solids, at, at.yaw), rail = facing(({ k }) => k === "rail").find(offered), bed = facing(({ k, h }) => !k && h < 0.5).find(offered), [tall] = facing(({ h }) => h > 1.5);
+  const query = "place=catford&d=2026-10-01&t=15:00&sky=clear&view=foot", label = "document.getElementById('tag-foot')", stand = ({ x, y, yaw }) => h.read(`(game.foot.place(${x}, ${y}), Object.assign(game.foot, { yaw: ${yaw}, pitch: -15 }), 1)`);
+  const past = ({ n, x, y }) => h.read(`(game.foot.x - ${x}) * ${n[0]} + (game.foot.y - ${y}) * ${n[1]}`), over = "!!game.foot.over", done = "!game.foot.over && !game.foot.lands";
+  await chrome.go(`http://127.0.0.1:${PORT}/?${query}`, "window.game?.frames > 5 && game.mode === 'foot'");
+  await stand(rail);
+  await h.until(`${label}.textContent.startsWith("Climb over") && !${label}.matches(".quiet, [hidden]")`);
+  const top = await h.read("game.stage.camera.position.y"), t = await h.read("game.round.state.t");
+  await hold(" ");
+  await h.until(over);
+  await h.until(`game.stage.camera.position.y > ${top + 0.1}`, 3000);
+  await h.until(done, 4000);
+  assert.ok(await past(rail) > 1, "on the other side");
+  assert.ok(Math.abs(await h.read("game.stage.camera.position.y") - top) < 0.3 && await h.read("game.round.state.t") - t < 3, "on the ground, and no later than it was");
+  // With an empty in hand, which is still there afterwards.
+  await h.read(`(game.round.state.litter.push({ k: "can", x: ${rail.x}, y: ${rail.y}, up: 0, turn: 0, on: null }), 1)`);
+  await stand({ ...rail, x: rail.x - rail.n[0] * 0.5, y: rail.y - rail.n[1] * 0.5 });
+  await h.read("(game.foot.pitch = -50, 1)");
+  await h.until("!document.getElementById('tag-empty').hidden");
+  await hold("e");
+  await h.until("game.stage.seats.hands.held.visible");
+  await stand(rail);
+  await h.until(`${label}.textContent.startsWith("Climb over")`);
+  await hold(" ");
+  await h.until(over);
+  await h.until(done, 4000);
+  assert.ok(await past(rail) > 1 && await h.read("game.stage.seats.hands.held.visible"), "over, can and all");
+  await stand(tall);
+  await wait(400);
+  await hold(" ");
+  await wait(200);
+  assert.ok(await h.read(`${label}.hidden && !game.foot.over`) && await past(tall) < 0.2, "a tall one is left alone");
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  try {
+    await chrome.size(390, 844, 2, true);
+    await chrome.go(`http://127.0.0.1:${PORT}/?${query}&calm`, "window.game?.frames > 5 && game.mode === 'foot'");
+    await stand(bed);
+    await h.until(`${label}.textContent.startsWith("Hop over") && !${label}.hidden`);
+    const [x, y, high] = await h.read(`(() => { const r = ${label}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; })()`);
+    assert.ok(high > 43.5);
+    await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await wait(40); await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await h.until(done, 4000);
+    assert.ok(await past(bed) > 0.9);
+    assert.deepEqual(chrome.messages, []);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
 });
 
 test("a shop is gone into at its door, and what is asked for there by key, mouse or finger is had on a bench", { skip, timeout: 90000 }, async () => {
@@ -1261,7 +1314,7 @@ test("the margin says how it is to sit there, and when the minutes count", { ski
   const open = async (query) => { await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&${query}&calm`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate("game.round.plan.callers.length = 0, 1"); }, mood = () => h.read("document.getElementById('mood').textContent");
   await open("seat=8&t=15:38");
   assert.equal(await h.read(`[...document.querySelectorAll("#bag button span")].map((s) => s.textContent).join("")`), "shade-proof", "nothing else in the bag has anything to do with the sun");
-  assert.equal(await mood(), "settling in");
+  assert.equal(await mood(), "settled in 5 min");
   assert.ok(await h.read("document.querySelector('#tally b').hidden"), "there are no minutes to show yet");
   await chrome.evaluate("game.round.pass(5), 1");
   await h.until("document.getElementById('says').textContent.startsWith(\"That's you settled\")", 20000);
@@ -1601,12 +1654,14 @@ test("the picture keeps its size whatever buttons turn up", { skip, timeout: 600
 // Two surfaces that trade places from frame to frame are ones the depth buffer can hardly tell apart, so a much finer one changes the picture.
 test("no part of a bus trades places with another, near or far or from above", { skip, timeout: 60000 }, async () => {
   const changed = (from, near) => chrome.evaluate(`(async () => {
-    const { renderer, scene, stage, world, round } = game, { camera } = stage, gl = renderer.getContext(), W = 900, H = 600, s = world.seats[round.state.seat], eye = camera.position.clone(), lanes = stage.town.lanes;
+    const { renderer, scene, stage, world, round } = game, { camera } = stage, gl = renderer.getContext(), W = 900, H = 600, s = world.seats[round.state.seat], eye = camera.position.clone(), { traffic } = stage.town, bus = traffic.pool.find((v) => v.journey), lanes = [traffic.lanes[bus.way]], tell = traffic.clock;
+    // Nobody puts the bus back where the timetable has it.
+    traffic.clock = (t) => tell.call(traffic, t, () => false);
     renderer.setAnimationLoop(null);
     scene.resize(W, H, 1);
-    const [lane, i] = lanes.flatMap((l) => l.level.slice(2, -6).map(([x, y], k) => [l, k + 2, Math.abs(Math.hypot(x - s.x, y - s.y) - ${from})])).sort((a, b) => a[2] - b[2])[0], bus = lane.traffic.find((v) => v.bus);
-    for (const l of lanes) l.traffic.forEach((v, k) => { v.s = v.was = (i * 4 + l.length / 2 + k * 22) % l.length; v.speed = 0; });
-    Object.assign(bus, { s: i * 4, was: i * 4, speed: 8, wait: 0, done: true });
+    const [lane, i] = lanes.flatMap((l) => l.level.slice(2, -6).map(([x, y], k) => [l, k + 2, Math.abs(Math.hypot(x - s.x, y - s.y) - ${from})])).sort((a, b) => a[2] - b[2])[0];
+    for (const l of traffic.lanes) l.traffic.forEach((v, k) => { v.s = v.was = (i * 4 + l.length / 2 + k * 22) % l.length; v.speed = 0; });
+    Object.assign(bus, { s: i * 4, was: i * 4, speed: 8, at: null, next: bus.calls.length });
     const print = () => { stage.draw(clock, 0); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }, wide = Math.round(Math.min(W, 5000 / ${from})), high = Math.round(Math.min(H, 3000 / ${from}));
     let clock = performance.now() / 1000, n = 0;
     for (let k = 0; k < 20; k++) {

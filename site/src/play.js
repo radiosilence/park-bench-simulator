@@ -27,6 +27,7 @@ import * as B from "./birdwords.js";
 import * as L from "./speakerwords.js";
 import * as E from "./emptywords.js";
 import { surroundings } from "./sim/acoustics.js";
+import { overBy, onWay, landed, lasts, gripOn, LANDING } from "./sim/over.js";
 import { createWalker, doorBy, seatBy, upFrom, EYE } from "./sim/walk.js";
 import { solidsOf } from "./sim/solid.js";
 import { createListener } from "./sim/taste.js";
@@ -120,7 +121,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const unread = () => said && performance.now() - murmured < reading(said);
   const mutter = (words) => { if (!holding() && !owing() && !unread()) { bidden = false; show(words, 0, null); } else if (!later) later = { words, by: performance.now() + 12000 }; };
   const cut = (words, asks = false) => {
-    if (waits()) return queue(words, READ, asks);
+    // Whoever comes stays for minutes, and a line that is worth holding would be gone by then.
+    if (waits() || (asks && holding() && !passing && unread())) return queue(words, READ, asks);
     const owed = holding() && !passing ? { words: said, by: performance.now() + 25000, owed: true, next: owing() } : owing();
     say(words, owed ? 5000 : 0, owed);
     passing = true;
@@ -150,7 +152,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** The print is wider or taller than the view was composed for, so the shorter side keeps its angle. */
   const spread = (fov) => (stage.camera.aspect >= 1.2 ? fov : 2 * Math.atan(Math.tan((fov * rad) / 2) * Math.min(1.35, 1.2 / stage.camera.aspect)) / rad);
   const seated = () => pose(stage.seats.eye(seat(), slide), seat().f + look.yaw, look.pitch + (calm ? 0 : hands.nod * 17) + (recall("steady") ? 0 : trembles * 0.13), number("fov", 64, 5, 120));
-  const footed = () => pose(foot.in ? foot.in.eye.clone() : new THREE.Vector3(foot.x, foot.z + EYE + foot.bob, -foot.y), foot.yaw, foot.pitch, number("fov", 64, 5, 120));
+  const footed = () => pose(foot.in ? foot.in.eye.clone() : new THREE.Vector3(foot.x, foot.z + EYE + foot.bob, -foot.y), foot.yaw, foot.pitch - foot.nod, number("fov", 64, 5, 120));
   function above() {
     const { x, y, yaw, high, tilt = 46 } = over, away = high / Math.tan(tilt * rad);
     return pose(new THREE.Vector3(x - Math.sin(yaw * rad) * away, heightAt(world, clamp(x, 1, world.w - 2), clamp(y, 1, world.h - 2)) + high, -(y - Math.cos(yaw * rad) * away)), yaw, -tilt, 50);
@@ -358,7 +360,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** Whether there is room for a remark about something going on. */
   const room = () => mode === "seat" && !flight && !state.caller && state.out?.kind !== "doze" && !holding() && performance.now() - murmured > 3800;
   /** The regulars, who are only in Catford. A photograph is not remembered. */
-  const posed = still ? {} : null, talk = createTalk(() => posed ?? latest("regulars", {}), (saved) => { if (!posed) remember("regulars", saved); });
+  const posed = still ? {} : null, talk = createTalk(() => posed ?? latest("regulars", {}), (saved) => { if (!posed) remember("regulars", saved); }, afternoon.date.m === 12 && afternoon.date.d === 25);
   function hearRegulars(dt) {
     const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground"), rain: (stage.skylight.now?.rain ?? 0) > WET, sun: edges() }, room);
     if (words) mutter(words);
@@ -498,7 +500,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (!free()) return;
     leaveOff();
     const from = seated(), { shape } = stage.bike, me = upFrom(solids, seat(), handOf(), shape ? [shape] : []);
-    foot = Object.assign(createWalker(world, solids, me), { yaw: seat().f + look.yaw, pitch: clamp(look.pitch * 0.4, -20, 10), turn: 0, bob: 0, sway: 0, trod: 0, by: null, does: null, near: { x: seat().x, y: seat().y }, edged: 0, clear: false, honked: 0, hint: recall("walked") ? 0 : 14 });
+    foot = Object.assign(createWalker(world, solids, me), { yaw: seat().f + look.yaw, pitch: clamp(look.pitch * 0.4, -20, 10), turn: 0, bob: 0, sway: 0, nod: 0, trod: 0, by: null, does: null, over: null, fence: null, lands: null, near: { x: seat().x, y: seat().y }, edged: 0, clear: false, honked: 0, hint: recall("walked") ? 0 : 14 });
     round.getUp(foot);
     heard = state.log.length;
     if (hands.smoking) hands.smoking.lit = false;
@@ -516,6 +518,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function goUp() {
     if (!free() && !(mode === "foot" && !flight)) return;
     stepOut();
+    if (foot?.over) comeOver();
     const from = foot ? footed() : seated();
     leaveOff();
     unlock();
@@ -741,31 +744,68 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     drawStick(t);
     foot.turn += ((pushed("ArrowRight") - pushed("ArrowLeft")) * 95 - foot.turn) * Math.min(1, dt * 9);
     gaze(foot.turn * dt, (pushed("PageUp") - pushed("PageDown")) * 45 * dt);
-    foot.go(dt, { ahead, right, yaw: foot.yaw, brisk: pressed.has("Shift") || !!t?.brisk }, about1);
-    Object.assign(state.afoot, { x: foot.x, y: foot.y });
+    if (foot.over) goOver(dt);
+    else {
+      foot.go(dt, { ahead, right, yaw: foot.yaw, brisk: pressed.has("Shift") || !!t?.brisk }, about1);
+      Object.assign(state.afoot, { x: foot.x, y: foot.y });
+    }
     // The eyes go up and down with each step, and come to rest with the feet.
     const pace = clamp(foot.speed / 1.5, 0, 1.4), steps = foot.far / STRIDE;
     foot.sway += (pace - foot.sway) * Math.min(1, dt * 7);
-    foot.bob = calm ? 0 : 0.026 * foot.sway * (Math.abs(Math.sin(steps * Math.PI)) - 0.5);
-    if (Math.floor(steps) !== foot.trod) { foot.trod = Math.floor(steps); const on = stage.ground.kind(foot.x, foot.y); sound?.play("step", { soft: on === "grass" || on === "bed" ? 1 : on === "path" ? 0.5 : 0, brisk: pace > 1.1 }); }
+    if (!foot.over) foot.bob = calm ? 0 : 0.026 * foot.sway * (Math.abs(Math.sin(steps * Math.PI)) - 0.5);
+    if (foot.lands) { foot.lands.t += dt; if (!calm) foot.bob += landed(foot.lands.t, foot.lands.by); if (foot.lands.t > LANDING) foot.lands = null; }
+    if (foot.over) foot.trod = Math.floor(steps);
+    else if (Math.floor(steps) !== foot.trod) { foot.trod = Math.floor(steps); const on = stage.ground.kind(foot.x, foot.y); sound?.play("step", { soft: on === "grass" || on === "bed" ? 1 : on === "path" ? 0.5 : 0, brisk: pace > 1.1 }); }
     if (Math.hypot(foot.x - foot.near.x, foot.y - foot.near.y) > AWAY) comesTo();
-    // A bench that can be sat on, or a door with something to be had at it.
-    const door = foot.in ? null : doorBy(world, foot, foot.yaw), behind = door && DOINGS.get(door), doing = behind?.open() ? behind : null, over = (door) => () => spot.set(door.x, heightAt(world, door.x, door.y) + 1.5, -door.y), by = doing || foot.in ? null : seatBy(world, foot, foot.yaw, { sideOf, twoWay });
-    foot.shut = behind && !doing ? { words: behind.shut(), at: over(door) } : null;
-    if (doing) foot.does = { words: doing.words, at: over(door), act: () => doing.act(door) };
-    else if (!by) foot.does = null;
+    // A bench that can be sat on, a door with something to be had at it, or a fence that can be got over.
+    const door = foot.in || foot.over ? null : doorBy(world, foot, foot.yaw), behind = door && DOINGS.get(door), doing = behind?.open() ? behind : null, above1 = (door) => () => spot.set(door.x, heightAt(world, door.x, door.y) + 1.5, -door.y), by = doing || foot.in || foot.over ? null : seatBy(world, foot, foot.yaw, { sideOf, twoWay });
+    const over = (foot.fence = doing || foot.in || foot.over || hands.flinging ? null : overBy(world, solids, foot, foot.yaw, about1));
+    foot.shut = behind && !doing ? { words: behind.shut(), at: above1(door) } : null;
+    if (doing) foot.does = { words: doing.words, at: above1(door), act: () => doing.act(door) };
+    else if (!by) foot.does = over ? { words: W.FOOT.over[over.by], at: () => spot.set(over.at[0], heightAt(world, ...over.at) + over.high + 0.05, -over.at[1]), act: () => climb(over), fence: true } : null;
     else if (foot.by?.seat !== by.seat || foot.by.side !== by.side || !foot.does) { const s = sideOf(world.seats[by.seat], by.side); foot.does = { words: W.FOOT.sit, at: () => spot.set(s.x, footing(world, s) + 0.95, -s.y), act: () => sitHere(by) }; }
     foot.by = by;
     foot.edged = foot.held ? foot.edged + dt : 0;
     if (foot.edged > 0.7 && !foot.told) { foot.told = true; say(any(W.FOOT.edge)); } else if (!foot.held && foot.speed > 1) foot.told = false;
     if (foot.hint && ((foot.hint -= dt) <= 0 || foot.far > 5)) { if (foot.far > 1) remember("walked", 1); foot.hint = 0; $("note").hidden = true; }
     unbidden = true;
-    round.pass(dt * PACE.real);
+    round.pass(dt * usual());
     if (state.log.length > heard || state.phase === "over") react();
     const left = `${Math.floor(state.t * 2)}`;
     if (left !== counted) { counted = left; drawBag(); }
     unbidden = false;
     if (performance.now() - storedAt > 2000) { storedAt = performance.now(); store(); }
+  }
+  /** Goes over a fence that is low enough, from sim/over.js. As far as the walk that is kept knows, they are already on the other side. */
+  function climb(way) {
+    if (mode !== "foot" || flight || foot.in || foot.over) return;
+    const run = foot.speed, [x, y] = gripOn(way, -hands.side);
+    foot.over = { ...way, run, start: [foot.x, foot.y], z: foot.z, down: heightAt(world, ...way.to), t: 0, seconds: lasts(way, run, calm), grip: new THREE.Vector3(x, heightAt(world, x, y) + way.high, -y), held: false };
+    foot.does = foot.fence = foot.shut = null;
+    Object.assign(state.afoot, { x: way.to[0], y: way.to[1] });
+    sound?.play("leap");
+  }
+  function goOver(dt) {
+    const o = foot.over, k = Math.min(1, (o.t += dt / o.seconds)), { at: [x, y], lift, nod, hand } = onWay(o, o.start, k, calm);
+    foot.far += Math.hypot(x - foot.x, y - foot.y);
+    Object.assign(foot, { x, y, z: o.z + (o.down - o.z) * k, bob: lift, nod, vx: 0, vy: 0 });
+    hands.lean(hand > 0 ? o.grip : null, hand);
+    if (hand > 0.95 && !o.held) { o.held = true; sound?.play("rail", { iron: !!o.s.barred }); }
+    if (k < 1) return;
+    const on = stage.ground.kind(x, y);
+    comeOver();
+    sound?.play("land", { soft: on === "grass" || on === "bed" ? 1 : on === "path" ? 0.5 : 0, high: o.by === "hand" });
+    foot.lands = { t: 0, by: o.by };
+    // Now and then somebody who saw it has something to say.
+    if (performance.now() > remarked && Math.random() < 0.3 && [...stage.company.folk, ...(stage.town?.folk ?? [])].some((p) => Math.hypot(p.x - x, p.y - y) < 8)) { remarked = performance.now() + 120000; mutter(any(W.FOOT.seen)); }
+  }
+  let remarked = 0;
+  /** Is on the other side at once, still going as quickly as before. */
+  function comeOver() {
+    const { to, n, run } = foot.over, going = Math.min(run, 1.5);
+    foot.place(...to);
+    Object.assign(foot, { over: null, bob: 0, nod: 0, vx: n[0] * going, vy: n[1] * going });
+    hands.lean(null);
   }
   /** Tells the drivers who is about, and hears what they think of it. */
   function minds() {
@@ -877,7 +917,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const flying = [], reachable = new Map(); // what is in the air, and the bin there is from each end of each bench
   const binFrom = (k, s = seat(), end = handOf()) => { const key = `${world.seats.indexOf(s.of ?? s)} ${s.f} ${end} ${k}`; if (!reachable.has(key)) reachable.set(key, binFor(world, s, end, k)); return reachable.get(key); };
   /** Whether somebody on foot has a hand to pick something up with. */
-  const canStoop = () => mode === "foot" && !foot.in && !flight && !still && !setting && !empty && !hands.flinging;
+  const canStoop = () => mode === "foot" && !foot.in && !foot.over && !flight && !still && !setting && !empty && !hands.flinging;
   /** What there is to throw: from a bench, if there is anything to throw it at, and on foot whatever is before you. */
   const toThrow = () => { if (!foot) return round.spare().filter(({ k }) => binFrom(k)); const from = emptyBy(state.litter, foot, foot.yaw); return from ? [{ k: from.k, from }] : []; };
   const emptyAt = ({ from }) => (from === "hand" ? stage.seats.sitter.localToWorld(spot.copy(things.anchor("lager")).add(apart.set(0, 0.04, 0))) : spot.set(from.x, (from.on === null ? heightAt(world, from.x, from.y) : footing(world, world.seats[from.on])) + from.up + 0.03, -from.y));
@@ -1186,11 +1226,17 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode === "up") { send(); drawBenches(); }
     drawBag();
   }
+  let late = 0; // minutes that a sitting of today is behind the time outside, or ahead of it if less than nothing
+  /** Minutes to a second of play when nothing hurries it. A slow frame or a look at the clock loses a little, which is made up unnoticed. */
+  const usual = () => PACE.real * (Math.abs(late) > 0.05 && Math.abs(late) < 1.5 ? 1 + Math.sign(late) / 4 : 1);
   /** What the time is outside, for a sitting of today that has got more than a minute and a half away from it, or null. */
   function outThere() {
+    late = 0;
     if (options.now === undefined || still || setting || state.phase !== "sitting") return null;
     const now = present();
-    return sameDay(now.date, date) && Math.abs(now.t - state.t) < 1.5 ? null : now;
+    if (!sameDay(now.date, date)) return now;
+    late = now.t - state.t;
+    return Math.abs(late) < 1.5 ? null : now;
   }
   /** Back to the present on the same bench, from ahead of it or behind. Nothing counts for the time between. */
   function toNow() {
@@ -1785,7 +1831,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     replay = { t: from1, from: from1, to: Math.max(afternoon.sunset - 1, state.t), best: null, done: false };
     lids = 0;
     $("margin").hidden = true;
-    $("benches").hidden = $("ways").hidden = $("compass").hidden = $("scrap").hidden = $("note").hidden = true;
+    $("benches").hidden = $("ways").hidden = $("compass").hidden = $("round").hidden = $("scrap").hidden = $("note").hidden = true;
     stage.settle(null);
     stage.seats.sit(null);
     stage.twig.show(null);
@@ -1912,7 +1958,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (!t || t.walks || !empty || empty.key || mode !== "foot" || foot.in) return;
     if (empty.thumb === ev.pointerId ? empty.since !== null : t.far < 8 && ev.timeStamp - t.since < RESTS) letFly(ev.timeStamp);
   }
-  listen(print, "pointerup", (ev) => { liftThumb(ev); if (lift(ev) || (drag && ev.pointerId !== drag.id)) return; if (empty && drag && (mode === "seat" || (mode === "foot" && (empty.since !== null || (document.pointerLockElement === print && !foot.does))))) { const { spent, far, since } = drag; drag = null; if (!empty.key && (empty.since !== null || (!spent && far < 8 && ev.timeStamp - since < 350))) letFly(ev.timeStamp); return; } const tap = drag && !drag.sign && !drag.spent && !drag.turning && drag.far < 8 && ev.timeStamp - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && mode === "foot" && ev.pointerType === "mouse") { if (foot.in) askFor(goodAt(where(ev))); else if (document.pointerLockElement !== print) takeMouse(); else if (atEmpty()) takeEmpty(); else foot.does?.act(); } if (tap && flight?.path) flight.k = 1; if (tap && feeding && mode === "seat") { stage.camera.updateMatrixWorld(); findSpot(feeding); throwFood(); } else if (tap && !aiming && mode === "seat") { const on = under(ev); if (on) { touching = null; letGo(); on.act(); } } else if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
+  listen(print, "pointerup", (ev) => { liftThumb(ev); if (lift(ev) || (drag && ev.pointerId !== drag.id)) return; if (empty && drag && (mode === "seat" || (mode === "foot" && (empty.since !== null || (document.pointerLockElement === print && (!foot.does || foot.does.fence)))))) { const { spent, far, since } = drag; drag = null; if (!empty.key && (empty.since !== null || (!spent && far < 8 && ev.timeStamp - since < 350))) letFly(ev.timeStamp); return; } const tap = drag && !drag.sign && !drag.spent && !drag.turning && drag.far < 8 && ev.timeStamp - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && mode === "foot" && ev.pointerType === "mouse") { if (foot.in) askFor(goodAt(where(ev))); else if (document.pointerLockElement !== print) takeMouse(); else if (atEmpty()) takeEmpty(); else foot.does?.act(); } if (tap && flight?.path) flight.k = 1; if (tap && feeding && mode === "seat") { stage.camera.updateMatrixWorld(); findSpot(feeding); throwFood(); } else if (tap && !aiming && mode === "seat") { const on = under(ev); if (on) { touching = null; letGo(); on.act(); } } else if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
   listen(print, "pointercancel", lift);
   for (const type of ["pointercancel", "lostpointercapture"]) listen(print, type, (ev) => { if (ev.target === print && ev.pointerId === drag?.id) drag = null; });
   listen(print, "wheel", (ev) => { if (mode === "up") { ev.preventDefault(); over.high = clamp(over.high * Math.exp(ev.deltaY * 0.0012), 45, 420); } }, { passive: false });
@@ -1936,7 +1982,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (ev.repeat) return;
       if (foot.in && key >= "1" && key <= "9") { askFor(COUNTERS[foot.in.shop.room][key - 1]); return ev.preventDefault(); }
       const act = { h: goUp, e: grip, u: () => (foot.in ? goOut() : foot.does?.act()), c: () => clock(), j: () => listen1(), k: skip, v: louder }[key];
-      if (act) act(); else if (key === "Enter" && !onButton) foot.does?.act(); else if (key === "Escape" && setting) letGo(true); else if (key === "Escape" && foot.in) goOut(); else if (key === "Escape" && empty) { empty.since = null; letFly(ev.timeStamp); } else return;
+      if (act) act(); else if (key === "Enter" && !onButton) foot.does?.act(); else if (key === " " && !onButton) { if (foot.fence) climb(foot.fence); } else if (key === "Escape" && setting) letGo(true); else if (key === "Escape" && foot.in) goOut(); else if (key === "Escape" && empty) { empty.since = null; letFly(ev.timeStamp); } else return;
       return ev.preventDefault();
     }
     if (ARROWS[key]) { ev.preventDefault(); if (mode === "up") choose(nearestTo(ARROWS[key])); else pressed.add(key); return; }
@@ -2085,7 +2131,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         unbidden = true;
         const rush = !empty && (hurry || (drag && !drag.spent && drag.far < 6 && performance.now() - drag.since > 350));
         tellHurry(dt, rush);
-        const quick = rush ? PACE.hurry : state.out?.kind === "doze" ? PACE.doze : PACE.real;
+        const quick = rush ? PACE.hurry : state.out?.kind === "doze" ? PACE.doze : usual();
         round.pass(dt * (state.caller ? Math.min(quick, PACE.asked) : quick), { peeking: held === "peek" });
         if (state.log.length > heard || state.phase === "over") react();
         else if (state.out && !hands.drinking) things.show(state.out.kind, state.out.done / state.out.minutes);
@@ -2119,7 +2165,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       aim(above());
       // The world goes on below. What there is to be said of it waits until somebody is down there again.
       if (!still && !setting) {
-        round.pass(dt * PACE.real, { away: true });
+        round.pass(dt * usual(), { away: true });
         const left = `${Math.floor(state.t * 2)}`;
         if (left !== counted) { counted = left; drawBag(); drawBenches(); }
         if (state.phase === "over") react();
@@ -2177,7 +2223,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode !== "end") stage.seats.sit(seat(), slide);
     if (foot || (march && !march.ends)) stage.seats.sitter.visible = false;
     hands.group.visible = !foot?.in;
-    if (mode === "foot" && !flight && (empty || hands.flinging)) stage.seats.carry(stage.camera.position, foot.yaw, foot.pitch);
+    if (mode === "foot" && !flight && (empty || hands.flinging || foot.over)) stage.seats.carry(stage.camera.position, foot.yaw, foot.pitch);
     minds();
     const clock = now / 1000;
     music1 = tunes ? musicNow(clock) : null;
