@@ -42,6 +42,9 @@ export const SETTLED = ["Settled, in the dark.", "Settled. Nothing's going to mo
 export const DOZED = "You wake up, and it's still dark. Nobody's taken your shoes.";
 export const SHUFFLED = { dark: "You shuffle along. It's just as dark at this end.", lamp: "You shuffle along, under the light." };
 export const PICK = "Pick a bench. They're all in the dark, but some have a light by them. The walk takes time.", PICK_PARK = "Pick a bench. They're all as dark as each other. The walk takes time.";
+/** What somebody has said about a bench, aloud and on its sign, with when the last light by it goes out, if it does. */
+export const TOLD = (place, until) => (until ? `“${place} has a light by it till ${until},” they say. “After that it's you and the buses.”` : `“${place} has a light by it all night,” they say. “They wouldn't know how to turn it off.”`);
+export const SIGN = (until) => (until ? `lit till ${until}, they said` : "lit all night, they said");
 /** Something to read, or to do with the hands, by a lamp or without one. */
 export const BY_LAMP = { chapter: "The lamp's just about enough to read by. You hold the page up to it.", crossword: "You fill it in by lamplight, and hope that's a four." };
 export const NO_LIGHT = { chapter: "You can't see the page. You remember roughly how it goes.", crossword: "You can't see the clues, so any answer will do.", knitting: "You don't need to see it. Your hands know the way." };

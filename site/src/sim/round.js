@@ -3,7 +3,7 @@ import { THINGS, KINDS, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, HOLD, HELD, CLOU
 import { twoWay, sideOf } from "./sides.js";
 import { EMPTIES, nook } from "./lob.js";
 import { planDay, catOn, dice, goodFrom, keeps } from "./plan.js";
-import { OTHERS, SITTERS } from "./regulars.js";
+import { OTHERS, SITTERS, about, regularOf } from "./regulars.js";
 
 const EPS = 1e-9, MOST = 80; // things lying about, at most
 const LEAVES = { orange: "peel", coffee: "cup" }; // what is left of a thing when it is finished
@@ -31,15 +31,15 @@ export function checkedRound(kept) {
     settled: num(kept.settled, SETTLE) ? kept.settled : 0, chill: num(kept.chill, CHILL * DOG) ? kept.chill : 0, cold: !!kept.cold, wet: !!kept.wet, water: num(kept.water, 1) ? kept.water : null, paper: !!kept.paper, remarked: !!kept.remarked, peace: num(kept.peace, PEACE) ? kept.peace : 0, cool: num(kept.cool, HOLD) ? kept.cool : HOLD,
     sits: list(kept.sits).filter((s) => bench(s.seat) && end(s.end) && num(s.t)).map((s) => ({ t: s.t, seat: s.seat, end: s.end })),
     strip: list(kept.strip).filter((s) => s === "walk" || whole(s, LAMP)).slice(0, 48 * 60),
-    tips: list(kept.tips).filter((s) => bench(s.seat) && num(s.until)).map((s) => ({ seat: s.seat, until: s.until, dry: !!s.dry })),
+    tips: list(kept.tips).filter((s) => bench(s.seat) && num(s.until)).map((s) => ({ seat: s.seat, until: s.until, dry: !!s.dry, ...(s.lit ? { lit: true } : {}) })),
     can: can && num(can.left, CAN.ml) && num(can.heat, 1e4) ? { left: can.left, heat: can.heat } : null,
     twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
     company: company && whole(company.who, OTHERS + SITTERS.length - 1) && num(company.until) ? { who: company.who, until: company.until, told: whole(company.told, STORY.parts) ? company.told : 0, next: num(company.next) ? company.next : company.until } : null,
-    units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
+    units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 40) ? kept.waiting : 0,
     called: num(kept.called, 1e5) ? kept.called : null, gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
     ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
     stayed: !!kept.stayed, dog: !!kept.dog, longestAt: bench(kept.longestAt) ? kept.longestAt : null,
-    met: list(kept.met).filter((m) => ["stranger", "dog", "cat"].includes(m.type) && whole(m.who, 5)).map(({ type, who }) => ({ type, who })).slice(0, 40),
+    met: list(kept.met).filter((m) => ["stranger", "dog", "cat"].includes(m.type) && whole(m.who, OTHERS + SITTERS.length - 1)).map(({ type, who }) => ({ type, who })).slice(0, 40),
   };
 }
 
@@ -174,8 +174,16 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     state.phase = "over";
     note("over", { why });
   }
-  /** Something true about another bench within reach: one that keeps its sun or, if it is raining, its dry, or the last to be lit. On a day with neither there is nothing to say. */
+  /**
+   * Something true about another bench within reach: one that keeps its sun or, if it is raining, its dry, or the last to be lit. On a day with neither there is nothing to say.
+   * After dark it is the one near here where the lights are the last to go out.
+   */
   function tip() {
+    if (afternoon.dark(state.t)) {
+      const till = (s) => Math.min(afternoon.litTill(s), afternoon.dawn), here = Math.max(state.t + 40, till(state.seat) + 1);
+      const late = world.seats.map((_, seat) => ({ seat, until: till(seat), dry: false, lit: true })).filter((one) => one.until > here && one.seat !== state.seat && afternoon.walk(state.seat, one.seat) <= 9).sort((a, b) => b.until - a.until || afternoon.walk(state.seat, a.seat) - afternoon.walk(state.seat, b.seat));
+      return late[0] ?? null;
+    }
     const dry = afternoon.rains(state.t), t = Math.ceil(state.t), { last } = afternoon;
     const good = goodFrom(afternoon, state.seat, t, { told: true }).map(([walk, seat]) => ({ seat, until: t + walk + keeps(afternoon, seat, t + walk, { clear: !dry }), dry })).sort((a, b) => b.until - a.until);
     if (good.length) return good[Math.floor(rnd() * Math.min(5, good.length))];
@@ -207,7 +215,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       return structuredClone({
         rules: RULES, seats: afternoon.seats, t, seat, end, side, litter, out, bag: Object.fromEntries(Object.entries(bag).map(([k, v]) => [k, k === "coffee" ? { ...v, got: 0 } : v])), can, chill, cold, water, paper, dog, byHand: true, cool: HOLD, gone: 0, settled: SETTLE,
         ...(out?.kind === "coffee" ? { out: { ...out, got: 0 } } : null), company: company && { ...company, until: Math.max(t, company.until + on), next: Math.max(t, company.next + on) },
-        finished: [], strip: [], tips: [], met: [], sits: [{ t, seat, end }], waiting: 4,
+        finished: [], strip: [], tips: [], met: [], sits: [{ t, seat, end }], waiting: 40,
       });
     },
     /** Whether there is music on that is good, and near enough to nod to. */
@@ -403,7 +411,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       if (caller.type === "dog") { state.dog = true; state.fed++; return { caller }; }
       state.shared++;
       // On a day with no sun to follow they stay till they have finished what they were saying.
-      state.company = { until: state.t + (!afternoon.sunny ? STORY.every * STORY.parts + 4 : caller.stays), who: caller.who, told: 0, next: state.t + STORY.every };
+      state.company = { until: state.t + (!afternoon.sunny || afternoon.dark(state.t) ? STORY.every * STORY.parts + 4 : caller.stays), who: caller.who, told: 0, next: state.t + STORY.every };
       const told = tip();
       if (told) state.tips.push(told);
       return { caller, tip: told };
@@ -456,9 +464,10 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         const { out } = state;
         if (out && !peeking && (out.done += step) >= out.minutes - EPS) complete(out);
         else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !state.caller && !cat()) {
-          const caller = callers.shift();
-          state.called = state.gone;
-          if (caller.type === "stranger" && state.smoking) note("putoff", { who: caller.who });
+          // The clock may have been moved to an hour that one of the regulars is at home by.
+          const caller = callers.shift(), known = caller.type === "stranger" && regularOf(caller.who), home = known && !about(afternoon.date, state.t).includes(known);
+          if (!home) state.called = state.gone;
+          if (home) { /* Nobody comes, and nobody is told of it. */ } else if (caller.type === "stranger" && state.smoking) note("putoff", { who: caller.who });
           else if (caller.type !== "dog" || !state.dog) { state.caller = { ...caller, until: state.t + WAITS }; note("caller", { who: caller.type }); }
         }
         passes(was);

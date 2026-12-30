@@ -989,7 +989,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     sound?.play(yes ? type : "no");
     const owed = later?.owed ? { ...later, by: performance.now() + 25000 } : null;
     if (!yes) { const words = guarded ? B.ARMY.refuse : known ?? W.NO[type]; if (unbidden && !owed) return mutter(words); say(words, owed ? 5000 : 0, owed); passing = !!owed; return; }
-    const where = told.tip && (told.tip.dry ? S.TOLD_DRY : W.TOLD)(seatName(told.tip.seat), W.spokenTime(told.tip.until));
+    const where = told.tip && (told.tip.lit ? N.TOLD(seatName(told.tip.seat), lastOut(told.tip)) : (told.tip.dry ? S.TOLD_DRY : W.TOLD)(seatName(told.tip.seat), W.spokenTime(told.tip.until)));
     // Somebody you know sits down first, and then says where the sun will be, or where it is dry.
     if (where && known && !guarded) say(known, 3200, { words: where, by: performance.now() + 25000, owed: true, fresh: true, next: owed });
     else say(guarded && !told.tip ? B.ARMY.accept : type === "dog" ? W.FED : told.tip ? where : known ?? "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
@@ -1365,12 +1365,12 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const benchButtons = [...$("benches").children], projected = world.seats.map(() => ({ x: 0, y: 0, shown: false }));
   function drawBenches() {
     $("benches").hidden = false;
-    const notes = recall("notes", {})[world.place] ?? {}, wet = afternoon.rains(state.t), sign = S.SIGN[wet ? "dry" : afternoon.kind === "clear" ? "sun" : "cloud"], damp = world.seats.map((_, i) => afternoon.damp(i, state.t)), why = Math.max(...damp) > DAMP.felt && afternoon.wetted(state.t);
+    const notes = recall("notes", {})[world.place] ?? {}, wet = afternoon.rains(state.t), sign = dark() ? N.SIGN : S.SIGN[wet ? "dry" : afternoon.kind === "clear" ? "sun" : "cloud"], damp = world.seats.map((_, i) => afternoon.damp(i, state.t)), why = Math.max(...damp) > DAMP.felt && afternoon.wetted(state.t);
     benchButtons.forEach((b, i) => {
-      const walk = walkTo(i), here = near(i), one = here ? null : round.sitter(i), sitting = sent.filter((s) => s.seat === i).map((s) => byId[s.id].name), on = one ? [...sitting, regular[regularOf(one.who)].name] : sitting, told = state.tips.find((t) => t.seat === i && !!t.dry === wet), note = notes[world.seats[i].id];
+      const walk = walkTo(i), here = near(i), one = here ? null : round.sitter(i), sitting = sent.filter((s) => s.seat === i).map((s) => byId[s.id].name), on = one ? [...sitting, regular[regularOf(one.who)].name] : sitting, told = state.tips.find((t) => t.seat === i && (dark() ? t.lit : !t.lit && !!t.dry === wet)), note = notes[world.seats[i].id];
       b.classList.toggle("told", !!told);
       b.classList.toggle("scouted", !!sitting.length);
-      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${on.length ? B.SCOUT.on(on.join(" and ")) : ""}`}${told ? `<small>${sign(W.spokenTime(told.until))}</small>` : ""}${why && !here ? `<small>${S.WOOD(damp[i], why)}</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
+      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${on.length ? B.SCOUT.on(on.join(" and ")) : ""}`}${told ? `<small>${sign(told.lit ? lastOut(told) : W.spokenTime(told.until))}</small>` : ""}${why && !here ? `<small>${S.WOOD(damp[i], why)}</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
     });
   }
   /** Marks a bench. One the mouse is only passing over is marked until it leaves the picture. */
@@ -1520,6 +1520,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
 
   // --- the end of the afternoon, which is not the end of the sitting
+  /** When the lights go out by a bench that somebody has told of, or nothing if they never do. */
+  const lastOut = ({ until }) => (until >= afternoon.dawn ? null : W.spokenTime(afternoon.wall(until)));
   const lamplit = () => afternoon.lamplit(state.seat, state.end, state.t, state.side);
   /** The sun goes down. The afternoon is settled there, however long anybody stays after it, and nothing else happens. */
   function goesDown() {

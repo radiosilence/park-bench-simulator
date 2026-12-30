@@ -7,7 +7,7 @@ import { planDay } from "../site/src/sim/plan.js";
 import { isLit } from "../site/src/sim/hours.js";
 import { sunDay, dayAfter } from "../site/src/sim/sun.js";
 import { nip, CHILL, DARK, LAMP } from "../site/src/sim/things.js";
-import { about } from "../site/src/sim/regulars.js";
+import { about, regularOf } from "../site/src/sim/regulars.js";
 import { clockWords } from "../site/src/words.js";
 import { message } from "../site/src/cards.js";
 import { present } from "../site/src/afternoons.js";
@@ -156,4 +156,26 @@ test("the back of a card tells the afternoon and what came after it", () => {
   const late = createAfternoon(park, date, { start: 1500 }), dark = createRound(late, planDay(late));
   wait(dark, 30);
   assert.match(words(dark), /It was dark when I sat down\./);
+});
+
+test("somebody comes by now and then after dark, later in the town than in the park, and knows whose light is the last to go out", () => {
+  let comes = 0;
+  for (let d = 1; d <= 12; d++) for (const world of [park, catford]) {
+    const day = { y: 2026, m: 10, d }, afternoon = createAfternoon(world, day), { callers } = planDay(afternoon), late = callers.filter((c) => c.t >= afternoon.sunset);
+    comes += late.length;
+    assert.ok(late.length > 1 && late.every((c, i) => !i || c.t - late[i - 1].t >= 45), `${late.map((c) => c.t)}`);
+    assert.ok(late.at(-1).t < (world === park ? 1380 : 1590));
+    for (const c of late) if (c.who >= 6) assert.ok(about(day, c.t).includes(regularOf(c.who)));
+  }
+  assert.ok(comes > 60);
+  const afternoon = createAfternoon(catford, date), seat = catford.seats.findIndex((_, s) => !afternoon.litTill(s) && catford.seats.some((_, o) => afternoon.litTill(o) > 1300 && afternoon.walk(s, o) < 7));
+  assert.ok(seat >= 0);
+  const round = createRound(afternoon, { naps: [], callers: [], sitters: [], seat, end: 1, side: afternoon.sides[seat], seed: 1 }), { state } = round;
+  wait(round, afternoon.sunset + 60 - state.t);
+  state.caller = { type: "stranger", who: 1, stays: 20, until: state.t + 6 };
+  const { tip } = round.answer(true);
+  assert.ok(tip.lit && tip.until > 1300 && round.knows(tip.seat));
+  assert.ok([0, 1].some((e) => afternoon.front(tip.seat, e, Math.min(tip.until, afternoon.dawn) - 1)) && ![0, 1].some((e) => tip.until < afternoon.dawn && afternoon.front(tip.seat, e, tip.until)), "and it is true");
+  const kept = checkedRound(JSON.parse(JSON.stringify(round.keep())));
+  assert.deepEqual(kept.tips, [tip]);
 });

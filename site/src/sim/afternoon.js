@@ -129,6 +129,12 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
     const near = (fronts[seat][spot(seat, e, side)] ??= (({ x, y }) => frontsOf(world).map((f) => ({ ...f, far: Math.hypot(f.x - x, f.y - y) })).filter((f) => f.far < CLOSE).sort((a, b) => a.far - b.far))(spots[seat][apart[seat] ? side : 0][e]));
     return near.find((f) => isLit(f.shop, t)) ?? null;
   }
+  /** By when the last light close to a bench is out, at whichever end of it: `dawn` for one that never is, and 0 where there is none. */
+  function litTill(seat) {
+    let last = 0;
+    for (const e of [0, 1]) { front(seat, e, sunset); for (const { shop } of fronts[seat][spot(seat, e, sides[seat])]) last = Math.max(last, shop.hours?.always ? dawn : shop.hours?.shuts ?? 0); }
+    return Math.min(dawn, last);
+  }
   /** Whether a lamp or a shop has its light on somebody there. */
   function lamplit(seat, e, t, side = sides[seat]) {
     if (t < sunset) return false;
@@ -181,7 +187,7 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
     world, day, date, leaf, start: from, sunrise, sunset, dawn, minutes: Math.max(0, sunset - from), seats: n,
     /** What a clock says at a minute, and the date it is by then. */
     wall: day.wall, dateAt: (t) => (t < 1440 ? date : day.next),
-    front, lamplit, dark: (t) => t >= sunset,
+    front, lamplit, litTill, dark: (t) => t >= sunset,
     /** The harm that the cold of the hour does in a minute after dark, to somebody with nothing against it. */
     nip: (t) => (t < sunset ? 0 : nip(now(t)?.temp ?? 12)),
     /** Light on seat number `seat`, end 0 (left) or 1 (right) as it is mapped, at a London minute, on side 0 or 1. */

@@ -105,6 +105,12 @@ export function planDay(afternoon, { name = "", seat, end, side, avoid = [], kno
     { type: "stranger", t: start + 92 + Math.floor(rnd() * 25), stays: 18 + Math.floor(rnd() * 14), who: Math.floor(rnd() * 6) },
     { type: "dog", t: start + 126 + Math.floor(rnd() * 20), who: Math.floor(rnd() * 3) },
   ];
+  // After sunset they come further apart, and go on coming until the last of them is on the way home. The park is for whoever has a dog to walk.
+  const late = dice(`evening ${name} ${y}-${m}-${d}`), town = afternoon.world.place === "catford";
+  for (let t = Math.max(afternoon.sunset + 25, callers.at(-1).t + 30); t < (town ? 1590 : 1380); t += 45 + Math.floor(late() * 30) + (t > 1440 ? 25 : 0)) {
+    const dog = late() < (town ? 0.3 : 0.55) && t < 1410, stays = 20 + Math.floor(late() * 16), who = Math.floor(late() * (dog ? 3 : 6));
+    callers.push(dog ? { type: "dog", t, who } : { type: "stranger", t, stays, who });
+  }
   // In Catford some of the strangers are regulars, if they are out by then. The other dice fall as they would have.
   if (afternoon.world.place === "catford") {
     const again = dice(`regulars ${name} ${y}-${m}-${d}`), asked = [];
