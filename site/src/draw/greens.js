@@ -1,9 +1,10 @@
 import * as THREE from "three";
+import { crowd } from "./cells.js";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 
-const c = (hex) => new THREE.Color(hex), IRON = c("#2b3238"), BRICKS = c("#b9694c"), COPING = c("#c4795a"), M = new THREE.Matrix4();
+const c = (hex) => new THREE.Color(hex), IRON = c("#2b3238"), BRICKS = c("#b9694c"), COPING = c("#c4795a");
 const SOIL = 0.42; // metres up to the top of the soil in a raised bed
 
 const within = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
@@ -79,10 +80,8 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
   RIM.forEach((q, i) => leaf.tri([0, 0.004, 0], q, RIM[(i + 1) % 10], c("#ffffff"), 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]));
   const LEAF = leaf.geometry(), spin = new THREE.Euler(), turned = new THREE.Quaternion();
   const strew = (at, big = 0.7) => {
-    const mesh = new THREE.InstancedMesh(LEAF, solidMaterial(plate, { settles: true }), at.length);
-    at.forEach(([x, y, s, up], i) => { const k = 0.8 + rnd(s + 0.1) * big; mesh.setMatrixAt(i, M.compose(new THREE.Vector3(x, heightAt(world, x, y) + 0.012 + up * rnd(s + 0.9), -y), turned.setFromEuler(spin.set((rnd(s + 0.4) - 0.5) * 0.7, rnd(s + 0.5) * 6.28, (rnd(s + 0.6) - 0.5) * 0.7)), new THREE.Vector3(k, k, k))); mesh.setColorAt(i, BROWNS[Math.floor(rnd(s + 0.2) * 4)]); });
-    group.add(mesh);
-    return mesh;
+    const many = crowd(LEAF, solidMaterial(plate, { settles: true }), at.map(([x, y, s, up]) => { const k = 0.8 + rnd(s + 0.1) * big; return new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(world, x, y) + 0.012 + up * rnd(s + 0.9), -y), turned.setFromEuler(spin.set((rnd(s + 0.4) - 0.5) * 0.7, rnd(s + 0.5) * 6.28, (rnd(s + 0.6) - 0.5) * 0.7)), new THREE.Vector3(k, k, k)); }), at.map(([, , s]) => BROWNS[Math.floor(rnd(s + 0.2) * 4)]));
+    group.add(many);
   };
   const fallen = month === 11 || month === 12 || month === 1 ? 1 : month === 10 || month === 2 ? 0.4 : 0;
   if (fallen && world.litter?.length) {
@@ -125,7 +124,7 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
         if (!world.pads.some((q) => within([x, y], q))) at.push([x, y, s, heap * Math.max(0, 0.1 - off * 0.06)]);
       }
     }
-    show(strew(at));
+    strew(at);
   }
 
   // --- shrubs, all twig in winter, and a young tree between two stakes with a bag of water at its foot.
@@ -180,9 +179,7 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
     leaf.add(new THREE.SphereGeometry(1, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), c("#6f8f3f"), new THREE.Matrix4().makeScale(0.24, 0.16, 0.22));
     for (let i = 0; i < 6; i++) { const a = i * 2.4, r = 0.03 + i * 0.024; bloom.add(new THREE.SphereGeometry(1, 5, 3), c("#ffffff"), new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * r, 0.175 - r * 0.35, Math.sin(a) * r), new THREE.Quaternion(), new THREE.Vector3(0.045, 0.026, 0.045))); }
     for (const [b, tinted] of [[leaf, false], [bloom, true]]) {
-      const mesh = new THREE.InstancedMesh(b.geometry(), paint, plants.length);
-      plants.forEach((q, i) => { mesh.setMatrixAt(i, M.makeRotationY(q.s * 6.28).scale(new THREE.Vector3(0.75 + q.s * 0.5, 0.7 + q.s * 0.8, 0.75 + q.s * 0.5)).setPosition(q.x, heightAt(world, q.x, q.y) - 0.01, -q.y)); if (tinted) mesh.setColorAt(i, COLOURS[(q.n + (q.s > 0.72 ? 1 : 0)) % 3]); });
-      show(mesh);
+      group.add(crowd(b.geometry(), paint, plants.map((q) => new THREE.Matrix4().makeRotationY(q.s * 6.28).scale(new THREE.Vector3(0.75 + q.s * 0.5, 0.7 + q.s * 0.8, 0.75 + q.s * 0.5)).setPosition(q.x, heightAt(world, q.x, q.y) - 0.01, -q.y)), tinted ? plants.map((q) => COLOURS[(q.n + (q.s > 0.72 ? 1 : 0)) % 3]) : null));
     }
   }
   return group;

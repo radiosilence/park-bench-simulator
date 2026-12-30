@@ -2,9 +2,17 @@ import * as THREE from "three";
 import { solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 
-/** Collects triangles with one flat colour each; `base` is the ground a thing stands on. */
+// The sides of a box: which way each faces, and its corners as seen from there.
+const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((n) => {
+  const u = n[1] ? [1, 0, 0] : [n[2], 0, -n[0]], v = n[1] ? [0, 0, -n[1]] : [0, 1, 0];
+  return [n, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => n.map((k, i) => (k + u[i] * s + v[i] * t) / 2))];
+});
+
+/** Collects triangles with one flat colour each; `base` is the ground a thing stands on. Whatever one call makes is a piece, which draw/cells.js draws whole or leaves out. */
 export function builder() {
-  const position = [], normal = [], tint = [], base = [];
+  const position = [], normal = [], tint = [], base = [], pieces = [];
+  let within = false;
+  const piece = (make) => (...a) => { if (within) return make(...a); pieces.push(base.length); within = true; make(...a); within = false; };
   const api = {
     get corners() { return base.length; },
     tri(a, b, c, colour, ground = 0, na, nb, nc) {
@@ -37,11 +45,7 @@ export function builder() {
       }
     },
     box(x, y, z, sx, sy, sz, colour, ground = 0) {
-      const g = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed(), p = g.attributes.position.array, n = g.attributes.normal.array;
-      for (let i = 0; i < p.length; i += 9) {
-        const at = (k) => [p[i + k] + x, p[i + k + 1] + y, p[i + k + 2] + z], m = [n[i], n[i + 1], n[i + 2]];
-        api.tri(at(0), at(3), at(6), colour, ground, m, m, m);
-      }
+      for (const [n, corners] of SIDES) api.quad(...corners.map(([u, v, w]) => [x + u * sx, y + v * sy, z + w * sz]), colour, ground, n);
     },
     add(geometry, colour, matrix = new THREE.Matrix4(), base = 0) {
       const g = (geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(matrix), p = g.attributes.position.array, n = g.attributes.normal.array;
@@ -56,9 +60,11 @@ export function builder() {
       g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
       g.setAttribute("tint", new THREE.Float32BufferAttribute(tint, 3));
       g.setAttribute("base", new THREE.Float32BufferAttribute(base, 1));
+      g.userData.pieces = pieces;
       return g;
     },
   };
+  for (const name of ["tri", "quad", "tube", "box", "add"]) api[name] = piece(api[name]);
   return api;
 }
 

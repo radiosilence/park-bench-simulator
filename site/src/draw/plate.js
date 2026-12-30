@@ -231,6 +231,8 @@ export function createPress(renderer) {
   return {
     uniforms: material.uniforms,
     dispose() { target.dispose(); material.dispose(); quad.geometry.dispose(); },
+    /** How many pixels tall the sheet is printed. */
+    get height() { return Math.max(1, Math.round(target.height * fine)); },
     resize(width, height, dpr) { target.setSize(width, height); material.uniforms.uSize.value.set(width, height); material.uniforms.uDpr.value = dpr; this.refine(fine); },
     /** Prints the world on a share of the sheet's width and height, which is then spread over all of it. The grain of the paper stays as fine as ever. */
     refine(share) {

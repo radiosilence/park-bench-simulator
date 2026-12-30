@@ -211,6 +211,8 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   let seconds = 0, seat = null, flash = 0, struck = -1, told = null, trail = null;
   return {
     group,
+    /** The height of the water that shows the street upside down, or null while nothing does. */
+    get water() { return upside && plate.uGround.value.x > 0.12 ? level.y : null; },
     /** Hears of a stroke of lightning as it is seen: { far }, in kilometres. */
     strike() { const s = told; told = null; return s; },
     /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along. */

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
+import { crowd } from "./cells.js";
 import { solidMaterial } from "./plate.js";
 import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops } from "./stops.js";
@@ -59,11 +60,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   const clearOfSeats = (x, y, room) => world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > room), open = (x, y) => heightAt(world, x, y, 1) - heightAt(world, x, y) < 0.5;
   const inTown = (x, y) => x > 4 && y > 4 && x < world.w - 4 && y < world.h - 4;
   const show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return casts.add(mesh); };
-  const stand = (parts, spots) => {
-    const mesh = new THREE.InstancedMesh(parts.geometry(), material, spots.length);
-    spots.forEach((m, i) => mesh.setMatrixAt(i, m));
-    return show(mesh);
-  };
+  const stand = (parts, spots, colours) => { if (!spots.length) return; const many = crowd(parts.geometry(), material, spots, colours); for (const mesh of many.children) casts.add(mesh); group.add(many); };
 
   // Lamp posts down both sides of the main roads, and cars wherever people have found a space.
   const posts = [], lit = [], parked = [];
@@ -107,9 +104,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
 
   const car = builder();
   carParts(car);
-  const carShape = car.geometry(), rank = new THREE.InstancedMesh(carShape, material, parked.length);
-  parked.forEach(([m, r], i) => { rank.setMatrixAt(i, m); rank.setColorAt(i, PAINTS[Math.floor(r * 7.99)]); });
-  show(rank);
+  stand(car, parked.map(([m]) => m), parked.map(([, r]) => PAINTS[Math.floor(r * 7.99)]));
 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground));
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));

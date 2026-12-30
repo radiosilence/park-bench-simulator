@@ -25,6 +25,14 @@ export function createCasts(plate, { size = 2048 } = {}) {
       scene.add(twin);
       return mesh;
     },
+    /** `parts` are drawn from now on in the place of a mesh that never moves, and only those within the window have a shadow in it. */
+    cut(mesh, parts) {
+      const at = twins.findIndex(([m]) => m === mesh);
+      if (at < 0) return;
+      const [[, whole]] = twins.splice(at, 1);
+      scene.remove(whole);
+      for (const part of parts) { this.add(part, whole.material); twins.at(-1)[1].frustumCulled = true; }
+    },
     /** Draws the shadows within `reach` metres of a place: everybody's, or those of one mesh. */
     draw(renderer, sun, x, y, z, { reach = REACH, only = null } = {}) {
       plate.uMidFar.value = only ? 1e4 : 90;

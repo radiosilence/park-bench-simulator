@@ -12,6 +12,7 @@ import { createBins } from "./bins.js";
 import { createNames } from "./names.js";
 import { createBike } from "./bike.js";
 import { createCasts } from "./casts.js";
+import { createCells } from "./cells.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
 import { createLife } from "./life.js";
@@ -73,6 +74,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
 
   const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
   scene.add(weather.group);
+  const cells = createCells();
+  cells.sort(scene, casts);
   let from = afternoon.start;
 
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
@@ -155,6 +158,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       if (camera.near !== nearest) { camera.near = nearest; camera.updateProjectionMatrix(); }
       ground.centre(x, -z);
       camera.updateMatrixWorld();
+      cells.watch(camera, press.height, weather.water);
       bins.watch(camera.position);
       if (town) { town.drive(dt, camera); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;

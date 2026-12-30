@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
+import { crowd } from "./cells.js";
 import { solidMaterial, PLATE_GLSL } from "./plate.js";
 import { END, railKind } from "./bars.js";
 import { UNDERFOOT_GLSL } from "./underfoot.js";
 import { heightAt } from "../sim/world.js";
 
-const BLACK = new THREE.Color("#36434d"), STEEL = new THREE.Color("#8d9797"), M = new THREE.Matrix4();
+const BLACK = new THREE.Color("#36434d"), STEEL = new THREE.Color("#8d9797");
 const BAR = 0.11, SPAN = 2.4; // metres between bars, and between posts
 const CLOSE = 5.5, ABOUT = 9, MOST = 8; // how far from the seat bars are solid and railings shade what is by it, and how many
 
@@ -99,7 +100,7 @@ export function createRailings(world, plate, ground) {
   shadow.renderOrder = -1;
 
   const paint = solidMaterial(plate), knob = (b, y, tall, r) => b.add(finial(tall, r, 10), BLACK, new THREE.Matrix4().makeTranslation(0, y, 0));
-  const set = (list, make) => { if (!list.length) return; const b = builder(); make(b); const mesh = new THREE.InstancedMesh(b.geometry(), paint, list.length); list.forEach((q, i) => mesh.setMatrixAt(i, M.makeRotationY(-q.yaw).setPosition(q.x, q.z, -q.y))); show(mesh); };
+  const set = (list, make) => { if (!list.length) return; const b = builder(); make(b); group.add(crowd(b.geometry(), paint, list.map((q) => new THREE.Matrix4().makeRotationY(-q.yaw).setPosition(q.x, q.z, -q.y)))); };
   set(posts.filter((q) => q.sort === END.gate), (b) => { b.box(0, 0.41, 0, 0.055, 1.02, 0.055, BLACK); knob(b, 0.92, 0.2, 0.036); });
   set(posts.filter((q) => q.sort === END.post && !q.guard), (b) => { b.box(0, 0.39, 0, 0.036, 0.98, 0.036, BLACK); knob(b, 0.88, 0.17, 0.029); });
   set(posts.filter((q) => q.guard), (b) => b.box(0, 0.48, 0, 0.06, 1.16, 0.06, STEEL));
