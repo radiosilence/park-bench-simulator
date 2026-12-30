@@ -192,13 +192,13 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
         paper = mix(paper, uPath, path);
         #ifdef TOWN
           if (brick > 0.0) {
-            // Red bricks in a herringbone, which far off are one red.
+            // Bricks in a herringbone, a dull pink that far off is all one.
             vec2 b = vec2(at.x + at.y, at.y - at.x) * 0.7071 / 0.105, c = floor(b);
             float turn = mod(c.x - c.y, 4.0), up = step(1.5, turn);
             vec2 one = up > 0.5 ? vec2(c.x, c.y - (turn - 2.0)) : vec2(c.x - turn, c.y), in2 = b - one, size = up > 0.5 ? vec2(1.0, 2.0) : vec2(2.0, 1.0);
             vec2 rim = min(in2, size - in2), bw = fwidth(b) + 0.05;
             float gap = 1.0 - min(smoothstep(0.0, bw.x, rim.x), smoothstep(0.0, bw.y, rim.y));
-            vec3 red = mix(vec3(0.74, 0.58, 0.49), vec3(0.64, 0.48, 0.41), hash21(one) * fine) * (1.0 - 0.2 * gap * (1.0 - smoothstep(6.0, 16.0, d)));
+            vec3 red = mix(vec3(0.70, 0.59, 0.525), vec3(0.62, 0.51, 0.455), hash21(one) * fine) * (1.0 - 0.2 * gap * (1.0 - smoothstep(6.0, 16.0, d)));
             paper = mix(paper, red, brick * (1.0 - setts));
             if (setts > 0.0) {
               vec2 q = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.2, 0.145);

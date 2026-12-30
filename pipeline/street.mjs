@@ -29,9 +29,10 @@ export const LOOKS = [
   { at: [895, 963], wall: "#7d5a48", style: "theatre", flat: 1 },
   { at: [895, 979], wall: "#a98a5c", style: "church", flat: 1, eave: 11, peak: 1.5 },
   { at: [907, 988], wall: "#e9e4d8", roof: SLATE, style: "plain", sign: "#e6e6e2" },
-  { at: [908, 1004], wall: "#eef0ee", style: "office", flat: 1 },
-  { at: [908, 1042.5], wall: "#5a6d7a", roof: SLATE, style: "plain", sign: "#46555f" },
-  { at: [916, 1048], wall: "#5a6d7a", roof: SLATE, style: "plain", sign: "#46555f" },
+  { at: [908, 1004], wall: "#eef0ee", flank: "#9c5f49", style: "office", flat: 1, quoins: 1, masts: 2.4 },
+  { at: [916, 1041.5], wall: "#2c3644", flank: "#a08a5c", roof: "#55585e", style: "villa", eave: 6.5, ridge: 9.7, west: 910.6, bays: [1.75], sashes: [[4.25, 0.72, 3.95, 5.5]], doors: [3.95], attic: 3.1 },
+  { at: [916, 1048], wall: "#2c3644", roof: "#55585e", style: "villa", eave: 6.5, ridge: 9.7, bays: [3.75], sashes: [[0.95, 0.72, 3.95, 5.5]], doors: [0.95], party: 0, stacks: 1 },
+  { at: [916, 1053], wall: "#323d4c", style: "plain", flat: 1, eave: 3.2, sign: "#323d4c" },
   // East side, from the south.
   { at: [968, 830], wall: "#a58a60", roof: SLATE, style: "arch", stacks: 2 },
   { at: [968, 835], wall: "#a58a60", roof: SLATE, style: "arch", stacks: 2 },
@@ -57,6 +58,8 @@ export const LOOKS = [
   { at: [970, 1047.5], wall: CREAM, roof: SLATE, style: "arch", sign: "#e8e6dc", stacks: 1 },
   { at: [972, 1053.5], wall: CREAM, roof: "#7d6a5e", style: "arch", sign: "#5a5fa0", stacks: 1 },
 ];
+/** What has gone up since the map was drawn, and stands in no map. */
+const BUILT = [{ p: [[921.7, 1050.4], [922.2, 1054.6], [912.6, 1055.6], [912, 1051.4]], h: 3.2, z: 14, t: "shop", s: [0] }];
 const inside = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
 
 /**
@@ -76,14 +79,19 @@ const THINGS = [
   { k: "bin", x: 936.6, y: 899.2, f: 0 }, { k: "bin", x: 936.5, y: 886.4, f: 0 }, { k: "cabinet", x: 930.3, y: 999.3, f: 0, wide: 0.55, tall: 1.65, on: "#33393d" }, { k: "bin", x: 936.9, y: 960.4, f: 0 },
   { k: "lights", x: 942.3, y: 1003.4, f: 180 }, { k: "lights", x: 942.4, y: 1006.6, f: 0 }, { k: "lights", x: 952.9, y: 1003.2, f: 180 }, { k: "lights", x: 953.1, y: 1006.8, f: 0 },
   { k: "lamp", x: 939.6, y: 1013.4, f: 90, lean: -0.11 },
+  { k: "palm", x: 924.5, y: 1032.7, high: 3.6 }, { k: "palm", x: 925, y: 1036, high: 3.1, f: 40 }, { k: "pole", x: 930.5, y: 1034.4, high: 7.6, f: 90 },
+  ...[["#2f5fb0", 924.4, 1027.4], ["#2f5fb0", 924.4, 1028.3], ["#2f5fb0", 924.5, 1029.2], ["#3b4045", 924.6, 1031.3]].map(([on, x, y], i) => ({ k: "wheelie", x, y, f: 268 + i * 3, on })),
+  ...[1033.6, 1034.5].map((y, i) => ({ k: "wheelie", x: 924.6, y, f: 266 + i * 5, on: "#d9c23c" })),
+  { k: "frames", x: 922.6, y: 1050.9, f: 96, many: 4 }, { k: "frames", x: 922.95, y: 1054.2, f: 96, many: 2 },
   { k: "hire", x: 921.8, y: 860.4, f: 0, off: 0.62 },
-  ...[[905.2, 881.5, 84, 0.95], [905.4, 884.4, 88, 0.15], [904.8, 887.2, 92, 0.5], [912.9, 893.2, 92, 0.15], [913, 896, 88, 0.8], [912.8, 898.9, 91, 0.5], [900.2, 886.4, 90, 0.8], [915.6, 991, 100, 0.55], [916, 994.4, 100, 0.15], [916.6, 997.6, 100, 0.8], [911.6, 957, 90, 0.55], [911.8, 962.6, 92, 0.15], [914.4, 984.4, 96, 0.8]].map(([x, y, f, paint]) => ({ k: "car", x, y, f, paint })),
+  ...[[905.2, 881.5, 84, 0.95], [905.4, 884.4, 88, 0.15], [904.8, 887.2, 92, 0.5], [912.9, 893.2, 92, 0.15], [913, 896, 88, 0.8], [912.8, 898.9, 91, 0.5], [900.2, 886.4, 90, 0.8], [915.6, 991, 100, 0.55], [916, 994.4, 100, 0.15], [916.6, 997.6, 100, 0.8], [922.3, 1021.6, 5, 0.8], [911.6, 957, 90, 0.55], [911.8, 962.6, 92, 0.15], [914.4, 984.4, 96, 0.8]].map(([x, y, f, paint]) => ({ k: "car", x, y, f, paint })),
 ];
 /** The ground before some of the buildings, which is theirs and not the pavement: tarmac, or red brick. */
 const YARDS = [
   { k: "parking", p: [[907.4, 952], [917.6, 952.6], [917.6, 966], [907.6, 966.2]] }, { k: "parking", p: [[911, 967], [917.4, 967], [917.6, 981.4], [912.4, 981.4]] },
   { k: "parking", p: [[912.4, 981.8], [917.7, 981.8], [919.6, 1003.4], [914.2, 1004.4]] }, { k: "brick", p: [[909.8, 890.8], [915.2, 890.8], [916.8, 893.4], [917.4, 897.2], [916.6, 902.2], [909.8, 902.2]] },
-  { k: "parking", p: [[916.6, 1015.2], [925.2, 1016.4], [925.8, 1037.2], [919.8, 1037.2], [917.8, 1019.4]] },
+  { k: "brick", p: [[935.3, 989.6], [945, 989.6], [946, 1024], [950, 1050], [939.1, 1050], [936.9, 1030.3], [936.55, 1024.9]] },
+  { k: "parking", p: [[916.6, 1015.2], [925.2, 1016.4], [925.8, 1037.2], [917.4, 1037.2], [916.4, 1019.4]] },
 ];
 /**
  * What is round them. A wall of brick `h` high in the colour `on`, with a coping, a pillar at each end and iron `rail` up to
@@ -92,21 +100,26 @@ const YARDS = [
 const WALLS = [
   { h: 0.75, rail: 0.75, on: "#a5875a", p: [[917.6, 966.9], [917.6, 973.2]] }, { h: 0.75, rail: 0.75, on: "#a5875a", p: [[917.6, 976.1], [917.7, 980.2]] }, { h: 0.02, rail: 1.55, on: "#a5875a", p: [[917.6, 973.5], [917.6, 975.8]] },
   { h: 1.8, board: "#8b7a63", p: [[917.3, 966.4], [908, 966.6]] }, { h: 1.7, board: "#4f555b", p: [[917.2, 951.8], [917.2, 943.2]] },
-  { h: 0.8, on: "#a9583f", p: [[923.8, 1013.1], [922.4, 1015.1], [916.6, 1015.1]] }, { h: 0.7, rail: 0.7, on: "#a9583f", p: [[925.3, 1017.9], [925.5, 1026.4]] }, { h: 0.7, rail: 0.7, on: "#a9583f", p: [[925.6, 1027.8], [925.9, 1037.4]] },
+  { h: 0.8, on: "#a05740", p: [[924, 1013.2], [916.6, 1013.6]] }, { h: 0.02, rail: 1.5, on: "#a05740", p: [[924.4, 1013.7], [925.2, 1016.7]] },
+  { h: 0.7, rail: 0.72, on: "#a05740", p: [[925.3, 1017], [925.5, 1024.8]] }, { h: 0.02, rail: 1.4, on: "#a05740", p: [[925.55, 1025.3], [925.6, 1027.5]] }, { h: 0.7, rail: 0.72, on: "#a05740", p: [[925.6, 1028], [925.95, 1037.4]] }, { h: 0.7, rail: 0.72, on: "#a05740", p: [[925.95, 1037.8], [926.7, 1049.8]] },
   { h: 1.1, hedge: "#5d7340", p: [[917, 1010.6], [917.4, 1014.4]] },
 ];
 /** Bushes clipped round, as [x, y, radius], and ones that have been let go. */
 const BUSHES = [[918.6, 1005, 0.55], [919.2, 1008.6, 0.6], [918.2, 1009, 0.5], [917.2, 1009.3, 0.55], [916, 1009.5, 0.5], [914.9, 1009, 0.55], [916.4, 948.6, 1.15, 1], [916.6, 946.2, 0.95, 1]];
+/** Where leaves lie thickest from November to January, `deep` from 0 to 1: over the second green, and in a heap behind its north bench. */
+const LITTER = [{ deep: 0.24, p: [[925.2, 990.4], [934.8, 990.2], [936.1, 1024.4], [929.7, 1024.6]] }, { deep: 0.95, p: [[928.2, 1012.4], [931.6, 1012], [932, 1014.6], [928.8, 1015.2]] }, { deep: 0.95, p: [[928.4, 1003.6], [935.4, 1003.2], [935.5, 1006.2], [928.8, 1006.6]] }];
 /** Where bands of small bricks cross the footway: from the railing to the shops. */
 const BANDS = [[923, 846.5, 916.9, 846.6], [922.9, 858.9, 914.9, 859.2], [922.4, 884.6, 912.6, 884.9], [922.2, 898.6, 910, 899.1], [922.4, 912.8, 910, 913.3], [921.9, 949.6, 909, 950.4], [922.3, 962.4, 909, 963.4], [923.6, 992, 916.4, 993.4], [927.4, 1009, 918, 1010.6], [929.5, 1024.6, 919, 1026.6]];
 
 /** Gives each building of the list its look, and puts the things in the street. */
 export function street(scene) {
+  scene.buildings.push(...BUILT);
   scene.bands = BANDS;
   scene.areas.push(...YARDS.filter((y) => y.k !== "brick"));
   scene.bricks.push(...YARDS.filter((y) => y.k === "brick").map(({ p }) => ({ p })));
   scene.walls.push(...WALLS);
   scene.bushes = BUSHES;
+  scene.litter = [...(scene.litter ?? []), ...LITTER];
   scene.street = THINGS.map(({ off = 0.24, ...t }) => {
     if (t.k !== "hire") return t;
     let best = null;

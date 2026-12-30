@@ -337,7 +337,8 @@ known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into t
 - Confirmed by first-hand photographs, December 2026, from about y 825 to 1290: a railing right round each green; a
   paved bay let into it from the footway, with one open gate, one bin with a blue liner, a short black post and two
   plank benches face to face; and the pigeons' green, which has a winding path of red brick, two benches side by side
-  with a bin between them, shrubs and a young tree between stakes. They are not in the repository.
+  with a bin between them, shrubs and a young tree between stakes; one bench under the big evergreen; and three in a row
+  before the bus shelter at y 1040. The photographs are not in the repository.
 - Confirmed by the map: the shape and place of all 26, 26 trees, 25 lamps, five flowerbeds, and the railings
   by the kerb and the crossing at Brownhill Road.
 - Confirmed by openly licensed photographs: black railings round the greens by the almshouses, opposite Davenport Road,
@@ -372,8 +373,8 @@ new picture. `draw/shopfronts.js` makes the fronts and `draw/letters.js` the let
 a sign can be read from any bench for little.
 
 `pipeline/street.mjs` has the rest: `LOOKS` for how each building is laid out, coloured and roofed (`draw/houses.js` prints
-them), `THINGS` that stand on the pavement, and the `YARDS`, `WALLS` and `BUSHES` before the buildings. Everybody walks round
-the walls. A stretch of the road may have lists of its own in another file, for `dress()` and `shops()`.
+them), `BUILT` for what the map lacks, `THINGS` that stand on the pavement, the `YARDS`, `WALLS` and `BUSHES` before the
+buildings, and `LITTER` for where leaves lie in winter. Everybody walks round the walls. A stretch of the road may have lists of its own in another file, for `dress()` and `shops()`.
 
 The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
 to places and tags. The photographs were looked at and are not in the game: Geograph

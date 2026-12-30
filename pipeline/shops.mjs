@@ -39,8 +39,9 @@ export const SHOPS = [
   { at: [968, 830], trade: "second-hand goods", known: "photo", sign: { on: "#eceef0", says: [["CASH BOOSTERS", "#2f5f9a"]] }, front: "#5f8fb0", open: "shutter", metal: "#8fa8a0" },
 
   // --- the west side, from the north
+  { at: [916, 1053], trade: "double glazing", known: "photo", boards: [{ u: 0.5, up: 3.05, wide: 3.7, high: 0.5, on: "#c8302a", says: [["DOUBLE GLAZING", WHITE]] }, { u: 0.5, up: 3.45, wide: 3.7, high: 0.3, on: WHITE, says: [["BEST QUALITY", BLACK]] }, { u: 0.62, up: 1.15, wide: 0.95, high: 2.1, on: WHITE }, { u: 0.62, up: 1.25, wide: 0.6, high: 1.6, on: "#8fa0a8", out: 0.2 }, { u: 0.3, up: 1.25, wide: 1.7, high: 1.6, on: WHITE }, { u: 0.3, up: 1.25, wide: 1.45, high: 1.35, on: "#77868f", out: 0.2 }] },
   { at: [912, 1005], trade: "security", known: "photo", boards: [{ u: 0.676, up: 3.5, wide: 4.7, high: 1.05, out: 1.5, on: "#25366f", says: [["SOS", "#c9ced8", 1.35], ["SECURITY", "#c9ced8"]] }] },
-  { at: [913.5, 1028], trade: "offices", known: "photo", boards: [{ side: [918, 1028], u: 0.72, up: 2.3, wide: 1.5, high: 0.62, on: "#f6f4ee", says: [["KLO", "#c22a5c"]] }] },
+  { at: [913.5, 1028], trade: "offices", known: "photo", boards: [{ wall: [925.62, 1022.4, 925.7, 1024.4], u: 0.5, up: 1.1, wide: 0.85, high: 0.36, out: 0.06, on: "#f6f4ee", says: [["KLO", "#c22a5c"]] }] },
   { at: [910, 988], trade: "church hall", known: "photo", sign: { on: "#e4e4e0", says: [["CHURCH HALL", "#6a6f74"]] }, front: "#d9d9d4", open: "glass", panes: 5, door: 4, sill: 0.4, blinds: "#b9bfbd" },
   { at: [895, 979], trade: "church", known: "photo", boards: [{ u: 0.5, up: 3.2, wide: 3.8, high: 0.9, on: "#f1efe8", says: [["LEWISHAM CHURCH", "#3a3a40"]], serif: 1 }] },
   { at: [900, 963], trade: "theatre", known: "photo", boards: [{ u: 0.47, up: 3.08, wide: 5.4, high: 0.86, on: "#33363c", says: [["YOUTH", "#e8683a"], ["THEATRE", WHITE]] }, { u: 0.2, up: 3.08, wide: 0.86, high: 0.86, on: "#e8683a" }] },

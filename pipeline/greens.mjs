@@ -41,11 +41,12 @@ export const GREENS = [
   { way: 580349399, edge: "rail", why: "photo", source: WALK, course: 1, bays: [{ side: "west", pair: [11388830294, 11388830293], bin: 0, why: "photo" }] },
   { way: 580349398, edge: "rail", why: "photo", source: WALK, course: 1, bays: [{ side: "west", pair: [11388830295, 11388830296], bin: 0, gate: { hinge: 1 }, why: "photo" }] },
   { way: 584182703, edge: "rail", why: "photo", source: WALK, course: 1, add: [{ id: 5000000000010, x: 940, y: 1033, f: 94, near: "on Lewisham High Street by Albacore Crescent" }],
-    ways: [{ side: "west", by: [931.6, 1045], kind: "gate", leaves: 1, open: 88, hinge: 1, wide: 1.4, why: "photo" }], rows: [{ by: [939.3, 1034.6], f: 94, pair: [4000000000025, 5000000000010], apart: 2.6, near: "on Lewisham High Street by Albacore Crescent", why: "photo" }] },
-  // The second pair is on either side of a big evergreen. The photographs show the one to the north of it.
+    ways: [{ side: "west", by: [931.6, 1045], kind: "gate", leaves: 1, open: 88, hinge: 1, wide: 1.4, why: "photo" }], rows: [{ by: [939.25, 1033.9], f: 94, pair: [4000000000025, 5000000000010], apart: 2.05, near: "on Lewisham High Street by Albacore Crescent", why: "photo" }],
+    spots: [{ id: 4000000000019, x: 939.5, y: 1037.4, f: 94, near: "on Lewisham High Street by Albacore Crescent" }] },
+  // The bay by the gate, and one bench at the foot of the big evergreen.
   { way: 580349397, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [929, 1009.8], pair: [4000000000020, 4000000000021], bin: 0, why: "photo" }],
     ways: [{ side: "west", by: [925.4, 1002.4], kind: "gap", why: "guess" }], walk: { wide: 1, p: [[925.2, 1002.5], [930, 1002.3], [934.2, 1001.2]] },
-    spots: [{ id: 4000000000018, x: 932.7, y: 999.7, f: 0 }, { id: 4000000000019, x: 932.6, y: 993, f: 180 }], bin: [930.95, 999.6, 0], lamps: [[926.3, 1015.7, 270]] },
+    spots: [{ id: 4000000000018, x: 932.7, y: 999.7, f: 0 }], bin: [930.95, 999.6, 0], lamps: [[926.3, 1015.7, 270]] },
   // The pigeons' green, which has a winding path in place of a bay.
   { way: 580349396, edge: "rail", why: "photo", source: WALK, add: [{ id: 5000000000002, x: 926, y: 978, f: 90, near: "on Lewisham High Street by Roxley Road" }, { id: 5000000000003, x: 926, y: 975, f: 90, near: "on Lewisham High Street by Roxley Road" }],
     ways: [{ side: "west", by: [921.5, 943.9], kind: "gate", leaves: 1, open: 75, hinge: 1, wide: 1.5, why: "photo" }, { side: "north", by: [927.2, 983], kind: "gap", why: "guess" }],
@@ -88,7 +89,7 @@ const BAY = { wide: 4.7, deep: 4.5, apart: 3.2, off: 2.6, tin: 0.55, gate: { kin
  * guess at from the crowns, and are as high as the scan has the crown above them unless a height is given.
  */
 const SEEN = [915, 820, 945, 1050], TREES = [
-  [935.3, 1016.2, 4, 5], [934.8, 1006, 2, 5, 11], [929, 1006.9, 3, 5.5, 8], [932.9, 997, 1, 7.5, 13], [930.2, 981.2, 2, 3.6, 10],
+  [935.5, 1017.3, 4, 6.5, 15], [934.8, 1006, 2, 5, 11], [929, 1006.9, 3, 5.5, 8], [932.9, 997, 1, 8.2, 13.4], [930.2, 981.2, 2, 3.6, 10],
   [925.4, 981.3, 10, 8, 14], [922.9, 967.5, 0, 4, 6.5], [933.9, 973.6, 2, 3.8], [933.9, 965.9, 0, 4], [933.9, 957.3, 0, 3, 6.5], [922.3, 952.3, 5, 3.4, 5.8], [933.8, 946, 4, 6.5],
   [932, 923, 4, 4.5], [925.5, 926, 0, 4], [933.4, 910, 7, 6.5], [932.4, 893.6, 2, 3, 9], [932.6, 883.4, 2, 10],
   [932.3, 869, 6, 5.5], [932.3, 857, 6, 5.5], [932.4, 846, 6, 5.5], [932.2, 834.3, 6, 5.5],
@@ -100,7 +101,7 @@ const TIDY = [918, 822, 936, 1030];
 /** Where the crowns start well above anybody's head, as [x, y, x, y, metres]. What the scan has under that is vans, stalls and a branch or two. */
 const LIFTED = [[915, 822, 945, 876, 5], [915, 876, 945, 1062, 3]];
 /** Trees planted since the scan, as [x, y, height, clear height, spread]. Their shade goes in with them. */
-const GROWN = [[922.3, 952.3, 6.6, 2.6, 3.3], [932.9, 997, 12.6, 3, 7.3]];
+const GROWN = [[935.5, 1017.3, 15, 4, 6.3], [922.3, 952.3, 6.6, 2.6, 3.3], [932.9, 997, 13.2, 2.4, 8.2]];
 const GUARDS = [767079328, 767079329, 767079330, 767079332, 767079333]; // pedestrian barrier at the Brownhill Road lights
 
 // Thackeray's Almshouses, behind the railings: homes of yellow brick, with a garden wall and a gate in the middle of it.
@@ -234,6 +235,8 @@ export function greens({ local, scene, w, h, ground, above, under }) {
     if (crowns) scene.trees = scene.trees.filter(([x, y]) => x < x0 || x > x1 || y < y0 || y > y1);
   }
   for (let y = TIDY[1]; y < TIDY[3]; y++) for (let x = TIDY[0]; x < TIDY[2]; x++) { const i = (h - 1 - y) * w + x; if (!under[i]) above[i] = 0; }
+  // The palms before the hipped house are drawn as palms.
+  for (let y = 1015; y < 1050; y++) for (let x = 922; x < 930; x++) { const i = (h - 1 - y) * w + x; above[i] = under[i] = 0; }
   // Nor is there a bush by the kerb, only lights and lamps.
   for (let y = TIDY[1]; y < SEEN[3]; y++) for (let x = TIDY[2]; x < FOOTWAYS[0][0]; x++) { const i = (h - 1 - y) * w + x; if (above[i] < 45) above[i] = under[i] = 0; }
   for (const [x0, y0, x1, y1, foot] of LIFTED) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
@@ -243,7 +246,7 @@ export function greens({ local, scene, w, h, ground, above, under }) {
   }
   for (const [x, y, top, foot, wide] of GROWN) for (let v = Math.floor(y - wide); v <= y + wide; v++) for (let u = Math.floor(x - wide); u <= x + wide; u++) {
     const d = Math.hypot(u + 0.5 - x, v + 0.5 - y) / wide, i = (h - 1 - v) * w + u;
-    if (d < 1 && !under[i]) above[i] = Math.round(10 * (top - d * d * wide * 0.5)), under[i] = Math.max(1, Math.round(4 * (foot + d)));
+    if (d < 1 && (!under[i] || above[i] < 10 * (top - d * d * wide * 0.5))) above[i] = Math.round(10 * (top - d * d * wide * 0.5)), under[i] = Math.max(1, Math.round(4 * (foot + d)));
   }
   // What a tree is comes sixth, where somebody has looked.
   const top = (x, y) => { let best = 0; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) best = Math.max(best, above[(h - 1 - Math.floor(y + v)) * w + Math.floor(x + u)] / 10); return best; };
