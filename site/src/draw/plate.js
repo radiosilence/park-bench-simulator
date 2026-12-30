@@ -75,9 +75,12 @@ float smallInk(vec3 world) {
 float midInk(vec3 world) {
   vec3 q = (uMidMatrix * vec4(world, 1.0)).xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
-  vec2 texel = 1.0 / vec2(textureSize(uMid, 0));
+  // A window three texels wide that slides, rather than steps, so that a thin shadow has a straight edge.
+  ivec2 size = textureSize(uMid, 0);
+  vec2 p = q.xy * vec2(size) - 0.5, f = fract(p);
+  vec4 across = vec4(1.0 - f.x, 1.0, 1.0, f.x), down = vec4(1.0 - f.y, 1.0, 1.0, f.y);
   float sum = 0.0;
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sum += step(texture(uMid, q.xy + vec2(i, j) * texel * 1.2).r, q.z - 0.0011);
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) sum += across[i] * down[j] * step(texelFetch(uMid, clamp(ivec2(floor(p)) + ivec2(i - 1, j - 1), ivec2(0), size - 1), 0).r, q.z - 0.0011);
   return smoothstep(0.25, 0.75, sum / 9.0);
 }
 
