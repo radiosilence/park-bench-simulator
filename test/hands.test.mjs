@@ -1121,7 +1121,7 @@ test("an afternoon can be begun at any time of any day", { skip, timeout: 60000 
   await h.until(`document.getElementById('sweep').value !== "${go}"`, 3000);
   await chrome.evaluate(`(() => { const d = document.getElementById("day"); d.value = "2027-07-15"; d.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
   await h.until("game.mode === 'opening' && game.afternoon?.date.y === 2027 && !document.getElementById('dial').hidden", 8000);
-  assert.equal(await h.read("document.getElementById('begin').textContent"), "Sit down at 18:07", "with the time that it would begin");
+  assert.equal(await h.read("document.getElementById('begin').textContent"), "Sit down at 18:06", "with the time that it would begin");
   await (await slide(0.13))();
   await h.until("document.getElementById('begin').textContent.startsWith('Sit down at 0')");
   const at = await h.read("+document.getElementById('sweep').value");

@@ -113,7 +113,7 @@ function clear(name, town) {
 
 let news = "", sunless = ""; // what the cover says first, and what it says of a day without sun
 /** Something else to sit down to from the cover, or nothing. */
-function offer(words, act) { $("sunny").textContent = words ?? ""; $("sunny").hidden = !words; $("sunny").onclick = act; }
+function offer(words, act, how = "line") { $("sunny").className = how; $("sunny").textContent = words ?? ""; $("sunny").hidden = !words; $("sunny").onclick = act; }
 /** What the cover says and offers, by what is on the device now. */
 function cover() {
   const left = sittings.find(), played = latest("played", 0);
@@ -124,7 +124,7 @@ function cover() {
   $("sit").firstChild.textContent = left ? "Sit down afresh" : played ? "Sit down" : `Sit down on ${shortDate(FIRST_AFTERNOON.date)}`;
   const how = !left ? (news || sunless ? "" : played ? (present().night ? N.COVER : COVER) : FIRST_COVER(shortDate(FIRST_AFTERNOON.date))) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
   // Somebody's first bench is on a day that shows how it goes, and today is there as well.
-  if (!played) offer(left ? null : present().night ? "Sit down tonight" : "Sit down today", () => begin(todayIn(recall("place", "park"))));
+  if (!played) offer(left ? null : present().night ? "Sit down tonight" : "Sit down today", () => begin(todayIn(recall("place", "park"))), "plain");
   $("cover").querySelector("p").textContent = [news, how, sunless].filter(Boolean).join(" ");
 }
 async function title() {
