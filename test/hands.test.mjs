@@ -1021,6 +1021,18 @@ test("every afternoon that ends leaves a postcard, however it ends", { skip, tim
   assert.deepEqual(chrome.messages, []);
 });
 
+test("an afternoon that is over before its first frame ends like any other", { skip, timeout: 60000 }, async () => {
+  for (const sky of ["storm", "clear"]) {
+    await chrome.go(`http://127.0.0.1:${PORT}/?t=17:00&seat=31&view=end&sky=${sky}`, "window.game?.frames > 3 && game.screen === 'ending'");
+    await h.until("!document.getElementById('card')?.disabled && !!document.querySelector('#card img')?.naturalWidth");
+    // The picture on the card is of the bench, and is not a blank.
+    const shades = await chrome.evaluate(`(() => { const c = Object.assign(document.createElement("canvas"), { width: 40, height: 30 }), g = c.getContext("2d"); g.drawImage(document.querySelector("#card img"), 0, 0, 40, 30); const d = g.getImageData(8, 6, 24, 14).data; return new Set(Array.from({ length: d.length / 4 }, (_, i) => (d[i * 4] >> 4) * 256 + (d[i * 4 + 1] >> 4) * 16 + (d[i * 4 + 2] >> 4))).size; })()`);
+    assert.ok(shades > 20, `${sky}: ${shades} colours on the card`);
+  }
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("beginning another afternoon says that it ends the one that was left", { skip, timeout: 60000 }, async () => {
   const cover = () => chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
   await cover();

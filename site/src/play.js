@@ -49,8 +49,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
   const afternoon = createAfternoon(world, date, { start: options.start, sky }), print = $("print");
   // Whoever has shared your bench before is to be found on one of theirs.
-  const known = still ? [] : Object.entries(latest("regulars", {})).filter(([, k]) => k.n).map(([id]) => id);
-  const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, known, ...options });
+  const met = still ? [] : Object.entries(latest("regulars", {})).filter(([, k]) => k.n).map(([id]) => id);
+  const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, known: met, ...options });
   const asked = number("seat", null, 0, world.seats.length - 1);
   if (asked !== null) { const i = Math.round(asked), side = twoWay(world.seats[i]) ? number("side", afternoon.sides[i]) : 0; Object.assign(plan, { seat: i, end: number("end", 1) > 0 ? 1 : 0, side: side ? 1 : 0 }); }
   const stage = createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
@@ -1231,6 +1231,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function ended() {
     if (scored || state.phase !== "over") return;
     scored = true;
+    // An afternoon can be over before anything has been seen of it, and then its last minute has still to be lit.
+    if (!stage.skylight.now) { const t = Math.floor(state.t); aim(seated()); stage.seats.sit(seat(), slide); stage.light(t, t, 0); }
     // Drawn again, because what is on the screen can only be copied as it is drawn.
     stage.draw(performance.now() / 1000, 0);
     onScore({ state, back: written(), spare: photograph() }, afternoon.kind);
