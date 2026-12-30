@@ -645,6 +645,66 @@ test("in the shop that never shuts, things are taken off the shelves on the way 
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
 });
 
+test("what the shop that never shuts has is by the month that it is there, and not by the day that the night began on", { skip, timeout: 60000 }, async () => {
+  const world = loadPlace("catford"), shop = world.shops.findIndex((s) => s.hours?.always), shown = () => h.read(`["cuppa", "lolly"].filter((k) => document.querySelector("#goods [data-kind=" + k + "]"))`);
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-04-30&t=23:59&sky=clear&calm&view=counter&shop=${shop}`, "window.game?.frames > 5 && !!game.foot?.in");
+  await h.until("!!document.querySelector('#goods [data-kind=lager]')");
+  assert.deepEqual(await shown(), ["cuppa"]);
+  await chrome.evaluate("game.round.pass(3), 1");
+  await wait(300);
+  assert.deepEqual(await shown(), ["lolly"], "it is May by now");
+  assert.deepEqual(chrome.messages, []);
+});
+
+/** The friends outside the cafe on a Friday night, from the bench that is nearest to them, or from above it. */
+const friday = `place=catford&d=2026-12-18&seat=17&t=23:20&sky=clear`;
+
+test("music that reaches the bench keeps the cold off while the map is looked at", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?${friday}&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await chrome.evaluate("game.round.plan.callers.length = 0, 1");
+  await h.until("game.round.warmth() === 'music'", 3000);
+  await h.goUp();
+  assert.equal(await h.read("game.round.warmth()"), "music", "it is the bench that is in the cold, and not whoever looks down on it");
+  await chrome.evaluate("game.round.pass(20, { away: true }), 1");
+  assert.equal(await h.read("game.round.state.cold"), false);
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("nothing that could be heard close by goes on under the cover, whether or not the sound was on when it was left", { skip, timeout: 60000 }, async () => {
+  const shop = loadPlace("catford").shops.findIndex((s) => s.hours?.always), going = "[...window.waves].filter((w) => !w.told).length";
+  for (const quiet of [false, true]) {
+    await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-12-30&t=22:00&sky=clear&calm&view=counter&shop=${shop}`, "window.game?.frames > 5 && !!game.foot?.in");
+    await h.read(`((() => { window.waves = new Set(); const { start, stop } = AudioScheduledSourceNode.prototype; AudioScheduledSourceNode.prototype.start = function (...a) { if (this instanceof OscillatorNode) waves.add(this); return start.apply(this, a); }; AudioScheduledSourceNode.prototype.stop = function (...a) { this.told = true; return stop.apply(this, a); }; })(), 1)`);
+    await h.press("#sound");
+    await h.until(`game.sound.on && ${going} > 0`, 4000);
+    if (quiet) { await h.press("#sound"); await h.until("!game.sound.on"); }
+    await h.press("#leave");
+    await h.until("game.screen === 'cover' && document.getElementById('making').hidden", 9000);
+    if (quiet) { await h.press("#sound"); await h.until("game.sound.on"); }
+    await wait(600);
+    assert.equal(await h.read(going), 0, quiet ? "nor once it is turned on again" : "the fridges have stopped");
+  }
+  assert.deepEqual(chrome.messages, []);
+  await forget();
+});
+
+test("a phone lets go of a place that it has left, though somebody was playing music there", { skip, timeout: 90000 }, async () => {
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  try {
+    await chrome.go(`http://127.0.0.1:${PORT}/?${friday}&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+    await chrome.evaluate("(window.was = new WeakRef(game.world), 1)");
+    await h.press("#sound");
+    await h.until("game.sound.on && game.sound.party.title && game.sound.party.beats() !== null", 9000);
+    await wait(500);
+    await chrome.evaluate("game.playAt('park', { y: 2026, m: 10, d: 1 }, {}), 1");
+    await h.until("game.world?.place === 'park' && game.mode === 'seat'", 20000);
+    await wait(1500);
+    for (let i = 0; i < 3; i++) { await chrome.send("HeapProfiler.collectGarbage"); await wait(200); }
+    assert.equal(await h.read("window.was.deref()?.place ?? null"), null);
+    assert.deepEqual(chrome.messages, []);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await forget(); }
+});
+
 test("a shop that shuts serves whoever is in it, and its door then says when it opens and does nothing", { skip, timeout: 60000 }, async () => {
   const world = loadPlace("catford"), door = world.doors.findLast((d) => d.does === "chicken"), { hours } = world.shops.findLast((s) => s.room === "chicken"), a = (door.f * Math.PI) / 180, t = hours.shuts - 4, inside = "game.mode === 'foot' && !!game.foot.in";
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=${Math.floor(t / 60)}:${t % 60}&sky=clear&calm&view=foot&x=${door.x + Math.sin(a) * 1.5}&y=${door.y + Math.cos(a) * 1.5}&yaw=${(door.f + 180) % 360}`, "window.game?.frames > 5 && game.mode === 'foot'");
@@ -1395,6 +1455,20 @@ test("the cover and the list say what the clocks do on the nights that they chan
   await h.until("game.afternoon?.date.m === 3 && !document.getElementById('dial').hidden", 20000);
   await chrome.evaluate(`(() => { const s = document.getElementById("sweep"); s.value = 1515; s.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
   assert.deepEqual(await h.read("[document.getElementById('hour').textContent, document.getElementById('begin').textContent]"), ["02:15", "Sit down at 02:15"]);
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("today can be begun at an earlier hour than it is, and then begins there", { skip, timeout: 60000 }, async () => {
+  await hour(15);
+  try {
+    await chrome.go(`http://127.0.0.1:${PORT}/?choose&place=park&calm`, "window.game?.frames > 3 && !document.getElementById('dial').hidden");
+    await chrome.evaluate(`(() => { const s = document.getElementById("sweep"); s.value = 780; s.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
+    assert.equal(await h.read("document.getElementById('begin').textContent"), "Sit down at 13:00");
+    await h.press("#begin");
+    await h.until("game.mode === 'seat'", 20000);
+    assert.deepEqual(await h.read("[Math.floor(game.round.state.t), game.round.state.byHand, document.getElementById('now').hidden]"), [780, true, false], "and the present can be gone to from there");
+  } finally { await hour(14); }
   await forget();
   assert.deepEqual(chrome.messages, []);
 });

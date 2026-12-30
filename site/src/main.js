@@ -116,15 +116,15 @@ let news = "", sunless = ""; // what the cover says first, and what it says of a
 function offer(words, act, how = "line") { $("sunny").className = how; $("sunny").textContent = words ?? ""; $("sunny").hidden = !words; $("sunny").onclick = act; }
 /** What the cover says and offers, by what is on the device now. */
 function cover() {
-  const left = sittings.find(), played = latest("played", 0), then = left && saysOf(left.date, left.round.t);
+  const left = sittings.find(), played = latest("played", 0), { night } = present(recall("place", "park")), then = left && saysOf(left.date, left.round.t);
   $("go-on").hidden = !left;
   // There is nothing to open the shoebox for on a first visit.
   if (($("box").hidden = !played && !latest("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : played ? "Sit down" : `Sit down on ${shortDate(FIRST_AFTERNOON.date)}`;
-  const how = !left ? (news || sunless ? "" : played ? (present().night ? N.COVER : COVER) : FIRST_COVER(shortDate(FIRST_AFTERNOON.date))) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(then.clock)} on ${shortDate(then.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
+  const how = !left ? (news || sunless ? "" : played ? (night ? N.COVER : COVER) : FIRST_COVER(shortDate(FIRST_AFTERNOON.date))) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(then.clock)} on ${shortDate(then.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
   // Somebody's first bench is on a day that shows how it goes, and today is there as well.
-  if (!played) offer(left ? null : present().night ? "Sit down tonight" : "Sit down today", () => begin(todayIn(recall("place", "park"))), "plain");
+  if (!played) offer(left ? null : night ? "Sit down tonight" : "Sit down today", () => begin(todayIn(recall("place", "park"))), "plain");
   $("cover").querySelector("p").textContent = [news, how, sunless].filter(Boolean).join(" ");
 }
 async function title() {
@@ -140,7 +140,7 @@ async function title() {
 
 /** Says so on the cover when today has no sun, and offers the last day that had. The first afternoon is always a sunny one, so nobody is told before that. */
 async function withoutSun() {
-  const mine = turn, { date, night } = present(), sky = skyFor({ date });
+  const mine = turn, { date, night } = present(recall("place", "park")), sky = skyFor({ date });
   await sky.come;
   const kind = kindOf(sky.sky), light = !night && SUNNY.includes(kind), sun = light ? null : await lastSunny();
   if (mine !== turn || light) return;
@@ -332,7 +332,7 @@ const todayIn = (place) => afternoons().find((a) => a.daily && a.place === place
 $("begin").addEventListener("click", () => {
   if (!picked) return;
   // The list may have been open since yesterday.
-  if (picked.options.now !== undefined && !same(picked.date, present().date)) return void begin(todayIn(picked.place));
+  if (picked.options.now !== undefined && !same(picked.date, present(picked.place).date)) return void begin(todayIn(picked.place));
   remember("place", picked.place);
   if (scene?.mode !== "opening" || scene.world?.place !== picked.place || picked.options.start !== undefined) return void begin(picked);
   show("margin");

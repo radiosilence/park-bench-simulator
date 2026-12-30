@@ -39,8 +39,9 @@ export function checkedRound(kept) {
     twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
     company: company && whole(company.who, OTHERS + SITTERS.length - 1) && num(company.until) ? { who: company.who, until: company.until, told: whole(company.told, STORY.parts) ? company.told : 0, next: num(company.next) ? company.next : company.until } : null,
     units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 40) ? kept.waiting : 0,
-    // Older ones do not say how many there were to come: four, until there were some after dark as well.
-    dealt: whole(kept.dealt, 40) ? kept.dealt : Object.hasOwn(kept, "late") ? null : 4,
+    // Older ones do not say how many there were to come: four, until there were some after dark as well, and as many as now since `since`
+    // is kept. In between there is only whether anybody had been.
+    dealt: whole(kept.dealt, 40) ? kept.dealt : !Object.hasOwn(kept, "late") ? 4 : Object.hasOwn(kept, "since") || num(kept.called, 1e5) || kept.refused || kept.shared || kept.fed ? null : kept.waiting,
     // Nor when the clock was last moved, but whether it ever was.
     since: num(kept.since) ? kept.since : kept.byHand ? t : (sat[0]?.t ?? t), had: stretches(kept.had),
     days: Object.fromEntries(Object.entries(kept.days ?? {}).filter(([day]) => /^\d+-\d+-\d+$/.test(day)).map(([day, all]) => [day, stretches(all)]).slice(-60)),
@@ -126,8 +127,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     Object.assign(state, { side: afternoon.sides[kept.seat] }, structuredClone(rest), { log: sits.map((s) => ({ type: "sit", ...s })) });
     state.gone ??= Math.max(0, state.t - afternoon.start);
     // As many are gone as had been, however many there were to come when it was kept. Nobody has been whose time has not come.
-    const been = dealt !== null ? dealt - waiting : state.called === null ? 0 : callers.length - waiting;
-    callers.splice(0, Math.max(0, Math.min(been, callers.filter((c) => c.t - afternoon.start <= state.gone + EPS).length)));
+    callers.splice(0, Math.max(0, Math.min((dealt ?? callers.length) - waiting, callers.filter((c) => c.t - afternoon.start <= state.gone + EPS).length)));
     state.byHand ||= byHand;
   }
   if (!state.log.length) note("sit");

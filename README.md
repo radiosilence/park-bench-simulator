@@ -145,7 +145,7 @@ They are minutes that go by, and on two nights of the year the clocks part from 
 
 At dawn the card is posted and the next day begins on the same bench with everything on it
 (`tomorrow`). It is on the device in the step that ends the day before, so a page that goes meanwhile, or while a walk is still being shown, has it to go on with. A walk that it gets light on is
-yesterday's until then and today's after it. A page opened between sunset and sunrise offers the night that is going on, at the time that it is (`present` in `afternoons.js`).
+yesterday's until then and today's after it. A page opened between sunset and sunrise offers the night that is going on, at the time that it is (`present` in `afternoons.js`). The sun comes up up to a minute sooner in one place than in the other, so each is asked for its own.
 
 Regulars keep their own hours and go home at them. Somebody else comes by now and then, until eleven at night in the park and half past two
 in the town (`planDay`), and tells a sitter which bench has the last light by it (`litTill` in `sim/afternoon.js`). The birds
@@ -326,7 +326,7 @@ A bus, a car, a shutter, a crossing, a shop and the feet of whoever walks by are
 The street answers by how much of it has houses on both sides, a shop has tiles, and from inside one the street is only what comes through
 the door. A chicken shop is heard by its fryers, from thirteen metres at most. The
 fridges and the door chime of a shop with an aisle carry nine metres by day, and as far as the benches opposite when the cars have stopped.
-The friends' speaker is heard round a corner as bass, and as music once it is in sight.
+The friends' speaker is heard round a corner as bass, and as music once it is in sight. Whether it is near enough to keep the cold off goes by where the sitter is, also while the map is looked at.
 
 Nothing is told by sound alone: a horn, a fox and the thunder each have words or something to be seen as well.
 
@@ -476,7 +476,7 @@ that shop is drawn open while somebody is inside, so the street behind them is t
 shop's front, its colours from `counter` and `trim` (or `front`), and `LOOKS` has somebody else at work in each.
 A grocer's has an `aisle`, a line that the eyes follow from the door to the counter. What is `kept` there with a `stop` is fetched from the
 shelf by whoever wants it, who can ask for more on the way, and the rest is handed over by the person at the counter. `stockOf` leaves
-the ices out from October to April and the tea out from May to September. The person at the counter remembers what was last bought. A room is made the first time that somebody goes in, so that more of them cost no loading time.
+the ices out from October to April and the tea out from May to September, and changes over at midnight. The person at the counter remembers what was last bought. A room is made the first time that somebody goes in, so that more of them cost no loading time.
 The door is offered while the front has its lights on (`isLit` in `sim/hours.js`). After that its label says when the shop opens
 again, and does nothing. Whoever is at the counter at closing time is served until they leave, and the shutter, if the shop has one, waits for them.
 

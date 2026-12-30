@@ -526,6 +526,9 @@ test("a save from when fewer people came by has everybody who was still to come,
   assert.deepEqual(left(older(due[3] + 1, 2, 80)), due.slice(2), "and later on as many are gone as had been");
   assert.deepEqual(left(evening(due[1] + 1, 14)), due, "nobody had asked yet of those there were when some first came after dark");
   assert.deepEqual(left(evening(due[2] + 1, 12, 80)), due.slice(3), "and once somebody has, those whose time has come are gone");
+  const { dealt, ...asking } = at(due[1] + 1, due.length - 1);
+  assert.deepEqual(left({ ...asking, called: null, refused: 1 }), due.slice(1), "whoever was sent away does not come again because the next one was asking when it was kept");
+  assert.deepEqual(left({ ...evening(due[1] + 1, due.length - 1), shared: 1 }), due.slice(1));
   assert.deepEqual(left(at(due[1] + 1, due.length - 1)), due.slice(1), "somebody who has been slept through still comes");
   assert.deepEqual(left(at(due[2] + 1, due.length - 3)), due.slice(3));
   assert.deepEqual(left({ ...at(due[1] + 1, 4), dealt: 4 }), due, "however many there are another time");

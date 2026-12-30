@@ -1,8 +1,9 @@
 import { today, sunDay, clocksOf, dayAfter, dayStart } from "./sim/sun.js";
-import { SPOT } from "./sim/weather.js";
 import { TONIGHT } from "./nightwords.js";
 
 export const PLACES = { park: "Beckenham Place Park", catford: "Catford" };
+/** Where each is, as its scene has it, for what has to be known of its sun before the scene is there. */
+const WHERE = { park: { lat: 51.418745803706024, lon: -0.013902567108609765, convergence: 0 }, catford: { lat: 51.44982651918889, lon: -0.02281922213428885, convergence: 0 } };
 const FIRST = { seat: 8, end: 1, out: "tea", says: "Tea poured, sun on your face. It won't stay there." };
 
 // Afternoons picked by hand, each for one thing the shade does, which takes a clear sky. The rest of the year is dealt by the date.
@@ -15,9 +16,9 @@ export const PICKED = [
   { id: "clocks", place: "catford", date: { y: 2026, m: 10, d: 31 }, name: "After the clocks", words: "Sunset at half past four. The shade crosses the road quicker than the people do.", options: { seat: 77, end: 1 } },
 ].map((a) => ({ ...a, options: { ...a.options, sky: "clear" } }));
 
-/** What the date is and the time, `t`, to the second. Until it is light again a night belongs to the day before it. `night` is whether the sun is down. */
-export function present({ y, m, d, minutes, seconds = 0, at } = today()) {
-  const date = { y, m, d }, { sunrise, sunset } = sunDay(SPOT, date);
+/** What the date is in a place and the time, `t`, to the second. Until it is light again there a night belongs to the day before it. `night` is whether the sun is down. */
+export function present(place, { y, m, d, minutes, seconds = 0, at } = today()) {
+  const date = { y, m, d }, { sunrise, sunset } = sunDay(WHERE[place], date);
   if (minutes >= sunrise) return { date, t: minutes + seconds / 60, night: minutes >= sunset };
   // Without the moment itself, a minute that there are two of is the first.
   const before = dayAfter(date, -1), t = at === undefined ? clocksOf(before).when(1440 + minutes)[0] + seconds / 60 : (at - dayStart(before)) / 60000;
@@ -26,7 +27,7 @@ export function present({ y, m, d, minutes, seconds = 0, at } = today()) {
 /** The date and what the clocks say at a minute of a day or of the night after it. */
 export const saysOf = (date, t) => ({ date: t < 1440 ? date : dayAfter(date), clock: clocksOf(date).clock(t) });
 export function afternoons() {
-  const { date, t, night } = present(), daily = (place) => ({ id: `today-${place}`, place, date, name: "Today", daily: true, ...(night && TONIGHT), options: { now: Math.floor(t) } });
+  const daily = (place) => { const { date, t, night } = present(place); return { id: `today-${place}`, place, date, name: "Today", daily: true, ...(night && TONIGHT), options: { now: Math.floor(t) } }; };
   return Object.keys(PLACES).flatMap((place) => [daily(place), ...PICKED.filter((a) => a.place === place)]);
 }
 export const FIRST_AFTERNOON = PICKED[0];

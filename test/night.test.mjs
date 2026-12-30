@@ -5,7 +5,7 @@ import { createAfternoon } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay } from "../site/src/sim/plan.js";
 import { isLit } from "../site/src/sim/hours.js";
-import { sunDay, dayAfter, clocksOf } from "../site/src/sim/sun.js";
+import { sunDay, dayAfter, dayStart, clocksOf } from "../site/src/sim/sun.js";
 import { nip, CHILL, DARK, LAMP } from "../site/src/sim/things.js";
 import { about, regularOf } from "../site/src/sim/regulars.js";
 import { clockWords } from "../site/src/words.js";
@@ -154,10 +154,20 @@ test("at dawn it is another day on the same bench, with whatever was there still
 
 test("tonight belongs to the day it began on, and is gone into at the time that it is", () => {
   const day = { y: 2026, m: 10, d: 2 };
-  assert.deepEqual(present({ ...day, minutes: 900 }), { date: day, t: 900, night: false });
-  assert.deepEqual(present({ ...day, minutes: 1300, seconds: 30 }), { date: day, t: 1300.5, night: true });
-  assert.deepEqual(present({ ...day, minutes: 65 }), { date, t: 1505, night: true });
-  assert.deepEqual(present({ y: 2026, m: 10, d: 25, minutes: 300 }), { date: { y: 2026, m: 10, d: 24 }, t: 1440 + 360, night: true });
+  assert.deepEqual(present("park", { ...day, minutes: 900 }), { date: day, t: 900, night: false });
+  assert.deepEqual(present("park", { ...day, minutes: 1300, seconds: 30 }), { date: day, t: 1300.5, night: true });
+  assert.deepEqual(present("park", { ...day, minutes: 65 }), { date, t: 1505, night: true });
+  assert.deepEqual(present("park", { y: 2026, m: 10, d: 25, minutes: 300 }), { date: { y: 2026, m: 10, d: 24 }, t: 1440 + 360, night: true });
+});
+
+test("a night is over in each place at the minute that its own sun comes up", () => {
+  for (const world of [park, catford]) for (let i = 0, day = { y: 2026, m: 1, d: 1 }; i < 365; i++, day = dayAfter(day)) {
+    const { sunrise } = sunDay(world, day), yesterday = sunDay(world, dayAfter(day, -1)), at = (t) => present(world.place, { ...day, minutes: Math.floor(t), seconds: 15, at: dayStart(day) + t * 60000 + 15000 });
+    assert.deepEqual(at(sunrise), { date: day, t: sunrise + 0.25, night: false }, `${world.place} ${day.m}-${day.d}`);
+    const before = at(sunrise - 1);
+    assert.deepEqual(before.date, yesterday.date);
+    assert.ok(before.t < yesterday.dawn && before.t > yesterday.dawn - 1, `${world.place} ${day.m}-${day.d}: ${before.t}, ${yesterday.dawn}`);
+  }
 });
 
 test("the back of a card tells the afternoon and what came after it", () => {
@@ -245,7 +255,7 @@ test("on those nights a bus of the hour that is left out does not go, and one of
 });
 
 test("the time that it is on those nights is the time that has gone by", () => {
-  const { Date: Clock } = globalThis, now = (...utc) => { const ms = Clock.UTC(...utc); globalThis.Date = class extends Clock { constructor(...a) { if (a.length) super(...a); else super(ms); } static now() { return ms; } }; try { return present(); } finally { globalThis.Date = Clock; } };
+  const { Date: Clock } = globalThis, now = (...utc) => { const ms = Clock.UTC(...utc); globalThis.Date = class extends Clock { constructor(...a) { if (a.length) super(...a); else super(ms); } static now() { return ms; } }; try { return present("catford"); } finally { globalThis.Date = Clock; } };
   assert.deepEqual(now(2026, 2, 29, 0, 59, 30), { date: spring, t: 1499.5, night: true });
   assert.deepEqual(now(2026, 2, 29, 1, 15), { date: spring, t: 1515, night: true });
   assert.deepEqual(now(2026, 9, 25, 0, 15), { date: autumn, t: 1515, night: true });

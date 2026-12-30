@@ -321,20 +321,20 @@ step({ soft = 0, brisk = false, wet = 0, snow = 0 } = {}) {
       get turning() { return on && party.turning; },
       beats: () => (on ? party.beats() : null),
       push: () => (on && stack ? stack.push() : 0),
-      /** Has it going, or not. `place` gives what sim/acoustics.js finds round it, and is asked once. */
-      set(going, place, yaw) {
+      /** Has it going, or not. `echoes` gives what sim/acoustics.js finds round it, and is asked once for each `place`, by its name. */
+      set(going, place, echoes, yaw) {
         if (!going) { if (stack && party.playing) { party.pause(); stack.set(0, false); } return; }
         if (!on || party.playing) return;
         if (!stack) { stack = createSpeaker(ctx, ears, { big: true }); party.open(ctx, stack.input); }
-        if (stack.place !== place) { stack.place = place; stack.enter(reply(place(), yaw, ctx.sampleRate)); }
+        if (stack.place !== place) { stack.place = place; stack.enter(reply(echoes(), yaw, ctx.sampleRate)); }
         stack.set(0, true);
         party.play();
       },
       hear(how) { stack?.hear(how); },
     },
     play(name, how) { if (on && SOUNDS[name]) SOUNDS[name](how); },
-    /** What is close by, from site/src/hearing.js, ten times a second. */
-    near(what) { if (on) close.scene(what); },
+    /** What is close by, from site/src/hearing.js, ten times a second, and nothing once a scene is left, with the sound on or off. */
+    near(what) { if (ctx) close.scene(what); },
     /** What the place sounds like now. Called every frame; it only turns knobs, and now and then sets off a bird. */
     scene(m) {
       if (!on) return;
