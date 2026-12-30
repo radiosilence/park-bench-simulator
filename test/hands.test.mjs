@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { openChrome, BINARY } from "../tools/chrome.mjs";
 import { serve } from "../tools/serve.mjs";
-import { hands } from "./hands.mjs";
+import { hands, wait } from "./hands.mjs";
 
 const PORT = 9341, skip = !fs.existsSync(BINARY) && "no Chrome here";
 let server, chrome, h;
@@ -73,5 +73,39 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   await h.until("document.getElementById('tag-gift').getBoundingClientRect().width > 0 && !document.getElementById('tag-gift').hidden");
   await h.press("#tag-gift");
   await h.until("game.flock.tin.some((g) => g.k === 'button') && !game.flock.gifts.length");
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("the speaker plays, skips, turns up and stops, and the sound button silences it", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await chrome.evaluate(`(() => { const { connect } = AudioNode.prototype; AudioNode.prototype.connect = function (to, ...rest) { if (to instanceof AudioDestinationNode) connect.call(this, window.tap = new AnalyserNode(to.context, { fftSize: 16384 })); return connect.call(this, to, ...rest); }; return 1; })()`);
+  const loud = `(() => { const a = new Float32Array(16384); window.tap?.getFloatTimeDomainData(a); return Math.max(...a.map(Math.abs)); })()`, last = loud.replace("...a.map", "...a.slice(-1024).map"), tune = () => h.read(`document.getElementById("tune").textContent`);
+  const words = (id, text) => h.until(`document.getElementById("${id}").textContent.startsWith("${text}")`, 3000);
+  assert.ok(await h.read(`document.getElementById("deck").hidden`));
+  await h.press("#speaker");
+  await words("play", "Stop");
+  await h.until(`${loud} > 0.03`);
+
+  const first = await tune();
+  await h.press("#skip");
+  assert.notEqual(await tune(), first);
+  const level = () => h.read(`document.querySelectorAll("#level .on").length`), was = await level();
+  await h.press("#louder");
+  assert.equal(await level(), (was % 4) + 1);
+  assert.ok(await h.read(`document.getElementById("level").getAttribute("aria-label").length > 0`));
+
+  // Off means off, whoever is playing, and Play asks for it back.
+  await h.press("#sound");
+  await wait(900);
+  assert.ok(await h.read(last) < 0.004, "silence");
+  await words("play", "Play");
+  await h.press("#play");
+  await words("sound", "Sound on");
+  await h.until(`${loud} > 0.03`);
+
+  await h.press("#play");
+  await words("play", "Play");
+  await h.press("#speaker");
+  await h.until(`document.getElementById("deck").hidden`);
   assert.deepEqual(chrome.messages, []);
 });
