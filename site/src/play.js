@@ -606,6 +606,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       // One moment of the arms and the smoke, for a photograph.
       if (has("lit")) { rolled = 1; hands.smoking = { burnt: number("lit", 0.2), lit: true, act: null }; stage.seats.sit(seat(), slide); aim(seated()); for (let i = 0; i < 160; i++) { if (i === 90 && has("puff")) stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(seat().f * rad), 0.05, -Math.cos(seat().f * rad))); stage.fidget(0.033); } }
       if (has("swig")) { stage.seats.sit(seat(), slide); hands.swig(state.out?.kind, { left: 1 - number("done", 0) }); for (let k = 0; k < number("swig", 0.5) * 2.7; k += 0.05) stage.fidget(0.05); }
+      if (has("with")) for (const who of params.get("with").split(",")) { const [type, n] = who.split("-"); stage.company.called({ type, who: +n || 0 }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who: +n || 0 }; if (!has("asking")) stage.company.answered({ type }, true); }
+      if (has("with")) for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
       if (has("back")) { look1("back", true); back = 1; }
       if (params.get("view") === "up") getUp();
       if (params.get("view") === "end") { round.goHome(); finish(); }

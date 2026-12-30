@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createShade } from "./shade.js";
-import { createPlate, createPress, OCTOBER, PLATE_GLSL } from "./plate.js";
+import { createPlate, createPress, paletteFor, PLATE_GLSL } from "./plate.js";
 import { createGround } from "./ground.js";
 import { createLeaves } from "./leaves.js";
 import { createBuildings, createTrunks } from "./solids.js";
@@ -9,6 +9,7 @@ import { createTown } from "./town.js";
 import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
+import { createLife } from "./life.js";
 import { createSmoke, createWind } from "./smoke.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, ENDS, SUN } from "../sim/afternoon.js";
@@ -23,20 +24,23 @@ export function createRenderer(container) {
 }
 
 /** Draws the park at a moment from a seat or from above. It reads the simulation and never changes it. */
-export function createStage(renderer, afternoon, { phone = false, palette = OCTOBER, seed = 1 } = {}) {
+export function createStage(renderer, afternoon, { phone = false, palette = paletteFor(afternoon.date), seed = 1 } = {}) {
   const { world, day } = afternoon;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1.5, 0.08, 6000);
 
   const shade = createShade(renderer, world, phone ? { near: 384, far: 512 } : {});
+  shade.uniforms.uLeaf.value = afternoon.leaf;
   const plate = createPlate(shade, palette), press = createPress(renderer);
   const ground = createGround(world, plate, palette, { cells: phone ? 120 : 200 });
-  const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6 });
+  const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf });
   const trunks = createTrunks(world, plate, palette);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
   const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts) : null;
   const wind = createWind(seed), smoke = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group);
   if (town) scene.add(town.group);
+  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, leaf: afternoon.leaf, date: afternoon.date });
+  scene.add(life.group);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
     vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }",
@@ -60,7 +64,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0;
   return {
-    renderer, scene, camera, shade, seats, town, casts, smoke, wind, plate, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, casts, smoke, wind, company: life, plate, leaves, ground, press, twig,
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. */
     settle(seat) {
       plate.uSeat.value.y = seat ? 1 : 0;
@@ -73,6 +77,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
       leaves.settle(seat.x, seat.y, sunBeams(seat));
       trunks.settle(seat.x, seat.y);
       town?.settle(seat);
+      life.settle(seat);
     },
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {
@@ -103,7 +108,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
       if (town) { town.drive(Math.min(0.2, Math.max(0, clock - before))); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);
-      seats.drawSmall(renderer, plate.uSunDir.value);
+      seats.drawSmall(renderer, plate.uSunDir.value, life.near);
       press.print(scene, camera);
     },
     dispose() {

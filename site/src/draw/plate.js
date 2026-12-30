@@ -16,6 +16,29 @@ export const OCTOBER = {
   signs: [c("#d6503a"), c("#2f7f86"), c("#e3a52f"), c("#2c4a63"), c("#5f8a4c"), c("#b2455e"), c("#e9dcb8")],
 };
 
+// Only the colours that a season changes; the rest are October's.
+const SEASONS = {
+  march: {
+    ink: c("#45607d"), sun: c("#fffaf0"), glow: c("#ffe173"), zenith: c("#7fb4d6"), horizon: c("#eaf0dc"), haze: c("#c5d3d2"), cloud: c("#fdf9ec"),
+    lawn: c("#a3bf52"), lawnDark: c("#8fb049"), rough: c("#b7ba5c"), floor: c("#c2b06c"), leaves: [c("#a9c94f"), c("#bfd05a"), c("#93b84c"), c("#e9c3c4"), c("#86a95a"), c("#d9d56a")],
+  },
+  june: {
+    ink: c("#34586b"), sun: c("#fffbe6"), glow: c("#ffe04d"), zenith: c("#55aed3"), horizon: c("#e8efd4"), haze: c("#b9d3c6"), cloud: c("#fffaf0"),
+    lawn: c("#a5bf44"), lawnDark: c("#8db13f"), rough: c("#cfc763"), floor: c("#a9a94f"), leaves: [c("#74a63c"), c("#8db544"), c("#5f963f"), c("#a7bd4a"), c("#4f8a45"), c("#7fae52")],
+  },
+  december: {
+    ink: c("#4b5f86"), sun: c("#ffeed6"), glow: c("#ffc95c"), zenith: c("#9cbccf"), horizon: c("#f7dfc6"), haze: c("#c9cdd0"), cloud: c("#fbe9d8"),
+    lawn: c("#a9ad68"), lawnDark: c("#97a260"), rough: c("#b9a871"), floor: c("#a98a5e"), leaves: [c("#8c7a5c"), c("#7e8a58"), c("#9a8465"), c("#b5793f"), c("#5f7a52"), c("#a5643a")], bark: c("#94806a"),
+  },
+};
+/** The palette of a day, mixed between the two nearest of four printed ones. */
+export function paletteFor({ m, d }) {
+  const day = (m - 1) * 30.4 + d, stops = [[-10, SEASONS.december], [80, SEASONS.march], [172, SEASONS.june], [225, SEASONS.june], [274, OCTOBER], [305, OCTOBER], [345, SEASONS.december], [445, SEASONS.march]];
+  const i = stops.findIndex(([at], k) => day <= stops[k + 1]?.[0]), [a, from] = stops[Math.max(0, i)], [b, to] = stops[Math.max(0, i) + 1], k = Math.min(1, Math.max(0, (day - a) / (b - a)));
+  const mix = (key) => { const p = from[key] ?? OCTOBER[key], q = to[key] ?? OCTOBER[key]; return Array.isArray(p) ? p.map((x, j) => x.clone().lerp(q[j], k)) : p.clone().lerp(q, k); };
+  return Object.fromEntries(Object.keys(OCTOBER).map((key) => [key, mix(key)]));
+}
+
 /** Uniforms every printed thing shares, so changing one changes the whole sheet. */
 export function createPlate(shade, palette) {
   return {

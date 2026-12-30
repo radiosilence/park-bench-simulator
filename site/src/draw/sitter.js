@@ -45,7 +45,7 @@ const CLOTH = /* glsl */ `
   if (vBase < -3.5) lamp = vec4(mix(vec3(1.0, 0.62, 0.18), vec3(1.0, 0.95, 0.7), smoothstep(0.0, 0.7, dot(n, normalize(cameraPosition - vWorld)))), 0.95);
   else if (vBase < -2.5) lamp = vec4(mix(vec3(0.86, 0.25, 0.12), vec3(1.0, 0.78, 0.32), uCoal), smoothstep(0.0, 0.2, uCoal));`;
 
-function boot(b, x, ankle, out) {
+function boot(b, x, ankle, out, { boot: BOOT, sole: SOLE, lace: LACE }) {
   // Sections from heel to toe: distance along the foot, half width, height, lift of the toe.
   const pitch = 0.42, turn = out, at = (along, side, up) => {
     const f = along * Math.cos(pitch) - up * Math.sin(pitch), y = along * Math.sin(pitch) + up * Math.cos(pitch);
@@ -80,14 +80,15 @@ function boot(b, x, ankle, out) {
   for (const side of [-1, 1]) b.tube([[...at(0.03, 0, low + 0.15), 0.0035], [...at(0.035, side * 0.035, low + 0.162), 0.004], [...at(0.06, side * 0.05, low + 0.13), 0.0035], [...at(0.05, side * 0.02, low + 0.135), 0.003]], LACE, { sides: 5 });
 }
 
-function legs(b) {
+const MINE = { trouser: TROUSER, sock: SOCK, boot: BOOT, sole: SOLE, lace: LACE };
+export function legs(b, wear = MINE) {
   const pairs = [{ hip: [-0.09, 0.53, 0.12], knee: [-0.13, 0.515, -0.4], ankle: [-0.135, 0.155, -1.04], out: -0.2 }, { hip: [0.09, 0.53, 0.12], knee: [0.13, 0.53, -0.38], ankle: [0.1, 0.155, -0.99], out: 0.24 }];
   for (const { hip, knee, ankle, out } of pairs) {
     const mix = (p, q, t, up = 0) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t + up, p[2] + (q[2] - p[2]) * t];
     b.tube([[...hip, 0.085], [...mix(hip, knee, 0.5), 0.078], [...mix(hip, knee, 0.86, 0.004), 0.066], [...mix(hip, knee, 1.0, -0.006), 0.064], [...mix(knee, ankle, 0.12, -0.002), 0.061],
-      [...mix(knee, ankle, 0.35), 0.06], [...mix(knee, ankle, 0.7), 0.054], [...mix(knee, ankle, 0.86), 0.06]], TROUSER, { sides: 18 });
-    b.tube([[...mix(knee, ankle, 0.8), 0.042], [...ankle, 0.044]], SOCK, { sides: 12 });
-    boot(b, ankle[0], ankle, out);
+      [...mix(knee, ankle, 0.35), 0.06], [...mix(knee, ankle, 0.7), 0.054], [...mix(knee, ankle, 0.86), 0.06]], wear.trouser, { sides: 18 });
+    b.tube([[...mix(knee, ankle, 0.8), 0.042], [...ankle, 0.044]], wear.sock, { sides: 12 });
+    boot(b, ankle[0], ankle, out, wear);
   }
 }
 
@@ -210,7 +211,7 @@ export function createSeats(world, plate) {
   let hero = null, heroBench = null;
 
   return {
-    group, sitter, things, hands,
+    group, sitter, things, hands, place,
     /** Puts the sitter on a seat; `end` is -1 or 1, and may be anything between while shuffling. */
     sit(seat, end) {
       sitter.visible = !!seat;
@@ -246,7 +247,8 @@ export function createSeats(world, plate) {
       const x = seat.x + right[0] * end * END - ahead[0] * back, y = seat.y - right[1] * end * END - ahead[1] * back;
       return new THREE.Vector3(x, heightAt(world, seat.x, seat.y) + 1.32, -y);
     },
-    drawSmall(renderer, sun) {
+    /** `near` is anybody else close enough to need as sharp a shadow. */
+    drawSmall(renderer, sun, near) {
       if (!hero || !sitter.visible) return;
       const mid = new THREE.Vector3(hero.x, heightAt(world, hero.x, hero.y) + 0.4, -hero.y);
       eye.position.copy(mid).addScaledVector(sun, 20);
@@ -255,13 +257,15 @@ export function createSeats(world, plate) {
       plate.uSmallMatrix.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
       const parent = sitter.parent;
       smallScene.overrideMaterial = depthOnly;
-      smallScene.add(heroBench, sitter);
+      const home = near.parent;
+      smallScene.add(heroBench, sitter, near);
       const before = renderer.getRenderTarget();
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(smallScene, eye);
       renderer.setRenderTarget(before);
       parent.add(sitter);
+      home.add(near);
     },
   };
 }

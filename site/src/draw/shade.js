@@ -52,7 +52,7 @@ export const SHADE_GLSL = /* glsl */ `
 uniform sampler2D uNearA, uNearB, uFarA, uFarB;
 uniform vec4 uNearBox; // corner, extent
 uniform vec2 uWorld;
-uniform float uBlend;
+uniform float uBlend, uLeaf; // uLeaf: how much leaf the season has left on the trees
 uniform vec3 uSunDir; // towards the sun: east, up, south
 uniform vec3 uAnchor;
 
@@ -77,9 +77,9 @@ float coins(vec3 world, float depth) {
   vec3 r = world - uAnchor - vec3(0.0, 7.0, 0.0);
   vec2 q = vec2(dot(r, side), dot(r, up));
   float n = 0.62 * noise2(q * 2.1) + 0.38 * noise2(q * 5.3 + 7.0);
-  float line = mix(0.50, 0.665, smoothstep(0.0, 3.0, depth)), w = max(fwidth(n), 0.004);
+  float line = mix(0.50, 0.665, smoothstep(0.0, 3.0, depth)) - 0.13 * (1.0 - uLeaf), w = max(fwidth(n), 0.004);
   // Past the size of a pixel the coins average to an even tone.
-  return mix(smoothstep(line - w, line + w, n), 0.2, smoothstep(0.15, 0.5, w));
+  return mix(smoothstep(line - w, line + w, n), mix(0.5, 0.2, uLeaf), smoothstep(0.15, 0.5, w));
 }
 
 /** Ink laid down by the scanned world: 0 in sun, 1 in shade. */
@@ -91,7 +91,7 @@ float shadeInk(vec3 world, float reach) {
   float ink = smoothstep(-w, w, a);
   float b = mix(s.g, s.b, reach / ${HEART.toFixed(1)}), v = max(fwidth(b), 0.002) * 0.75;
   float leaf = smoothstep(-v, v, b);
-  return max(ink, leaf * (1.0 - coins(world, b)));
+  return max(ink, leaf * (1.0 - coins(world, b)) * mix(0.82, 1.0, uLeaf));
 }`;
 
 const QUAD = /* glsl */ `in vec3 position; out vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -126,7 +126,7 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   const uniforms = {
     uField: { value: field }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null },
     uNearBox: { value: new THREE.Vector4(0, 0, NEAR_SPAN, NEAR_SPAN) }, uWorld: { value: material.uniforms.uWorld.value },
-    uBlend: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
+    uBlend: { value: 0 }, uLeaf: { value: 1 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
   };
 
   /** Works out `rows` more rows of a slot. */

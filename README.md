@@ -4,6 +4,9 @@ The last three hours of sun in a London park, spent on its benches. There are fi
 number of minutes and wants the sun, apart from the lager, which the sun ruins. The shadows are the real ones: a laser
 scan of the place, and the sun where it would be.
 
+Play it at <https://radiosilence.github.io/park-bench-simulator/>. Catford, the second place, is at
+[`?place=catford`](https://radiosilence.github.io/park-bench-simulator/?place=catford).
+
 ## Run it
 
     mise run serve      # http://localhost:8770
@@ -18,12 +21,14 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | R | Reckon | plant a twig where the edge of the shade will be in ten minutes |
 | hold N | Look ahead | the shade half an hour from now; each twig that was right earns one look |
 | S | Shuffle | slide to the other end of the bench |
+| W | the button on what is out | a swig of lager, a sip of tea, a bite of sandwich |
+| T | the rollup | light it, smoke it, light it again |
 | P | Pack up | stop early and keep half the minutes |
 | U | Get up | see the place from above and choose the next bench; walking costs daylight |
 | hold Space, or press and hold the picture | | let time go quickly |
 
 An address can name one exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
-the lake at 15:44. The parameters are `d` (date), `t` (time, fractions of a minute allowed), `seat`, `end` (0 left, 1
+the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, fractions of a minute allowed), `seat`, `end` (0 left, 1
 right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone) and `calm` (as for reduced motion).
 
@@ -39,7 +44,8 @@ of two whole minutes makes the edge glide between them. `sim/shade.js` does the 
 rules use; the two must be kept in step.
 
 The picture is two printing plates: flat paper colours, and one transparent ink laid over them wherever there is shade.
-Trees are not modelled. Sprays of leaves sit on the scanned canopy, so what stands between a sitter and the sun in the
+The palette follows the date, and trees that lose their leaves do so in the picture
+as well as in the calculation. Trees are not modelled. Sprays of leaves sit on the scanned canopy, so what stands between a sitter and the sun in the
 picture is what the shade was calculated from.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
@@ -58,9 +64,15 @@ is cleared, because the scan includes the bench itself.
 Leaves that would hide a sun the calculation says is out are trimmed. Seat 6 still disagrees early in the afternoon,
 because the leaves over it touch the sitter's face, and should not be used as an opening.
 
+## Publishing
+
+A push to `main` that touches `site` publishes that folder to GitHub Pages as it stands. Every address in the page is
+relative, because Pages serves it under `/park-bench-simulator/`.
+
 ## Data
 
-`site/data/park` is repacked from bpp-sun by `pipeline/repack.mjs`. Only listed fields are copied. Bench inscriptions are
+`site/data/park` is repacked from bpp-sun by `pipeline/park.mjs`, and `site/data/catford` is cut from the rushey-sun scan by
+`pipeline/catford.mjs`. Only listed fields are copied, and pubs and shops lose their names. Bench inscriptions are
 other people's memorials and are left out of the data as well as the page; a test holds that line.
 
 - Heights: Environment Agency LIDAR, [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).

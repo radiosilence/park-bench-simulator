@@ -254,8 +254,17 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
 
   const group = new THREE.Group();
   group.add(mesh, tufts);
+  let seen = null;
   return {
     group, uniforms,
+    /** What is underfoot near the seat: "path", "paving", "grass", "road" or "water". */
+    kind(x, y) {
+      const { px, x0, y0, k, size } = seen, c = Math.floor((x - x0) * k), r = size - 1 - Math.floor((y - y0) * k), i = (r * size + c) * 4;
+      if (c < 0 || r < 0 || c >= size || r >= size) return "grass";
+      const [red, green, blue] = [px[i] > 127, px[i + 1] > 127, px[i + 2]];
+      if (world.town) return red && green ? "grass" : red ? "path" : blue > 60 ? "road" : "paving";
+      return green ? "water" : blue > 127 ? "road" : red ? "path" : "grass";
+    },
     centre(x, y) { uniforms.uCentre.value.set(x, y); },
     /** Redraws the fine plan and regrows the grass around a seat. */
     settle(x, y, f = 0) {
@@ -265,6 +274,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
       uniforms.uNearPlan.value.needsUpdate = true;
       uniforms.uPlanBox.value.set(x0, y0, PLAN_SPAN, PLAN_SPAN);
       const px = nearPlan.getContext("2d").getImageData(0, 0, nearPlan.width, nearPlan.height).data, k = nearPlan.width / PLAN_SPAN;
+      seen = { px, x0, y0, k, size: nearPlan.width };
       let seed = 1 + Math.round(x * 13 + y * 7), n = 0;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       for (let tries = 0; tries < TUFTS * 3 && n < TUFTS; tries++) {

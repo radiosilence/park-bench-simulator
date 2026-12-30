@@ -4,9 +4,9 @@ import { GROUND, SOLID, CROWN, UNDER } from "../sim/world.js";
 
 const NEAR = 62; // metres of closely drawn leaves around the seat
 
-/** Four cut-paper sprays of leaves on one sheet. */
+/** Four cut-paper sprays of leaves on one sheet, and four of bare twigs below them. */
 function spraySheet() {
-  const size = 1024, half = size / 2, canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
+  const size = 1024, half = size / 2, canvas = Object.assign(document.createElement("canvas"), { width: size, height: size * 2 });
   const ctx = canvas.getContext("2d");
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -27,6 +27,18 @@ function spraySheet() {
       ctx.restore();
     }
   }
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#800";
+  const twig = (x, y, a, len, wide) => {
+    const bend = (rnd() - 0.5) * 0.7, x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    ctx.lineWidth = wide;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + Math.cos(a + bend) * len * 0.5, y + Math.sin(a + bend) * len * 0.5, x2, y2);
+    ctx.stroke();
+    if (len > half * 0.05) for (const s of rnd() > 0.3 ? [-1, 1] : [rnd() > 0.5 ? 1 : -1]) twig(x2, y2, a + s * (0.28 + rnd() * 0.5), len * (0.62 + rnd() * 0.2), Math.max(3.2, wide * 0.66));
+  };
+  for (let v = 0; v < 4; v++) for (let i = 0; i < 3; i++) twig((v % 2) * half + half / 2 + (rnd() - 0.5) * half * 0.2, size + (v >> 1) * half + half / 2 + (rnd() - 0.5) * half * 0.2, (i / 3) * 6.283 + rnd(), half * (0.13 + 0.03 * rnd()), 10);
   const t = new THREE.CanvasTexture(canvas);
   t.anisotropy = 4;
   return t;
@@ -54,10 +66,12 @@ function treeFinder(world) {
  * The crowns are not modelled. Every spray of leaves sits on the scanned canopy itself, on its top, its underside and
  * its open sides, so what a sitter sees against the sky is what the shade is calculated from.
  */
-export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
+export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}) {
   const { field, w, h } = world, treeAt = treeFinder(world), sheet = spraySheet();
   const hash = (a, b, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   const hue = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
+  // Hollies, ivies and pines keep theirs all year.
+  const evergreen = (tree) => hash(tree, 8) < 0.13, green = new THREE.Color("#5b8050");
 
   const material = (isNear) => new THREE.ShaderMaterial({
     uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,
@@ -66,10 +80,11 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
       attribute vec4 spray; // position and size
       attribute vec4 paper; // colour and a random number
       uniform float uKeep;
-      varying vec2 vCell; varying vec3 vColour; varying float vTone;
+      varying vec2 vCell; varying vec3 vColour; varying float vTone, vCut;
       void main() {
+        vCut = spray.w < 0.0 ? mix(0.42, 0.1, smoothstep(12.0, 70.0, distance(spray.xyz, cameraPosition))) : 0.42;
         vec3 at = spray.xyz;
-        float d = distance(at, cameraPosition), size = spray.w, r = paper.a;
+        float d = distance(at, cameraPosition), size = abs(spray.w) * (spray.w < 0.0 ? 1.35 : 1.0), r = paper.a;
         ${isNear ? "bool drop = d < 1.7;" : `
         float fromSeat = distance(at.xz, uSeat.xz), keep = clamp(150.0 / d, 0.16, 1.0);
         bool drop = (uSeat.y > 0.0 && fromSeat < ${NEAR.toFixed(1)}) || fract(r * 91.7) > keep;
@@ -81,7 +96,8 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
         eye.xy += corner;
         gl_Position = drop ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;
         float v = floor(fract(r * 17.3) * 4.0);
-        vCell = (position.xy + 0.5) * 0.5 + 0.5 * vec2(mod(v, 2.0), floor(v / 2.0));
+        // A negative size is a spray with no leaves on it.
+        vCell = (position.xy + 0.5) * vec2(0.5, 0.25) + vec2(0.5 * mod(v, 2.0), 0.25 * floor(v / 2.0) + (spray.w < 0.0 ? 0.0 : 0.5));
 
         vec2 plan = vec2(at.x, -at.z);
         vec4 s = shadeHeights(plan);
@@ -101,11 +117,11 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uSheet;
-      varying vec2 vCell; varying vec3 vColour; varying float vTone;
+      varying vec2 vCell; varying vec3 vColour; varying float vTone, vCut;
       void main() {
         vec4 leaf = texture2D(uSheet, vCell);
         float a = leaf.a;
-        a = clamp((a - 0.42) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0);
+        a = clamp((a - vCut) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0);
         if (a < 0.08) discard;
         gl_FragColor = vec4(vColour * (1.0 + (leaf.r / max(leaf.a, 0.1) - 0.5) * vTone * 2.0), a);
       }`,
@@ -124,9 +140,10 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
   function fill(target, sprays) {
     const place = new Float32Array(sprays.length * 4), paper = new Uint8Array(sprays.length * 4);
     sprays.forEach(([x, y, z, size, tree, r], i) => {
-      place.set([x, z, -y, size], i * 4);
+      const own = tree >= 0 && evergreen(tree), bare = tree >= 0 && !own && hash(i, 5) > leaf;
+      place.set([x, z, -y, bare ? -size : size], i * 4);
       const jitter = 0.86 + 0.24 * hash(i, r);
-      colour.copy(hue(tree)).multiplyScalar(jitter);
+      colour.copy(bare ? palette.bark : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), r * 255], i * 4);
     });
     target.geometry.setAttribute("spray", new THREE.InstancedBufferAttribute(place, 4));
@@ -163,7 +180,7 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
       if (c < 0 || r < 0 || c >= w || r >= h || Math.hypot(c + 0.5 - x, r + 0.5 - y) > NEAR) continue;
       const bush = scrub(c, r);
       if (bush > 0.3) for (let z = Math.min(0.25, bush / 2), k = 0; z < bush; z += Math.max(0.4, bush / 9), k++) for (let j = 0; j < 3; j++)
-        out.push([c + 0.5 + (1.1 - 0.7 * z / bush) * (hash(c, r, k * 9 + j) - 0.5), r + 0.5 + (1.1 - 0.7 * z / bush) * (hash(r, c, k * 9 + j) - 0.5), at(c, r, GROUND) + z, (0.95 - 0.35 * z / bush) * (0.8 + 0.4 * hash(c, r, j)), c * 7 + r, hash(c, k + r, j)]);
+        out.push([c + 0.5 + (1.1 - 0.7 * z / bush) * (hash(c, r, k * 9 + j) - 0.5), r + 0.5 + (1.1 - 0.7 * z / bush) * (hash(r, c, k * 9 + j) - 0.5), at(c, r, GROUND) + z, (0.95 - 0.35 * z / bush) * (0.8 + 0.4 * hash(c, r, j)), -1 - c * 7 - r, hash(c, k + r, j)]);
       if (thick(c, r) < 0.6) continue;
       const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = treeAt(c + 0.5, r + 0.5);
       let low = crown, rim = false;
