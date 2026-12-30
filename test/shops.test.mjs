@@ -10,9 +10,10 @@ const said = (shop) => [shop.sign, shop.strip, shop.awning, ...(shop.boards ?? [
 test("every front is on a wall of a building, and says how it is known", () => {
   for (const shop of SHOPS) assert.ok(shop.trade && ["photo", "map"].includes(shop.known), JSON.stringify(shop.at));
   assert.ok(scene.shops.length >= SHOPS.length);
+  const off = ([x, y], [ax, ay], [bx, by]) => { const l = Math.hypot(bx - ax, by - ay), t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l ** 2)); return Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y); };
   for (const { trade, wall: [ax, ay, bx, by] } of scene.shops) {
-    const near = scene.buildings.filter((b) => b.p.some(([x, y]) => Math.hypot(x - ax, y - ay) < 0.2) || b.p.some(([x, y]) => Math.hypot(x - bx, y - by) < 0.2));
-    assert.ok(near.length && Math.hypot(bx - ax, by - ay) > 2, trade);
+    const on = [[ax, ay], [(ax + bx) / 2, (ay + by) / 2], [bx, by]].every((q) => scene.buildings.some(({ p }) => p.some((a, i) => off(q, a, p[(i + 1) % p.length]) < 0.2)));
+    assert.ok(on && Math.hypot(bx - ax, by - ay) > 2, `${trade} at ${ax}, ${ay}`);
   }
 });
 test("no two shops of the table have the same front", () => {
