@@ -4,7 +4,7 @@ import { HELD } from "./sim/things.js";
 import { PLACES } from "./afternoons.js";
 import { cardLine } from "./birdwords.js";
 import { isDate } from "./sim/sun.js";
-import { clockWords, dateWords, seatWords, listed, tallyWords } from "./words.js";
+import { clockWords, dateWords, seatWords, listed, tallyWords, MET } from "./words.js";
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
 export const CREDIT = "© OpenStreetMap contributors, ODbL. Contains public sector information licensed under the Open Government Licence v3.0: LIDAR © Environment Agency.";
@@ -13,19 +13,22 @@ const face = (size, weight = 500) => `${weight} ${size}px Cabin, sans-serif`;
 
 /** What was drunk and smoked, for the bottom of the card. */
 export const tallyOf = ({ units, cans, rollups }) => ({ units, cans, rollups });
-/** What somebody would write on the back of it. */
-export function message({ round, afternoon, world, best, made = [] }) {
-  const { state } = round, done = state.finished, went = state.log.some((e) => e.type === "cold"), first = done.find((f) => f.kind === "doze") ?? done.find((f) => f.kind === "chapter") ?? done.at(-1);
-  const lines = [];
-  if (!done.length) lines.push(state.warm ? `Sat still for ${state.longest >= 60 ? "ages" : "a bit"} and finished nothing. Lovely.` : "Sat down. Got up again. Lovely.");
-  else lines.push(`Got through: ${listed(done)}.`);
-  if (first?.kind === "doze") lines.push("Slept on a bench in broad daylight and nobody rang the council.");
-  else if (went) lines.push("The shade got me once, which is quicker than it looks.");
-  if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
-  else if (best && state.warm >= best.warm * 0.9) lines.push("Couldn't have done it much better, though I'd never say so out loud.");
+const HOURS = ["", "An hour", "Two hours", "Three hours"];
+const long = (n) => { const h = Math.floor(n / 60), m = n % 60, minutes = `${m} minute${m === 1 ? "" : "s"}`; return !h ? minutes : `${HOURS[h] ?? `${h} hours`}${m ? ` and ${minutes}` : ""}`; };
+const joined = (words) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0]);
+/** What somebody would write on the back of it: the longest sit, who came, what they did and how the light went. It can be written before the end. */
+export function message({ state, afternoon, world, made = [] }) {
+  const sat = Math.floor(state.longest), at = world.seats[state.longestAt ?? state.seat], bench = seatWords(world, at), dozed = state.finished.some((f) => f.kind === "doze"), lines = [];
+  lines.push(sat ? `${long(sat)} on the ${bench.replace(/^./, (c) => c.toLowerCase())}, without moving.` : "Sat down. Got up again. Lovely.");
+  if (state.met.length) lines.push(`Shared it with ${joined([...new Set(state.met.map(({ type, who }) => MET[type][who % MET[type].length]))].slice(0, 4))}.`);
+  if (state.finished.length) lines.push(`Got through: ${listed(state.finished)}.`);
+  if (dozed) lines.push("Slept on a bench in broad daylight and nobody rang the council.");
   if (cardLine(made)) lines.push(cardLine(made));
+  if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
+  else if (state.over === "sunset") lines.push(`Saw the sun off at ${clockWords(afternoon.sunset)}.`);
+  else lines.push(`Went home at ${clockWords(state.t)} and left the rest of the sun for you.`);
   lines.push("Wish you'd been here. There was room, if you'd budged up.");
-  return { lines, to: ["Whoever's next", seatWords(world, world.seats[afternoon.last.seat]).replace(/^(\w)/, (c) => c.toUpperCase()), PLACES[world.place]] };
+  return { lines, to: ["Whoever's next", bench, PLACES[world.place]] };
 }
 
 function wrap(ctx, text, x, y, wide, step) {
@@ -136,11 +139,25 @@ async function ask(kind, work) {
   const db = await open();
   try { return await new Promise((done, fail) => { const t = db.transaction("cards", kind), r = work(t.objectStore("cards")); t.oncomplete = () => done(r.result); t.onerror = t.onabort = () => fail(t.error); }); } finally { db.close(); }
 }
-export async function keep(moment) {
-  await document.fonts.load(face(38));
-  const { picture, ...rest } = moment, card = { ...rest, id: Date.now(), front: await blobOf(paintFront(moment)) };
-  try { await ask("readwrite", (s) => s.put(card)); } catch { (memory ??= []).push(card); }
+// The best picture of an afternoon under way is put aside with its front already printed, since the afternoon may be
+// ended by a page that never comes back. Everything to do with it happens in the order it was asked for.
+let aside = null, turn = Promise.resolve();
+const inTurn = (work) => (turn = turn.then(work, work));
+const printed = async ({ place, date, t, seat, picture }) => { await document.fonts.load(face(38)); return { place, date, t, seat, front: await blobOf(paintFront({ place, date, t, picture })) }; };
+/** Puts a picture aside for the card, over the last one. One that is not to be `kept` is forgotten with the page. */
+export const putAside = (moment, kept) => inTurn(async () => {
+  aside = await printed(moment);
+  if (kept) try { await ask("readwrite", (s) => s.put({ ...aside, id: "aside" })); } catch { /* A private window: it lasts as long as the page. */ }
+});
+/** Makes the card of an afternoon that is over out of the picture put aside for it, or out of the `spare` one. Gives nothing where there is neither. */
+export const post = ({ place, date, ...rest }, spare) => inTurn(async () => {
+  const same = (a) => a?.front instanceof Blob && a.place === place && ["y", "m", "d"].every((k) => a.date?.[k] === date[k]), found = same(aside) ? aside : await ask("readonly", (s) => s.get("aside")).catch(() => null);
+  const from = same(found) ? found : spare && (await printed({ place, date, ...spare }));
+  aside = null;
+  if (!from) return null;
+  const card = { ...from, ...rest, id: Date.now() };
+  try { await ask("readwrite", (s) => { s.delete("aside"); return s.put(card); }); } catch { (memory ??= []).push(card); }
   return card;
-}
+});
 export async function shoebox() { let cards = []; try { cards = await ask("readonly", (s) => s.getAll()); } catch { /* A private window: only this visit's cards. */ } return [...cards.map(checkedCard).filter(Boolean), ...(memory ?? [])].sort((a, b) => b.id - a.id); }
 export async function bin(id) { memory = memory?.filter((c) => c.id !== id) ?? null; try { await ask("readwrite", (s) => s.delete(id)); } catch { /* It was never kept. */ } }

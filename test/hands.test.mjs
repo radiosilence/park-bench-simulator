@@ -598,6 +598,48 @@ test("an afternoon that ends on the walk is over at once, and counts, even if th
   assert.deepEqual(chrome.messages, []);
 });
 
+test("every afternoon that ends leaves a postcard, however it ends", { skip, timeout: 90000 }, async () => {
+  const cards = async () => JSON.parse(await chrome.evaluate(`import("./src/cards.js").then((m) => m.shoebox()).then((all) => JSON.stringify(all.map(({ warm, front, back, date }) => ({ warm, size: front.size, first: back.lines[0], y: date.y }))))`));
+  const cover = () => chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'"), sit = async () => { await h.press("#sit"); await h.until("game.mode === 'seat'", 9000); await chrome.evaluate("game.round.plan.callers.length = 0, 1"); await wait(300); };
+  const pass = () => chrome.evaluate("(() => { for (let i = 0; i < 9; i++) game.round.pass(1); })()"), until = async (n) => { for (let i = 0; i < 40 && (await cards()).length < n; i++) await wait(100); const all = await cards(); assert.equal(all.length, n); assert.ok(all.every((c) => c.size > 20000 && c.first)); return all; };
+  await cover();
+  await chrome.evaluate(`localStorage.clear(), new Promise((r) => { indexedDB.deleteDatabase("park-bench-shoebox").onsuccess = () => r(1); })`);
+  await cover();
+  await sit();
+  await pass();
+  await chrome.evaluate("game.round.goHome(), 1");
+  await h.until("game.screen === 'ending' && !document.getElementById('card').disabled");
+  const [home] = await until(1);
+  assert.ok(home.warm >= 3 && /^\d+ minutes on the bench/.test(home.first), JSON.stringify(home));
+  await h.press("#card");
+  await h.until("document.querySelectorAll('#shoebox .sides > *').length === 2");
+  await h.press("#shoebox [data-do=close]");
+
+  // The sun goes on the walk to another bench, and the page before anybody gets there.
+  await cover();
+  await sit();
+  await chrome.evaluate("game.round.state.t = game.afternoon.sunset - 1.5, 1");
+  await h.getUp();
+  await chrome.evaluate("document.querySelector(`#benches [data-seat='${game.round.state.seat ? 0 : 1}']`).click(), 1");
+  await cover();
+  await until(2);
+
+  // Another is begun over one that was left, but not over one in which nobody had settled.
+  await sit();
+  await pass();
+  await wait(2300);
+  await cover();
+  await sit();
+  await until(3);
+  await cover();
+  await sit();
+  await wait(500);
+  await until(3);
+  await cover();
+  await chrome.evaluate(`localStorage.clear(), new Promise((r) => { indexedDB.deleteDatabase("park-bench-shoebox").onsuccess = () => r(1); })`);
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("beginning another afternoon says that it gives up the one that was left", { skip, timeout: 60000 }, async () => {
   const cover = () => chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
   await cover();

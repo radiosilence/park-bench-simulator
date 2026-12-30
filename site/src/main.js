@@ -7,11 +7,11 @@ import { createSound } from "./sound.js";
 import { createTape } from "./music/tape.js";
 import { showEnding } from "./ending.js";
 import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
-import { keep, message, tallyOf } from "./cards.js";
-import { openShoebox, showCard } from "./shoebox.js";
+import { putAside, post, tallyOf } from "./cards.js";
+import { openShoebox } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
 import { shortDate, dateWords, clockWords, escaped, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ANY_DAY } from "./words.js";
-import { RULES } from "./sim/things.js";
+import { RULES, SETTLE } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
 
@@ -89,15 +89,32 @@ function title() {
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
 }
 
+/** Writes the card of an afternoon that is over. What goes on it is kept until it is in the shoebox, in case the page goes first. */
+async function send(card, spare) {
+  remember("unsent", card);
+  const sent = await post(card, spare);
+  if (latest("unsent")?.at === card.at) remember("unsent", null);
+  return sent;
+}
+const cardOf = ({ place, date }, { warm, strip, units, cans, rollups }, back) => ({ place, date, at: Date.now(), warm, strip: [...strip], back, tally: tallyOf({ units, cans, rollups }) });
+/** Another afternoon has been begun over this one, which ends it. One in which nobody could have settled yet leaves nothing. */
+function giveUp({ place, date, round, back }) { if (back && round.gone >= SETTLE) send(cardOf({ place, date }, { ...round, warm: Math.floor(round.well + 1e-6) }, back)); }
+
 /** An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. */
 async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null } = {}) {
   const mine = ++turn, world = await openPlace(place);
   if (mine !== turn) return null;
-  let last = 0;
+  let last = 0, card = null, own = !!left;
   use(() => createPlay({
     renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
-    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, start: options.start }, ...sitting }) : undefined,
+    keep: plain ? (sitting) => {
+      const other = !own && latest("sitting");
+      own = true;
+      if (other) giveUp(other);
+      remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, start: options.start }, ...sitting });
+    } : undefined,
+    onPicture: (moment) => putAside({ place, date, ...moment }, plain),
     onDay: async (day, kept, options) => {
       const next = await lay({ place, date: day, options, again: () => begin({ place, date: day }) }, { plain: true, left: kept });
       if (!next) return;
@@ -107,7 +124,8 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       $("day").focus({ preventScroll: true });
     },
     // Nor does it count: only what was sat through from its beginning is a score.
-    onScore({ warm, byHand }) {
+    onScore({ state: { warm, byHand, ...state }, back, spare }) {
+      card = send(cardOf({ place, date }, { warm, ...state }, back), spare);
       if (!plain) return;
       const key = scoreKey(place, date, options.seat), scores = latest("well", {});
       last = byHand ? 0 : (scores[key] ?? 0);
@@ -115,11 +133,10 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       remember("played", latest("played", 0) + 1);
     },
     onOver(result) {
-      const { warm } = result.round.state;
       $("leave").textContent = "Back to the start";
       $("home").hidden = true;
       screen = "ending";
-      const { picture } = result, card = picture && (async () => { const made = await keep({ place, date, t: picture.t, seat: picture.seat, picture: picture.canvas, warm, strip: [...result.round.state.strip], back: message(result), tally: tallyOf(result.round.state) }); sound.play("pencil"); showCard(made); });
+      sound.play("pencil");
       showEnding(result, { again, other: () => choose(place), card, before: last });
     },
   }));
@@ -224,6 +241,9 @@ const game = (window.game = {
   playAt: (place, date, options) => lay({ place, date, options }).then((s) => { show("margin"); s?.start(); }),
   get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get flock() { return scene?.flock; }, get mode() { return scene?.mode; }, get screen() { return screen; },
 });
+
+const unsent = recall("unsent");
+if (unsent) send(unsent);
 
 const moment = ["seat", "t", "view", "thing"].some((k) => params.has(k));
 if (moment) {

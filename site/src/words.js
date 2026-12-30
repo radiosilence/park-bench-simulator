@@ -127,6 +127,8 @@ export const STRANGERS = [
   ["Somebody with a tartan shopping trolley parks it on your side.", "Shift up, then."],
 ];
 export const DOGS = ["A brown dog sits down in front of you and looks at your sandwich.", "A small white dog arrives and looks at your sandwich as if it were a sunrise.", "A long, low dog comes to a stop and looks through you, at your sandwich."];
+/** Who has shared the bench, as a postcard tells it. */
+export const MET = { cat: ["a cat"], dog: ["a brown dog", "a small white dog", "a long, low dog"], stranger: ["three bags for life", "a postman with bad knees", "a very large houseplant", "a jogger who couldn't speak", "somebody who'd come out to be left alone", "a tartan shopping trolley"] };
 export const ASK = {
   stranger: { yes: "Budge up", no: "Sorry, it's taken", words: (c) => STRANGERS[c.who % STRANGERS.length][0] },
   dog: { yes: "Share the sandwich", no: "Not today", words: (c) => DOGS[c.who % DOGS.length] },

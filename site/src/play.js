@@ -20,6 +20,7 @@ import { surroundings } from "./sim/acoustics.js";
 import { createListener } from "./sim/taste.js";
 import { speakerSpot } from "./sim/things.js";
 import { dial } from "./dial.js";
+import { message } from "./cards.js";
 import { sunDay } from "./sim/sun.js";
 import { numberIn, clockIn, companyIn, oneOf } from "./address.js";
 
@@ -33,9 +34,9 @@ const GLIMPSE = 4.5; // seconds a click on Look back or Look ahead lasts
  * the day, and with `params` one exact moment. `left` is an afternoon broken off, to go on with, and `keep` is given what it
  * takes to go on with this one: now and then as it goes along, and nothing once it is over. `onDay` is given another date
  * and the same, when the date is changed on the bench. `onScore` hears of the end as soon as it comes, and `onOver` once it
- * is to be shown.
+ * is to be shown. `onPicture` is given the best picture of it so far, whenever there is a better one.
  */
-export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, hear = () => {}, left = null, keep, onDay, onScore = () => {}, onOver = () => {}, onLeave = () => {} }) {
+export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, hear = () => {}, left = null, keep, onDay, onPicture = () => {}, onScore = () => {}, onOver = () => {}, onLeave = () => {} }) {
   const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
   const afternoon = createAfternoon(world, date, { start: options.start }), print = $("print");
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
@@ -48,7 +49,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const stop = new AbortController(), listen = (el, type, fn, more = {}) => el.addEventListener(type, fn, { signal: stop.signal, ...more });
   const chance = dice(`words ${plan.seed}`), any = (list) => list[Math.floor(chance() * list.length)];
 
-  let mode = "opening", look = { yaw: number("yaw", 0, -180, 180), pitch: number("pitch", -14, -89, 89) }, slide = state.end * 2 - 1, lids = 0, flight = null, hover = options.hover ? { t: afternoon.start, held: null } : null, wanted = null, picture = null;
+  let mode = "opening", look = { yaw: number("yaw", 0, -180, 180), pitch: number("pitch", -14, -89, 89) }, slide = state.end * 2 - 1, lids = 0, flight = null, hover = options.hover ? { t: afternoon.start, held: null } : null, wanted = null, taken = left?.moved ? null : (left?.worth ?? null); // what the next picture and the last one are worth
   // Birds made up for a test or a photograph are not remembered.
   const pretend = oneOf(params, "flock", ["new", "friends", "army"]), birds = pretend ? { known: Object.fromEntries(CAST.filter((b) => b.place === world.place && (pretend === "army" || (pretend === "friends" && b.kind !== "magpie"))).map((b, i) => [b.id, { t: pretend === "army" || i < 2 || b.kind !== "crow" ? 0.9 : 0.35, n: 5, g: 1 }])) } : recall("birds", {});
   let before = structuredClone(birds);
@@ -463,7 +464,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       else if (e.type === "landed" || e.type === "dropped") sound?.play(e.food === "crumb" ? "crumbs" : "nut");
       else if (e.type === "squabble") sound?.play("chatter", { far: 3 });
       if (["meal", "gift", "lost", "stolen", "returned", "fetched"].includes(e.type)) keep = true;
-      if (e.type === "friend") { made.push(e.who); sound?.play("right"); }
+      if (e.type === "friend") { made.push(e.who); sound?.play("right"); snap(40); }
       if (e.type === "named") named = { id: e.who, until: now + 6000 };
       if (e.type === "gift" || e.type === "fetched") drawTin();
       const weight = B.WEIGHT[e.type] ?? 0;
@@ -524,6 +525,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     say(guarded && !yes ? B.ARMY.refuse : guarded && !told.tip ? B.ARMY.accept : !yes ? W.NO[type] : type === "dog" ? W.FED : told.tip ? W.TOLD(seatName(told.tip.seat), W.spokenTime(told.tip.until)) : "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
     heard = state.log.length;
     stage.company?.answered(told.caller, yes);
+    if (yes) snap(30);
     sound?.play(yes ? type : "no");
     drawBag();
     if (document.activeElement === document.body) print.focus({ preventScroll: true });
@@ -764,7 +766,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   listen($("up"), "click", () => (mode === "up" ? sitDown(settled) : getUp()));
 
   /** Asks for a photograph of the next clear frame, if this moment is worth more than the one already kept. */
-  const snap = (worth) => { if (worth >= (wanted ?? picture)?.worth || !(wanted ?? picture)) wanted = { worth }; };
+  const snap = (worth) => { if (worth >= (wanted ?? taken ?? 0)) wanted = worth; };
+  function photograph() {
+    const from = renderer.domElement, wide = Math.min(1500, from.width), canvas = Object.assign(document.createElement("canvas"), { width: wide, height: Math.round((wide * from.height) / from.width) });
+    canvas.getContext("2d").drawImage(from, 0, 0, canvas.width, canvas.height);
+    return { picture: canvas, t: state.t, seat: state.seat };
+  }
 
   /** Tells the player what has happened since it was last asked. */
   function react() {
@@ -917,14 +924,17 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   const stay = () => { going = 0; $("home").classList.remove("sure"); };
   listen($("home"), "click", goHome);
+  const written = () => message({ state, afternoon, world, made });
   let scored = false;
   /** It is over as soon as the rules say so, whatever is still being shown and whether or not the page lasts that long. */
   function ended() {
     if (scored || state.phase !== "over") return;
     scored = true;
+    // Drawn again, because what is on the screen can only be copied as it is drawn.
+    stage.draw(performance.now() / 1000, 0);
+    onScore({ state, back: written(), spare: photograph() });
     keep?.(null);
     keepBirds();
-    onScore(state);
   }
   function finish() {
     if (mode === "end") return;
@@ -954,7 +964,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     stage.twig.stand(null);
     stage.seats.enlarge(5);
     fly(from, above(), 2.2, () => {}, [state.t, from1]);
-    onOver({ round, afternoon, plan, best, date, world, picture, made, reveal: () => { replay.best = best; } });
+    onOver({ round, afternoon, plan, best, date, world, reveal: () => { replay.best = best; } });
   }
   function drawRoutes() {
     const path = (stops) => stops.map((s, i) => { const p = project(world.seats[s].x, world.seats[s].y, 3); return `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join("");
@@ -1115,7 +1125,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     // Nothing is written that has not changed, so that a tab left open does not put an old afternoon over a newer one.
     if (!keep || now === stored || mode === "opening" || mode === "end" || state.phase !== "sitting") return;
     stored = now;
-    keep({ round: round.keep(), made, speaker: box.out });
+    keep({ round: round.keep(), made, speaker: box.out, back: written(), worth: taken ?? undefined });
     keepBirds();
   }
   /** The page may never come back, so a time that is being set counts as set. */
@@ -1133,7 +1143,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (state.out?.kind === "crossword") nextClue();
   }
 
-  let toldAt = 0, counted = "";
+  let toldAt = 0, counted = "", low = false;
   function frame(now, dt) {
     let t = shownAt();
     if (flight) {
@@ -1163,6 +1173,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         if (left !== counted) { counted = left; drawBag(); }
         smoulder(dt);
         warn();
+        // The last of the sun is worth a picture.
+        if (!low && afternoon.sunset - state.t < 8 && round.light() === SUN) { low = true; snap(45); }
         readOn();
         hint();
         if (now - storedAt > 2000) { storedAt = now; store(); }
@@ -1229,11 +1241,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     stage.fidget(still ? 0 : dt);
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
-    if (wanted && mode === "seat" && !setting && lids < 0.02 && !hands.drinking) {
-      const from = renderer.domElement, wide = Math.min(1500, from.width), canvas = Object.assign(document.createElement("canvas"), { width: wide, height: Math.round((wide * from.height) / from.width) });
-      canvas.getContext("2d").drawImage(from, 0, 0, canvas.width, canvas.height);
-      picture = { ...wanted, canvas, t: state.t, seat: state.seat };
+    if (wanted !== null && mode === "seat" && !flight && !setting && lids < 0.02 && !hands.drinking) {
+      taken = wanted;
       wanted = null;
+      onPicture(photograph());
     }
     if (mode === "up") placeBenches();
     hangTags();

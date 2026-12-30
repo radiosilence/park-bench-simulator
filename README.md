@@ -164,8 +164,11 @@ railing is lower than a sitter's heart, so the rules ignore it; it does stop any
 
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 The park's own sounds and the title's tune are made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
-noise and plain waves; there are no recordings. Postcards are kept in the browser's own storage and go nowhere
-unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
+noise and plain waves; there are no recordings. Every afternoon that ends leaves a postcard: at sunset, on
+the way to another bench, by going home, or by beginning another over it once there has been time to settle. The best
+picture so far is put aside as the afternoon goes on, with its front already printed, and what goes on the back is kept
+with the afternoon, so that a page that goes before the end still leaves one (`putAside` and `post` in `site/src/cards.js`).
+Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
 `checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is

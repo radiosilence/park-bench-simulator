@@ -150,9 +150,12 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #yours { stroke: var(--red); stroke-width: 5; }
 #best { stroke: var(--paper); stroke-width: 4; stroke-dasharray: 1 10; }
 
-#ending { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 34px; align-items: start; min-height: 108px; }
+#ending { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 24px; align-items: start; min-height: 116px; }
+#card { width: 174px; aspect-ratio: 3 / 2; background: #f0ead9; transform: rotate(-1.6deg); }
+#card img { display: block; width: 100%; height: 100%; box-shadow: 1px 2px 5px rgb(36 56 76 / 0.45); }
+@media (hover: hover) { #card:hover { transform: none; } }
 #ending[hidden], #margin[hidden], #cover[hidden], #choose[hidden] { display: none; }
-#ending strong { font-size: 44px; line-height: 1; font-weight: 700; }
+#ending strong { font-size: 44px; line-height: 1; font-weight: 700; margin-right: 6px; }
 #ending p { margin: 0; }
 #ending .soft { color: var(--soft); }
 #strip { width: 100%; height: 16px; display: block; image-rendering: pixelated; margin-top: 8px; }
@@ -240,7 +243,10 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #deck p { margin-bottom: 5px; font-size: 15px; }
   #panel { padding: 14px; }
   #panel h1 { font-size: 32px; }
-  #ending { grid-template-columns: 1fr; }
+  #ending { grid-template-columns: auto 1fr; gap: 10px 14px; }
+  #card { width: 132px; }
+  #ending .stack { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
+  #ending .stack button { flex: 1 1 auto; padding: 6px 8px; }
   footer { font-size: 10px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   #cover p { font-size: 17px; }
   #cover .plain, #cover .line { font-size: 16px; padding: 8px 12px; }
@@ -288,9 +294,8 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #moves svg { display: none; }
   #list { grid-template-columns: 1fr; }
   #chosen { position: sticky; bottom: 0; background: var(--paper); padding-top: 6px; }
-  #ending { grid-template-columns: 1fr; }
-  #ending .stack { grid-auto-flow: column; }
-  #ending .stack button { padding: 6px; }
+  #ending { grid-template-columns: auto 1fr; gap: 8px 12px; }
+  #card { width: 108px; }
   footer { align-items: center; font-size: 10px; padding-top: 0; padding-bottom: max(0px, env(safe-area-inset-bottom) - 12px); }
 }
 

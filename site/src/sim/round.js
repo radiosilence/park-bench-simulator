@@ -32,7 +32,8 @@ export function checkedRound(kept) {
     ahead: whole(kept.ahead, 3) ? kept.ahead : 0, units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
     called: num(kept.called, 1e5) ? kept.called : null, gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
     ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
-    stayed: !!kept.stayed, dog: !!kept.dog,
+    stayed: !!kept.stayed, dog: !!kept.dog, longestAt: bench(kept.longestAt) ? kept.longestAt : null,
+    met: list(kept.met).filter((m) => ["stranger", "dog", "cat"].includes(m.type) && whole(m.who, 5)).map(({ type, who }) => ({ type, who })).slice(0, 40),
   };
 }
 
@@ -50,7 +51,8 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     t: afternoon.start, gone: 0, byHand, seat: plan.seat, end: plan.end, phase: "sitting", out: null, over: null,
     bag: {}, finished: [], log: [], strip: [], stayed: false, // `bag` has whatever is half done, as far as it has got
     // Minutes counted: altogether, on this bench, and on the bench that has had the most.
-    well: 0, here: 0, longest: 0,
+    well: 0, here: 0, longest: 0, longestAt: null,
+    met: [], // everybody who has shared the bench
     get warm() { return Math.floor(state.well + 1e-6); },
     settled: 0, chill: 0, cold: false, cool: HOLD, // how long on this bench, the shade felt there, and the shade a can will still keep off
     twig: null, ahead: 0, reckoned: [], // the twig in the ground, the looks ahead it has earned, and how each twig did
@@ -264,6 +266,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       state.caller = null;
       note("answer", { who: caller.type, yes });
       if (!yes) { state.refused++; return { caller }; }
+      state.met.push({ type: caller.type, who: caller.who ?? 0 });
       if (caller.type === "dog") { state.dog = true; state.fed++; return { caller }; }
       state.shared++;
       state.company = { until: state.t + caller.stays, who: caller.who };
@@ -287,8 +290,8 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         const before = state.log.length, comfortable = can || !state.cold;
         watch();
         if (state.company && state.t >= state.company.until) { state.company = null; note("alone"); }
-        if (state.settled < SETTLE - EPS) { if ((state.settled = Math.min(SETTLE, state.settled + step)) >= SETTLE - EPS) note("settled"); }
-        else if (comfortable) { state.well += step; state.longest = Math.max(state.longest, (state.here += step)); }
+        if (state.settled < SETTLE - EPS) { if ((state.settled = Math.min(SETTLE, state.settled + step)) >= SETTLE - EPS) { note("settled"); if (cat()) state.met.push({ type: "cat", who: 0 }); } }
+        else if (comfortable) { state.well += step; if ((state.here += step) > state.longest) { state.longest = state.here; state.longestAt = state.seat; } }
         if (can) { if ((state.cool = Math.max(0, state.cool - step)) <= EPS) note("spent"); } else state.chill = rate ? Math.min(limit(), state.chill + step * rate) : Math.max(0, state.chill - step);
         if (state.can?.left && fresh()) { state.can.heat += step * afternoon.warming(now); if (!fresh()) note("soup"); }
         // Cold comes at the limit, and goes a minute short of it, so that one leaf in the wind does not do both. It wakes a
