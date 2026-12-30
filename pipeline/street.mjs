@@ -7,10 +7,11 @@
  * list is in draw/houses.js), `sign` the colour over the shop, `shade` that of an awning. `gable` turns its end to the
  * street, `flat` gives it a parapet, `flank` is the colour of the walls that are not its front, `eave` says how high the walls go when the scan cannot, `top` is a storey set back
  * from the edge, `peak` lifts the middle of the front by so many metres, `stacks` is how many chimneys, `tall` how high.
- * A house that is mapped with what is behind it ends at `west`, and the rest is lower.
+ * A house that is mapped with what is behind it ends at `west`, or at `back` on the other side of the road, and the rest is
+ * lower. One with a shop built out before it starts at `fore`, and the shop is one storey in the colour `low`, on a pavement `lift` metres over the ground behind. `stack` is the colour of the chimneys.
  * The front is the wall that looks most at the road here; `side`, a point by another wall, picks that one instead.
  */
-const STOCK = "#ae9263", RED = "#984e3c", BROWN = "#96604a", SLATE = "#6f7580", CREAM = "#eee5cc", SKY = "#c3d8df", TAUPE = "#a89684", NIGHT = "#2b3036";
+const STOCK = "#ae9263", RED = "#984e3c", BROWN = "#96604a", SLATE = "#6f7580", CREAM = "#eee5cc", PUTTY = "#dccdaa", SKY = "#c3d8df", TAUPE = "#a89684", NIGHT = "#2b3036";
 export const LOOKS = [
   // West side, from the south.
   { at: [900, 790], wall: "#e2dfd6", style: "render", flat: 1 },
@@ -50,13 +51,13 @@ export const LOOKS = [
   { at: [968, 979.5], wall: RED, roof: "#6e5c56", style: "band", gable: 1, sign: "#2f4a3e", stacks: 1 },
   { at: [968, 985], wall: RED, roof: "#6e5c56", style: "band", gable: 1, sign: NIGHT },
   { at: [968, 990], wall: RED, roof: "#6e5c56", style: "band", gable: 1, sign: "#8f3a34", stacks: 1 },
-  { at: [968, 995.5], wall: BROWN, roof: SLATE, style: "plain", sign: "#26292e", stacks: 1 },
-  { at: [968, 1002], wall: BROWN, roof: SLATE, style: "plain", sign: "#e9d3d1", stacks: 1 },
-  { at: [968, 1008], wall: BROWN, roof: SLATE, style: "plain", sign: "#c93a35", stacks: 1 },
-  { at: [968, 1014.5], wall: BROWN, roof: SLATE, style: "plain", sign: "#2d2b28", stacks: 1 },
-  { at: [970, 1041], wall: CREAM, roof: SLATE, style: "arch", sign: "#5f8a4c", stacks: 2 },
-  { at: [970, 1047.5], wall: CREAM, roof: SLATE, style: "arch", sign: "#e8e6dc", stacks: 1 },
-  { at: [972, 1053.5], wall: CREAM, roof: "#7d6a5e", style: "arch", sign: "#5a5fa0", stacks: 1 },
+  { at: [968, 995.5], wall: BROWN, roof: SLATE, style: "plain", sign: "#26292e", stacks: 1, fore: 966, back: 976, lift: 0.8 },
+  { at: [968, 1002], wall: BROWN, roof: SLATE, style: "plain", sign: "#e9d3d1", stacks: 1, fore: 966, back: 976, lift: 0.8 },
+  { at: [968, 1008], wall: BROWN, roof: SLATE, style: "plain", sign: "#c93a35", stacks: 1, fore: 966.4, back: 976 },
+  { at: [968, 1014.5], wall: BROWN, roof: SLATE, style: "plain", sign: "#2d2b28", fore: 966.4, back: 976 },
+  { at: [970, 1041], wall: PUTTY, roof: SLATE, style: "arch", sign: "#5f8a4c", stacks: 2, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM, lift: 1.1 },
+  { at: [970, 1047.5], wall: PUTTY, roof: SLATE, style: "arch", sign: "#e8e6dc", stacks: 1, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM, lift: 1.05 },
+  { at: [972, 1053.5], wall: PUTTY, roof: "#6a564b", style: "arch", sign: "#2b2f5c", stacks: 1, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM },
 ];
 /** What has gone up since the map was drawn, and stands in no map. */
 const BUILT = [{ p: [[921.7, 1050.4], [922.2, 1054.6], [912.6, 1055.6], [912, 1051.4]], h: 3.2, z: 14, t: "shop", s: [0] }];
@@ -88,6 +89,7 @@ const THINGS = [
 ];
 /** The ground before some of the buildings, which is theirs and not the pavement: tarmac, or red brick. */
 const YARDS = [
+  { k: "brick", p: [[930.1, 998.9], [935.3, 998.7], [935.4, 1002.6], [930.6, 1002.7]] },
   { k: "parking", p: [[907.4, 952], [917.6, 952.6], [917.6, 966], [907.6, 966.2]] }, { k: "parking", p: [[911, 967], [917.4, 967], [917.6, 981.4], [912.4, 981.4]] },
   { k: "parking", p: [[912.4, 981.8], [917.7, 981.8], [919.6, 1003.4], [914.2, 1004.4]] }, { k: "brick", p: [[909.8, 890.8], [915.2, 890.8], [916.8, 893.4], [917.4, 897.2], [916.6, 902.2], [909.8, 902.2]] },
   { k: "brick", p: [[935.3, 989.6], [945, 989.6], [946, 1024], [950, 1050], [939.1, 1050], [936.9, 1030.3], [936.55, 1024.9]] },
@@ -103,17 +105,59 @@ const WALLS = [
   { h: 0.8, on: "#a05740", p: [[924, 1013.2], [916.6, 1013.6]] }, { h: 0.02, rail: 1.5, on: "#a05740", p: [[924.4, 1013.7], [925.2, 1016.7]] },
   { h: 0.7, rail: 0.72, on: "#a05740", p: [[925.3, 1017], [925.5, 1024.8]] }, { h: 0.02, rail: 1.4, on: "#a05740", p: [[925.55, 1025.3], [925.6, 1027.5]] }, { h: 0.7, rail: 0.72, on: "#a05740", p: [[925.6, 1028], [925.95, 1037.4]] }, { h: 0.7, rail: 0.72, on: "#a05740", p: [[925.95, 1037.8], [926.7, 1049.8]] },
   { h: 1.1, hedge: "#5d7340", p: [[917, 1010.6], [917.4, 1014.4]] },
+  { h: 0.75, on: "#e3d8ba", p: [[962.6, 1036.5], [975.4, 1036.8]] }, { h: 1.4, board: "#93508f", p: [[966.4, 1036.75], [970.4, 1036.85]] }, { h: 1.4, board: "#dd8f3f", p: [[962.9, 1036.65], [966.3, 1036.75]] }, { h: 1.4, board: "#c94f74", p: [[970.5, 1036.85], [975, 1036.95]] },
 ];
 /** Bushes clipped round, as [x, y, radius], and ones that have been let go. */
 const BUSHES = [[918.6, 1005, 0.55], [919.2, 1008.6, 0.6], [918.2, 1009, 0.5], [917.2, 1009.3, 0.55], [916, 1009.5, 0.5], [914.9, 1009, 0.55], [916.4, 948.6, 1.15, 1], [916.6, 946.2, 0.95, 1]];
 /** Where leaves lie thickest from November to January, `deep` from 0 to 1: over the second green, and in a heap behind its north bench. */
-const LITTER = [{ deep: 0.24, p: [[925.2, 990.4], [934.8, 990.2], [936.1, 1024.4], [929.7, 1024.6]] }, { deep: 0.95, p: [[928.2, 1012.4], [931.6, 1012], [932, 1014.6], [928.8, 1015.2]] }, { deep: 0.95, p: [[928.4, 1003.6], [935.4, 1003.2], [935.5, 1006.2], [928.8, 1006.6]] }];
+const LITTER = [{ deep: 0.55, p: [[926.4, 991], [934.6, 990.6], [935, 998.4], [928, 998.8]] }, { deep: 0.24, p: [[925.2, 990.4], [934.8, 990.2], [936.1, 1024.4], [929.7, 1024.6]] }, { deep: 0.95, p: [[928.2, 1012.4], [931.6, 1012], [932, 1014.6], [928.8, 1015.2]] }, { deep: 0.95, p: [[928.4, 1003], [935.3, 1002.7], [935.5, 1006.2], [928.8, 1006.6]] }];
 /** Where bands of small bricks cross the footway: from the railing to the shops. */
 const BANDS = [[923, 846.5, 916.9, 846.6], [922.9, 858.9, 914.9, 859.2], [922.4, 884.6, 912.6, 884.9], [922.2, 898.6, 910, 899.1], [922.4, 912.8, 910, 913.3], [921.9, 949.6, 909, 950.4], [922.3, 962.4, 909, 963.4], [923.6, 992, 916.4, 993.4], [927.4, 1009, 918, 1010.6], [929.5, 1024.6, 919, 1026.6]];
+
+/**
+ * The road between the lights and the turning to the north, as the photographs have it: its middle line, how wide it is
+ * there, and what is painted on it. The list of paint is `paint` in the scene, and draw/paint.js says what may be in it.
+ */
+const ROAD = [[946.2, 986.3, 9.5], [947, 1001.2, 9.5], [947.2, 1005.1, 9.5], [947.3, 1009.4, 10.8], [947.3, 1027.7, 12], [948.5, 1043.3, 12], [948.9, 1049.3, 12], [951.2, 1063.2, 13]];
+const width = (y) => { const i = Math.max(1, Math.min(ROAD.length - 1, ROAD.findIndex((r) => r[1] >= y))), [a, b] = [ROAD[i - 1], ROAD[i]], t = (y - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]; };
+/** A point `d` metres in from the east kerb, or from the west one. */
+const east = (d, y) => { const [x, w] = width(y); return [x + w / 2 - d, y]; }, west = (d, y) => { const [x, w] = width(y); return [x - w / 2 + d, y]; };
+const along = (side, d, y0, y1) => [y0, ...ROAD.map((r) => r[1]).filter((y) => y > y0 + 0.5 && y < y1 - 0.5), y1].map((y) => side(d, y));
+/** The zigzags on both sides of a crossing. */
+const zigzag = (side, d, y0, y1) => Array.from({ length: Math.round((y1 - y0) / 1.95) + 1 }, (_, i) => side(d + (i % 2) * 0.55, y0 + i * 1.95));
+const PAINT = [
+  // The crossing at the lights.
+  ...[1003.3, 1006.7].map((y) => ({ p: [west(0.3, y), east(0.3, y)], w: 0.2, dash: [0.2, 0.62] })), { p: [west(4.6, 1001.6), west(0.25, 1001.6)], w: 0.22 }, { p: [east(0.25, 1008.5), east(5, 1008.5)], w: 0.22 },
+  { says: "LOOK RIGHT", at: west(0.55, 1005), f: 90, wide: 2.3, long: 0.32 }, { says: "LOOK RIGHT", at: east(0.55, 1005), f: 270, wide: 2.3, long: 0.32 },
+  ...[[east, 0.75], [east, 3.1], [east, 5], [west, 0.75]].flatMap(([side, d]) => [{ p: zigzag(side, d, 1009.3, 1017.1) }, { p: zigzag(side, d, 991, 1000.8) }]),
+  // Bars between two lines up the middle, and dashes for the lane beside them.
+  ...Array.from({ length: 7 }, (_, i) => 1018.4 + i * 6.2).flatMap((y) => [{ p: along(east, 7.4, y, y + 4.2) }, { p: along(east, 5.9, y + 0.2, y + 4.4) }, { p: [east(5.9, y + 1.8), east(7.4, y + 2.9)] }, { p: [east(5.9, y + 4.9), east(7.4, y + 5.9)] }]),
+  { p: along(west, 1.55, 1010, 1034.6), dash: [1, 1.6] }, { p: along(west, 1.55, 1035.4, 1048), w: 0.12 },
+  { says: "KEEP", at: east(3.75, 1034.4), f: 180, wide: 2, long: 1.7 }, { says: "CLEAR", at: east(3.75, 1038.9), f: 180, wide: 2.6, long: 1.7 },
+  { p: along(east, 3.5, 1043.5, 1062), w: 0.24 }, { p: [east(4.5, 1043.2), east(2.1, 1043.7)], w: 0.24 }, { p: [east(4.5, 1030.3), east(2.1, 1030.6)], w: 0.24 },
+  // Where the turning to the east gives way.
+  ...[0, 0.3].map((d) => ({ p: [[953.9 + d, 1027.6], [953.9 + d, 1030.6]], w: 0.16, dash: [0.6, 0.3] })),
+  // Red round the corners of both turnings, where nobody may stop.
+  ...[0.22, 0.42].flatMap((d) => [[west(d, 1019), west(d, 1023.4), [940.2 + d, 1024.9 + d * 0.4], [938.6, 1025.35 + d]], [[938.8, 1030.7 - d], [940.6 + d, 1031.2 - d * 0.4], west(d, 1032.6), west(d, 1036)], [east(d, 1019.5), east(d, 1023.4), [954.4 - d * 0.4, 1024.5 + d]], [[954.6 - d * 0.4, 1031.2 - d], east(d, 1032.4), east(d, 1036.4)]].map((p) => ({ p, w: 0.08, on: "red" }))),
+  // Places for doctors in the turning to the west, on both sides of it.
+  { p: [[938.6, 1025.95], [928.4, 1026.2]], w: 0.13, dash: [0.6, 0.55] }, { p: [[938.6, 1029.85], [928.4, 1030.1]], w: 0.13, dash: [0.6, 0.55] },
+  ...[[180, 1026.75, 1], [0, 1029.1, -1]].flatMap(([f, y, s]) => [{ says: "DOCTORS", at: [933.4 + s * 1.3, y], f, wide: 3.1, long: 0.95 }, { says: "ONLY", at: [933.4 - s * 1.9, y], f, wide: 1.7, long: 0.95 }]),
+].map(({ at, p, ...rest }) => ({ ...rest, ...(at && { x: Math.round(at[0] * 100) / 100, y: Math.round(at[1] * 100) / 100 }), ...(p && { p: p.map((q) => q.map((v) => Math.round(v * 100) / 100)) }) }));
 
 /** Gives each building of the list its look, and puts the things in the street. */
 export function street(scene) {
   scene.buildings.push(...BUILT);
+  scene.paint = [...(scene.paint ?? []), ...PAINT];
+  // The mapped road comes to the crossing in one line from further south, and its own dashes stop short of the lights.
+  for (const l of [...scene.lines]) if (l.main && l.p.some(([, y]) => y < 986) && l.p.some(([, y]) => y > 1005)) { const i = l.p.findIndex(([, y]) => y > 986); scene.lines.push({ ...l, p: l.p.slice(i) }); l.p = l.p.slice(0, i + 1); }
+  scene.lines = scene.lines.filter((l) => !(l.main && l.p.every(([, y]) => y > 986 && y < 1063.5)));
+  // It widens in short steps, and the corners of the turning to the west are cut off.
+  for (let i = 1; i < ROAD.length; i++) for (let [a, b] = [ROAD[i - 1], ROAD[i]], n = a[2] === b[2] ? 1 : Math.ceil((b[1] - a[1]) / 2), j = 0; j < n; j++) {
+    const [y0, y1] = [j, j + 1].map((k) => a[1] + ((b[1] - a[1]) * k) / n), at = (y) => [Math.round(width(y)[0] * 100) / 100, Math.round(y * 100) / 100];
+    scene.lines.push({ k: "road", p: [at(y0), at(y1)], w: Math.round(width((y0 + y1) / 2)[1] * 10) / 10, main: 1, painted: 1 });
+  }
+  for (const l of scene.lines) if (l.k === "service" && l.p.some(([x, y]) => x === 926 && y === 1028.3)) l.w = 5.2;
+  scene.lines.push({ k: "service", p: [[942.2, 1024.2], [939.8, 1026.4]], w: 1.4 }, { k: "service", p: [[942.4, 1032.4], [939.8, 1030.1]], w: 1.4 });
   scene.bands = BANDS;
   scene.areas.push(...YARDS.filter((y) => y.k !== "brick"));
   scene.bricks.push(...YARDS.filter((y) => y.k === "brick").map(({ p }) => ({ p })));
@@ -132,20 +176,26 @@ export function street(scene) {
   return dress(scene, LOOKS);
 }
 
+/** The part of an outline on one side of the line where x is `at`: `side` is 1 for the east of it and -1 for the west. */
+const part = (ring, at, side) => ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length], on = (p) => (p[0] - at) * side >= 0; return [...(on(a) ? [a] : []), ...(on(a) !== on(b) ? [[at, Math.round((a[1] + ((b[1] - a[1]) * (at - a[0])) / (b[0] - a[0])) * 10) / 10]] : [])]; });
+
 /** Gives each building of a list like LOOKS its look. A stretch of the road may keep such a list, and one for shops(), in a file of its own. */
 export function dress(scene, list) {
-  for (const { at, west, ...look } of list) {
-    const house = scene.buildings.find((b) => inside(at, b.p));
+  for (const { at, corner, west, fore, low, back, lift = 0, ...look } of list) {
+    const house = scene.buildings.find((b) => (corner ? b.p.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < 1) : inside(at, b.p)));
     if (!house) throw new Error(`No building at ${at}`);
     if (house.look) throw new Error(`Two looks for the building at ${at}`);
     house.look = look;
-    if (west === undefined) continue;
-    const cut = (keep) => house.p.flatMap((a, i) => { const b = house.p[(i + 1) % house.p.length], on = keep(a[0]), edge = on !== keep(b[0]) ? [[west, Math.round((a[1] + ((b[1] - a[1]) * (west - a[0])) / (b[0] - a[0])) * 10) / 10]] : []; return [...(on ? [a] : []), ...edge]; });
-    const { look: _, s, ...rest } = house, back = cut((x) => x < west);
-    const fronts = (s ?? []).map((i) => house.p[i]);
-    house.p = cut((x) => x >= west);
+    const { look: _, s, ...rest } = house, whole = house.p, fronts = (s ?? []).map((i) => whole[i]);
+    if (west !== undefined) { house.p = part(whole, west, 1); scene.buildings.push({ ...rest, p: part(whole, west, -1), h: 5.6, t: "shed" }); }
+    if (back !== undefined) { house.p = part(house.p, back, -1); scene.buildings.push({ ...rest, p: part(whole, back, 1), h: 5.6, t: "shed" }); }
     if (s) house.s = fronts.map((p) => house.p.indexOf(p)).filter((i) => i >= 0);
-    scene.buildings.push({ ...rest, p: back, h: 5.6, t: "shed" });
+    if (fore === undefined) continue;
+    // A shop built out over what was the garden, one storey high, with the house standing behind it.
+    const shop = part(house.p, fore, -1);
+    scene.buildings.push({ ...rest, z: Math.round((rest.z + lift) * 100) / 100, p: shop, h: 4.1, s: fronts.map((p) => shop.indexOf(p)).filter((i) => i >= 0), look: { wall: low ?? look.wall, style: "plain", flat: 1, eave: 4, sign: look.sign } });
+    house.p = part(house.p, fore, 1);
+    house.s = [house.p.findIndex((p, i) => p[0] === fore && house.p[(i + 1) % house.p.length][0] === fore)];
   }
   return list.length;
 }

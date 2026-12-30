@@ -309,7 +309,7 @@ export function createHouses(world, plate, palette) {
     const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % ring.length], l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, TRIM = palette.kerb, GLASS = new THREE.Color("#7d8f98"), DARK = new THREE.Color("#4c4f55");
     const on = (s, h, out = 0) => [ax + dx * s + dy * out, h, -(ay + dy * s - dx * out)], pane = (s, h, wide, high, out = 0.04) => { for (const [m, c, o] of [[0.11, TRIM, out], [0, GLASS, out + 0.02]]) flat([on(s - wide / 2 - m, h - m, o), on(s + wide / 2 + m, h - m, o), on(s + wide / 2 + m, h + high + m, o), on(s - wide / 2 - m, h + high + m, o)], c); flat([on(s - wide / 2, h + high / 2 - 0.03, out + 0.03), on(s + wide / 2, h + high / 2 - 0.03, out + 0.03), on(s + wide / 2, h + high / 2 + 0.03, out + 0.03), on(s - wide / 2, h + high / 2 + 0.03, out + 0.03)], TRIM); };
     /** A chimney across the ridge, with its pots in a row. */
-    const chimney = (s, back, h, tall, pots, [a, b] = [0.36, 0.7]) => { const [x, , y] = on(s, 0, -back); box(x, -y, h - 1, h + tall, [dx, dy], [a, b], colour); box(x, -y, h + tall - 0.22, h + tall - 0.08, [dx, dy], [a + 0.07, b + 0.07], colour); for (let p = 0; p < pots; p++) { const [u, , v] = on(s, 0, -back + ((p + 0.5) / pots - 0.5) * 2 * (b - 0.08)); box(u, -v, h + tall, h + tall + 0.42, [dx, dy], [0.11, 0.11], palette.roof); } };
+    const chimney = (s, back, h, tall, pots, [a, b] = [0.36, 0.7]) => { const [x, , y] = on(s, 0, -back), brick = own.stack ? new THREE.Color(own.stack) : colour; box(x, -y, h - 1, h + tall, [dx, dy], [a, b], brick); box(x, -y, h + tall - 0.22, h + tall - 0.08, [dx, dy], [a + 0.07, b + 0.07], brick); for (let p = 0; p < pots; p++) { const [u, , v] = on(s, 0, -back + ((p + 0.5) / pots - 0.5) * 2 * (b - 0.08)); box(u, -v, h + tall, h + tall + 0.42, [dx, dy], [0.11, 0.11], palette.roof); } };
     if (own.gable) {
       const mid = l / 2, up = top - eave;
       pane(mid, eave + 0.35, 0.95, Math.min(1.35, up * 0.42));
@@ -407,7 +407,7 @@ export function createHouses(world, plate, palette) {
     const kind = { shop: SHOP, block: BLOCK, church: CHURCH, shed: BLANK }[house.t] ?? HOUSE, own = hash(i, 3) * 0.98, z = house.z - world.minH, low = z - 1.6;
     // Neighbours in a terrace share their bricks, so the colour changes by the street and not by the door.
     const street = hash(Math.floor(ring[0][0] / 70), Math.floor(ring[0][1] / 70)), rendered = house.brick === undefined && hash(i, 9) > (kind === BLOCK ? 0.45 : 0.86);
-    const brick = rendered ? palette.render[Math.floor(hash(i, 5) * 3)] : palette.bricks[house.brick ?? Math.floor((street * 0.75 + hash(i, 6) * 0.25) * 5)], colour = drawn ? new THREE.Color(drawn.wall) : house.hip ? new THREE.Color("#844c3d") : kind === CHURCH ? palette.bricks[1] : brick;
+    const brick = rendered ? palette.render[Math.floor(hash(i, 5) * 3)] : palette.bricks[house.brick ?? Math.floor((street * 0.75 + hash(i, 6) * 0.25) * 5)], colour = drawn ? new THREE.Color(drawn.wall) : house.hip ? new THREE.Color("#74463a") : kind === CHURCH ? palette.bricks[1] : brick;
     // Which way the ridge would run, and what the scan found there: a roof is drawn where the shade says it is.
     let long = [1, 0], best = 0;
     ring.forEach(([x, y], k) => { const [u, v] = ring[(k + 1) % n], l = Math.hypot(u - x, v - y); if (l > best) { best = l; long = [(u - x) / l, (v - y) / l]; } });

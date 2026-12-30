@@ -68,7 +68,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.36);
   for (const l of of("road", "service")) stroke(l, ROAD, l.w);
   ctx.lineCap = "butt";
-  for (const l of of("road")) if ((l.main && l.w < 12) || (!l.main && !l.one)) { ctx.setLineDash(l.main ? [4 * k, 2 * k] : [2 * k, 4 * k]); trace(l.p); ctx.strokeStyle = PAINT; ctx.lineWidth = Math.max(0.6, 0.13 * k); ctx.stroke(); }
+  for (const l of of("road")) if (!l.painted && (l.main && l.w < 12) || (!l.main && !l.one)) { ctx.setLineDash(l.main ? [4 * k, 2 * k] : [2 * k, 4 * k]); trace(l.p); ctx.strokeStyle = PAINT; ctx.lineWidth = Math.max(0.6, 0.13 * k); ctx.stroke(); }
   ctx.setLineDash([]);
 }
 
