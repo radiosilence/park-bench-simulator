@@ -110,6 +110,11 @@ export function createSound(source) {
     right() { pluck(77, { into: dry, level: 0.3 }); pluck(84, { at: 0.13, into: dry, level: 0.32 }); },
     shuffle() { for (const at of [0, 0.24]) puff({ at, long: 0.22, attack: 0.06, from: 620, to: 1100, Q: 0.8, level: 0.2 }); note({ at: 0.36, long: 0.16, from: 210, to: 168, wave: "sawtooth", level: 0.025 }); },
     walk() { for (let i = 0; i < 6; i++) step(i * 0.36, 0.13 - i * 0.012); },
+    /** One foot put down. */
+    step({ soft = 0, brisk = false } = {}) { puff({ long: 0.11, level: (brisk ? 0.085 : 0.06) * (1 - 0.35 * soft), from: 1900 - 1000 * (1 - soft), to: 500, Q: 0.7, type: "bandpass" }); puff({ at: 0.05, long: 0.07, level: 0.03 * (1 - 0.6 * soft), from: 3200, to: 1500 }); },
+    /** A driver who has waited long enough. */
+    horn({ far = 8, side = 0, bus = false } = {}) { const into = towards(side, far), level = 0.11 * open(far); for (const at of bus ? [0] : [0, 0.22]) for (const from of bus ? [311, 370] : [415, 523]) note({ at, long: bus ? 0.55 : 0.13, attack: 0.012, from, wave: "sawtooth", level, into }); },
+    crossing() { crossing(); },
     pencil() { crackle(9, 0.6, (at) => puff({ at, long: 0.05, from: rnd(3000, 5200), to: 2600, Q: 1.5, level: 0.09 })); },
     done() { [65, 69, 72].forEach((k, i) => pluck(k, { at: i * 0.11, into: dry, level: 0.26 })); },
     lost() { pluck(68, { into: dry, level: 0.24 }); pluck(63, { at: 0.22, into: dry, level: 0.24 }); },

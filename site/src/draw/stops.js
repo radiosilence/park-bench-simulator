@@ -67,6 +67,8 @@ export function createStops({ world, traffic, material, casts, group, ground, ca
   }
 
   return {
+    /** Whoever is at a stop and the posts of the stops, as shapes for sim/walk.js. */
+    get shapes() { return [...people.filter((one) => one.p.mesh.visible).map(({ p }) => ({ x: p.at[0], y: -p.at[2], r: 0.24 })), ...stops.filter(({ post }) => post.visible).map(({ post: { position: at } }) => ({ x: at.x, y: -at.z, r: 0.08 }))]; },
     settle(seat) {
       for (const one of [...people]) leave(one);
       for (const stop of stops) {

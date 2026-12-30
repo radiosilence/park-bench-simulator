@@ -21,7 +21,7 @@ export function hands({ mouse, evaluate }) {
   const signs = () => read(`[...document.querySelectorAll("#benches button")].filter((b) => b.style.visibility !== "hidden").map((b) => { const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return { seat: +b.dataset.seat, x, y, clear: document.elementFromPoint(x, y)?.closest("button") === b }; })`);
   /** Where the benches themselves are drawn, away from any sign. */
   const benches = async () => { await evaluate(`import("./src/sim/world.js").then((w) => { window.heightAt = w.heightAt; return 1; })`); return read(`game.world.seats.map((s, seat) => { const v = game.stage.camera.position.clone().set(s.x, 0, -s.y); v.y = heightAt(game.world, s.x, s.y) + 1.3; v.project(game.stage.camera); const r = document.getElementById("print").getBoundingClientRect(), x = r.x + ((v.x + 1) / 2) * r.width, y = r.y + ((1 - v.y) / 2) * r.height; return { seat, x, y, clear: Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && document.elementFromPoint(x, y)?.closest("#print") && !document.elementFromPoint(x, y).closest("button") }; }).filter((p) => p.clear)`); };
-  const getUp = async () => { await press("#up"); await until(`game.mode === "up"`); await wait(300); };
+  const goUp = async () => { await press("#high"); await until(`game.mode === "up"`); await wait(300); };
   const seated = () => until(`game.mode === "seat"`);
-  return { read, box, until, click, press, take, drag, signs, benches, getUp, seated, seat: () => read("game.round.state.seat") };
+  return { read, box, until, click, press, take, drag, signs, benches, goUp, seated, seat: () => read("game.round.state.seat") };
 }
