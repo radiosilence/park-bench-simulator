@@ -57,8 +57,11 @@ function gather(geometry, list, wide, packs) {
   return { geometry: g, upto, widths };
 }
 
-/** How many corners there are of what is wider than `limit`. */
-function down({ upto, widths }, limit) {
+/** A geometry from `builder` as the card should have it, with its pieces in order of how much each one `counts`. */
+export const ordered = (geometry, counts) => gather(geometry, counts.map((_, i) => i), counts, Object.fromEntries(Object.entries(geometry.attributes).map(([k, a]) => [k, packing(k, a.array)])));
+
+/** How many corners there are of what is wider than `limit`, or counts for more. */
+export function down({ upto, widths }, limit) {
   let a = 0, b = widths.length;
   while (a < b) { const m = (a + b) >> 1; if (widths[m] >= limit) a = m + 1; else b = m; }
   return a ? upto[a - 1] : 0;
@@ -66,11 +69,11 @@ function down({ upto, widths }, limit) {
 /** Pieces of a width do not all go at once. */
 const uneven = (wide) => { for (let i = 0; i < wide.length; i++) wide[i] *= 0.8 + 0.5 * hash(i + 1); return wide; };
 /** Once it is on the graphics card nothing here needs a copy. */
-const letGo = (g) => { for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = new this.array.constructor(0); }); return g; };
+export const letGo = (g) => { for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = new this.array.constructor(0); }); return g; };
 
 /** One thing that stands in many places and never moves: `geometry` is from `builder`, and each place is a matrix. Those far off leave out what is too fine to see there, and those out of sight are only drawn into `casts`. */
 export function crowd(geometry, material, places, { colours = null, casts = null, plain = 60 } = {}) {
-  const { wide } = measure(geometry), packs = Object.fromEntries(Object.entries(geometry.attributes).map(([k, a]) => [k, packing(k, a.array)])), whole = gather(geometry, wide.map((_, i) => i), uneven(wide), packs);
+  const { wide } = measure(geometry), whole = ordered(geometry, uneven(wide));
   // The far ones share its corners, and draw fewer of them.
   const less = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(whole.geometry.attributes)) less.setAttribute(name, a);

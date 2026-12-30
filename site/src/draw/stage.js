@@ -178,6 +178,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       ground.centre(x, -z);
       camera.updateMatrixWorld();
       cells.watch(camera, press.height, weather.water);
+      trunks.watch(camera.position);
       bins.watch(camera.position);
       if (town) { town.drive(dt, camera); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;

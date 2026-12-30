@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { down, letGo, ordered } from "./cells.js";
 import { solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 
@@ -128,11 +129,13 @@ const BARK = /* glsl */ `
   paper *= mix(1.0, 0.82, step(0.56, ridge) * (1.0 - smoothstep(12.0, 40.0, d)));
   ink = mix(ink, max(ink, 0.5 * step(0.62, ridge)), 1.0 - smoothstep(8.0, 30.0, d));`;
 
-/** Trunks: grown twig by twig near the seat, a few limbs further off, and plain posts where no bench is near. */
+const FULL = 62, FADE = 5, READY = 74, GONE = 96; // metres from whoever is there: how far trees are grown twig by twig, over what they give way to posts, and when one is grown and forgotten
+/** Leaves out more and more of a tree towards the edge of where it is drawn, or of the post that stands for it further off. */
+const giveWay = (material, grown) => { material.fragmentShader = material.fragmentShader.replace("void main() {", `void main() { if (uSeat.y > 0.0 && ${grown ? "" : "1.0 - "}smoothstep(${(FULL - FADE).toFixed(1)}, ${FULL.toFixed(1)}, distance(vWorld.xz, uSeat.xz)) ${grown ? ">" : ">="} hash21(gl_FragCoord.xy + 0.5)) discard;`); return material; };
+
+/** Trunks: grown twig by twig near whoever is there, a few limbs further off, and plain posts where no bench is near. */
 export function createTrunks(world, plate, palette) {
-  const material = solidMaterial(plate, { marks: BARK, bends: true });
-  const close = new THREE.Mesh(new THREE.BufferGeometry(), material);
-  close.frustumCulled = false;
+  const whole = solidMaterial(plate, { marks: BARK, bends: true }), going = giveWay(solidMaterial(plate, { marks: BARK, bends: true }), true), close = new THREE.Group();
   const posts = builder();
   // Most trunks are guessed from the highest point of each crown, and one that would stand on somebody's feet is a wrong
   // guess. A mapped one has a fifth value, and keeps its place beside a bench.
@@ -149,119 +152,143 @@ export function createTrunks(world, plate, palette) {
       posts.tube([[...at(0.45), r * 0.34], [...at(0.85, turn + (k % 2 ? 0.7 : -0.7), spread * 0.22), 0.02]], bark, { sides: 3, ground: g });
     }
   }
-  const far = new THREE.Mesh(posts.geometry(), solidMaterial(plate, {}));
-  far.material.fragmentShader = far.material.fragmentShader.replace("void main() {", "void main() { if (uSeat.y > 0.0 && distance(vWorld.xz, uSeat.xz) < 62.0) discard;");
+  const far = new THREE.Mesh(posts.geometry(), giveWay(solidMaterial(plate, {}), false));
   far.frustumCulled = false;
 
-  const group = new THREE.Group(), tips = [];
+  /** One tree, always the same. From further off it is drawn without its twigs, which go one at a time and the thinnest first. */
+  function grown([x, y, height, spread, , kind]) {
+    const b = builder(), tips = [], lasts = [], cx = x + 0.5, cy = y + 0.5, whole = () => ({ ...ordered(b.geometry(), Float32Array.from(lasts)), tips });
+    const { tube, add } = b, slight = (thick) => lasts.push(thick > 0.03 ? 999 - lasts.length * 1e-3 : 32 + thick * 900 + ((lasts.length * 0.618) % 1) * 6);
+    b.tube = (points, ...how) => { slight(Math.max(...points.map((q) => q[3]))); tube(points, ...how); };
+    b.add = (shape, skin, at, ...on) => { slight(at.getMaxScaleOnAxis() / 5); add(shape, skin, at, ...on); };
+    let seed = 1 + x * 31 + y * 17;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    rnd();
+    const g = heightAt(world, cx, cy), vase = kind === 5, r = girth(kind, height), lime = kind === 6, old = kind === 7 || kind === 10, fork = vase ? 2.3 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = coat(kind);
+    /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
+    const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25], skin = bark) => {
+      const at = (t) => [from[0] + Math.cos(a) * out * t ** far1 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t ** high, from[2] + Math.sin(a) * out * t ** far1 + Math.cos(a) * bend * Math.sin(t * 3.14)];
+      b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.9 * t))]), skin, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
+      if (deep) for (let k = 0, n = deep > 1 ? 3 : 2 + (thick < 0.03); k < n; k++) { const t = 0.32 + (0.5 * (k + rnd() * 0.6)) / n, turn = (k % 2 ? 1 : -1) * (0.45 + 0.5 * rnd()), l = (1 - t * 0.55) * (0.6 + 0.3 * rnd()); bough(at(t), a + turn, out * l * 0.75, up * l * 0.8, thick * (1 - 0.8 * t) * 0.62, deep - 1, (rnd() - 0.5) * out * 0.16, undefined, skin); }
+      return at(1);
+    };
+    if (kind === 3) {
+      // Many stems from one stool, most of them leaning out over the paving.
+      for (const [a, out, up, thick, bend] of [[3.35, 0.68, 0.56, 0.17, 0.4], [3.9, 0.6, 0.55, 0.12, -0.4], [0.3, 0.12, 0.82, 0.14, 0.3], [4.5, 0.1, 0.86, 0.15, -0.3], [2.5, 0.32, 0.7, 0.11, 0.4], [5.6, 0.3, 0.66, 0.1, 0.3]])
+        tips.push((([u, v, q]) => [u, -q, v])(bough([cx + Math.cos(a) * 0.16, g + 0.95, -cy + Math.sin(a) * 0.16], a, out * height, up * height, thick, 3, bend, out > 0.4 ? [1.35, 0.72] : undefined)));
+      b.tube([[cx, g - 0.3, -cy, 0.6], [cx, g + 0.12, -cy, 0.44], [cx, g + 0.5, -cy, 0.33], [cx, g + 0.95, -cy, 0.33], [cx, g + 1.3, -cy, 0.2]], bark, { sides: 12, ground: g });
+      return whole();
+    }
+    const heap = (world.heaps ?? []).find((e) => Math.hypot(e.at[0] - cx, e.at[1] - cy) < 1);
+    if (heap) {
+      // One leaning trunk, and a limb up into each of the great masses of leaves.
+      const [u, v] = heap.lean, stem = (t) => [cx + u * t ** 1.2, g + heap.fork * t, -cy - v * t ** 1.2], top = stem(1);
+      const sooty = palette.bark.clone().lerp(new THREE.Color("#2f2a26"), 0.85);
+      b.tube([[cx, g - 0.4, -cy, r * 2.4], [cx, g + 0.08, -cy, r * 1.75], [...stem(0.12), r * 1.25], [...stem(0.35), r * 1.02], [...stem(0.7), r * 0.94], [...top, r * 0.98]], sooty, { sides: 12, ground: g });
+      for (const [mx, my, mz, mr] of heap.masses.slice(0, heap.limbs)) { const dx = mx - top[0], dz = -my - top[2], from = stem(0.86 + 0.14 * rnd()); tips.push((([a, h, c]) => [a, -c, h])(bough(from, Math.atan2(dz, dx), Math.hypot(dx, dz), g + mz + mr * 0.2 - from[1], r * (0.34 + 0.09 * mr), 2, (rnd() - 0.5) * 2.6, [1.05, 0.85], sooty))); }
+      return whole();
+    }
+    if (kind === 9) {
+      // A cedar: one stem to the top, and boughs held out level in tiers.
+      b.tube([[cx, g - 0.4, -cy, r * 1.6], [cx, g + height * 0.5, -cy, r * 0.8], [cx, g + height * 0.96, -cy, 0.04]], bark, { ground: g });
+      for (let k = 0; k < 26; k++) { const t = 0.14 + 0.78 * (k / 26); bough([cx, g + height * t, -cy], k * 2.4 + rnd(), spread * (1.02 - 0.86 * t) * (0.8 + 0.3 * rnd()), 0.35 - 0.3 * rnd(), r * 0.3 * (1.1 - t), 1); }
+      return whole();
+    }
+    if (kind === 11) {
+      // A weeping tree that leans: a bare trunk to a swollen elbow, a few twisted limbs, and twigs hanging from all of them.
+      const up = height * 0.5, stem = (k) => [cx + 0.2 * k, g + up * k, -cy - 0.3 * k - 1.7 * k ** 4], elbow = stem(1);
+      b.tube([[cx, g - 0.4, -cy, 0.62], [cx, g + 0.15, -cy, 0.44], [...stem(0.35), 0.34], [...stem(0.62), 0.33], [...stem(0.84), 0.42], [...elbow, 0.28]], bark, { sides: 11, ground: g });
+      const hang = ([u, v, q], a, l, n) => { for (let i = 0; i < n; i++) { const e = a + (rnd() - 0.5) * 2.6, o = 0.25 + 0.5 * rnd(), d = l * (0.55 + 0.6 * rnd()), at = (t, w) => [u + Math.cos(e) * o * t, v + 0.18 * Math.sin(t * 3.14) - w * d, q + Math.sin(e) * o * t]; b.tube([[u, v, q, 0.014], [...at(0.6, 0.08), 0.011], [...at(1, 0.5), 0.008], [...at(1.05, 1), 0.004]], bark, { sides: 3, ground: g }); } };
+      for (const [k, a, out, rise, thick] of [[0.66, 1.45, 4.6, 1.4, 0.2], [0.8, 1.1, 3.8, 3.4, 0.2], [0.95, -1.9, 2.2, 1.6, 0.17], [1, -0.7, 3.2, 3, 0.16], [1, 0.9, 3.6, 3.6, 0.17], [1, 2.6, 3.2, 2.8, 0.15], [0.95, 3.6, 2.2, 1.8, 0.13]]) {
+        let at = k === 1 ? elbow : stem(k), turn = a; const line = [[...at, thick]], lift = rise / 5;
+        for (let i = 1; i <= 6; i++) { turn += (rnd() - 0.5) * 1.3; at = [at[0] + Math.cos(turn) * (out / 6), at[1] + lift * (1.9 - i * 0.55) + (rnd() - 0.5) * 0.25, at[2] + Math.sin(turn) * (out / 6)]; line.push([...at, Math.max(0.02, thick * (1 - i * 0.14))]); hang(at, turn, 0.9 + i * 0.22, 7); if (i === 3) { const side = turn + (rnd() > 0.5 ? 1 : -1), tip = [at[0] + Math.cos(side) * 1.1, at[1] + 0.35, at[2] + Math.sin(side) * 1.1]; b.tube([[...at, thick * 0.4], [(at[0] + tip[0]) / 2, tip[1] + 0.15, (at[2] + tip[2]) / 2, thick * 0.3], [...tip, 0.015]], bark, { sides: 5, ground: g }); hang(tip, side, 1.4, 7); hang([(at[0] + tip[0]) / 2, tip[1] + 0.15, (at[2] + tip[2]) / 2], side, 1.3, 6); } }
+        b.tube(line, bark, { sides: 6, ground: g });
+      }
+      return whole();
+    }
+    const lean = [(rnd() - 0.5) * 0.09 * height, (rnd() - 0.5) * 0.09 * height], p = (t) => [cx + lean[0] * t * t, g + fork * t, -cy + lean[1] * t * t];
+    if (kind === 8) {
+      // Swollen at the foot and lumpy all the way up, where branches were taken off.
+      const lumps = Array.from({ length: 9 }, (_, i) => { const t = 0.1 + i * 0.1; return [...p(t), r * (1.2 - 0.4 * t) * (1 + (i % 2 ? 0.13 : -0.03) * (1.2 - t))]; });
+      b.tube([[cx, g - 0.4, -cy, r * 2.2], [cx, g + 0.1, -cy, r * 1.7], [cx, g + 0.35, -cy, r * 1.3], ...lumps, [...p(1), r * 0.8]], bark, { sides: 11, ground: g });
+      for (let i = 0; i < 11; i++) { const t = 0.08 + 0.075 * i, a = i * 2.4 + rnd(), [u, v, q] = p(t), d = r * (1.02 - 0.38 * t), size = r * (0.32 + 0.2 * rnd()); b.add(new THREE.SphereGeometry(1, 8, 6), bark, new THREE.Matrix4().makeScale(size, size * 0.75, size).setPosition(u + Math.cos(a) * d, v, q + Math.sin(a) * d)); }
+    }
+    else if (old) b.tube([[cx, g - 0.4, -cy, 1.05], [cx, g + 0.1, -cy, 0.82], [cx, g + 0.5, -cy, 0.66], [...p(0.4), 0.6], [...p(0.55), 0.68], [...p(0.8), 0.5], [...p(1), 0.52]], bark, { sides: 14, ground: g });
+    else b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], bark, { ground: g });
+    // Burrs: knots the size of a fist, or of a head, with a few shoots out of each.
+    if (lime) for (let k = 0; k < 26; k++) {
+      const t = 0.14 + 0.9 * rnd(), a = rnd() * 6.283, size = 0.05 + 0.1 * rnd() ** 2, [x, y0, z0] = p(t), out = r * 0.95, c = [x + Math.cos(a) * out, y0, z0 + Math.sin(a) * out];
+      b.add(new THREE.SphereGeometry(1, 6, 4), bark, new THREE.Matrix4().makeScale(size, size * 1.3, size).setPosition(...c), g);
+      for (let q = 0; q < 2; q++) { const s = a + (rnd() - 0.5) * 1.6, l = 0.15 + 0.3 * rnd(); b.tube([[...c, 0.012], [c[0] + Math.cos(s) * l, c[1] + l * 0.9, c[2] + Math.sin(s) * l, 0.004]], bark, { sides: 3, ground: g }); }
+    }
+    // The limbs climb, wander and divide, each part as thick as what it carries, and turn back where the crown ends:
+    // `wide` metres from the trunk, and round.
+    const top = p(1), wide = Math.max(1.2, spread * (lime ? 0.72 : 1)), low = g + fork * 0.8, tall = g + height - low;
+    const out = ([u, v, q]) => Math.hypot((u - top[0]) / wide, (q - top[2]) / wide, (v - low - tall * 0.49) / (tall * 0.47));
+    const wander = vase ? 0.12 : 0.24, turnBy = ([u, v, q], a, e) => { const flat = Math.hypot(u, q) || 1e-3, side = [-q / flat, 0, u / flat], over = [-u * v / flat, flat, -q * v / flat]; return [u, v, q].map((n, i) => n * Math.cos(e) + (side[i] * Math.cos(a) + over[i] * Math.sin(a)) * Math.sin(e)); };
+    const grow = (from, way, thick, long, deep) => {
+      const line = [[...from, thick]], steps = deep > 2 ? 5 : 3;
+      let at = from, dir = way;
+      for (let i = 1; i <= steps; i++) {
+        const past = Math.max(0, out(at) - 0.75) * 1.1, pull = [top[0] - at[0], low + tall * 0.5 - at[1], top[2] - at[2]], far1 = Math.hypot(...pull) || 1;
+        dir = dir.map((n, k) => n + (rnd() - 0.5) * 2 * wander + (pull[k] / far1) * past + (k === 1 ? 0.07 : 0));
+        const l = Math.hypot(...dir); dir = dir.map((n) => n / l);
+        at = at.map((n, k) => n + (dir[k] * long) / steps);
+        line.push([...at, Math.max(0.005, thick * (1 - 0.32 * (i / steps)))]);
+        if (out(at) > 0.96) { deep = 0; break; }
+      }
+      b.tube(line, bark, { sides: thick > 0.1 ? 8 : thick > 0.035 ? 5 : 3, ground: g });
+      if (deep && thick > 0.008) {
+        const a = rnd() * 6.283, end = thick * 0.68;
+        grow(at, turnBy(dir, a, 0.25 + 0.25 * rnd()), end * 0.86, long * (0.72 + 0.14 * rnd()), deep - 1);
+        grow(at, turnBy(dir, a + 3.14 + (rnd() - 0.5), 0.45 + 0.4 * rnd()), end * 0.68, long * (0.6 + 0.16 * rnd()), deep - 1);
+        const k = 1 + Math.floor(rnd() * (steps - 1)), [u, v, q, thin] = line[k];
+        if (rnd() < 0.75) grow([u, v, q], turnBy(way, rnd() * 6.283, 0.7 + 0.4 * rnd()), thin * 0.42, long * 0.55, deep - 1);
+      }
+      return at;
+    };
+    const limbs = vase ? 6 : old ? 4 : 3 + Math.floor(rnd() * 2), turn = rnd() * 6.283, stem = old ? 0.46 : r * 0.86;
+    for (let k = 0; k < limbs; k++) {
+      const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.8, rise = vase ? 1.15 : k ? 0.6 + 0.35 * rnd() : 1.2, reach = Math.min(wide / Math.cos(rise) , tall / Math.sin(rise)) * 0.4 * (0.85 + 0.3 * rnd());
+      const [tx, ty, tz] = grow([top[0], top[1] - 0.12, top[2]], [Math.cos(a) * Math.cos(rise), Math.sin(rise), Math.sin(a) * Math.cos(rise)], stem * (vase ? 0.5 : k ? 0.62 : 0.74), reach, 5);
+      tips.push([tx, -tz, ty]);
+    }
+    return whole();
+  }
+
+  const group = new THREE.Group(), tips = [], standing = new Map();
   group.add(close, far);
+  /** Grows up to `work` of the trees near (x, y), and forgets those left behind. */
+  function plant(x, y, work = Infinity) {
+    let changed = false;
+    const wanted = trees.map((tree, i) => [Math.hypot(tree[0] + 0.5 - x, tree[1] + 0.5 - y), i]).filter(([d, i]) => d < READY && !standing.has(i)).sort(([a], [b]) => a - b);
+    for (const [, i] of wanted.slice(0, work)) {
+      const tree = grown(trees[i]), mesh = new THREE.Mesh(letGo(tree.geometry), whole);
+      mesh.matrixAutoUpdate = false;
+      tree.geometry.boundingSphere.radius += 2; // the wind takes it over
+      close.add(mesh);
+      standing.set(i, { ...tree, mesh });
+      changed = true;
+    }
+    for (const [i, { mesh }] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) > GONE) { mesh.removeFromParent(); mesh.geometry.dispose(); standing.delete(i); changed = true; }
+    if (changed) { tips.length = 0; for (const [i, tree] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) < FULL) tips.push(...tree.tips); }
+  }
   return {
     group,
-    /** The ends of the limbs round the seat, [east, north, height], where something could perch. */
+    /** The ends of the limbs round about, [east, north, height], where something could perch. */
     tips,
     /** Every trunk that is drawn, as [east, north, how thick it is at the height of a knee]. */
     stems: trees.map(([x, y, height, , , kind]) => [x + 0.5, y + 0.5, kind === 7 || kind === 10 ? 0.67 : kind === 3 ? 0.36 : kind === 5 ? 0.2 : Math.max(0.13, Math.min(0.55, height / 40)) * (kind === 9 ? 1.6 : 1.3)]),
-    settle(sx, sy) {
-      const b = builder();
-      tips.length = 0;
-      for (const [x, y, height, spread, , kind] of trees) {
-        const cx = x + 0.5, cy = y + 0.5;
-        if (Math.hypot(cx - sx, cy - sy) > 63) continue;
-        let seed = 1 + x * 31 + y * 17;
-        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-        rnd();
-        const g = heightAt(world, cx, cy), vase = kind === 5, r = girth(kind, height), lime = kind === 6, old = kind === 7 || kind === 10, fork = vase ? 2.3 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = coat(kind), far = Math.hypot(cx - sx, cy - sy);
-        /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
-        const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25], skin = bark) => {
-          const at = (t) => [from[0] + Math.cos(a) * out * t ** far1 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t ** high, from[2] + Math.sin(a) * out * t ** far1 + Math.cos(a) * bend * Math.sin(t * 3.14)];
-          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.9 * t))]), skin, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
-          if (deep) for (let k = 0, n = deep > 1 ? 3 : 2 + (thick < 0.03); k < n; k++) { const t = 0.32 + (0.5 * (k + rnd() * 0.6)) / n, turn = (k % 2 ? 1 : -1) * (0.45 + 0.5 * rnd()), l = (1 - t * 0.55) * (0.6 + 0.3 * rnd()); bough(at(t), a + turn, out * l * 0.75, up * l * 0.8, thick * (1 - 0.8 * t) * 0.62, deep - 1, (rnd() - 0.5) * out * 0.16, undefined, skin); }
-          return at(1);
-        };
-        if (kind === 3) {
-          // Many stems from one stool, most of them leaning out over the paving.
-          for (const [a, out, up, thick, bend] of [[3.35, 0.68, 0.56, 0.17, 0.4], [3.9, 0.6, 0.55, 0.12, -0.4], [0.3, 0.12, 0.82, 0.14, 0.3], [4.5, 0.1, 0.86, 0.15, -0.3], [2.5, 0.32, 0.7, 0.11, 0.4], [5.6, 0.3, 0.66, 0.1, 0.3]])
-            tips.push((([u, v, q]) => [u, -q, v])(bough([cx + Math.cos(a) * 0.16, g + 0.95, -cy + Math.sin(a) * 0.16], a, out * height, up * height, thick, far < 34 ? 3 : 1, bend, out > 0.4 ? [1.35, 0.72] : undefined)));
-          b.tube([[cx, g - 0.3, -cy, 0.6], [cx, g + 0.12, -cy, 0.44], [cx, g + 0.5, -cy, 0.33], [cx, g + 0.95, -cy, 0.33], [cx, g + 1.3, -cy, 0.2]], bark, { sides: 12, ground: g });
-          continue;
-        }
-        const heap = (world.heaps ?? []).find((e) => Math.hypot(e.at[0] - cx, e.at[1] - cy) < 1);
-        if (heap) {
-          // One leaning trunk, and a limb up into each of the great masses of leaves.
-          const [u, v] = heap.lean, stem = (t) => [cx + u * t ** 1.2, g + heap.fork * t, -cy - v * t ** 1.2], top = stem(1);
-          const sooty = palette.bark.clone().lerp(new THREE.Color("#2f2a26"), 0.85);
-          b.tube([[cx, g - 0.4, -cy, r * 2.4], [cx, g + 0.08, -cy, r * 1.75], [...stem(0.12), r * 1.25], [...stem(0.35), r * 1.02], [...stem(0.7), r * 0.94], [...top, r * 0.98]], sooty, { sides: 12, ground: g });
-          for (const [mx, my, mz, mr] of heap.masses.slice(0, heap.limbs)) { const dx = mx - top[0], dz = -my - top[2], from = stem(0.86 + 0.14 * rnd()); tips.push((([a, h, c]) => [a, -c, h])(bough(from, Math.atan2(dz, dx), Math.hypot(dx, dz), g + mz + mr * 0.2 - from[1], r * (0.34 + 0.09 * mr), far < 34 ? 2 : 1, (rnd() - 0.5) * 2.6, [1.05, 0.85], sooty))); }
-          continue;
-        }
-        if (kind === 9) {
-          // A cedar: one stem to the top, and boughs held out level in tiers.
-          b.tube([[cx, g - 0.4, -cy, r * 1.6], [cx, g + height * 0.5, -cy, r * 0.8], [cx, g + height * 0.96, -cy, 0.04]], bark, { ground: g });
-          for (let k = 0; k < 26; k++) { const t = 0.14 + 0.78 * (k / 26); bough([cx, g + height * t, -cy], k * 2.4 + rnd(), spread * (1.02 - 0.86 * t) * (0.8 + 0.3 * rnd()), 0.35 - 0.3 * rnd(), r * 0.3 * (1.1 - t), 1); }
-          continue;
-        }
-        if (kind === 11) {
-          // A weeping tree that leans: a bare trunk to a swollen elbow, a few twisted limbs, and twigs hanging from all of them.
-          const up = height * 0.5, stem = (k) => [cx + 0.2 * k, g + up * k, -cy - 0.3 * k - 1.7 * k ** 4], elbow = stem(1);
-          b.tube([[cx, g - 0.4, -cy, 0.62], [cx, g + 0.15, -cy, 0.44], [...stem(0.35), 0.34], [...stem(0.62), 0.33], [...stem(0.84), 0.42], [...elbow, 0.28]], bark, { sides: 11, ground: g });
-          const hang = ([u, v, q], a, l, n) => { for (let i = 0; i < n; i++) { const e = a + (rnd() - 0.5) * 2.6, o = 0.25 + 0.5 * rnd(), d = l * (0.55 + 0.6 * rnd()), at = (t, w) => [u + Math.cos(e) * o * t, v + 0.18 * Math.sin(t * 3.14) - w * d, q + Math.sin(e) * o * t]; b.tube([[u, v, q, 0.014], [...at(0.6, 0.08), 0.011], [...at(1, 0.5), 0.008], [...at(1.05, 1), 0.004]], bark, { sides: 3, ground: g }); } };
-          for (const [k, a, out, rise, thick] of [[0.66, 1.45, 4.6, 1.4, 0.2], [0.8, 1.1, 3.8, 3.4, 0.2], [0.95, -1.9, 2.2, 1.6, 0.17], [1, -0.7, 3.2, 3, 0.16], [1, 0.9, 3.6, 3.6, 0.17], [1, 2.6, 3.2, 2.8, 0.15], [0.95, 3.6, 2.2, 1.8, 0.13]]) {
-            let at = k === 1 ? elbow : stem(k), turn = a; const line = [[...at, thick]], lift = rise / 5;
-            for (let i = 1; i <= 6; i++) { turn += (rnd() - 0.5) * 1.3; at = [at[0] + Math.cos(turn) * (out / 6), at[1] + lift * (1.9 - i * 0.55) + (rnd() - 0.5) * 0.25, at[2] + Math.sin(turn) * (out / 6)]; line.push([...at, Math.max(0.02, thick * (1 - i * 0.14))]); hang(at, turn, 0.9 + i * 0.22, far < 34 ? 7 : 4); if (i === 3) { const side = turn + (rnd() > 0.5 ? 1 : -1), tip = [at[0] + Math.cos(side) * 1.1, at[1] + 0.35, at[2] + Math.sin(side) * 1.1]; b.tube([[...at, thick * 0.4], [(at[0] + tip[0]) / 2, tip[1] + 0.15, (at[2] + tip[2]) / 2, thick * 0.3], [...tip, 0.015]], bark, { sides: 5, ground: g }); hang(tip, side, 1.4, 7); hang([(at[0] + tip[0]) / 2, tip[1] + 0.15, (at[2] + tip[2]) / 2], side, 1.3, 6); } }
-            b.tube(line, bark, { sides: 6, ground: g });
-          }
-          continue;
-        }
-        const lean = [(rnd() - 0.5) * 0.09 * height, (rnd() - 0.5) * 0.09 * height], p = (t) => [cx + lean[0] * t * t, g + fork * t, -cy + lean[1] * t * t];
-        if (kind === 8) {
-          // Swollen at the foot and lumpy all the way up, where branches were taken off.
-          const lumps = Array.from({ length: 9 }, (_, i) => { const t = 0.1 + i * 0.1; return [...p(t), r * (1.2 - 0.4 * t) * (1 + (i % 2 ? 0.13 : -0.03) * (1.2 - t))]; });
-          b.tube([[cx, g - 0.4, -cy, r * 2.2], [cx, g + 0.1, -cy, r * 1.7], [cx, g + 0.35, -cy, r * 1.3], ...lumps, [...p(1), r * 0.8]], bark, { sides: 11, ground: g });
-          for (let i = 0; i < 11; i++) { const t = 0.08 + 0.075 * i, a = i * 2.4 + rnd(), [u, v, q] = p(t), d = r * (1.02 - 0.38 * t), size = r * (0.32 + 0.2 * rnd()); b.add(new THREE.SphereGeometry(1, 8, 6), bark, new THREE.Matrix4().makeScale(size, size * 0.75, size).setPosition(u + Math.cos(a) * d, v, q + Math.sin(a) * d)); }
-        }
-        else if (old) b.tube([[cx, g - 0.4, -cy, 1.05], [cx, g + 0.1, -cy, 0.82], [cx, g + 0.5, -cy, 0.66], [...p(0.4), 0.6], [...p(0.55), 0.68], [...p(0.8), 0.5], [...p(1), 0.52]], bark, { sides: 14, ground: g });
-        else b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], bark, { ground: g });
-        // Burrs: knots the size of a fist, or of a head, with a few shoots out of each.
-        if (lime && far < 34) for (let k = 0; k < 26; k++) {
-          const t = 0.14 + 0.9 * rnd(), a = rnd() * 6.283, size = 0.05 + 0.1 * rnd() ** 2, [x, y0, z0] = p(t), out = r * 0.95, c = [x + Math.cos(a) * out, y0, z0 + Math.sin(a) * out];
-          b.add(new THREE.SphereGeometry(1, 6, 4), bark, new THREE.Matrix4().makeScale(size, size * 1.3, size).setPosition(...c), g);
-          for (let q = 0; q < 2; q++) { const s = a + (rnd() - 0.5) * 1.6, l = 0.15 + 0.3 * rnd(); b.tube([[...c, 0.012], [c[0] + Math.cos(s) * l, c[1] + l * 0.9, c[2] + Math.sin(s) * l, 0.004]], bark, { sides: 3, ground: g }); }
-        }
-        // The limbs climb, wander and divide, each part as thick as what it carries, and turn back where the crown ends:
-        // `wide` metres from the trunk, and round.
-        const top = p(1), wide = Math.max(1.2, spread * (lime ? 0.72 : 1)), low = g + fork * 0.8, tall = g + height - low;
-        const out = ([u, v, q]) => Math.hypot((u - top[0]) / wide, (q - top[2]) / wide, (v - low - tall * 0.49) / (tall * 0.47));
-        const wander = vase ? 0.12 : 0.24, turnBy = ([u, v, q], a, e) => { const flat = Math.hypot(u, q) || 1e-3, side = [-q / flat, 0, u / flat], over = [-u * v / flat, flat, -q * v / flat]; return [u, v, q].map((n, i) => n * Math.cos(e) + (side[i] * Math.cos(a) + over[i] * Math.sin(a)) * Math.sin(e)); };
-        const grow = (from, way, thick, long, deep) => {
-          const line = [[...from, thick]], steps = deep > 2 ? 5 : 3;
-          let at = from, dir = way;
-          for (let i = 1; i <= steps; i++) {
-            const past = Math.max(0, out(at) - 0.75) * 1.1, pull = [top[0] - at[0], low + tall * 0.5 - at[1], top[2] - at[2]], far1 = Math.hypot(...pull) || 1;
-            dir = dir.map((n, k) => n + (rnd() - 0.5) * 2 * wander + (pull[k] / far1) * past + (k === 1 ? 0.07 : 0));
-            const l = Math.hypot(...dir); dir = dir.map((n) => n / l);
-            at = at.map((n, k) => n + (dir[k] * long) / steps);
-            line.push([...at, Math.max(0.005, thick * (1 - 0.32 * (i / steps)))]);
-            if (out(at) > 0.96) { deep = 0; break; }
-          }
-          b.tube(line, bark, { sides: thick > 0.1 ? 8 : thick > 0.035 ? 5 : 3, ground: g });
-          if (deep && thick > 0.008) {
-            const a = rnd() * 6.283, end = thick * 0.68;
-            grow(at, turnBy(dir, a, 0.25 + 0.25 * rnd()), end * 0.86, long * (0.72 + 0.14 * rnd()), deep - 1);
-            grow(at, turnBy(dir, a + 3.14 + (rnd() - 0.5), 0.45 + 0.4 * rnd()), end * 0.68, long * (0.6 + 0.16 * rnd()), deep - 1);
-            const k = 1 + Math.floor(rnd() * (steps - 1)), [u, v, q, thin] = line[k];
-            if (rnd() < 0.75) grow([u, v, q], turnBy(way, rnd() * 6.283, 0.7 + 0.4 * rnd()), thin * 0.42, long * 0.55, deep - 1);
-          }
-          return at;
-        };
-        const limbs = vase ? 6 : old ? 4 : 3 + Math.floor(rnd() * 2), turn = rnd() * 6.283, stem = old ? 0.46 : r * 0.86, deep = far < 30 ? 5 : far < 45 ? 4 : 2;
-        for (let k = 0; k < limbs; k++) {
-          const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.8, rise = vase ? 1.15 : k ? 0.6 + 0.35 * rnd() : 1.2, reach = Math.min(wide / Math.cos(rise) , tall / Math.sin(rise)) * (deep > 2 ? 0.4 : 0.62) * (0.85 + 0.3 * rnd());
-          const [tx, ty, tz] = grow([top[0], top[1] - 0.12, top[2]], [Math.cos(a) * Math.cos(rise), Math.sin(rise), Math.sin(a) * Math.cos(rise)], stem * (vase ? 0.5 : k ? 0.62 : 0.74), reach, deep);
-          tips.push([tx, -tz, ty]);
-        }
+    settle(x, y) { plant(x, y); },
+    /** Takes them along with somebody on foot, growing no more than one tree at a time. */
+    follow(x, y) { plant(x, y, 1); },
+    /** Chooses how much of each tree to draw from where the camera is. */
+    watch(eye) {
+      for (const [i, tree] of standing) {
+        const d = Math.hypot(trees[i][0] + 0.5 - eye.x, trees[i][1] + 0.5 + eye.z);
+        tree.geometry.setDrawRange(0, down(tree, Math.max(0, d)));
+        tree.mesh.material = d > FULL - FADE - 12 ? going : whole;
       }
-      close.geometry.dispose();
-      close.geometry = b.geometry();
     },
   };
 }
