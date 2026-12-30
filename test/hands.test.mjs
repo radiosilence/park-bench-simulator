@@ -1654,12 +1654,14 @@ test("the picture keeps its size whatever buttons turn up", { skip, timeout: 600
 // Two surfaces that trade places from frame to frame are ones the depth buffer can hardly tell apart, so a much finer one changes the picture.
 test("no part of a bus trades places with another, near or far or from above", { skip, timeout: 60000 }, async () => {
   const changed = (from, near) => chrome.evaluate(`(async () => {
-    const { renderer, scene, stage, world, round } = game, { camera } = stage, gl = renderer.getContext(), W = 900, H = 600, s = world.seats[round.state.seat], eye = camera.position.clone(), lanes = stage.town.lanes;
+    const { renderer, scene, stage, world, round } = game, { camera } = stage, gl = renderer.getContext(), W = 900, H = 600, s = world.seats[round.state.seat], eye = camera.position.clone(), { traffic } = stage.town, bus = traffic.pool.find((v) => v.journey), lanes = [traffic.lanes[bus.way]], tell = traffic.clock;
+    // Nobody puts the bus back where the timetable has it.
+    traffic.clock = (t) => tell.call(traffic, t, () => false);
     renderer.setAnimationLoop(null);
     scene.resize(W, H, 1);
-    const [lane, i] = lanes.flatMap((l) => l.level.slice(2, -6).map(([x, y], k) => [l, k + 2, Math.abs(Math.hypot(x - s.x, y - s.y) - ${from})])).sort((a, b) => a[2] - b[2])[0], bus = lane.traffic.find((v) => v.bus);
-    for (const l of lanes) l.traffic.forEach((v, k) => { v.s = v.was = (i * 4 + l.length / 2 + k * 22) % l.length; v.speed = 0; });
-    Object.assign(bus, { s: i * 4, was: i * 4, speed: 8, wait: 0, done: true });
+    const [lane, i] = lanes.flatMap((l) => l.level.slice(2, -6).map(([x, y], k) => [l, k + 2, Math.abs(Math.hypot(x - s.x, y - s.y) - ${from})])).sort((a, b) => a[2] - b[2])[0];
+    for (const l of traffic.lanes) l.traffic.forEach((v, k) => { v.s = v.was = (i * 4 + l.length / 2 + k * 22) % l.length; v.speed = 0; });
+    Object.assign(bus, { s: i * 4, was: i * 4, speed: 8, at: null, next: bus.calls.length });
     const print = () => { stage.draw(clock, 0); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }, wide = Math.round(Math.min(W, 5000 / ${from})), high = Math.round(Math.min(H, 3000 / ${from}));
     let clock = performance.now() / 1000, n = 0;
     for (let k = 0; k < 20; k++) {

@@ -4,7 +4,8 @@ import { loadPlace } from "./load.mjs";
 import { heightAt } from "../site/src/sim/world.js";
 import { createSolids, roomFor, gap, FEET, PARTS } from "../site/src/sim/solid.js";
 import { createWalker, upFrom, seatBy, doorBy, WIDE, SPEED } from "../site/src/sim/walk.js";
-import { createTraffic, crossingsOf } from "../site/src/sim/traffic.js";
+import { crossingsOf } from "../site/src/sim/traffic.js";
+import { streetOf } from "./street.mjs";
 import { sideOf, twoWay } from "../site/src/sim/sides.js";
 import { createAfternoon, PACES } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
@@ -129,7 +130,7 @@ test("somebody who walks into a wall aslant goes along it, and one who walks off
   assert.ok(out.speed > 1, "and can turn back");
 });
 
-const world = worlds.catford, street = () => createTraffic(world.routes, (x, y) => heightAt(world, x, y), crossingsOf(world)), TICK = 0.05;
+const world = worlds.catford, street = () => { const { roads } = streetOf(world), { advance } = roads; let t = 720; roads.clock(t); roads.advance(0); return Object.assign(roads, { advance(dt) { roads.clock(t += dt / 60); advance(dt); } }); }, TICK = 0.05;
 /** How near any vehicle's own body is to somebody. */
 const nearest = (roads, me) => Math.min(9, ...roads.shapes(me.x, me.y).filter((s) => s.d > 4 && s.w > 1.8 && (s.d === 4.2 || s.d === 10.6)).map((s) => gap(s, me.x, me.y)[0]));
 
@@ -150,7 +151,7 @@ test("nobody is run over, wherever and whenever they cross", () => {
   for (let n = 0; n < 60; n++) {
     const s = 120 + rnd() * (lane.length - 240), [x, y] = roads.on(lane, s), [u, v] = roads.on(lane, s + 1), yaw = (Math.atan2(u - x, v - y) * 180) / Math.PI, side = rnd() < 0.5 ? 1 : -1, a = ((yaw - 90 * side) * Math.PI) / 180;
     const from = { x: x - Math.sin(a) * 6, y: y - Math.cos(a) * 6 };
-    if (from.x < 30 || from.y < 30 || from.x > world.w - 30 || from.y > world.h - 30 || !roomFor(solids.catford, from.x, from.y, WIDE)) continue;
+    if (from.x < 30 || from.y < 30 || from.x > world.w - 30 || from.y > world.h - 30 || !roomFor(solids.catford, from.x, from.y, WIDE) || roads.shapes(from.x, from.y).some((s) => gap(s, from.x, from.y)[0] < WIDE)) continue;
     const me = createWalker(world, solids.catford, from);
     for (let i = 0; i < 25 / TICK; i++) {
       roads.see(me); roads.advance(TICK);

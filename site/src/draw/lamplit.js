@@ -17,8 +17,9 @@ const sheet = (type, samples = 0) => new THREE.WebGLRenderTarget(SIZE, SIZE, { f
 const flatly = { depthTest: false, depthWrite: false, transparent: false }, most = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
 const whole = (uniforms, glsl, more = {}) => new THREE.ShaderMaterial({ ...flatly, ...more, uniforms, vertexShader: "varying vec2 vAt; void main() { vAt = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: `varying vec2 vAt; ${glsl}` });
 
-/** A look that spreads over three texels, so that an edge laid across them comes out straight when it is cut. */
-const SPREAD = `vec4 spread(sampler2D map, vec2 at) { vec2 e = vec2(0.5) / float(${SIZE}); vec2 o = vec2(e.x, -e.y); return 0.25 * (textureLod(map, at + e, 0.0) + textureLod(map, at - e, 0.0) + textureLod(map, at + o, 0.0) + textureLod(map, at - o, 0.0)); }`;
+/** A look that spreads over three texels, so that an edge laid across them comes out straight, and the cut that keeps both steps of the light close to the middle of it. */
+const SPREAD = `vec4 spread(sampler2D map, vec2 at) { vec2 e = vec2(0.5) / float(${SIZE}); vec2 o = vec2(e.x, -e.y); return 0.25 * (textureLod(map, at + e, 0.0) + textureLod(map, at - e, 0.0) + textureLod(map, at + o, 0.0) + textureLod(map, at - o, 0.0)); }
+  vec2 cut(vec2 k) { return clamp((k - 0.5) * 1.8 + 0.5, 0.0, 1.0); }`;
 
 /**
  * The shadows that street lamps throw on the ground round whoever is there. Everything is pressed flat on to the ground, away from the
@@ -29,7 +30,7 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
   const heads = lamps.filter((l) => l.kind === "lamp").map((l) => ({ ...l, z: heightAt(world, l.x, l.y) + HEAD })), hue = new THREE.Color(heads[0].hue), box = { value: new THREE.Vector4(0, 0, 1, 1) };
   // `rest` is the light of all but the two nearest lamps, with its colour, and `pair` is how strong each of those two is.
   const layers = [0, 1].map(() => ({ rest: sheet(THREE.RGBAFormat), pair: sheet(THREE.RGFormat), box: new THREE.Vector4(), pairOf: [], x: Infinity, y: Infinity }));
-  const scratch = sheet(THREE.RedFormat, 4), mask = sheet(THREE.RGFormat, 4), out = sheet(THREE.RGBAFormat);
+  const scratch = sheet(THREE.RGFormat, 4), mask = sheet(THREE.RGFormat, 4), out = sheet(THREE.RGBAFormat);
   /** Presses whatever is drawn with it flat, away from one lamp, and leaves `keeps` of what is under it. */
   const presser = (keeps) => new THREE.ShaderMaterial({
     ...flatly, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -56,10 +57,10 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
   });
   const still = presser([0, 0, 0, 0]), first = presser([0, 1, 1, 1]), second = presser([1, 0, 1, 1]);
   const pool = whole({ uBox: { value: new THREE.Vector4() }, uLies: { value: new THREE.Vector4() }, uSize: { value: new THREE.Vector3() } }, `uniform vec4 uBox, uLies; uniform vec3 uSize;
-    void main() { vec2 d = uBox.xy + vAt * uBox.zw - uLies.xy; gl_FragColor = vec4(uSize.z * max(0.0, 1.0 - length(vec2(dot(d, vec2(uLies.w, -uLies.z)), dot(d, uLies.zw)) / uSize.xy))); }`);
-  const add = whole({ uFrom: { value: scratch.texture }, uAs: { value: new THREE.Vector4() } }, `uniform sampler2D uFrom; uniform vec4 uAs; ${SPREAD} void main() { gl_FragColor = uAs * spread(uFrom, vAt).r; }`, { ...most, transparent: true });
+    void main() { vec2 d = uBox.xy + vAt * uBox.zw - uLies.xy; gl_FragColor = vec4(uSize.z * max(0.0, 1.0 - length(vec2(dot(d, vec2(uLies.w, -uLies.z)), dot(d, uLies.zw)) / uSize.xy)), 1.0, 0.0, 1.0); }`);
+  const add = whole({ uFrom: { value: scratch.texture }, uAs: { value: new THREE.Vector4() } }, `uniform sampler2D uFrom; uniform vec4 uAs; ${SPREAD} void main() { vec2 p = spread(uFrom, vAt).rg; gl_FragColor = uAs * p.r / max(p.g, 0.01) * cut(p.gg).r; }`, { ...most, transparent: true });
   const join = whole({ uRest: { value: null }, uPair: { value: null }, uMask: { value: mask.texture }, uHue: { value: hue } }, `uniform sampler2D uRest, uPair, uMask; uniform vec3 uHue; ${SPREAD}
-    void main() { vec2 two = textureLod(uPair, vAt, 0.0).rg * spread(uMask, vAt).rg; gl_FragColor = max(textureLod(uRest, vAt, 0.0), vec4(uHue, 1.0) * max(two.r, two.g)); }`);
+    void main() { vec2 two = textureLod(uPair, vAt, 0.0).rg * cut(spread(uMask, vAt).rg); gl_FragColor = max(textureLod(uRest, vAt, 0.0), vec4(uHue, 1.0) * max(two.r, two.g)); }`);
   const quad = (material) => { const m = new THREE.Mesh(shape, material); m.frustumCulled = m.matrixWorldAutoUpdate = false; m.renderOrder = -1; return m; };
   const quads = { pool: quad(pool), add: quad(add), join: quad(join) }, scene = new THREE.Scene(), eye = new THREE.Camera(), ball = new THREE.Sphere(), tint = new THREE.Color();
   scene.matrixWorldAutoUpdate = false;

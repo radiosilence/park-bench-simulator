@@ -4,7 +4,6 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 import { busParts, blindParts, leafParts, vehicleMaterial, wheelParts, BUS } from "./vehicles.js";
-import { ROUTES } from "../sim/routes.js";
 import { pigeonParts } from "./birds.js";
 import { fillGaps, heightAt, GROUND, SOLID, CROWN, UNDER } from "../sim/world.js";
 import { leafiness } from "../sim/afternoon.js";
@@ -96,7 +95,7 @@ export async function createHeading(renderer, { date, phone, calm, at = null, st
   wheelParts(wheel, BUS.wheel); leafParts(leaves);
   const round = wheel.geometry(), leaf1 = leaves.geometry();
   // The 54 is the bus between the two places: Woolwich one way, on the far side of the road, and Elmers End the other.
-  const { number, ends } = ROUTES.find((r) => r.number === "54");
+  const number = "54", ends = ["WOOLWICH", "ELMERS END"];
   const buses = ends.map((to, i) => { const b = builder(); busParts(b); blindParts(b, { number, to }, { side: 0.36 }); const m = new THREE.Mesh(b.geometry(), lamps); m.frustumCulled = m.visible = false; m.rotation.y = i ? Math.PI / 2 : -Math.PI / 2; scene.add(stage.casts.add(m)); m.userData.wheels = BUS.axles.flatMap((z) => [-1, 1].map((s) => part(round, m, s * BUS.track, BUS.wheel, z))); for (const door of [-3.95, 0.72]) for (const s of [-1, 1]) part(leaf1, m, -1.272, 1.4, door + s * 0.6).rotation.y = s > 0 ? Math.PI : 0; return m; });
 
   /** Whether the sun comes through a letter, or past the bench, onto the pigeon's face. */
