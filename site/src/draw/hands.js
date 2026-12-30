@@ -113,10 +113,10 @@ export function createHands(material, plate, things) {
     nod: 0,
     smoking: null,
     get drinking() { return !!drink; },
-    /** Brings the drink up, tips it by how little is left, and puts it back; then calls `then`. */
-    swig(kind, { left = 1, last = false } = {}, then) {
+    /** Brings the drink up, tips it by how little is left, and puts it back; then calls `then`. A `loose` one comes out of the bag and goes back in. */
+    swig(kind, { left = 1, last = false, loose = false } = {}, then) {
       if (drink || !drinks[kind]) return false;
-      drink = { kind, t: 0, left, last, then, drunk: false };
+      drink = { kind, t: 0, left, last, loose, then, drunk: false };
       return true;
     },
     /** A new rollup, or a dead one lit again. */
@@ -129,7 +129,7 @@ export function createHands(material, plate, things) {
     update(dt) {
       const { side } = api, flip = v3(side, 1, 1);
       if (drink) {
-        const swift = drink.last ? 3.6 : 2.7, rest = things.anchor(drink.kind), deep = drink.kind === "lager" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : 0.3;
+        const swift = drink.last ? 3.6 : 2.7, rest = drink.loose ? v3(side * 0.36, 0.3, 0.2) : things.anchor(drink.kind), deep = drink.kind === "lager" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : 0.3;
         drink.t += dt / swift;
         const { t } = drink, up = v3(side * 0.075, 0.98, -0.06), at = v3(side * 0.03, 1.07, 0.04);
         along([[0, rest, [0, 0, 0]], [0.1, rest, [0, 0, 0]], [0.32, up, [0.15, 0, -side * 0.08]], [0.46, at, [deep, 0, -side * 0.05]], [drink.last ? 0.76 : 0.68, at, [deep + 0.12, 0, -side * 0.05]], [0.82, up, [0.1, 0, 0]], [0.97, rest, [0, 0, 0]], [1, rest, [0, 0, 0]]], t, position, rotation);
@@ -146,10 +146,10 @@ export function createHands(material, plate, things) {
         drinkArm.reach(wrist, side);
         held.visible = drinkArm.visible = true;
         hand.visible &&= away < 0.6;
-        things.hold(drink.kind, true);
+        if (!drink.loose) things.hold(drink.kind, true);
         api.nod = ease((t - 0.3) / 0.16) * (1 - ease((t - 0.7) / 0.14)) * (drink.kind === "orange" ? 0.15 : 0.5 + 0.5 * (1 - drink.left));
         if (!drink.drunk && t > 0.56) { drink.drunk = true; drink.then?.("drunk"); }
-        if (t >= 1) { const { then, kind } = drink; drink = null; held.visible = drinkArm.visible = false; things.hold(kind, false); api.nod = 0; then?.("down"); }
+        if (t >= 1) { const { then, kind, loose } = drink; drink = null; held.visible = drinkArm.visible = false; if (!loose) things.hold(kind, false); api.nod = 0; then?.("down"); }
       } else api.nod = 0;
 
       const s = api.smoking, hand = -side;

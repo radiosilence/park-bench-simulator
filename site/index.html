@@ -7,7 +7,7 @@
 <meta name="description" content="The last three hours of sun on real London benches, under their real shadows.">
 <meta property="og:title" content="Park Bench Simulator">
 <meta property="og:description" content="The last three hours of sun on real London benches, under their real shadows.">
-<meta property="og:image" content="https://radiosilence.github.io/park-bench-simulator/preview.jpg">
+<meta property="og:image" content="https://bench.radiosilence.dev/preview.jpg">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
@@ -18,6 +18,9 @@
     <svg id="lines" aria-hidden="true"><path id="best"></path><path id="yours"></path></svg>
     <div id="benches"></div>
     <div id="scrap" hidden><label id="clue" for="letters"></label><input id="letters" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <button class="tag" id="tag-can" type="button" tabindex="-1" hidden>Swig</button>
+    <button class="tag" id="tag-roll" type="button" tabindex="-1" hidden>Toke</button>
+    <p id="note" hidden></p>
     <div id="panel"></div>
   </div>
   <section id="cover" hidden>
@@ -30,16 +33,18 @@
     <div id="chosen"><p id="about" aria-live="polite"></p><button class="plain" id="begin" type="button">Sit down</button></div>
   </section>
   <section id="margin" hidden>
-    <div id="moment"><time id="clock"></time><span id="place"></span></div>
+    <div id="moment"><time id="clock"></time><span id="place"></span><span id="units"></span></div>
     <div id="talk"><p id="says" aria-live="polite"></p><div id="ask" hidden><button class="plain" id="yes" type="button"></button><button class="line" id="no" type="button"></button></div></div>
     <div id="bag" role="group" aria-label="The bag"></div>
     <div id="moves" role="group" aria-label="On the bench">
-      <button id="back" type="button">Look back<kbd>B</kbd></button>
-      <button id="ahead" type="button" hidden>Look ahead<kbd>N</kbd></button>
-      <button id="reckon" type="button">Reckon<kbd>R</kbd></button>
-      <button id="shuffle" type="button">Shuffle<kbd>S</kbd></button>
-      <button id="pack" type="button" hidden>Pack up<kbd>P</kbd></button>
-      <button id="up" type="button">Get up<kbd>U</kbd></button>
+      <button id="swig" type="button"><b></b><kbd>W</kbd></button>
+      <button id="toke" type="button"><b></b><kbd>T</kbd></button>
+      <button id="back" type="button" title="Hold to see the shade as it was">Look back<kbd>B</kbd></button>
+      <button id="ahead" type="button" title="Hold to see the shade half an hour from now" hidden>Look ahead<kbd>N</kbd></button>
+      <button id="reckon" type="button" title="Guess where the edge of the shade will be">Reckon<kbd>R</kbd></button>
+      <button id="shuffle" type="button" title="Slide to the other end of the bench">Shuffle<kbd>S</kbd></button>
+      <button id="pack" type="button" title="Put it away and keep half the minutes" hidden>Pack up<kbd>P</kbd></button>
+      <button id="up" type="button" title="Find another bench">Get up<kbd>U</kbd></button>
     </div>
   </section>
   <section id="ending" hidden></section>
@@ -47,7 +52,7 @@
 </main>
 <dialog id="shoebox" aria-label="The shoebox"></dialog>
 <footer>
-  <nav><button id="leave" type="button" hidden>Go home</button><button id="sound" type="button" aria-pressed="false">Sound off</button></nav>
+  <nav><button id="leave" type="button" hidden>Go home</button><button id="sound" type="button" aria-pressed="false">Sound off</button><button id="steady" type="button" hidden></button></nav>
   <p>
   <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, ODbL. Contains public sector information licensed under the
   <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>: LIDAR © Environment Agency.

@@ -1,5 +1,5 @@
 import { SUN, lightAt } from "./shade.js";
-import { THINGS, CHILL, DOG, CLUE, CLUES, SWIG, SWIGS, EARLY, TWIG, NEAR_ENOUGH } from "./things.js";
+import { THINGS, CHILL, DOG, CLUE, CLUES, CAN, unitsIn, EARLY, TWIG, NEAR_ENOUGH } from "./things.js";
 import { planDay, catOn, dice } from "./plan.js";
 
 const EPS = 1e-9;
@@ -17,6 +17,7 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
     finished: [], packed: [], spoiled: [], log: [], strip: [], stayed: false,
     twig: null, ahead: 0, reckoned: [], // the twig in the ground, the looks ahead it has earned, and how each twig did
     caller: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0,
+    can: null, cans: 0, units: 0, rollups: 0, // the open can and what is left in it, and what has been had so far
     smoking: false, // a lit rollup, which keeps strangers off the bench
   };
   const callers = plan.callers.slice();
@@ -29,9 +30,9 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
   makeRoom();
 
   function putAway(why) {
-    const { kind, done } = state.out, minutes = Math.floor(done * EARLY);
+    const { kind, done, earns } = state.out, minutes = earns ? Math.floor(done * EARLY) : 0;
     state.warm += minutes;
-    state.packed.push({ kind, seat: state.seat, t: state.t, minutes });
+    if (earns) state.packed.push({ kind, seat: state.seat, t: state.t, minutes });
     note("packed", { kind, minutes, why });
     state.out = null;
   }
@@ -74,12 +75,16 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
     /** Whether a cold thing has sat in the bag too long to be worth opening. */
     warm: (kind) => state.t - afternoon.start > (THINGS[kind].keeps ?? Infinity),
 
-    /** Takes something out of the bag. A bench is good for one thing. */
+    /** Whether a thing would earn its minutes here and now: each does once, and a bench is good for one of them. */
+    earns: (kind) => !!state.bag[kind] && !state.used.has(state.seat) && !round.warm(kind),
+
+    /** Takes something out of the bag. Food and drink may always come out, and otherwise only what would earn. */
     takeOut(kind) {
-      if (state.phase !== "sitting" || state.out || state.caller || !state.bag[kind] || state.used.has(state.seat) || round.warm(kind)) return false;
-      state.bag[kind]--;
-      state.used.add(state.seat);
-      state.out = { kind, minutes: THINGS[kind].minutes, done: 0, chill: 0, solved: 0, swigs: 0 };
+      const earns = round.earns(kind);
+      if (state.phase !== "sitting" || state.out || state.caller || (!earns && !THINGS[kind].endless)) return false;
+      if (kind === "lager") { round.open(); if (!earns) return true; }
+      if (earns) { state.bag[kind]--; state.used.add(state.seat); }
+      state.out = { kind, minutes: THINGS[kind].minutes, done: 0, chill: 0, solved: 0, earns };
       if (kind === "doze") state.twig = null;
       note("out", { kind });
       return true;
@@ -104,6 +109,7 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
     walkTo(next) {
       if (state.phase !== "sitting" || next === state.seat) return false;
       if (state.out) putAway("left");
+      if (!state.can?.left) state.can = null;
       const minutes = afternoon.walk(state.seat, next);
       note("leave", { to: next });
       for (let i = 0; i < minutes; i++) state.strip.push("walk");
@@ -143,14 +149,28 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
       return true;
     },
 
-    /** A pull at the can. The first few hurry it along a little; after that it is only drinking. */
-    swig() {
-      const { out } = state;
-      if (out?.kind !== "lager") return false;
-      if (out.swigs++ < SWIGS) out.minutes = Math.max(out.done + 0.5, out.minutes - SWIG);
-      note("swig");
+    /** Stands a can beside the sitter, whatever else is out, unless there is one with something in it. */
+    open() {
+      if (state.phase !== "sitting" || state.can?.left) return false;
+      state.can = { left: CAN.ml, heat: round.warm("lager") ? CHILL : 0 };
+      note("opened");
       return true;
     },
+
+    /** A pull at the can, opening one if need be. It is counted, and changes nothing else. */
+    swig() {
+      if (state.phase !== "sitting") return null;
+      round.open();
+      const { can } = state;
+      if (can.left === CAN.ml) state.cans++;
+      const ml = Math.min(CAN.swig, can.left);
+      can.left -= ml;
+      state.units += unitsIn(ml);
+      note("swig");
+      return can;
+    },
+    /** Another rollup made. */
+    roll() { state.rollups++; note("rolled"); },
 
     /** Yes or no to whoever is standing there. */
     answer(yes) {
@@ -181,18 +201,18 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
         const before = state.log.length;
         watch();
         if (state.company && state.t >= state.company.until) { state.company = null; note("alone"); }
+        if (state.can?.left) state.can.heat += step * afternoon.warming(now);
         if (state.out) {
-          const { out } = state;
+          const { out } = state, free = !out.earns;
           if (!peeking) out.done += step;
           out.chill += step * (THINGS[out.kind].cold ? afternoon.warming : afternoon.chill)(now);
           if (out.chill >= round.limit() - EPS) {
-            state.spoiled.push({ kind: out.kind, seat: state.seat, t: state.t });
-            note("spoiled", { kind: out.kind });
+            if (!free) state.spoiled.push({ kind: out.kind, seat: state.seat, t: state.t });
+            note("spoiled", { kind: out.kind, free });
             state.out = null;
           } else if (out.done >= out.minutes - EPS) {
-            state.warm += THINGS[out.kind].minutes;
-            state.finished.push({ kind: out.kind, seat: state.seat, t: state.t });
-            note("finished", { kind: out.kind });
+            if (!free) { state.warm += THINGS[out.kind].minutes; state.finished.push({ kind: out.kind, seat: state.seat, t: state.t }); }
+            note("finished", { kind: out.kind, free });
             state.out = null;
           } else if (out.kind !== "doze" && callers.length && state.t >= callers[0].t && !state.company && !cat()) {
             const caller = callers.shift();

@@ -1,10 +1,11 @@
 # Park Bench Simulator
 
 The last three hours of sun in a London park, spent on its benches. There are five things in the bag. Each takes its own
-number of minutes and wants the sun, apart from the lager, which the sun ruins. The shadows are the real ones: a laser
+number of minutes and wants the sun, apart from the lager, which the sun ruins. Food, drink and tobacco never run out, but
+only the first of each thing earns its minutes, and only on a bench that has not earned any yet. The shadows are the real ones: a laser
 scan of the place, and the sun where it would be.
 
-Play it at <https://radiosilence.github.io/park-bench-simulator/>. There are two places, Beckenham Place Park and Catford.
+Play it at <https://bench.radiosilence.dev>. There are two places, Beckenham Place Park and Catford.
 Each has the afternoon of today's date, the same for everybody, and a few picked by hand for one thing the shade does.
 
 ## Run it
@@ -16,15 +17,15 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | Key | Button | |
 | --- | --- | --- |
 | drag, arrows | | look around |
-| 1 to 5 | the bag | take something out; a bench is good for one thing |
+| 1 to 5 | the bag | take something out; a bench earns minutes for one thing. Tea and oranges again for a sip or a bite |
 | hold B | Look back | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk |
 | R | Reckon | plant a twig where the edge of the shade will be in ten minutes |
 | hold N | Look ahead | the shade half an hour from now; each twig that was right earns one look |
 | S | Shuffle | slide to the other end of the bench |
-| W | the button on what is out | a swig of lager, a sip of tea, a bite of sandwich |
-| T | the rollup | light it, smoke it, light it again |
+| W | Swig, or the can itself | opens a can if there is none, and drinks from it |
+| T | Roll one, or the rollup itself | roll it, smoke it, light it again |
 | P | Pack up | stop early and keep half the minutes |
-| U | Get up | see the place from above and choose the next bench; walking costs daylight |
+| U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
 | M | Sound | off until asked for |
 | hold Space, or press and hold the picture | | let time go quickly |
 
@@ -34,6 +35,14 @@ the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date),
 right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `with` (`dog-0,stranger-2`: who is beside you) and `title` (how far the title's sun has gone).
+
+## What counts
+
+The score is minutes well spent, and drinking and smoking never touch it. The lager's 25 minutes are for sitting in the
+shade with a cold can, whether or not anybody drinks it. Units are counted by the swig: a swig is 50 ml, and a 500 ml can
+at 5% holds 500 × 5 / 1000 = 2.5. The running total is under the date, and the units, cans and rollups go on the postcard;
+cards kept before they were counted leave the line out. From one unit up the picture swims a little. The footer turns
+that off, and reduced motion never has it.
 
 ## How it is put together
 
@@ -57,6 +66,9 @@ drawn from the sun: a sharp one around the seat and a wide one for the street. P
 turn to the viewer in the picture and to the sun in the shadow map. A new minute of shade is worked out over ten frames,
 because one frame cannot afford it.
 
+The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
+(`ROUTES` in `draw/town.js`). The 75 and 185 turn off along Catford Road and are left out.
+
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 Every sound and the tune are made in `site/src/sound.js` out of noise and plain waves; there are no recordings. Postcards
 are kept in the browser's own storage and go nowhere unless they are saved or sent.
@@ -67,7 +79,7 @@ is cleared, because the scan includes the bench itself.
 
 ## Checking it
 
-    mise run test       # the rules, the data and the opening
+    mise run test       # the rules, the data and the opening, and a real mouse on the page if Chrome is installed
     mise run players    # simulated players, good and bad judges of shade: [afternoons per date] [place]
     mise run check      # the drawing against the calculation, at every seat through the afternoon: [place] [date]
     mise run frames     # frame times in a visible window; HEADLESS=1 if the screen is locked
@@ -80,7 +92,7 @@ fifth of the time is dropped from the data (`DOUBTED` in `pipeline/catford.mjs`)
 ## Publishing
 
 A push to `main` that touches `site` publishes that folder to GitHub Pages as it stands. Every address in the page is
-relative, because Pages serves it under `/park-bench-simulator/`.
+relative except the preview picture in `index.html`, which link previews need in full.
 
 ## Data
 

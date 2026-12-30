@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { paintWord } from "./letters.js";
+import { CAN } from "../sim/things.js";
 
 const c = (hex) => new THREE.Color(hex);
 const CREAM = "#f6e9c8", PETROL = "#1d4654", SUN = "#e4572e", GOLD = "#f2b233", HOP = "#5f8a4a";
@@ -37,7 +38,7 @@ export function paintLabel(ctx, w, h) {
   for (let i = 0; i < 9; i++) ctx.fillRect(mid + w * 0.2 + i * w * 0.036, 0, w * 0.012, h);
   ctx.restore();
   // The name runs across the join and changes colour with it.
-  const size = h * 0.118, y = h * 0.655;
+  const size = h * 0.1, y = h * 0.635;
   ctx.fillStyle = PETROL;
   paintWord(ctx, "PÓŁCIEŃ", mid, y, size, "center");
   ctx.save();
@@ -47,13 +48,18 @@ export function paintLabel(ctx, w, h) {
   paintWord(ctx, "PÓŁCIEŃ", mid, y, size, "center");
   ctx.restore();
   // A bench, naturally.
-  const bench = (colour) => { ctx.fillStyle = colour; const x = mid - w * 0.09, b = h * 0.8; for (let i = 0; i < 3; i++) ctx.fillRect(x, b - h * (0.062 - i * 0.02), w * 0.18, h * 0.012); ctx.fillRect(x + w * 0.018, b - h * 0.062, w * 0.013, h * 0.085); ctx.fillRect(x + w * 0.149, b - h * 0.062, w * 0.013, h * 0.085); };
+  const bench = (colour) => { ctx.fillStyle = colour; const x = mid - w * 0.09, b = h * 0.752; for (let i = 0; i < 3; i++) ctx.fillRect(x, b - h * (0.062 - i * 0.02), w * 0.18, h * 0.012); ctx.fillRect(x + w * 0.018, b - h * 0.062, w * 0.013, h * 0.085); ctx.fillRect(x + w * 0.149, b - h * 0.062, w * 0.013, h * 0.085); };
   bench(PETROL);
   ctx.save(); shade(); ctx.clip(); bench(CREAM); ctx.restore();
   ctx.fillStyle = SUN;
-  paintWord(ctx, "JASNE", mid - w * 0.015, h * 0.905, h * 0.042, "right");
+  paintWord(ctx, "JASNE", mid - w * 0.015, h * 0.834, h * 0.036, "right");
   ctx.fillStyle = GOLD;
-  paintWord(ctx, "PEŁNE", mid + w * 0.015, h * 0.905, h * 0.042);
+  paintWord(ctx, "PEŁNE", mid + w * 0.015, h * 0.834, h * 0.036);
+  // The strength and the size, which the count of units is worked out from.
+  ctx.fillStyle = SUN;
+  paintWord(ctx, `${CAN.strength}%`, mid - w * 0.015, h * 0.922, h * 0.062, "right");
+  ctx.fillStyle = CREAM;
+  paintWord(ctx, `${CAN.ml} ML`, mid + w * 0.015, h * 0.922, h * 0.062);
   ctx.fillStyle = HOP;
   ctx.fillRect(0, h * 0.945, w, h * 0.02);
   ctx.fillStyle = GOLD;

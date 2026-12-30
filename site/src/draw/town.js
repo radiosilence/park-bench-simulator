@@ -11,6 +11,16 @@ const LIT = -1; // in place of the ground's height: a pane that glows as the lig
 export const LAMPS = /* glsl */ `
   if (vBase < -0.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, ink));`;
 
+// The buses that run the whole of the drawn road by day, with where each goes northbound and southbound, from TfL in
+// December 2026. The 75 and the 185 also stop here, but turn off along Catford Road, which carries no buses in the game.
+export const ROUTES = [
+  { number: "54", ends: ["WOOLWICH", "ELMERS END"] },
+  { number: "136", ends: ["ELEPHANT|& CASTLE", "GROVE PARK"] },
+  { number: "199", ends: ["CANADA|WATER", "CATFORD|GARAGE"] },
+  { number: "208", ends: ["LEWISHAM", "ORPINGTON"] },
+  { number: "47", ends: ["SHOREDITCH", "CATFORD|GARAGE"] },
+];
+
 /** Letters standing just off a flat face: `at(u, v)` places a point `u` along and `v` up. */
 function letter(b, text, size, at, colour, base = 0) {
   const { boards: list, width } = boards(text, size);
@@ -19,7 +29,7 @@ function letter(b, text, size, at, colour, base = 0) {
 const pane = (b, x, y, z, sx, sy, sz, colour = GLASS, base = LIT) => b.box(x, y, z, sx, sy, sz, colour, base);
 
 // Vehicles are built driving towards -z with their middles over the origin.
-export function busParts(b, blind, { side = 0.2 } = {}) {
+export function busParts(b) {
   const L = 10.4, W = 2.5;
   b.box(0, 1.32, 0, W, 1.96, L, RED);
   b.box(0, 3.27, 0.04, W, 1.94, L - 0.08, RED);
@@ -40,12 +50,26 @@ export function busParts(b, blind, { side = 0.2 } = {}) {
   for (const s of [-1, 1]) {
     pane(b, 0, 3.42, s * L / 2, 2.2, 0.95, 0.03);
     if (s < 0) pane(b, 0, 1.6, s * L / 2, 2.25, 1.15, 0.03);
-    b.box(0, s < 0 ? 2.55 : 2.6, s * (L / 2 + 0.005), 1.95, 0.42, 0.03, c("#26323b"));
-    letter(b, blind, 0.25, (u, v) => [-s * -u * 1, (s < 0 ? 2.43 : 2.48) + v, s * (L / 2 + 0.03)], AMBER, -2);
-    for (const x of [-0.95, 0.95]) b.box(x, 0.78, s * (L / 2 + 0.01), 0.3, 0.2, 0.03, s < 0 ? CREAM : c("#8a2f2f"), s < 0 ? -2 : 0);
+    for (const x of [-0.95, 0.95]) b.box(x, 0.78, s * (L / 2 + 0.03), 0.3, 0.2, 0.05, s < 0 ? CREAM : c("#8a2f2f"), s < 0 ? -2 : 0);
   }
-  b.box(-W / 2 - 0.02, 2.52 + side / 2, -1.0, 0.03, side * 1.7, side * 9.5 * Math.max(1, blind.length / 11), c("#26323b"));
-  letter(b, blind, side, (u, v) => [-W / 2 - 0.045, 2.52 + v, -1.0 + u], AMBER, -2);
+}
+/** What a bus says: its number and where it is going at the front and on both sides, and its number again behind. */
+export function blindParts(b, { number, to }, { side = 0.26 } = {}) {
+  const L = 10.4, W = 2.5, BOARD = c("#26323b"), lines = to.split("|");
+  const say = (size, wide, at) => {
+    const digits = boards(number, size).width, room = wide - digits - size * 0.55, small = Math.min(size * (lines.length > 1 ? 0.46 : 0.8), ...lines.map((l) => (size * room) / boards(l, size).width));
+    lines.forEach((l, i) => letter(b, l, small, (u, v) => at(u - (digits + size * 0.55) / 2, v + size / 2 - small / 2 + ((lines.length - 1) / 2 - i) * small * 1.25), AMBER, -2));
+    letter(b, number, size, (u, v) => at(u + (wide - digits) / 2, v), AMBER, -2);
+  };
+  b.box(0, 2.6, -L / 2 - 0.005, 2.1, 0.46, 0.03, BOARD);
+  say(0.32, 1.96, (u, v) => [-u, 2.44 + v, -L / 2 - 0.06]);
+  b.box(0.55, 2.6, L / 2 + 0.005, 0.9, 0.42, 0.03, BOARD);
+  letter(b, number, 0.3, (u, v) => [0.55 + u, 2.45 + v, L / 2 + 0.06], AMBER, -2);
+  const wide = side * 10.5;
+  for (const s of [-1, 1]) {
+    b.box(s * (W / 2 + 0.02), 2.5 + side / 2, -1.0, 0.03, side * 1.5, wide + side * 0.8, BOARD);
+    say(side, wide, (u, v) => [s * (W / 2 + 0.065), 2.5 + v, -1.0 - s * u]);
+  }
 }
 function carParts(b) {
   const side = [[-2.05, 0.35], [-2.08, 0.72], [-1.2, 0.86], [-0.62, 1.38], [0.85, 1.42], [1.62, 0.95], [2.05, 0.88], [2.08, 0.35]], W = 0.86;
@@ -150,15 +174,24 @@ export function createTown(world, plate, palette, casts) {
     for (let s = 30 + i * 37, k = 0; s < length - 20; s += 95 + hash(i, k) * 90, k++) traffic.push({ s, bus: k % 3 === 0, speed: 0, wait: 0, done: false, paint: hash(i, k + 50) });
     return { p, length, traffic, stop: null };
   });
-  const BLINDS = ["LEWISHAM", "BECKENHAM"], buses = lanes.map((lane, i) => { const b = builder(); busParts(b, BLINDS[i % 2]); return show(new THREE.InstancedMesh(b.geometry(), material, Math.max(1, lane.traffic.filter((v) => v.bus).length))); });
+  const bus = builder();
+  busParts(bus);
+  const buses = new THREE.InstancedMesh(bus.geometry(), material, Math.max(1, lanes.reduce((n, l) => n + l.traffic.filter((v) => v.bus).length, 0)));
+  show(buses);
+  // Each lane runs one way, so its buses go to that end of their routes.
+  const blinds = ROUTES.map(({ number, ends }) => ends.map((to) => { const b = builder(); blindParts(b, { number, to }); return b.geometry(); }));
+  lanes.forEach((lane, way) => lane.traffic.filter((v) => v.bus).forEach((v, k) => {
+    v.blind = new THREE.Mesh(blinds[(k * 2 + way) % ROUTES.length][way], material);
+    v.blind.matrixAutoUpdate = false;
+    group.add(v.blind);
+  }));
   const moving = new THREE.InstancedMesh(carShape, material, lanes.reduce((n, l) => n + l.traffic.filter((v) => !v.bus).length, 0) || 1);
   { let i = 0; for (const lane of lanes) for (const v of lane.traffic) if (!v.bus) moving.setColorAt(i++, PAINTS[Math.floor(v.paint * 7.99)]); }
   show(moving);
   const on = (lane, s) => { const u = Math.max(0, Math.min(lane.p.length - 1.001, s / 4)), i = Math.floor(u), f = u - i; return [lane.p[i][0] + (lane.p[i + 1][0] - lane.p[i][0]) * f, lane.p[i][1] + (lane.p[i + 1][1] - lane.p[i][1]) * f]; };
   function drive(dt) {
-    let cars = 0;
-    lanes.forEach((lane, n) => {
-      let bus = 0;
+    let cars = 0, bus = 0;
+    lanes.forEach((lane) => {
       const { traffic, length } = lane;
       traffic.forEach((v, i) => {
         const next = traffic[(i + 1) % traffic.length], gap = ((next.s - v.s + length) % length) - (next.bus ? 8.2 : 5) - (v.bus ? 6 : 3);
@@ -172,10 +205,10 @@ export function createTown(world, plate, palette, casts) {
         v.s += Math.max(0, v.speed) * dt;
         if (v.s >= length) { v.s -= length; v.done = false; }
         const [x, y] = on(lane, v.s), [ax, ay] = on(lane, v.s - 3), [bx, by] = on(lane, v.s + 3), slope = (ground(bx, by) - ground(ax, ay)) / 6, m = place(x, y, Math.atan2(bx - ax, by - ay), Math.atan(slope));
-        if (v.bus) buses[n].setMatrixAt(bus++, m); else moving.setMatrixAt(cars++, m);
+        if (v.bus) { buses.setMatrixAt(bus++, m); v.blind.matrix.copy(m); } else moving.setMatrixAt(cars++, m);
       });
-      buses[n].instanceMatrix.needsUpdate = true;
     });
+    buses.instanceMatrix.needsUpdate = true;
     moving.instanceMatrix.needsUpdate = true;
   }
   drive(0);

@@ -7,9 +7,9 @@ export function hands({ mouse, evaluate }) {
   const until = async (expression, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (await evaluate(expression)) return; throw new Error(`Never came: ${expression}`); };
   const click = async (x, y) => { await mouse.move(x - 3, y); await mouse.move(x, y); await wait(80); await mouse.down(x, y); await wait(50); await mouse.up(x, y); await wait(120); };
   const press = async (selector) => { const p = await read(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); await click(...p); };
-  /** Drags across the picture and back, and gives how far the view turned, in degrees, or moved, in metres. */
-  async function drag() {
-    const b = await box(), y = b.y + b.h * 0.3, from = b.x + b.w * 0.55, to = from - Math.min(120, b.w * 0.3), where = `(() => { const { rotation: r, position: p } = game.stage.camera; return game.mode === "up" ? [p.x, p.z] : [r.y * 57.2958, 0]; })()`, a = await read(where);
+  /** Drags across the picture, from a given place if there is one, and gives how far the view turned, in degrees, or moved, in metres. */
+  async function drag(at) {
+    const b = await box(), y = at?.y ?? b.y + b.h * 0.3, from = at?.x ?? b.x + b.w * 0.55, to = from - Math.min(120, b.w * 0.3), where = `(() => { const { rotation: r, position: p } = game.stage.camera; return game.mode === "up" ? [p.x, p.z] : [r.y * 57.2958, 0]; })()`, a = await read(where);
     await mouse.move(from, y); await mouse.down(from, y);
     for (let i = 1; i <= 8; i++) { await mouse.move(from + ((to - from) * i) / 8, y); await wait(12); }
     await mouse.up(to, y); await wait(150);

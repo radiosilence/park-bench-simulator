@@ -1,6 +1,6 @@
 import { shoebox, bin, paintBack, bothSides, linkTo, fileName } from "./cards.js";
 import { PLACES } from "./afternoons.js";
-import { shortDate } from "./words.js";
+import { shortDate, tallyWords } from "./words.js";
 
 const $ = (id) => document.getElementById(id), dialog = $("shoebox"), urls = new Map();
 const picture = (card) => { if (!urls.has(card.id)) urls.set(card.id, URL.createObjectURL(card.front)); return urls.get(card.id); };
@@ -9,7 +9,7 @@ const name = (card) => `${PLACES[card.place]}, ${shortDate(card.date)}, ${card.w
 export async function openShoebox() {
   const cards = await shoebox();
   dialog.innerHTML = `<header><h2>The shoebox</h2><button class="line" type="button" data-do="close">Lid on</button></header>
-    ${cards.length ? `<div class="spread">${cards.map((c, i) => `<button type="button" data-card="${i}" style="--lean:${((c.id % 7) - 3) * 0.55}deg"><img src="${picture(c)}" alt="${name(c)}"></button>`).join("")}</div>` : `<p>Empty, apart from some string. At the end of an afternoon you can keep a postcard of it, and it goes in here.</p>`}`;
+    ${cards.length ? `<div class="spread">${cards.map((c, i) => `<button type="button" data-card="${i}" style="--lean:${((c.id % 7) - 3) * 0.55}deg"><img src="${picture(c)}" alt="${name(c)}">${tallyWords(c.tally) ? `<small>${tallyWords(c.tally)}</small>` : ""}</button>`).join("")}</div>` : `<p>Empty, apart from some string. At the end of an afternoon you can keep a postcard of it, and it goes in here.</p>`}`;
   dialog.onclick = (ev) => {
     const b = ev.target.closest("button");
     if (b?.dataset.do === "close") dialog.close();

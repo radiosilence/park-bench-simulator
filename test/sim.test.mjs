@@ -6,8 +6,9 @@ import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, SUN, SHADE } from "../site/src/sim/afternoon.js";
 import { createRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
-import { KINDS, THINGS, CHILL } from "../site/src/sim/things.js";
+import { KINDS, THINGS, CHILL, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
+import { tallyWords } from "../site/src/words.js";
 import { PICKED } from "../site/src/afternoons.js";
 import { sunDay } from "../site/src/sim/sun.js";
 import { lightAt } from "../site/src/sim/shade.js";
@@ -69,16 +70,24 @@ test("staying put spoils the tea, and shuffling along saves it", () => {
 });
 
 test("a bench is good for one thing, sleepers do not shuffle, and packing up keeps half", () => {
-  const round = sit(13, ["doze", "tea", "orange"]);
+  const round = sit(13, ["doze", "knitting", "orange"]);
   assert.ok(round.takeOut("doze"));
-  assert.equal(round.takeOut("tea"), false);
+  assert.equal(round.takeOut("knitting"), false);
   assert.equal(round.shuffle(), false);
   round.pass(10);
   assert.ok(round.packUp());
   assert.equal(round.state.warm, 5);
-  assert.equal(round.takeOut("tea"), false);
+  assert.equal(round.takeOut("knitting"), false);
   assert.ok(round.walkTo(31));
   assert.ok(round.takeOut("orange"));
+});
+
+test("food and drink come out as often as anybody likes, and only the first on a fresh bench earns its minutes", () => {
+  const round = sit(13, ["tea", "chapter"]);
+  for (let i = 0; i < 3; i++) { assert.ok(round.takeOut("tea")); while (round.state.out) round.pass(5); }
+  assert.equal(round.state.warm, THINGS.tea.minutes);
+  assert.deepEqual(round.state.finished.map((f) => f.kind), ["tea"]);
+  assert.equal(round.takeOut("chapter"), false);
 });
 
 test("time passes the same in one stride or in many", () => {
@@ -97,17 +106,28 @@ test("the lager is the other way round: sun ruins it, shade keeps it, and so doe
   const late = sit(shady.seat, ["lager"], shady);
   late.pass(60);
   late.pass(THINGS.lager.keeps);
-  assert.equal(late.takeOut("lager"), false);
+  assert.ok(late.takeOut("lager"), "it still opens");
+  assert.equal(late.state.out, null, "and earns nothing");
+  assert.equal(late.state.can.heat, CHILL);
 });
 
-test("swigging hurries a can a little and changes nothing else, and a rollup keeps strangers away", () => {
-  const shady = find((s, e, t) => t === october.start && october.lasts(s, e, t, { cold: true, limit: 0.5 }) > 30), round = sit(shady.seat, ["lager"], shady);
-  assert.equal(round.swig(), false);
-  round.takeOut("lager");
-  for (let i = 0; i < 30; i++) round.swig();
-  assert.equal(round.state.out.minutes, THINGS.lager.minutes - 5);
-  round.pass(60);
-  assert.equal(round.state.warm, THINGS.lager.minutes);
+test("units are counted by the swig, without limit and without a minute to the score, and old tallies stay blank", () => {
+  assert.equal(unitsIn(500, 5), 2.5);
+  const dry = sit(8, ["chapter", "tea"]), wet = sit(8, ["chapter", "tea"]);
+  for (const r of [dry, wet]) r.takeOut("chapter");
+  for (let i = 0; i < 25; i++) wet.swig();
+  assert.equal(wet.state.units, 6.25);
+  assert.equal(wet.state.cans, 3);
+  for (const r of [dry, wet]) { r.walkTo(13); r.takeOut("tea"); }
+  assert.equal(wet.state.can.left, 250, "the can comes along");
+  for (let i = 0; i < 40; i++) { dry.pass(1); wet.swig(); wet.pass(1); }
+  assert.equal(wet.state.warm, dry.state.warm);
+  assert.equal(tallyWords({ units: 2.75, cans: 2, rollups: 1 }), "2.75 units, 2 cans, 1 rollup");
+  assert.equal(tallyWords({ units: 1, cans: 1, rollups: 0 }), "1 unit, 1 can");
+  assert.equal(tallyWords(undefined), "");
+});
+
+test("a rollup keeps strangers away", () => {
   const smoker = sit(13, ["chapter"], { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }] });
   smoker.takeOut("chapter");
   smoker.state.smoking = true;

@@ -1,11 +1,12 @@
 /**
  * Everything that may turn up in the bag, and the minutes it takes. All of it wants sun except the lager, which wants
- * shade: the sun warms it on the bench, and the bag warms it by itself, so it must be opened within `keeps` minutes.
+ * shade: the sun warms it on the bench, and the bag warms it by itself, so it only counts if opened within `keeps` minutes.
+ * What is `endless` can be had again and again, on any bench. Only the first, on a bench not yet used, earns its minutes.
  */
 export const THINGS = {
-  orange: { minutes: 12 },
-  tea: { minutes: 20 },
-  lager: { minutes: 25, cold: true, keeps: 110 },
+  orange: { minutes: 12, endless: true },
+  tea: { minutes: 20, endless: true },
+  lager: { minutes: 25, endless: true, cold: true, keeps: 110 },
   knitting: { minutes: 28 },
   crossword: { minutes: 35 },
   radio: { minutes: 45 },
@@ -17,8 +18,9 @@ export const CHILL = 3; // minutes of full shade that spoil a thing
 export const DOG = 2; // times as long, with a dog lying on your feet
 export const CLUE = 4; // minutes a solved clue takes off the crossword
 export const CLUES = 3;
-export const SWIG = 1; // minute each of the first swigs takes off a can
-export const SWIGS = 5;
+export const CAN = { ml: 500, strength: 5, swig: 50 }; // strength in per cent by volume
+/** Units of alcohol: millilitres times strength in per cent, divided by a thousand. */
+export const unitsIn = (ml, strength = CAN.strength) => (ml * strength) / 1000;
 export const EARLY = 0.5; // share of the minutes kept by packing up before the end
 
 export const TWIG = 10; // minutes ahead a twig is planted for

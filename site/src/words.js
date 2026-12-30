@@ -1,11 +1,11 @@
-import { THINGS } from "./sim/things.js";
+import { THINGS, CAN } from "./sim/things.js";
 
 export const NAMES = { orange: "Orange", tea: "Flask of tea", lager: "Can of lager", knitting: "Knitting", crossword: "Crossword", radio: "The football", chapter: "Chapter", doze: "Doze" };
 
 export const OUT = {
   orange: "You start the peel and try to keep it in one piece.",
   tea: "You pour. Too hot. It's always too hot.",
-  lager: "Półcień. Cold from the bag. Keep it out of the sun or you'll be drinking soup.",
+  lager: `Półcień, ${CAN.strength}%. Cold from the bag. Keep it out of the sun or you'll be drinking soup.`,
   knitting: "Row one. It's a scarf. It has always been a scarf.",
   crossword: "You do it in pen.",
   radio: "Second half. You turn it down so nobody knows you care.",
@@ -14,7 +14,7 @@ export const OUT = {
 export const DONE = {
   orange: "Orange finished. Your hands will smell of it till Friday.",
   tea: "Tea finished, warm to the last inch.",
-  lager: "Lager finished, cold all the way down. You crush the can with one hand and it hurts.",
+  lager: "Twenty-five minutes in the shade with a cold can. That's all anybody's after.",
   knitting: "Eight inches of scarf. Somebody's getting it for Christmas.",
   crossword: "Crossword done. Fourteen down is a guess, and it stays between us.",
   radio: "Full time. You breathe out for the first time since the hour mark.",
@@ -24,7 +24,7 @@ export const DONE = {
 export const LOST = {
   orange: "The sun's gone round. Nobody wants a cold orange.",
   tea: "The sun's gone round. The tea is cold.",
-  lager: "The sun's found the can. It's warm. You pour it out for the ants, who take it well.",
+  lager: "The sun's found the can. It's warm now. It's still lager.",
   knitting: "The sun's gone round, and you've dropped a stitch you can't feel your way back to.",
   crossword: "The sun's gone round, and you've lost the will for nine letters.",
   radio: "The sun's gone round. You're too cold to care who wins.",
@@ -34,15 +34,21 @@ export const LOST = {
 export const PACKED = {
   orange: "You wrap up the other half for later. There is no later for an orange.",
   tea: "Lid back on. Half a flask of tea, warm while it lasted.",
-  lager: "You pour the rest into a hedge, with respect.",
+  lager: "You've somewhere to be. The can's coming with you.",
   knitting: "You wind it up mid-row and hope you remember where you were.",
   crossword: "You fold it up half done, with the top corner looking good.",
   radio: "You switch off at nil-nil. Now you'll never sleep.",
   chapter: "You turn down the corner of the page, like an animal.",
   doze: "You sit up. That was half a sleep, and half a sleep counts for half.",
 };
-export const USED = "You've done your thing here. Time for another bench.";
+export const USED = "You've done your thing here. Time for another bench, or another drink.";
 export const SOUP = "It's been in the bag since lunch. It's as warm as you are.";
+/** Food and drink that will earn nothing: had already, or on a bench that has had its thing. */
+export const AGAIN = {
+  orange: "An orange for its own sake. It doesn't count towards anything, except oranges.",
+  tea: "A cup for its own sake. It doesn't count towards anything. It's tea.",
+  lager: "A can for company. It doesn't count towards anything. There's a bench on the front, in half-shade.",
+};
 
 /** What the hand can do with a thing that is out, and what comes of it. */
 export const HANDS = { lager: "Swig", tea: "Sip", orange: "Have a bit" };
@@ -51,23 +57,25 @@ export const SWIGS = {
   cool: ["Not as cold as it was.", "The sun's had a bit of that.", "You hold it up to the light, for no reason."],
   warm: ["Warm. You've had worse at weddings.", "That's bathwater with ideas.", "Drink up. It isn't getting any better."],
   last: "The last swig's warm. The last swig is always warm.",
+  empty: "You crush the can with one hand and it hurts. There's another in the bag.",
 };
 export const SIPS = ["Still hot.", "That'll do.", "You blow on it first, out of respect.", "Tea. Nothing wrong with tea."];
 export const BITS = ["A good one.", "That one had a pip in it.", "You get some in your eye."];
 export const ROLLUP = {
-  names: { roll: "Roll one", toke: "Toke", relight: "Relight", none: "Tin's empty" },
-  lit: ["You roll it thin. It lights on the third go.", "That one's more paper than tobacco. It lights, though.", "The last one. It's mostly crumbs."],
+  names: { roll: "Roll one", toke: "Toke", relight: "Relight" },
+  lit: ["You roll it thin. It lights on the third go.", "That one's more paper than tobacco. It lights, though.", "You've got good at this. Nobody's ever going to know."],
   toke: ["The smoke goes off to see where the wind is.", "You feel it in your knees.", "You hold it like somebody in a film about the docks.", "You blow a ring. It isn't a ring.", "You really ought to pack it in. You say so, out loud."],
   relit: "Lit again.",
   out: "It's gone out. They do that.",
   end: "Down to the fingers. You put the end back in the tin, because you're not an animal.",
-  hands: { knitting: "Both your hands are full of scarf.", doze: "Not with your eyes shut." },
   putoff: "Somebody comes to sit down, meets the smoke, and finds they'd rather stand.",
 };
 
 export const TWIGS = {
   ask: "Point at the ground where the edge of the shade will be in ten minutes.",
+  first: "You reckon you know where the shade's going. Prove it. Stick a twig in the ground where its edge will be in ten minutes. Get it right and you'll see where it'll be in half an hour.",
   in: "Twig in. Ten minutes, you reckon.",
+  shown: "That's what it gets you: the shade in half an hour, and chalk where it is now. You've one more look. Hold Look ahead.",
   own: "Too close. That's your own shadow you're guessing at.",
   far: "You can't reach that far. You're not getting up for it.",
   right: ["Ten minutes on the nose. You've got your eye in.", "Bang on. Somebody should have been watching.", "The shade touches the twig as if you'd arranged it."],
@@ -99,6 +107,10 @@ export const TAKEN = "There's somebody sitting there now.";
 const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 export const dateWords = ({ y, m, d }) => LONG.format(Date.UTC(y, m - 1, d));
 export const shortDate = ({ y, m, d }) => SHORT.format(Date.UTC(y, m - 1, d));
+const plain = (n) => String(+n.toFixed(2)), some = (n, one) => `${plain(n)} ${one}${n === 1 ? "" : "s"}`;
+export const unitWords = (units) => some(units, "unit");
+/** What was drunk and smoked, or nothing. Cards from before it was counted have no tally. */
+export const tallyWords = (tally) => (tally ? [tally.units && unitWords(tally.units), tally.cans && some(tally.cans, "can"), tally.rollups && some(tally.rollups, "rollup")].filter(Boolean).join(", ") : "");
 export const clockWords = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
 const HOURS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];
 const PARTS = { 5: "five past", 10: "ten past", 15: "quarter past", 20: "twenty past", 25: "twenty-five past", 30: "half past", 35: "twenty-five to", 40: "twenty to", 45: "quarter to", 50: "ten to", 55: "five to" };

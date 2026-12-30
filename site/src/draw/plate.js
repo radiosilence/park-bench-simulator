@@ -158,16 +158,22 @@ export function createPress(renderer) {
   const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 } },
+    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uSway: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: /* glsl */ `
-      uniform sampler2D uSheet; uniform vec2 uSize; uniform float uDpr, uLids, uLidLight, uTime; varying vec2 vUv;
+      uniform sampler2D uSheet; uniform vec2 uSize; uniform float uDpr, uLids, uLidLight, uTime, uSway; varying vec2 vUv;
       float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main() {
         vec2 px = vUv * uSize / uDpr;
         vec3 c = texture2D(uSheet, vUv).rgb;
+        if (uSway > 0.0) {
+          // After a few cans the sheet swims a little, and the second pull of the press comes down out of register.
+          vec2 at = vUv + uSway * 0.004 * vec2(sin(vUv.y * 5.0 + uTime * 0.7), cos(vUv.x * 4.0 + uTime * 0.55));
+          vec2 slip = uSway * 0.007 * vec2(sin(uTime * 0.31), 0.6 * cos(uTime * 0.23));
+          c = mix(texture2D(uSheet, at).rgb, texture2D(uSheet, at + slip).rgb, 0.4 * uSway);
+        }
         if (uLids > 0.0) {
           // Eyelids: red with the sun through them, cold without it, and never quite still.
           vec2 e = vUv - 0.5;

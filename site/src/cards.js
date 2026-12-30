@@ -1,13 +1,15 @@
 import { paintWord } from "./draw/letters.js";
 import { SUN, DAPPLE } from "./sim/shade.js";
 import { PLACES } from "./afternoons.js";
-import { clockWords, dateWords, seatWords, listed } from "./words.js";
+import { clockWords, dateWords, seatWords, listed, tallyWords } from "./words.js";
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
 export const CREDIT = "© OpenStreetMap contributors, ODbL. Contains public sector information licensed under the Open Government Licence v3.0: LIDAR © Environment Agency.";
 const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : "#3d5672");
 const face = (size, weight = 500) => `${weight} ${size}px Cabin, sans-serif`;
 
+/** What was drunk and smoked, for the bottom of the card. */
+export const tallyOf = ({ units, cans, rollups }) => ({ units, cans, rollups });
 /** What somebody would write on the back of it. */
 export function message({ round, afternoon, world, best }) {
   const { state } = round, done = state.finished, first = done.find((f) => f.kind === "doze") ?? done.find((f) => f.kind === "chapter") ?? done.at(-1);
@@ -45,7 +47,7 @@ export function paintFront({ place, date, t, picture }) {
   return canvas;
 }
 
-export function paintBack({ place, date, warm, strip, back }) {
+export function paintBack({ place, date, warm, strip, back, tally }) {
   const [canvas, ctx] = sheet(), mid = 800;
   ctx.fillStyle = "#d9d3c2";
   ctx.fillRect(mid, 70, 2.5, H - 180);
@@ -53,6 +55,7 @@ export function paintBack({ place, date, warm, strip, back }) {
   ctx.font = face(38);
   let y = 130;
   for (const line of back.lines) y = wrap(ctx, line, 66, y, mid - 130, 50) + 22;
+  if (tallyWords(tally)) { ctx.fillStyle = SOFT; ctx.font = face(28); ctx.fillText(tallyWords(tally), 66, H - 122); }
   back.to.forEach((line, i) => { ctx.font = face(36, i ? 500 : 600); ctx.fillStyle = INK; ctx.fillText(line, mid + 66, 590 + i * 92, W - mid - 130); ctx.fillStyle = "#d9d3c2"; ctx.fillRect(mid + 60, 608 + i * 92, W - mid - 120, 2.5); });
 
   // The stamp is the afternoon: its light, minute by minute from left to right, and what it was worth.

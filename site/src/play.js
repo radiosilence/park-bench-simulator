@@ -5,7 +5,7 @@ import { createRound } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
 import { bestRoute } from "./sim/route.js";
 import { lightAt } from "./sim/shade.js";
-import { THINGS, PACE, BACK, AHEAD, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { THINGS, PACE, BACK, AHEAD, CAN, CHILL, CLUES as CLUE_COUNT } from "./sim/things.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
 import { ICONS } from "./icons.js";
@@ -33,7 +33,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const chance = dice(`words ${plan.seed}`), any = (list) => list[Math.floor(chance() * list.length)];
 
   let mode = "opening", look = { yaw: number("yaw", 0), pitch: number("pitch", -14) }, slide = state.end * 2 - 1, lids = 0, flight = null, hover = options.hover ? { t: afternoon.start, turn: 0 } : null, wanted = null, picture = null;
-  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, heard = state.log.length, line = -1, solving = null, leftover = null, rolled = 0, quiet = 0;
+  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
   const seat = () => world.seats[state.seat], seatName = (i) => W.seatWords(world, world.seats[i]);
   let said = "";
   const say = (words) => { said = words; $("says").textContent = words; };
@@ -64,39 +64,59 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const free = () => mode === "seat" && !state.caller && !aiming && !flight;
   function takeOut(kind) {
     if (!free()) return;
-    if (state.out?.kind === kind) return swig();
-    if (state.out) return;
-    leftover = null;
-    if (state.used.has(state.seat)) return say(W.USED);
-    if (state.bag[kind] && round.warm(kind)) return say(W.SOUP);
-    if (round.takeOut(kind)) { line = -1; snap(THINGS[kind].minutes * 0.6); sound?.play(kind); say(W.OUT[kind] ?? ""); if (kind === "crossword") nextClue(); }
+    const { out } = state, endless = THINGS[kind].endless;
+    if (out?.kind === kind || (kind === "lager" && state.can?.left && !(round.earns(kind) && !out))) return kind === "lager" ? swig() : nip(kind);
+    if (out && kind === "lager") return swig();
+    if (out) return endless && nip(kind);
+    const earns = round.earns(kind), warm = kind === "lager" && round.warm(kind);
+    if (round.takeOut(kind)) {
+      line = -1;
+      sound?.play(kind);
+      say(earns ? (W.OUT[kind] ?? "") : warm ? W.SOUP : W.AGAIN[kind]);
+      if (earns) snap(THINGS[kind].minutes * 0.6);
+      if (kind === "crossword") nextClue();
+      heard = state.log.length;
+    } else if (state.used.has(state.seat)) say(W.USED);
     drawBag();
   }
-  // --- the hands: a drink, and something to smoke. Neither is worth a minute to anybody's score.
-  function swig() {
-    const { out } = state, kind = out?.kind;
-    if (!W.HANDS[kind] || hands.drinking) return;
-    const left = 1 - out.done / out.minutes;
-    hands.swig(kind, { left }, (what) => {
-      if (what !== "drunk") return;
-      sound?.play(kind === "orange" ? "bite" : "swig");
-      if (state.out !== out) return;
-      if (kind === "lager") { round.swig(); const w = out.chill / round.limit(); say(any(w < 0.2 ? W.SWIGS.cold : w < 0.55 ? W.SWIGS.cool : W.SWIGS.warm)); drawBag(); } else say(any(kind === "tea" ? W.SIPS : W.BITS));
-      heard = state.log.length;
-    });
+
+  // --- the hands: a drink, and something to smoke. Neither is worth a minute to anybody's score, and neither runs out.
+  const handsFree = () => mode === "seat" && !flight && !aiming && state.out?.kind !== "doze";
+  /** A sip or a bite, from the bench beside you or straight out of the bag. */
+  function nip(kind) {
+    if (!handsFree() || hands.drinking) return;
+    const { out } = state, mine = out?.kind === kind;
+    hands.swig(kind, { left: mine ? 1 - out.done / out.minutes : 0.8, loose: !mine }, (what) => { if (what === "drunk") { sound?.play(kind === "orange" ? "bite" : "swig"); say(any(kind === "tea" ? W.SIPS : W.BITS)); } });
     sound?.play("lift");
   }
+  /** A pull at the can, which is opened first if it has to be. */
+  function swig() {
+    if (!handsFree() || hands.drinking) return;
+    if (round.open()) sound?.play("lager");
+    const last = state.can.left <= CAN.swig;
+    things.can(state.can.left / CAN.ml);
+    hands.swig("lager", { left: state.can.left / CAN.ml, last }, (what) => {
+      if (what === "drunk") {
+        const can = round.swig(), heat = can.heat / CHILL;
+        remember("swigged", 1);
+        sound?.play("swig");
+        say(last ? W.SWIGS.last : any(heat < 0.2 ? W.SWIGS.cold : heat < 0.55 ? W.SWIGS.cool : W.SWIGS.warm));
+        heard = state.log.length;
+      } else if (last) { sound?.play("crush"); say(W.SWIGS.empty); }
+      drawBag();
+    });
+    sound?.play("lift");
+    drawBag();
+  }
   function smoke() {
-    if (!free()) return;
-    const busy = W.ROLLUP.hands[state.out?.kind], s = hands.smoking;
-    if (busy) return say(busy);
-    if (s?.act || (!s && rolled >= 3)) return;
+    const s = hands.smoking;
+    if (!handsFree() || s?.act) return;
     const breathe = () => { const from = hands.mouth(new THREE.Vector3()), a = (seat().f + look.yaw * 0.7) * rad; stage.smoke.breathe(from, new THREE.Vector3(Math.sin(a), 0.12 + Math.sin(look.pitch * rad) * 0.4, -Math.cos(a)), calm ? 0.6 : 1); sound?.play("breathe"); };
-    if (!s) rolled++;
-    if (s?.lit) hands.toke((what) => { if (what === "puff") { s.burnt += 0.085; quiet = 0; breathe(); say(any(W.ROLLUP.toke)); } });
+    if (!s) round.roll();
+    if (s?.lit) hands.toke((what) => { if (what === "puff") { s.burnt += 0.085; quiet = 0; remember("toked", 1); breathe(); say(any(W.ROLLUP.toke)); } });
     else {
       const first = !s;
-      hands.light((what) => { if (what === "lit") { quiet = 0; sound?.play("lighter"); say(first ? W.ROLLUP.lit[rolled - 1] : W.ROLLUP.relit); drawBag(); } if (what === "puff") breathe(); });
+      hands.light((what) => { if (what === "lit") { quiet = 0; sound?.play("lighter"); say(first ? W.ROLLUP.lit[(state.rollups - 1) % W.ROLLUP.lit.length] : W.ROLLUP.relit); drawBag(); } if (what === "puff") breathe(); });
     }
     drawBag();
   }
@@ -108,6 +128,18 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     s.burnt += dt / 130;
     if ((quiet += dt) > 24) { s.lit = false; say(W.ROLLUP.out); drawBag(); }
     if (s.burnt > 0.8) { hands.putOut(); say(W.ROLLUP.end); drawBag(); }
+  }
+  /** The labels hang over the can and the rollup until each has been used once. */
+  function hangTags() {
+    const ready = handsFree() && !state.caller && !still, hang = (tag, on, at) => {
+      if ((tag.hidden = !on)) return;
+      at().project(stage.camera);
+      const wide = print.clientWidth, x = clamp(((spot.x + 1) / 2) * wide, 50, wide - 50), y = clamp(((1 - spot.y) / 2) * print.clientHeight, 74, print.clientHeight - 14);
+      tag.style.transform = `translate(${x.toFixed(1)}px, ${(y - 22).toFixed(1)}px) translate(-50%, -100%)`;
+    };
+    stage.camera.updateMatrixWorld();
+    hang($("tag-can"), ready && !!state.can?.left && !hands.drinking && !recall("swigged"), () => stage.seats.sitter.localToWorld(spot.copy(things.anchor("lager")).setY(things.anchor("lager").y + 0.18)));
+    hang($("tag-roll"), ready && !!hands.smoking?.lit && !hands.smoking.act && !recall("toked"), () => hands.tip(spot));
   }
   function shuffle() {
     if (!free()) return;
@@ -131,10 +163,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function sitDown(next) {
     if (mode !== "up" || flight) return;
     release();
-    if (next !== state.seat) leftover = null;
     const from = above(), t = state.t;
     $("benches").hidden = true;
-    print.classList.remove("bench");
+    print.classList.remove("handy");
     mode = "moving";
     if (next !== state.seat) { round.walkTo(next); slide = state.end * 2 - 1; look = { yaw: 0, pitch: -14 }; sound?.play("walk"); }
     stage.settle(seat());
@@ -190,6 +221,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function reckon(on = !aiming) {
     if (on && (!free() || state.twig || state.out?.kind === "doze")) return;
     aiming = on ? { u: 0, v: -0.35, spot: null } : null;
+    const first = on && !recall("reckoned");
+    $("note").hidden = !first;
+    if (first) $("note").textContent = W.TWIGS.first;
     say(on ? W.TWIGS.ask : "");
     if (!on) stage.twig.point(null);
     drawBag();
@@ -200,6 +234,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const why = round.plant(spot.x, spot.y);
     if (why === "own") return say(W.TWIGS.own);
     aiming = null;
+    remember("reckoned", 1);
+    $("note").hidden = true;
     stage.twig.point(null);
     stage.twig.stand(state.twig);
     heard = state.log.length;
@@ -242,32 +278,34 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
 
   // --- the margin
-  $("bag").innerHTML = [...plan.bag, "rollup"].map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b>${W.NAMES[k] ?? ""}</b><span></span></button>`).join("");
-  const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind, b])), tin = bagButtons.rollup;
-  delete bagButtons.rollup;
+  $("bag").innerHTML = plan.bag.map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b>${W.NAMES[k] ?? ""}</b><span></span></button>`).join("");
+  const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind, b]));
+  for (const [id, icon] of [["swig", "lager"], ["toke", "rollup"]]) if (!$(id).querySelector("svg")) $(id).insertAdjacentHTML("afterbegin", ICONS[icon]);
   function drawBag() {
     const asleep = state.out?.kind === "doze", ready = mode === "seat" && !state.caller && !aiming;
     for (const [kind, b] of Object.entries(bagButtons)) {
       const isOut = state.out?.kind === kind, find = (list) => list.find((f) => f.kind === kind), done = find(state.finished), lost = find(state.spoiled), packed = find(state.packed), soup = state.bag[kind] && round.warm(kind);
       b.className = isOut ? "out" : done ? "done" : packed ? "packed" : lost || soup ? "lost" : "";
       const handy = isOut && W.HANDS[kind];
-      b.disabled = (isOut && !handy) || !!done || !!lost || !!packed || !!soup || (!!state.out && !handy) || !ready;
+      b.disabled = !ready || asleep || (!THINGS[kind].endless && (!!state.out || !!done || !!lost || !!packed));
       b.querySelector("b").textContent = handy || W.NAMES[kind];
       b.querySelector("span").textContent = done ? "done" : packed ? `${packed.minutes} min kept` : lost ? "spoiled" : soup ? "gone warm" : THINGS[kind].keeps && !isOut ? `${THINGS[kind].minutes} min, shade` : isOut ? `${Math.ceil(state.out.minutes - state.out.done)} min left` : `${THINGS[kind].minutes} min`;
     }
     const s = hands.smoking;
-    tin.querySelector("b").textContent = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : rolled < 3 ? "roll" : "none"];
-    tin.querySelector("span").textContent = s ? "" : rolled < 3 ? `${3 - rolled} left` : "";
-    tin.className = s ? "out" : rolled < 3 ? "" : "done";
-    tin.disabled = !ready || (!s && rolled >= 3);
+    $("toke").querySelector("b").textContent = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : "roll"];
+    $("swig").querySelector("b").textContent = state.can?.left ? W.HANDS.lager : state.cans ? "Open another" : "Open a can";
+    $("swig").disabled = $("toke").disabled = !handsFree();
+    $("units").textContent = state.units ? W.unitWords(state.units) : "";
     $("shuffle").disabled = !ready || asleep;
     $("reckon").disabled = !(ready || aiming) || asleep || !!state.twig;
     $("reckon").classList.toggle("held", !!aiming);
     $("back").disabled = !(ready || mode === "up");
     $("back").firstChild.textContent = asleep ? "Open one eye" : "Look back";
     $("back").classList.toggle("held", held === "back" || held === "peek");
-    $("ahead").hidden = !state.ahead && held !== "ahead";
-    $("ahead").disabled = !(ready || mode === "up") || asleep;
+    // While a twig is out, the look it may earn stands by, out of reach.
+    const hoping = !state.ahead && held !== "ahead" && (!!aiming || !!state.twig);
+    $("ahead").hidden = !state.ahead && held !== "ahead" && !hoping;
+    $("ahead").disabled = hoping || !(ready || mode === "up") || asleep;
     $("ahead").firstChild.textContent = state.ahead > 1 ? `Look ahead, ${state.ahead}` : "Look ahead";
     $("ahead").classList.toggle("held", held === "ahead");
     $("pack").hidden = !state.out;
@@ -278,9 +316,11 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     $("ask").hidden = !state.caller;
     if (state.caller) { $("yes").textContent = W.ASK[state.caller.type].yes; $("no").textContent = W.ASK[state.caller.type].no; }
     $("scrap").hidden = !solving || state.out?.kind !== "crossword" || mode !== "seat";
-    if (!hands.drinking) things.show(state.out?.kind ?? leftover, state.out ? state.out.done / state.out.minutes : 1);
+    if (!hands.drinking) { things.show(state.out?.kind, state.out ? state.out.done / state.out.minutes : 1); things.can(state.can ? state.can.left / CAN.ml : null); }
   }
-  listen($("bag"), "click", (ev) => { const b = ev.target.closest("button"); if (b) (b === tin ? smoke : () => takeOut(b.dataset.kind))(); });
+  listen($("bag"), "click", (ev) => { const b = ev.target.closest("button"); if (b) takeOut(b.dataset.kind); });
+  for (const id of ["swig", "tag-can"]) listen($(id), "click", swig);
+  for (const id of ["toke", "tag-roll"]) listen($(id), "click", smoke);
   listen($("shuffle"), "click", shuffle);
   listen($("reckon"), "click", () => reckon());
   listen($("pack"), "click", packUp);
@@ -297,13 +337,11 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (e.type === "finished") {
         say(e.kind === "chapter" ? NOVEL[book % NOVEL.length].at(-1) : W.DONE[e.kind]);
         if (e.kind === "chapter") remember("book", book + 1);
-        // The can's last swig comes by itself, and then the can gets what is coming to it.
-        if (e.kind === "lager") { leftover = "lager"; things.show("lager", 0.9); hands.swig("lager", { left: 0, last: true }, (what) => { if (what === "drunk") { say(W.SWIGS.last); sound?.play("swig"); } if (what === "down") { sound?.play("crush"); say(W.DONE.lager); drawBag(); } }); }
-        if (e.kind !== "doze") snap(THINGS[e.kind].minutes);
-        jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${W.clockWords(e.t)}`);
+        if (e.kind !== "doze" && !e.free) snap(THINGS[e.kind].minutes);
+        if (!e.free) jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${W.clockWords(e.t)}`);
         sound?.play("done");
       }
-      if (e.type === "spoiled") { say(W.LOST[e.kind]); jot(e.seat, `lost the ${W.NAMES[e.kind].replace(/^(The|Can of|Flask of) /, "").toLowerCase()}, ${W.clockWords(e.t)}`); sound?.play("lost"); }
+      if (e.type === "spoiled") { say(W.LOST[e.kind]); if (!e.free) jot(e.seat, `lost the ${W.NAMES[e.kind].replace(/^(The|Can of|Flask of) /, "").toLowerCase()}, ${W.clockWords(e.t)}`); sound?.play("lost"); }
       if (e.type === "packed" && e.why !== "sunset") { say(W.PACKED[e.kind]); jot(e.seat, `packed up at ${W.clockWords(e.t)}`); }
       if (e.type === "caller") { say(W.ASK[e.who].words(state.caller)); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); }
       if (e.type === "putoff") say(W.ROLLUP.putoff);
@@ -312,6 +350,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         say(e.right ? `${any(W.TWIGS.right)} ${W.TWIGS.earned}` : e.after === null ? W.TWIGS.late : W.TWIGS.early(Math.max(1, Math.round(e.after))));
         if (e.right) sound?.play("right");
         stage.twig.stand(null);
+        // The first one to come right shows what it has earned, without spending it.
+        if (e.right && !recall("shown") && !held && state.phase === "sitting") { remember("shown", 1); showing = 4.5; held = "ahead"; shift = Math.min(AHEAD, afternoon.sunset - 1 - Math.ceil(state.t)); say(W.TWIGS.shown); }
       }
     }
     if (!state.twig) stage.twig.stand(null);
@@ -445,30 +485,38 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   /** A finger cannot hover, so its first tap names the bench and its second sits on it. */
   const pick = (i, finger) => (finger && chosen !== i ? choose(i) : sitDown(i));
   listen(print, "pointerdown", (ev) => {
-    if (ev.target.closest("button, #panel > *, #scrap")) return;
-    drag = { x: ev.clientX, y: ev.clientY, far: 0, since: performance.now() };
+    // A bench's sign may be the start of a drag, but the pointer is only taken from it once it has moved, or it would never be clicked.
+    const sign = !!ev.target.closest("#benches button");
+    if (!sign && ev.target.closest("button, #panel > *, #scrap")) return;
+    drag = { x: ev.clientX, y: ev.clientY, far: 0, since: performance.now(), sign };
     if (aiming) [aiming.u, aiming.v] = inPrint(ev);
-    print.setPointerCapture(ev.pointerId);
+    if (!sign) print.setPointerCapture(ev.pointerId);
   });
   listen(print, "pointermove", (ev) => {
     if (aiming && (ev.pointerType === "mouse" || drag)) [aiming.u, aiming.v] = inPrint(ev);
     // A release outside the window may never arrive.
     if (drag && ev.pointerType === "mouse" && !(ev.buttons & 1)) drag = null;
-    if (mode === "up" && !drag && ev.pointerType === "mouse") { const i = ev.target.closest("button") ? null : benchAt(ev); print.classList.toggle("bench", i !== null); if (i !== null && i !== chosen) choose(i); }
+    if (mode === "up" && !drag && ev.pointerType === "mouse") { const i = ev.target.closest("button") ? null : benchAt(ev); print.classList.toggle("handy", i !== null); if (i !== null && i !== chosen) choose(i); }
+    if (mode === "seat" && !drag && !aiming && ev.pointerType === "mouse") print.classList.toggle("handy", !!under(ev));
     if (!drag) return;
     const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
     Object.assign(drag, { x: ev.clientX, y: ev.clientY, far: drag.far + Math.hypot(dx, dy) });
+    if (drag.sign) { if (drag.far < 8) return; drag.sign = false; print.setPointerCapture(ev.pointerId); }
     if (aiming && ev.pointerType !== "mouse") return;
     if (mode === "seat") turn(-dx * 0.13, dy * 0.13);
     if (mode === "up") pan(-dx, dy);
   });
-  /** A tap on the can or the rollup itself is as good as its button. */
-  function touch(ev) {
+  /** What a hand could pick up under the pointer: taking hold of the thing itself is as good as its button. */
+  function under(ev) {
+    if (!handsFree() || state.caller || hands.drinking) return null;
     const [u, v] = inPrint(ev), near = (p) => { stage.camera.updateMatrixWorld(); p.project(stage.camera); return p.z < 1 && Math.hypot((p.x - u) * print.clientWidth, (p.y - v) * print.clientHeight) < 110; };
-    if (hands.smoking && near(hands.tip(new THREE.Vector3()))) smoke();
-    else if (W.HANDS[state.out?.kind] && near(stage.seats.sitter.localToWorld(things.anchor(state.out.kind).add(new THREE.Vector3(0, 0.08, 0))))) swig();
+    const stands = (kind) => near(stage.seats.sitter.localToWorld(things.anchor(kind).add(new THREE.Vector3(0, 0.08, 0))));
+    if (hands.smoking && near(hands.tip(new THREE.Vector3()))) return smoke;
+    if (state.can?.left && stands("lager")) return swig;
+    const kind = state.out?.kind;
+    return kind !== "lager" && W.HANDS[kind] && stands(kind) ? () => nip(kind) : null;
   }
-  listen(print, "pointerup", (ev) => { const tap = drag && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && !aiming && mode === "seat" && !state.caller) touch(ev); if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
+  listen(print, "pointerup", (ev) => { const tap = drag && !drag.sign && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && !aiming && mode === "seat") under(ev)?.(); if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
   for (const type of ["pointercancel", "lostpointercapture"]) listen(print, type, (ev) => { if (ev.target === print) drag = null; });
   listen(print, "wheel", (ev) => { if (mode === "up") { ev.preventDefault(); over.high = clamp(over.high * Math.exp(ev.deltaY * 0.0012), 45, 420); } }, { passive: false });
   const turn = (yaw, pitch) => { look.yaw = clamp(look.yaw + yaw, -125, 125); look.pitch = clamp(look.pitch + pitch, -62, 38); };
@@ -570,6 +618,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
 
     // Shade is marched at whole steps and blended between them.
     const looking = held === "back" || held === "ahead";
+    if (showing > 0 && (showing -= dt) <= 0) { held = null; drawBag(); }
     back = clamp(back + (looking ? dt : -dt) * (calm ? 100 : 2.2), 0, 1);
     chalk = looking ? 1 : Math.max(0, chalk - dt * 0.5);
     stage.plate.uChalk.value = chalk;
@@ -586,6 +635,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     lids = clamp(lids + (asleep ? dt * (held === "peek" ? -3 : 0.9) : -dt * 1.8), asleep && held === "peek" ? 0.62 : 0, 1);
     lid.uLids.value = ease(lids);
     lid.uTime.value = now / 1000;
+    const swims = calm || still || mode !== "seat" ? 0 : clamp((state.units - 1) / 9, 0, 1);
+    $("steady").hidden = !swims;
+    lid.uSway.value += ((recall("steady") ? 0 : swims) - lid.uSway.value) * Math.min(1, dt);
     const light = round.light(Math.min(t, afternoon.sunset - 1));
     lid.uLidLight.value += ((light === SUN ? 1 : light === DAPPLE ? 0.9 - 0.35 * afternoon.leaf : 0) - lid.uLidLight.value) * Math.min(1, dt * 2.5);
 
@@ -601,6 +653,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       wanted = null;
     }
     if (mode === "up") placeBenches();
+    hangTags();
     if (mode === "end" && !flight) drawRoutes();
     sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, sunset: afternoon.sunset, place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" && !state.caller ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end" });
     if (now - toldAt > 4000) { toldAt = now; tellShade(); }
@@ -610,7 +663,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
 
   // --- begin
   if (hover) { over = { x: seat().x, y: seat().y, yaw: seat().f - 25, high: 120, tilt: 40 }; stage.seats.enlarge(3); }
-  $("ending").hidden = $("ask").hidden = $("scrap").hidden = true;
+  $("ending").hidden = $("ask").hidden = $("scrap").hidden = $("note").hidden = true;
+  const steady = () => { $("steady").textContent = recall("steady") ? "Let the picture swim" : "Hold the picture still"; };
+  listen($("steady"), "click", () => { remember("steady", recall("steady") ? 0 : 1); steady(); });
+  steady();
   $("yours").setAttribute("d", "");
   $("best").setAttribute("d", "");
   stage.settle(seat());
@@ -619,6 +675,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   if (thing) {
     state.bag[thing] ??= 1;
     if (round.takeOut(thing)) state.out.done = number("done", 0) * state.out.minutes;
+    if (state.can) state.can.left = Math.round((1 - number("done", 0)) * 10) * CAN.swig;
     heard = state.log.length;
     say(options.says ?? W.OUT[thing] ?? "");
     if (thing === "crossword") nextClue();
@@ -645,7 +702,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       }
       drawBag();
       // One moment of the arms and the smoke, for a photograph.
-      if (has("lit")) { rolled = 1; hands.smoking = { burnt: number("lit", 0.2), lit: true, act: null }; stage.seats.sit(seat(), slide); aim(seated()); for (let i = 0; i < 160; i++) { if (i === 90 && has("puff")) stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(seat().f * rad), 0.05, -Math.cos(seat().f * rad))); stage.fidget(0.033); } }
+      if (has("lit")) { round.roll(); hands.smoking = { burnt: number("lit", 0.2), lit: true, act: null }; stage.seats.sit(seat(), slide); aim(seated()); for (let i = 0; i < 160; i++) { if (i === 90 && has("puff")) stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(seat().f * rad), 0.05, -Math.cos(seat().f * rad))); stage.fidget(0.033); } }
       if (has("swig")) { stage.seats.sit(seat(), slide); hands.swig(state.out?.kind, { left: 1 - number("done", 0) }); for (let k = 0; k < number("swig", 0.5) * 2.7; k += 0.05) stage.fidget(0.05); }
       if (has("with")) for (const who of params.get("with").split(",")) { const [type, n] = who.split("-"); stage.company.called({ type, who: +n || 0 }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who: +n || 0 }; if (!has("asking")) stage.company.answered({ type }, true); }
       if (has("with")) for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
@@ -654,6 +711,6 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },
     resize: (w, h, dpr) => stage.resize(w, h, dpr),
-    dispose() { stop.abort(); $("yes").onclick = $("no").onclick = null; stage.dispose(); onLeave(); },
+    dispose() { stop.abort(); print.classList.remove("handy"); for (const id of ["note", "steady", "tag-can", "tag-roll"]) $(id).hidden = true; $("yes").onclick = $("no").onclick = null; stage.dispose(); onLeave(); },
   };
 }

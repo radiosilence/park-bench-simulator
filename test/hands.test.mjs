@@ -16,6 +16,8 @@ test("the mouse reaches the picture from the bench and from above, every time ro
 
   await h.getUp();
   assert.ok(await h.drag() > 1, "dragging moves over the park");
+  assert.ok(await h.drag((await h.signs()).find((s) => s.clear)) > 1, "a drag may begin on a sign");
+  assert.equal(await h.read("game.mode"), "up", "and does not sit down there");
   const signs = await h.signs(), sat = await h.seat();
   assert.deepEqual(signs.filter((s) => !s.clear).map((s) => s.seat), [], "nothing covers a sign");
   const sign = signs.find((s) => s.seat !== sat);
@@ -40,5 +42,15 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   await chrome.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x - 200, y, button: "none", buttons: 0 });
   await chrome.mouse.up(x - 200, y);
   assert.ok(await h.drag() > 5, "a lost release leaves nothing stuck");
+
+  // A can is opened and drunk from with one button, whatever else is out, and with a click on the can itself.
+  await h.press("#swig");
+  await h.until("game.round.state.units === 0.25 && document.getElementById('units').textContent === '0.25 units'");
+  await h.until("!game.stage.seats.hands.drinking");
+  const can = await h.read(`(() => { const { seats: s, camera } = game.stage, v = s.sitter.localToWorld(s.things.anchor("lager")); v.y += 0.08; v.project(camera); const r = document.getElementById("print").getBoundingClientRect(); return [r.x + ((v.x + 1) / 2) * r.width, r.y + ((1 - v.y) / 2) * r.height]; })()`);
+  await h.click(...can);
+  await h.until("game.round.state.units === 0.5");
+  await h.press("#toke");
+  await h.until("game.round.state.rollups === 1 && game.stage.seats.hands.smoking.lit");
   assert.deepEqual(chrome.messages, []);
 });

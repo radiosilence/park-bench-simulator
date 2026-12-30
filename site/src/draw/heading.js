@@ -3,7 +3,7 @@ import { createStage } from "./stage.js";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
-import { busParts, LAMPS } from "./town.js";
+import { busParts, blindParts, ROUTES, LAMPS } from "./town.js";
 import { pigeonParts } from "./birds.js";
 import { fillGaps, heightAt, GROUND, SOLID, CROWN, UNDER } from "../sim/world.js";
 import { leafiness } from "../sim/afternoon.js";
@@ -89,7 +89,9 @@ export function createHeading(renderer, { date, phone, calm, at = null }) {
   stage.seats.pose(group, new THREE.Vector3(BENCH.x, z + 0.3, -BENCH.y + 1.1));
 
   const lamps = solidMaterial(plate, { marks: LAMPS });
-  const buses = ["CATFORD", "BECKENHAM PLACE"].map((blind) => { const b = builder(); busParts(b, blind, { side: 0.36 }); const m = new THREE.Mesh(b.geometry(), lamps); m.frustumCulled = m.visible = false; m.rotation.y = Math.PI / 2; scene.add(stage.casts.add(m)); return m; });
+  // The 54 is the bus between the two places: Woolwich one way, on the far side of the road, and Elmers End the other.
+  const { number, ends } = ROUTES.find((r) => r.number === "54");
+  const buses = ends.map((to, i) => { const b = builder(); busParts(b); blindParts(b, { number, to }, { side: 0.36 }); const m = new THREE.Mesh(b.geometry(), lamps); m.frustumCulled = m.visible = false; m.rotation.y = i ? Math.PI / 2 : -Math.PI / 2; scene.add(stage.casts.add(m)); return m; });
 
   /** Whether the sun comes through a letter, or past the bench, onto the pigeon's face. */
   function sunOnFace(sun) {
@@ -100,7 +102,7 @@ export function createHeading(renderer, { date, phone, calm, at = null }) {
     return sawn.holes.some((p) => { const [u, v] = cross(p[0][2]); return inside(u, v, p); });
   }
 
-  let t = at ?? 0, run = -9, which = 0, awake = 0, blink = 3;
+  let t = at ?? 0, run = -9, which = 1, awake = 0, blink = 3;
   return {
     stage, day,
     get awake() { return awake; },
@@ -120,8 +122,8 @@ export function createHeading(renderer, { date, phone, calm, at = null }) {
       chest.scale.set(1, 1 + 0.012 * Math.sin(beat * 1.9), 1);
       if (!calm || run < 0) run += dt * 6.4;
       if (run > 62) { run = -40; which = 1 - which; }
-      buses.forEach((m, i) => { m.visible = i === which && run > -36; m.position.set(BENCH.x + 34 - (run + 0) * 1.0, heightAt(world, 120, 86), -86); });
-      if (at < 0) { buses[0].visible = true; buses[0].position.x = BENCH.x - 3.4; }
+      buses.forEach((m, i) => { m.visible = i === which && run > -36; m.position.set(BENCH.x + (i ? 34 - run : run - 34), heightAt(world, 120, i ? 86 : 90), i ? -86 : -90); });
+      if (at < 0) { buses[1].visible = true; buses[1].position.x = BENCH.x - 3.4; }
       camera.position.set(BENCH.x + (wide ? 0.5 : 0.2), z + 1.72, -BENCH.y + (wide ? 4.35 : 5.2));
       camera.rotation.set(-15.5 * rad, (wide ? 4 : 2) * rad, 0, "YXZ");
       const fov = wide ? 50 : Math.min(72, 2 * Math.atan(Math.tan(25 * rad) * 1.15 / camera.aspect) / rad);

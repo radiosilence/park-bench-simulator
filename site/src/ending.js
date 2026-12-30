@@ -1,5 +1,5 @@
 import { SUN, DAPPLE } from "./sim/shade.js";
-import { NAMES, clockWords, listed } from "./words.js";
+import { NAMES, clockWords, listed, tallyWords } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,7 +16,7 @@ export function showEnding({ round, afternoon, best }, { again, other, card, bef
   $("ending").innerHTML = `<div><strong>${state.warm}</strong><p>minutes well spent</p></div>
     <div><p>${fates}${state.stayed ? " You were on the last bench in the sun when it went." : ""}${record}</p>
       <p class="soft"><span class="key"></span>You. <span class="key dots"></span>The best afternoon found from there, ${best.warm} minutes: ${best.steps.map((s) => `${NAMES[s.kind].toLowerCase()} ${clockWords(s.start)}`).join(", ")}.</p>
-      <canvas id="strip" height="1" width="${Math.max(1, afternoon.minutes)}" role="img" aria-label="The light you sat in, minute by minute"></canvas></div>
+      ${tallyWords(state) ? `<p class="soft">${tallyWords(state)}</p>` : ""}<canvas id="strip" height="1" width="${Math.max(1, afternoon.minutes)}" role="img" aria-label="The light you sat in, minute by minute"></canvas></div>
     <div class="stack">${card ? `<button class="plain" id="card" type="button">Keep a postcard</button>` : ""}<button class="line" id="again" type="button">Same afternoon again</button><button class="line" id="other" type="button">Another afternoon</button></div>`;
   $("ending").hidden = false;
   paintStrip($("strip").getContext("2d"), state.strip, 0, 0, state.strip.length, 1);

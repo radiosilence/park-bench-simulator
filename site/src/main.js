@@ -6,7 +6,7 @@ import { createPlay } from "./play.js";
 import { createSound } from "./sound.js";
 import { showEnding } from "./ending.js";
 import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
-import { keep, message } from "./cards.js";
+import { keep, message, tallyOf } from "./cards.js";
 import { openShoebox, showCard } from "./shoebox.js";
 import { recall, remember } from "./store.js";
 import { shortDate, dateWords } from "./words.js";
@@ -90,7 +90,7 @@ async function lay({ place, date, options = {} }, { hover = false, plain = false
       if (!params.has("still")) { remember("best", { ...scores, [key]: Math.max(last, warm) }); remember("played", recall("played", 0) + 1); }
       $("leave").textContent = "Back to the start";
       screen = "ending";
-      const { picture } = result, card = picture && (async () => { const made = await keep({ place, date, t: picture.t, seat: picture.seat, picture: picture.canvas, warm, strip: [...result.round.state.strip], back: message(result) }); sound.play("pencil"); showCard(made); });
+      const { picture } = result, card = picture && (async () => { const made = await keep({ place, date, t: picture.t, seat: picture.seat, picture: picture.canvas, warm, strip: [...result.round.state.strip], back: message(result), tally: tallyOf(result.round.state) }); sound.play("pencil"); showCard(made); });
       showEnding(result, { again, other: () => choose(place), card, before: last });
     },
   }));
@@ -161,7 +161,8 @@ for (const el of [document.body, $("margin"), $("ending"), $("choose"), $("cover
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.1, (now - before) / 1000 || 0);
   before = now;
-  if (!scene) return;
+  // Nothing passes unseen while the browser has taken the graphics away; it gives them back by itself.
+  if (!scene || renderer.getContext().isContextLost()) return;
   scene.frame(now, dt);
   pace(dt);
   if (screen === "cover") sound.scene({});
