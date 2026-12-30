@@ -184,6 +184,8 @@ export function createSkylight(palette, holder, { calm = false, still = false } 
     get t() { return before?.t; },
     /** Minutes that pass in a second, as the picture has them just now. */
     get rush() { return rush; },
+    /** The share of a gust that is blowing. */
+    get gust() { return gustNow(u.uTime.value); },
     /** Lights everything for a London minute, with the sun at `altitude`. */
     show(t, altitude) {
       if (holder.sky !== sky) { turned = settled && sky && now ? { from: now, k: 0 } : null; take(holder.sky); }
