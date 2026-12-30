@@ -56,5 +56,17 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   await h.until("game.round.state.units === 0.5");
   await h.press("#toke");
   await h.until("game.round.state.rollups === 1 && game.stage.seats.hands.smoking.lit");
+
+  // Food goes where the pointer is, and a present is picked up by its label.
+  await h.until("!game.stage.seats.hands.drinking && !document.getElementById('feed').disabled");
+  await h.press("#feed");
+  await h.click(b.x + b.w / 2, b.y + b.h * 0.7);
+  await h.until("game.flock.food.length === 1");
+  await h.press("#feed");
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&flock=friends`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await chrome.evaluate(`(() => { const s = game.world.seats[8], f = s.f * Math.PI / 180; game.flock.gifts.push({ kind: "button", by: "keith", x: s.x + Math.sin(f) * 1.6, y: s.y + Math.cos(f) * 1.6, z: 0, t: 1e6, on: "ground" }); return 1; })()`);
+  await h.until("document.getElementById('tag-gift').getBoundingClientRect().width > 0 && !document.getElementById('tag-gift').hidden");
+  await h.press("#tag-gift");
+  await h.until("game.flock.tin.some((g) => g.k === 'button') && !game.flock.gifts.length");
   assert.deepEqual(chrome.messages, []);
 });

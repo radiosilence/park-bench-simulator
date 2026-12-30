@@ -24,6 +24,8 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | S | Shuffle | slide to the other end of the bench |
 | W | Swig, or the can itself | opens a can if there is none, and drinks from it |
 | T | Roll one, or the rollup itself | roll it, smoke it, light it again |
+| F | Feed | the bag of nuts: point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs while it is open |
+| G | the label on it | pick up something a crow has brought |
 | P | Pack up | stop early and keep half the minutes |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
 | M | Sound | off until asked for |
@@ -34,7 +36,8 @@ exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, fractions of a minute allowed), `seat`, `end` (0 left, 1
 right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
-far through the lift), `with` (`dog-0,stranger-2`: who is beside you) and `title` (how far the title's sun has gone).
+far through the lift), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
+(seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you) and `title` (how far the title's sun has gone).
 
 ## What counts
 
@@ -43,6 +46,19 @@ shade with a cold can, whether or not anybody drinks it. Units are counted by th
 at 5% holds 500 × 5 / 1000 = 2.5. The running total is under the date, and the units, cans and rollups go on the postcard;
 cards kept before they were counted leave the line out. From one unit up the picture swims a little. The footer turns
 that off, and reduced motion never has it.
+
+## The birds
+
+A robin, two magpies and a handful of crows live at each place, eighteen in all, listed in `sim/cast.js` with the mark
+each can be told by and what it does that the others do not. Food is worth most to a bird thrown at the edge of how near
+it dares to come, and that edge moves in as it gets to know you, or if you keep still. A dog, or a fright, moves it out.
+A feeder who watches where the birds stand has a first crow for a friend on about the second afternoon; one who throws
+everything at their own feet never does. What each bird thinks of you, and what the crows have brought, are kept in the browser and shown in the shoebox.
+
+Friends among the crows sit on benches that will have 45 minutes of sun at both ends, or on the last one lit, and are
+never wrong, so that a scout is information about the shade. Five friends are an army. They walk you to a bench three or
+more minutes away and save a minute of it. Someone who judges shade well gains nothing from this; someone who follows the
+crows does better than someone who sits anywhere, and worse than someone who judges.
 
 ## How it is put together
 
@@ -81,6 +97,7 @@ is cleared, because the scan includes the bench itself.
 
     mise run test       # the rules, the data and the opening, and a real mouse on the page if Chrome is installed
     mise run players    # simulated players, good and bad judges of shade: [afternoons per date] [place]
+    node tools/feeder.mjs   # simulated feeders, over several afternoons: [people] [afternoons] [place]
     mise run check      # the drawing against the calculation, at every seat through the afternoon: [place] [date]
     mise run frames     # frame times in a visible window; HEADLESS=1 if the screen is locked
     mise run shots      # reference pictures into shots/

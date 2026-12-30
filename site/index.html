@@ -20,6 +20,8 @@
     <div id="scrap" hidden><label id="clue" for="letters"></label><input id="letters" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
     <button class="tag" id="tag-can" type="button" tabindex="-1" hidden>Swig</button>
     <button class="tag" id="tag-roll" type="button" tabindex="-1" hidden>Toke</button>
+    <button class="tag" id="tag-gift" type="button" hidden></button>
+    <p class="tag" id="tag-bird" hidden><b></b><small></small></p>
     <p id="note" hidden></p>
     <div id="panel"></div>
   </div>
@@ -34,11 +36,12 @@
   </section>
   <section id="margin" hidden>
     <div id="moment"><time id="clock"></time><span id="place"></span><span id="units"></span></div>
-    <div id="talk"><p id="says" aria-live="polite"></p><div id="ask" hidden><button class="plain" id="yes" type="button"></button><button class="line" id="no" type="button"></button></div></div>
+    <div id="talk"><p id="says" aria-live="polite"></p><div id="ask" hidden><button class="plain" id="yes" type="button"></button><button class="line" id="no" type="button"></button></div><div id="foods" role="group" aria-label="What to throw" hidden></div></div>
     <div id="bag" role="group" aria-label="The bag"></div>
     <div id="moves" role="group" aria-label="On the bench">
       <button id="swig" type="button"><b></b><kbd>W</kbd></button>
       <button id="toke" type="button"><b></b><kbd>T</kbd></button>
+      <button id="feed" type="button" title="Throw something to the birds">Feed<kbd>F</kbd></button>
       <button id="back" type="button" title="Hold to see the shade as it was">Look back<kbd>B</kbd></button>
       <button id="ahead" type="button" title="Hold to see the shade half an hour from now" hidden>Look ahead<kbd>N</kbd></button>
       <button id="reckon" type="button" title="Guess where the edge of the shade will be">Reckon<kbd>R</kbd></button>

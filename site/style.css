@@ -23,8 +23,12 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #place { white-space: nowrap; }
 #says { margin: 0; font-size: 18px; }
 #ask { display: flex; gap: 8px; }
-#ask[hidden], #scrap[hidden], button[hidden] { display: none; }
+#ask[hidden], #foods[hidden], #scrap[hidden], button[hidden] { display: none; }
 #ask button { padding: 6px 13px; font-size: 16px; }
+#foods { display: flex; gap: 6px; margin-left: auto; }
+#foods button { border: 1.5px solid var(--ink); padding: 4px 10px 5px 6px; white-space: nowrap; }
+#foods button:hover, #foods button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+#foods svg { width: 26px; height: 22px; margin: -3px 5px -5px 0; }
 #bag { grid-area: bag; display: flex; gap: 6px; justify-content: center; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 button:disabled { cursor: default; }
@@ -56,7 +60,10 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 /* A paper label on what the hand can pick up, until it has been picked up once. */
 .tag { position: absolute; left: 0; top: 0; z-index: 2; background: var(--paper); padding: 5px 13px 6px; font-weight: 700; font-size: 18px; white-space: nowrap; }
 .tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 22px; background: var(--paper); }
-.tag:hover { background: var(--red); color: var(--paper); }
+button.tag:hover { background: var(--red); color: var(--paper); }
+#tag-bird { margin: 0; padding: 4px 11px 5px; line-height: 1.15; text-align: center; pointer-events: none; }
+#tag-bird small { display: block; font-size: 14px; font-weight: 500; color: var(--soft); }
+#tag-gift { font-size: 16px; }
 #note { position: absolute; left: 24px; top: 24px; margin: 0; max-width: 400px; background: var(--paper); padding: 13px 18px 15px; font-size: 18px; pointer-events: none; }
 #note[hidden], .tag[hidden] { display: none; }
 
@@ -84,6 +91,10 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #benches .told svg circle { fill: var(--lit); }
 #benches button b { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(calc(-50% + var(--slip, 0px))); background: var(--paper); padding: 3px 9px; white-space: nowrap; font-weight: 600; display: none; pointer-events: none; }
 #benches button.low b { bottom: auto; top: calc(100% + 5px); }
+#benches button em { display: none; position: absolute; left: 4px; bottom: 23px; pointer-events: none; }
+#benches button em svg { width: 27px; height: 23px; }
+#benches .scouted em { display: block; }
+#benches .scouted b { bottom: calc(100% + 24px); }
 #benches button small { display: block; font-weight: 500; font-size: 13px; color: var(--soft); }
 #benches button.chosen { z-index: 2; }
 #benches button.chosen svg circle { fill: var(--ink); }
@@ -134,6 +145,15 @@ dialog p { font-size: 18px; max-width: 34em; }
 .spread img, .sides > * { display: block; width: 100%; height: auto; box-shadow: 1px 2px 5px rgb(36 56 76 / 0.4); }
 .spread button:hover { transform: none; }
 .spread small { display: block; margin-top: 7px; font-size: 15px; color: var(--ink); }
+.tin { display: grid; grid-template-columns: 3fr 2fr; gap: 10px 44px; margin-top: 26px; padding-top: 18px; border-top: 1.5px solid #cbbb95; }
+.tin h3 { margin: 0 0 8px; font-size: 20px; }
+.tin ul { margin: 0; padding: 0; list-style: none; }
+.tin li { margin-bottom: 9px; }
+.tin li > span { color: #5a6672; }
+.tin .things { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 14px; }
+.tin .things li { display: flex; gap: 10px; align-items: center; }
+.tin .things li > span { color: inherit; line-height: 1.2; }
+.tin .things svg { width: 38px; height: 38px; flex: none; }
 .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 20px; }
 .quiet { border-color: transparent !important; margin-left: auto; }
 
@@ -177,7 +197,7 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #list h2 { font-size: 17px; }
   #list button { padding: 4px 8px; }
   #about { font-size: 15px; }
-  .sides { grid-template-columns: 1fr; }
+  .sides, .tin { grid-template-columns: 1fr; }
   dialog { padding: 16px; }
 }
 

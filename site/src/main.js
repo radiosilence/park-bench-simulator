@@ -172,7 +172,7 @@ renderer.setAnimationLoop((now) => {
 const game = (window.game = {
   renderer, frames: 0, sound, title, choose, begin,
   playAt: (place, date, options) => lay({ place, date, options }).then((s) => { show("margin"); s?.start(); }),
-  get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get mode() { return scene?.mode; }, get screen() { return screen; },
+  get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get flock() { return scene?.flock; }, get mode() { return scene?.mode; }, get screen() { return screen; },
 });
 
 const moment = ["seat", "t", "view", "thing"].some((k) => params.has(k));

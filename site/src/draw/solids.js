@@ -129,12 +129,15 @@ export function createTrunks(world, plate, palette) {
   far.material.fragmentShader = far.material.fragmentShader.replace("void main() {", "void main() { if (uSeat.y > 0.0 && distance(vWorld.xz, uSeat.xz) < 62.0) discard;");
   far.frustumCulled = false;
 
-  const group = new THREE.Group();
+  const group = new THREE.Group(), tips = [];
   group.add(close, far);
   return {
     group,
+    /** The ends of the limbs round the seat, [east, north, height], where something could perch. */
+    tips,
     settle(sx, sy) {
       const b = builder();
+      tips.length = 0;
       for (const [x, y, height, spread] of trees) {
         const cx = x + 0.5, cy = y + 0.5;
         if (Math.hypot(cx - sx, cy - sy) > 63) continue;
@@ -150,6 +153,8 @@ export function createTrunks(world, plate, palette) {
           const at = (t, bend) => [top[0] + Math.cos(a) * out * t ** 1.25 + bend, top[1] - 0.1 + up * t, top[2] + Math.sin(a) * out * t ** 1.25 - bend];
           const bend = (rnd() - 0.5) * 0.9;
           b.tube([[...at(0, 0), r * 0.62], [...at(0.3, bend * 0.6), r * 0.44], [...at(0.65, bend), r * 0.27], [...at(1, 0), r * 0.08]], palette.bark, { sides: 7, ground: g });
+          const [tx, ty, tz] = at(1, 0);
+          tips.push([tx, -tz, ty]);
         }
       }
       close.geometry.dispose();

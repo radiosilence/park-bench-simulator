@@ -105,12 +105,12 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
       return true;
     },
 
-    /** Walks to another seat, packing up whatever is out. */
-    walkTo(next) {
+    /** Walks to another seat, packing up whatever is out. An `escort` saves that many minutes of it. */
+    walkTo(next, { escort = 0 } = {}) {
       if (state.phase !== "sitting" || next === state.seat) return false;
       if (state.out) putAway("left");
       if (!state.can?.left) state.can = null;
-      const minutes = afternoon.walk(state.seat, next);
+      const minutes = Math.max(1, afternoon.walk(state.seat, next) - escort);
       note("leave", { to: next });
       for (let i = 0; i < minutes; i++) state.strip.push("walk");
       Object.assign(state, { t: state.t + minutes, seat: next, twig: null, caller: null, company: null, dog: false });

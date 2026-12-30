@@ -10,6 +10,7 @@ import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
 import { createLife } from "./life.js";
+import { createFlockView } from "./flock.js";
 import { createSmoke, createWind } from "./smoke.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, ENDS, SUN } from "../sim/afternoon.js";
@@ -41,6 +42,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   if (town) scene.add(town.group);
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, leaf: afternoon.leaf, date: afternoon.date });
   scene.add(life.group);
+  const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
     vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }",
@@ -64,7 +66,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0;
   return {
-    renderer, scene, camera, shade, seats, town, casts, smoke, wind, company: life, plate, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, casts, smoke, wind, company: life, flock, plate, leaves, ground, press, twig,
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. */
     settle(seat) {
       plate.uSeat.value.y = seat ? 1 : 0;
@@ -116,6 +118,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
         o.geometry?.dispose();
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
+      flock.dispose();
       shade.dispose();
       casts.dispose();
       press.dispose();

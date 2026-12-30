@@ -103,11 +103,31 @@ export function createSound() {
     stranger() { puff({ at: 0.6, long: 0.3, from: 420, to: 260, level: 0.3 }); note({ at: 0.62, long: 0.3, from: 120, to: 92, wave: "sawtooth", level: 0.05 }); puff({ at: 0.9, long: 0.7, attack: 0.1, from: 800, to: 400, level: 0.12 }); },
     "dog-comes"() { for (let i = 0; i < 7; i++) note({ at: i * 0.14, long: 0.1, from: 3900 + (i % 2) * 500, to: 3800, level: 0.02 }); for (let i = 0; i < 6; i++) puff({ at: 1 + i * 0.21, long: 0.15, attack: 0.05, from: i % 2 ? 1500 : 900, Q: 1.6, level: 0.1 }); },
     dog() { crackle(5, 0.35, (at) => puff({ at, long: 0.06, from: 700, to: 300, level: 0.22 })); puff({ at: 1.1, long: 0.9, attack: 0.25, from: 380, to: 240, level: 0.24 }); },
+    toss() { puff({ long: 0.16, attack: 0.05, from: 700, to: 2100, level: 0.06 }); },
+    nut() { puff({ long: 0.03, from: 1500, Q: 3, level: 0.26 }); puff({ at: 0.09, long: 0.025, from: 1900, Q: 3, level: 0.12 }); },
+    crumbs() { crackle(5, 0.09, (at) => puff({ at, long: 0.018, from: rnd(2600, 4200), Q: 2, level: 0.05 })); },
+    peck({ far = 3 } = {}) { puff({ long: 0.02, from: 2100, Q: 4, level: 0.34 * near(far) }); },
+    flap({ kind, far = 3 } = {}) { const n = kind === "robin" ? 7 : 5, gap = kind === "crow" ? 0.12 : kind === "magpie" ? 0.095 : 0.045; for (let i = 0; i < n; i++) puff({ at: i * gap, long: gap * 0.9, attack: gap * 0.3, type: "lowpass", from: kind === "robin" ? 1900 : 950, to: 420, level: (kind === "robin" ? 0.07 : 0.26) * near(far) * (1 - i / n) }); },
+    caw({ times = 3, far = 5 } = {}) { const base = rnd(0.92, 1.08); for (let i = 0; i < times; i++) caw(i * 0.46, base, 0.2 * near(far)); },
+    chatter({ far = 5 } = {}) { for (let i = 0; i < 9; i++) { puff({ at: i * 0.075, long: 0.055, from: 2900, to: 1900, Q: 2.2, level: 0.32 * near(far) }); note({ at: i * 0.075, long: 0.05, from: 1250, to: 900, wave: "sawtooth", level: 0.035 * near(far) }); } },
+    song({ far = 2 } = {}) { robin(0.075 * near(far)); },
     no() { note({ long: 0.16, from: 196, to: 165, wave: "triangle", level: 0.12 }); },
   };
   const tick = (at = 0) => { note({ at, long: 0.03, from: rnd(2300, 2900), to: 1700, wave: "triangle", level: 0.05 }); puff({ at, long: 0.02, from: 5000, Q: 4, level: 0.09 }); };
 
   // --- who else is out
+  const near = (metres) => 1 / (1 + (metres / 6) ** 1.6);
+  /** One caw: a rough, reedy voice through a throat that opens and shuts, falling at the end. */
+  function caw(at, pitch = 1, level = 0.2) {
+    const t = now() + at, long = rnd(0.27, 0.33), g = new GainNode(ctx, { gain: 0 }), rough = new GainNode(ctx, { gain: 0.6 }), wobble = new OscillatorNode(ctx, { type: "square", frequency: 74 * pitch }), depth = new GainNode(ctx, { gain: 0.4 });
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.035); g.gain.setValueAtTime(level, t + long * 0.6); g.gain.exponentialRampToValueAtTime(0.0004, t + long);
+    wobble.connect(depth).connect(rough.gain);
+    for (const [f, q, l] of [[1180, 4, 1], [1750, 5, 0.8], [2900, 5, 0.3]]) { const throat = new BiquadFilterNode(ctx, { type: "bandpass", Q: q }); throat.frequency.setValueAtTime(f * 0.86 * pitch, t); throat.frequency.linearRampToValueAtTime(f * pitch, t + 0.07); throat.frequency.linearRampToValueAtTime(f * 0.8 * pitch, t + long); const part = new GainNode(ctx, { gain: l }); rough.connect(throat).connect(part).connect(g); }
+    const voice = new OscillatorNode(ctx, { type: "sawtooth" }), air = new AudioBufferSourceNode(ctx, { buffer: hiss }), breath = new GainNode(ctx, { gain: 0.55 });
+    voice.frequency.setValueAtTime(330 * pitch, t); voice.frequency.linearRampToValueAtTime(390 * pitch, t + 0.06); voice.frequency.linearRampToValueAtTime(285 * pitch, t + long);
+    voice.connect(rough); air.connect(breath).connect(rough); g.connect(dry);
+    voice.start(t); wobble.start(t); air.start(t, rnd(0, 3)); voice.stop(t + long + 0.02); wobble.stop(t + long + 0.02); air.stop(t + long + 0.02);
+  }
   /** A wood pigeon says the same five notes all its life: one, two long ones, two short. */
   function woodPigeon(level = 0.09) { let at = 0; const base = rnd(430, 470); for (let r = 0; r < 3; r++) for (const [p, l, gap] of [[0.93, 0.28, 0.1], [1.06, 0.56, 0.1], [1, 0.5, 0.2], [0.97, 0.24, 0.1], [0.95, 0.26, 0.32]]) { note({ at, long: l, from: base * p, to: base * p * 0.97, attack: 0.07, level, shake: 21 }); note({ at, long: l, from: base * p * 0.5, attack: 0.08, level: level * 0.5 }); at += l + gap; } }
   /** A robin in autumn: thin, quick, falling, and never the same twice. */
@@ -149,7 +169,7 @@ export function createSound() {
       master.gain.setTargetAtTime(on ? 0.85 : 0, now(), 0.08);
       if (!on) setTimeout(() => { if (!on) ctx.suspend(); }, 500);
     },
-    play(name) { if (on && SOUNDS[name]) SOUNDS[name](); },
+    play(name, how) { if (on && SOUNDS[name]) SOUNDS[name](how); },
     /** What the place sounds like now. Called every frame; it only turns knobs, and now and then sets off a bird. */
     scene(m) {
       if (!on || Math.abs(now() - last) < 0.2) return;

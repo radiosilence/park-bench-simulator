@@ -1,4 +1,6 @@
-import { THINGS, CAN } from "./sim/things.js";
+import { THINGS, CAN, unitsIn } from "./sim/things.js";
+
+const plain = (n) => String(+n.toFixed(2));
 
 export const NAMES = { orange: "Orange", tea: "Flask of tea", lager: "Can of lager", knitting: "Knitting", crossword: "Crossword", radio: "The football", chapter: "Chapter", doze: "Doze" };
 
@@ -59,6 +61,8 @@ export const SWIGS = {
   last: "The last swig's warm. The last swig is always warm.",
   empty: "You crush the can with one hand and it hurts. There's another in the bag.",
 };
+/** Said once, at the first swig ever. */
+export const UNITS = `A unit is 10 ml of pure alcohol, which is four swigs of this. The can is ${plain(unitsIn(CAN.ml))}.`;
 export const SIPS = ["Still hot.", "That'll do.", "You blow on it first, out of respect.", "Tea. Nothing wrong with tea."];
 export const BITS = ["A good one.", "That one had a pip in it.", "You get some in your eye."];
 export const ROLLUP = {
@@ -107,7 +111,7 @@ export const TAKEN = "There's somebody sitting there now.";
 const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 export const dateWords = ({ y, m, d }) => LONG.format(Date.UTC(y, m - 1, d));
 export const shortDate = ({ y, m, d }) => SHORT.format(Date.UTC(y, m - 1, d));
-const plain = (n) => String(+n.toFixed(2)), some = (n, one) => `${plain(n)} ${one}${n === 1 ? "" : "s"}`;
+const some = (n, one) => `${plain(n)} ${one}${n === 1 ? "" : "s"}`;
 export const unitWords = (units) => some(units, "unit");
 /** What was drunk and smoked, or nothing. Cards from before it was counted have no tally. */
 export const tallyWords = (tally) => (tally ? [tally.units && unitWords(tally.units), tally.cans && some(tally.cans, "can"), tally.rollups && some(tally.rollups, "rollup")].filter(Boolean).join(", ") : "");

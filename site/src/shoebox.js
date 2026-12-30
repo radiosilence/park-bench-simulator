@@ -1,15 +1,28 @@
 import { shoebox, bin, paintBack, bothSides, linkTo, fileName } from "./cards.js";
 import { PLACES } from "./afternoons.js";
 import { shortDate, tallyWords } from "./words.js";
+import { recall } from "./store.js";
+import { CAST, byId } from "./sim/cast.js";
+import { GIFT_ICONS } from "./icons.js";
+import { giftWords, standing } from "./birdwords.js";
 
 const $ = (id) => document.getElementById(id), dialog = $("shoebox"), urls = new Map();
 const picture = (card) => { if (!urls.has(card.id)) urls.set(card.id, URL.createObjectURL(card.front)); return urls.get(card.id); };
 const name = (card) => `${PLACES[card.place]}, ${shortDate(card.date)}, ${card.warm} minutes`;
 
+/** The birds that have eaten out of your hand, near enough, and the tin of things the crows have brought. */
+function birds() {
+  const { known = {}, tin = [] } = recall("birds", {}), met = CAST.filter((b) => known[b.id]?.n);
+  if (!met.length) return "";
+  const kept = tin.reduce((all, { k, by }) => { const key = `${k} ${by}`; all.set(key, { k, by, n: (all.get(key)?.n ?? 0) + 1 }); return all; }, new Map());
+  return `<section class="tin"><div><h3>Who comes</h3><ul>${met.map((b) => `<li><b>${b.name}</b>, ${b.kind}, ${PLACES[b.place]}. ${standing(known[b.id].t).replace(/^./, (c) => c.toUpperCase())}. <span>${b.seen.replace(/^./, (c) => c.toUpperCase())}. ${b.habit}</span></li>`).join("")}</ul></div>
+    ${kept.size ? `<div><h3>The tin</h3><ul class="things">${[...kept.values()].map(({ k, by, n }) => `<li>${GIFT_ICONS[k]}<span>${giftWords(k).replace(/^./, (c) => c.toUpperCase())}${n > 1 ? `, ${n} of them` : ""}, from ${byId[by].name}</span></li>`).join("")}</ul></div>` : ""}</section>`;
+}
+
 export async function openShoebox() {
   const cards = await shoebox();
   dialog.innerHTML = `<header><h2>The shoebox</h2><button class="line" type="button" data-do="close">Lid on</button></header>
-    ${cards.length ? `<div class="spread">${cards.map((c, i) => `<button type="button" data-card="${i}" style="--lean:${((c.id % 7) - 3) * 0.55}deg"><img src="${picture(c)}" alt="${name(c)}">${tallyWords(c.tally) ? `<small>${tallyWords(c.tally)}</small>` : ""}</button>`).join("")}</div>` : `<p>Empty, apart from some string. At the end of an afternoon you can keep a postcard of it, and it goes in here.</p>`}`;
+    ${cards.length ? `<div class="spread">${cards.map((c, i) => `<button type="button" data-card="${i}" style="--lean:${((c.id % 7) - 3) * 0.55}deg"><img src="${picture(c)}" alt="${name(c)}">${tallyWords(c.tally) ? `<small>${tallyWords(c.tally)}</small>` : ""}</button>`).join("")}</div>` : `<p>Empty, apart from some string. At the end of an afternoon you can keep a postcard of it, and it goes in here.</p>`}${birds()}`;
   dialog.onclick = (ev) => {
     const b = ev.target.closest("button");
     if (b?.dataset.do === "close") dialog.close();

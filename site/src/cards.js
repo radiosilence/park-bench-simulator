@@ -1,6 +1,7 @@
 import { paintWord } from "./draw/letters.js";
 import { SUN, DAPPLE } from "./sim/shade.js";
 import { PLACES } from "./afternoons.js";
+import { cardLine } from "./birdwords.js";
 import { clockWords, dateWords, seatWords, listed, tallyWords } from "./words.js";
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
@@ -11,7 +12,7 @@ const face = (size, weight = 500) => `${weight} ${size}px Cabin, sans-serif`;
 /** What was drunk and smoked, for the bottom of the card. */
 export const tallyOf = ({ units, cans, rollups }) => ({ units, cans, rollups });
 /** What somebody would write on the back of it. */
-export function message({ round, afternoon, world, best }) {
+export function message({ round, afternoon, world, best, made = [] }) {
   const { state } = round, done = state.finished, first = done.find((f) => f.kind === "doze") ?? done.find((f) => f.kind === "chapter") ?? done.at(-1);
   const lines = [];
   if (!done.length) lines.push(state.spoiled.length ? "Nothing went to plan. The shade got everything I took out." : "Sat down. Got up again. Lovely.");
@@ -20,6 +21,7 @@ export function message({ round, afternoon, world, best }) {
   else if (state.spoiled.length) lines.push(`Lost ${state.spoiled.length === 1 ? "one" : "some"} to the shade, which is quicker than it looks.`);
   if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
   else if (state.warm >= best.warm * 0.9) lines.push("Couldn't have done it much better, though I'd never say so out loud.");
+  if (cardLine(made)) lines.push(cardLine(made));
   lines.push("Wish you'd been here. There was room, if you'd budged up.");
   return { lines, to: ["Whoever's next", seatWords(world, world.seats[afternoon.last.seat]).replace(/^(\w)/, (c) => c.toUpperCase()), PLACES[world.place]] };
 }

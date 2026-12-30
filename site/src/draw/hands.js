@@ -89,7 +89,7 @@ export function createHands(material, plate, things) {
   canHand.wrist = v3(0.067, 0.07, 0.055); cupHand.wrist = v3(0.07, 0.022, 0.055); sliceHand.wrist = v3(0.046, 0.006, 0.055);
   held.add(can, cup, slice, canHand, cupHand, sliceHand);
   const drinks = { lager: [can, canHand], tea: [cup, cupHand], orange: [slice, sliceHand] };
-  let drink = null;
+  let drink = null, throwing = null;
 
   // --- smoking
   const smokeArm = aimed(createArm()), pinch = new THREE.Group(), fingers = shape(smokeHand), roll = new THREE.Group();
@@ -116,9 +116,12 @@ export function createHands(material, plate, things) {
     /** Brings the drink up, tips it by how little is left, and puts it back; then calls `then`. A `loose` one comes out of the bag and goes back in. */
     swig(kind, { left = 1, last = false, loose = false } = {}, then) {
       if (drink || !drinks[kind]) return false;
+      throwing = null;
       drink = { kind, t: 0, left, last, loose, then, drunk: false };
       return true;
     },
+    /** Throws something small out in front, and calls `then` as it leaves the hand. */
+    toss(then) { if (drink) return void then(); throwing = { t: 0, then }; },
     /** A new rollup, or a dead one lit again. */
     light(then) { api.smoking ??= { burnt: 0, lit: false, t: 0, act: null }; Object.assign(api.smoking, { act: "light", t: 0, then, puffed: false }); },
     toke(then) { if (!api.smoking || api.smoking.act) return false; Object.assign(api.smoking, { act: "toke", t: 0, then, puffed: false }); return true; },
@@ -150,6 +153,21 @@ export function createHands(material, plate, things) {
         api.nod = ease((t - 0.3) / 0.16) * (1 - ease((t - 0.7) / 0.14)) * (drink.kind === "orange" ? 0.15 : 0.5 + 0.5 * (1 - drink.left));
         if (!drink.drunk && t > 0.56) { drink.drunk = true; drink.then?.("drunk"); }
         if (t >= 1) { const { then, kind, loose } = drink; drink = null; held.visible = drinkArm.visible = false; if (!loose) things.hold(kind, false); api.nod = 0; then?.("down"); }
+      } else if (throwing) {
+        const low = v3(side * 0.34, 0.52, 0.16);
+        throwing.t += dt / 0.62;
+        const { t } = throwing;
+        along([[0, low, [0, 0, 0]], [0.3, v3(side * 0.27, 0.72, -0.02), [0.5, 0, 0]], [0.52, v3(side * 0.17, 0.98, -0.42), [-0.5, 0, 0]], [1, low, [0, 0, 0]]], t, position, rotation);
+        held.position.copy(position);
+        held.rotation.copy(rotation);
+        for (const [thing, hand] of Object.values(drinks)) { thing.visible = false; hand.visible = hand === sliceHand; hand.scale.copy(flip); hand.position.set(0, 0, 0); }
+        wrist.copy(sliceHand.wrist).multiply(flip).applyEuler(rotation).add(position);
+        drinkArm.position.set(0, 0, 0);
+        drinkArm.reach(wrist, side);
+        held.visible = drinkArm.visible = true;
+        if (t > 0.5) { throwing.then?.(); throwing.then = null; }
+        if (t >= 1) { throwing = null; held.visible = drinkArm.visible = false; }
+        api.nod = 0;
       } else api.nod = 0;
 
       const s = api.smoking, hand = -side;
