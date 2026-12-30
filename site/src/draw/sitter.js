@@ -58,6 +58,18 @@ function tableParts(b) {
   for (const x of [-0.65, 0.65]) { b.box(x, 0.4, -0.72, 0.08, 0.06, 1.7, PAINT); b.box(x, 0.37, -0.45, 0.08, 0.74, 0.08, PAINT); b.box(x, 0.37, -1.0, 0.08, 0.74, 0.08, PAINT); }
 }
 
+/** Each make of bench, as triangles. */
+export function benchMakes() {
+  const parts = { bench: builder(), stool: builder(), table: builder(), plank: builder() };
+  benchParts(parts.bench, true);
+  benchParts(parts.stool, false);
+  tableParts(parts.table);
+  plankParts(parts.plank);
+  return parts;
+}
+/** Which of those a seat is. */
+export const makeOf = (seat) => (seat.kind === "table" ? "table" : seat.make ?? (seat.back ? "bench" : "stool"));
+
 const GRAIN = /* glsl */ `
   if (vTint.g > vTint.r && vTint.g > vTint.b) {
     float along = vLocal.x * 3.0, across = (vLocal.z + vLocal.y) * 46.0;
@@ -229,15 +241,9 @@ const SMALL = 2048, SMALL_REACH = 7;
 export function createSeats(world, plate) {
   const place = (seat) => new THREE.Matrix4().compose(new THREE.Vector3(seat.x, footing(world, seat), -seat.y),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(seat.f * Math.PI) / 180), new THREE.Vector3(1, 1, 1));
-  const parts = { bench: builder(), stool: builder(), table: builder(), plank: builder() };
-  benchParts(parts.bench, true);
-  benchParts(parts.stool, false);
-  tableParts(parts.table);
-  plankParts(parts.plank);
-  const kindOf = (seat) => (seat.kind === "table" ? "table" : seat.make ?? (seat.back ? "bench" : "stool"));
-  const group = new THREE.Group(), slots = new Map(), meshes = {};
+  const parts = benchMakes(), group = new THREE.Group(), slots = new Map(), meshes = {};
   for (const [kind, b] of Object.entries(parts)) {
-    const seats = world.seats.filter((s) => kindOf(s) === kind);
+    const seats = world.seats.filter((s) => makeOf(s) === kind);
     if (!seats.length) continue;
     const mesh = new THREE.InstancedMesh(b.geometry(), solidMaterial(plate, { near: true, settles: true, marks: GRAIN, soaks: true, edge: EDGES[kind] }), seats.length);
     mesh.geometry.setAttribute("soaked", new THREE.InstancedBufferAttribute(new Float32Array(seats.length), 1));
