@@ -123,7 +123,7 @@ export function createNight(renderer, world, plate, palette, town) {
   const NIGHT = town ? TOWN : DARK, tone = new THREE.Color(), ink = palette.ink.clone(), glow = palette.glow.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
   const sheet = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const passing = [];
-  let far = null, near = null, close = null, lit = -1, minute = 0;
+  let far = null, near = null, close = null, shops = -1, burns = false, minute = 0;
   plate.uTown.value = town ? 1 : 0;
   if (town) {
     const xs = fixed.map((l) => l.x), ys = fixed.map((l) => l.y), x0 = Math.min(...xs) - 16, y0 = Math.min(...ys) - 16, w = Math.max(...xs) + 16 - x0, h = Math.max(...ys) + 16 - y0;
@@ -170,9 +170,12 @@ export function createNight(renderer, world, plate, palette, town) {
     },
     /** Paints the light round the eye, with whatever is driving about in it and whatever else `glows`. */
     draw(at, glows = [], up = Infinity) {
-      if (!town || plate.uLamps.value <= 0) return;
+      const lit = !!town && plate.uLamps.value > 0;
+      if (burns && !lit) close?.rest();
+      burns = lit;
+      if (!lit) return;
       const still = fixed.reduce((n, one) => n + (one.shop && isLit(one.shop, minute) ? 1 : 0), 0);
-      if (still !== lit) { lit = still; this.again(); }
+      if (still !== shops) { shops = still; this.again(); }
       if (far.stale) { brush.count = 0; for (const one of burning()) brush.add(one); brush.paint(renderer, far.target, plate.uPoolBox.value); far.stale = false; far.count = brush.count; }
       const step = SPAN / FINE, x = Math.round((at.x - SPAN / 2) / step) * step, y = Math.round((-at.z - SPAN / 2) / step) * step;
       plate.uPoolNearBox.value.set(x, y, SPAN, SPAN);
