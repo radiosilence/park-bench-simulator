@@ -1,10 +1,13 @@
 /** What a thing is called once it is finished with, and what picking it up to throw it is. */
 export const NAMES = { can: "can", cup: "cup", butt: "end of the rollup", peel: "peel" };
 export const TAKE = { can: "Throw the can", cup: "Throw the cup", butt: "Throw the end", peel: "Throw the peel" };
+/** The same for somebody on foot. */
+export const PICK = { can: "Pick up the can", cup: "Pick up the cup", butt: "Pick up the end", peel: "Pick up the peel" };
 const where = (aside) => (Math.abs(aside) < 25 ? "in front of you" : aside < 0 ? "on your left" : "on your right");
 export const ASK = {
   first: (aside) => `There's a bin ${where(aside)}. Look at it, hold, and let go. The longer you hold, the harder it goes.`,
   again: (aside) => `The bin's ${where(aside)}.`,
+  nowhere: "Look where you want it, hold, and let go. The longer you hold, the harder it goes.",
 };
 /** For anyone who cannot see where it went. */
 export const WENT = { in: "It's in the bin.", out: "It's on the ground.", gone: "It's in the water." };

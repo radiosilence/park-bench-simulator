@@ -197,11 +197,24 @@ export const STRIPS = {
   rises: { at: PARK, cell: [260, 260], cols: 9, frames: 27, gap: 1 / 6, run: sitter, args: ["bags", { warm: 7.8, seat: 8 }] },
   "mags-rain": wet("mags", { warm: 4 }), "tony-rain": wet("tony", { warm: 3.5 }), "phils-rain": wet("phils", { warm: 4, far: 6 }), "dennis-rain": wet("dennis", { warm: 3.5 }), "colette-rain": wet("colette", { warm: 3.5 }), "doreen-rain": wet("doreen", { warm: 3 }), "doreen-hurries": wet("doreen", { warm: 16 }), "perry-rain": wet("perry", { warm: 3.5 }),
   "mags-conducts": regulars("mags"), "mags-leads": regulars("mags", { music: true, warm: 5 }),
+  "lobs-afoot": { at: `${TOWN}&view=foot`, cell: [420, 300], cols: 4, frames: 16, gap: 0.13, run: ({ game, wait }) => {
+    // The game goes by the wall clock while something is held, which here is the strip's own.
+    let now = performance.now();
+    performance.now = () => now;
+    const key = (type) => window.dispatchEvent(Object.defineProperty(new KeyboardEvent(type, { key: "e" }), "timeStamp", { value: now })), { foot, world } = game, bin = world.bins.find((b) => !b.guess), { litter } = game.round.state;
+    foot.place(bin.x, bin.y - 2.6);
+    Object.assign(foot, { yaw: 0, pitch: -12 });
+    litter.push({ k: "can", x: bin.x + 0.1, y: bin.y - 1.6, up: 0, turn: 0.4, on: null });
+    wait(0.2);
+    key("keydown"); key("keyup");
+    wait(0.6);
+    return (dt, i) => { const was = now; now += dt * 1000; if (i === 1 && !foot.held1) { foot.held1 = was; key("keydown"); } if (foot.held1 && now - foot.held1 > 780 && !foot.let) { foot.let = true; key("keyup"); } };
+  } },
   "chafes": { at: PARK, cell: [320, 260], cols: 4, frames: 12, gap: 0.28, run: ({ stage }) => { stage.seats.hands.chafe(); return () => {}; } },
-  "flags": { at: TOWN, cell: [300, 340], cols: 8, frames: 8, gap: 0.15, run: ({ game, stage, look }) => { const { x, y } = game.world.street.find((o) => o.k === "feather"), z = stage.ground.at?.(x, y) ?? stage.bike.body.position.y; return (dt, i) => { stage.plate.uBlow.value.set(0.6, 0.8, i < 4 ? 0.15 : 1.1, 0.3); look([x, z + 4.6, -y + 1], { far: 9, from: (113 * Math.PI) / 180, up: -0.6, fov: 44 }); }; } },
+  "flags": { at: TOWN, cell: [300, 340], cols: 8, frames: 8, gap: 0.15, run: ({ game, stage, look }) => { const { x, y } = game.world.street.find((o) => o.k === "feather"), z = stage.ground.at?.(x, y) ?? stage.bike.body.position.y; return (dt, i) => { stage.plate.uBlow.value.set(0.6, 0.8, i < 4 ? 0.15 : 1.1, 0.3); look([x, z + 4.6, -y + 1], { far: 9, from: (320 * Math.PI) / 180, up: -1.6, fov: 44 }); }; } },
   "bike-leans": { at: TOWN, cell: [420, 380], cols: 4, frames: 8, gap: 0.1, run: leaning },
   "tony-walks": regulars("tony", { there: false, warm: 5 }), "tony-tidies": regulars("tony", { warm: 7, errand: 0, ...LOW }), "tony-dances": regulars("tony", { warm: 5, music: true, ...LOW }),
-  "tony-comes": regulars("tony", { there: false, warm: 5.5, gap: 0.9, cell: [480, 420], cols: 4, frames: 8, ...LOW, far: 3.8 }), "tony-pats": regulars("tony", { warm: 4.5, gap: 1 / 2, errand: 1, ...LOW }), "tony-tells": regulars("tony", { warm: 3.5, errand: 2, ...LOW }), "tony-throws": regulars("tony", { warm: 3, errand: 3, gap: 1 / 1.7, ...LOW, far: 6.5 }), "tony-offers": regulars("tony", { warm: 3.5, errand: 4, gap: 1 / 1.7, ...LOW }),
+  "tony-comes": regulars("tony", { there: false, warm: 5.5, gap: 0.9, cell: [480, 420], cols: 4, frames: 8, ...LOW, far: 3.8 }), "tony-snow": { ...regulars("tony", { there: false, warm: 5.5, gap: 0.9, cell: [480, 420], cols: 4, frames: 4, ...LOW, far: 3.8 }), at: `${TOWN}&sky=frozen` }, "tony-pats": regulars("tony", { warm: 4.5, gap: 1 / 2, errand: 1, ...LOW }), "tony-tells": regulars("tony", { warm: 3.5, errand: 2, ...LOW }), "tony-throws": regulars("tony", { warm: 3, errand: 3, gap: 1 / 1.7, ...LOW, far: 6.5 }), "tony-offers": regulars("tony", { warm: 3.5, errand: 4, gap: 1 / 1.7, ...LOW }),
   "phils-walk": regulars("phils", { there: false, warm: 6, far: 6 }), "phils-rest": regulars("phils", { far: 6 }),
   "dennis-stares": regulars("dennis", { there: false, warm: 9, gap: 1 / 2 }), "dennis-warns": regulars("dennis", { can: true, warm: 4 }),
   "colette-walks": regulars("colette", { there: false, warm: 5 }), "colette-checks": regulars("colette"), "colette-hides": regulars("colette", { crow: true, warm: 3 }), "colette-dances": regulars("colette", { music: true, warm: 4 }),

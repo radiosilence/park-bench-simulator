@@ -4,7 +4,7 @@ import { loadPlace } from "./load.mjs";
 import { chances, thrower } from "./lobs.mjs";
 import { createAfternoon } from "../site/src/sim/afternoon.js";
 import { createRound } from "../site/src/sim/round.js";
-import { binFor, createLob, stirred, EMPTIES, SHELTER } from "../site/src/sim/lob.js";
+import { binFor, binNear, createLob, emptyBy, handAt, powerOf, stirred, thrown, EMPTIES, HAND, HOLD, SHELTER } from "../site/src/sim/lob.js";
 import { blocksOf } from "../site/src/sim/hang.js";
 import { gap } from "../site/src/sim/solid.js";
 import { heightAt } from "../site/src/sim/world.js";
@@ -82,7 +82,7 @@ test("a crow may go and look at a miss, and leaves it there", () => {
 test("everybody who sits down has something to say either way, and nobody tells you off", () => {
   assert.equal(E.BESIDE.length, STRANGERS.length);
   for (const { in: hit, out } of E.BESIDE) for (const line of [hit, out]) assert.ok(line.length > 8 && line.length < 120 && !/litter|shame|should|pick (it|that) up/i.test(line), line);
-  assert.ok(Object.keys(EMPTIES).every((k) => E.NAMES[k] && E.TAKE[k]));
+  assert.ok(Object.keys(EMPTIES).every((k) => E.NAMES[k] && E.TAKE[k] && E.PICK[k]));
 });
 
 /** Something let go of on open ground, or thrown along it, until it lies still. */
@@ -123,4 +123,37 @@ for (const place of ["catford", "park"]) test(`${place}: whatever is thrown from
     }
     assert.ok(held, `bench ${i}, ${k} hangs in the air`);
   }
+});
+
+test("whoever gets up leaves what is empty on the bench, can pick up what is before them, and puts it down where they sit", () => {
+  const round = createRound(createAfternoon(catford, { y: 2026, m: 10, d: 1 })), { state } = round, own = catford.seats[state.seat];
+  round.open(); state.can.left = 0;
+  round.getUp({ x: own.x, y: own.y });
+  const [can] = state.litter;
+  assert.ok(!state.can && can.k === "can" && can.on === state.seat);
+  const south = { x: can.x, y: can.y - 1 };
+  assert.equal(emptyBy(state.litter, south, 20), can);
+  assert.ok(!emptyBy(state.litter, south, 180) && !emptyBy(state.litter, { x: can.x, y: can.y - 2 }, 0), "behind them, or out of reach");
+  round.lies({ k: "cup", x: can.x + 0.6, y: can.y, up: 0, turn: 0 });
+  assert.deepEqual([0, 35].map((yaw) => emptyBy(state.litter, south, yaw).k), ["can", "cup"], "the one that is looked at");
+  const next = (state.seat + 1) % catford.seats.length;
+  round.sitDown(next, { end: 1 });
+  round.beside({ from: can });
+  assert.ok(!state.litter.includes(can) && state.litter.at(-1).on === next && state.litter.length === 2);
+  assert.equal(round.spare()[0].k, "can");
+});
+
+test("somebody on foot who looks at a bin and lets go in time hits it", () => {
+  let tried = 0;
+  for (const bin of catford.bins.filter((b) => !b.guess)) for (const [aside, away] of [[0, -2.6], [2, 0], [0, 3.4]]) {
+    const me = { x: bin.x + aside, y: bin.y + away }, a = Math.atan2(-aside, -away), yaw = (a * 180) / Math.PI, near = binNear(catford, me, yaw);
+    if (near?.bin !== bin) continue;
+    tried++;
+    // The hand is where draw/sitter.js puts it, from eyes that look level.
+    const [right, up, back] = handAt(HAND.loose, 1, 0), ahead = 0.5 - back, hand = [me.x + Math.cos(a) * right + Math.sin(a) * ahead, me.y - Math.sin(a) * right + Math.cos(a) * ahead], z = heightAt(catford, me.x, me.y) + 1.6 - 1.26 + up;
+    const goes = (held) => { const lob = createLob({ k: "can", at: [...hand, z], v: thrown({ power: powerOf(held), hand, eye: [me.x, me.y], yaw, far: near.far }), bins: [bin], floor: (x, y) => heightAt(catford, x, y), blocks: blocksOf(catford) }); while (!lob.still) lob.move(0.05); return lob.in; };
+    const good = Array.from({ length: 80 }, (_, i) => HOLD.least + i * 0.03).filter(goes);
+    assert.ok(good.length > 1, `the bin at ${bin.x}, ${bin.y} from ${near.far.toFixed(1)} m`);
+  }
+  assert.ok(tried > 5, `${tried}`);
 });

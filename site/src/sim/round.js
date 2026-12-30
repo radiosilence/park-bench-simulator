@@ -252,6 +252,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     getUp({ x, y }) {
       if (state.phase !== "sitting" || state.afoot) return false;
       if (state.out) putAway("left");
+      clearCan();
       Object.assign(state, { afoot: { x, y }, dog: false });
       return true;
     },
@@ -349,6 +350,8 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       if (from === "hand") state.can = null; else state.litter.splice(i, 1);
       return true;
     },
+    /** Puts one that was brought along down beside whoever has just sat down with it. */
+    beside({ from }) { const i = state.litter.indexOf(from); if (i >= 0) leave(state.litter.splice(i, 1)[0].k); },
     /** Something thrown has come to rest at a place, `up` metres above the ground, and stays there. */
     lies(l) { state.litter.push({ ...l, on: null }); if (state.litter.length > MOST) state.litter.shift(); },
     /** What is left of a rollup. */

@@ -128,15 +128,28 @@ export function nook(seat, litter) {
 
 const ROUND = 112, TALL = 1.6; // degrees that a head turns; and how high what stands in the way has to be
 /**
- * The nearest bin that somebody on a bench can hope to hit with a `k`, or nothing. One that is only a guess at where a bin might be
- * does not count: these are thrown at because they are there.
+ * The nearest bin that somebody can hope to hit with a `k` from a place where they face `yaw` degrees from north, or nothing. One
+ * that is only a guess at where a bin might be does not count: these are thrown at because they are there.
  */
-export function binFor(world, seat, end, k = "can") {
-  const from = sitterAt(seat, end), blocked = ({ x, y }) => [0.25, 0.4, 0.55, 0.7, 0.85].some((k) => { const u = from.x + (x - from.x) * k, v = from.y + (y - from.y) * k; return heightAt(world, u, v, SOLID) - heightAt(world, u, v) > TALL; });
-  return (world.bins ?? []).filter((b) => !b.guess).map((b) => ({ bin: b, far: Math.hypot(b.x - from.x, b.y - from.y), aside: turned((Math.atan2(b.x - from.x, b.y - from.y) * 180) / Math.PI - seat.f) }))
+export function binNear(world, from, yaw, k = "can") {
+  const blocked = ({ x, y }) => [0.25, 0.4, 0.55, 0.7, 0.85].some((k) => { const u = from.x + (x - from.x) * k, v = from.y + (y - from.y) * k; return heightAt(world, u, v, SOLID) - heightAt(world, u, v) > TALL; });
+  return (world.bins ?? []).filter((b) => !b.guess).map((b) => ({ bin: b, far: Math.hypot(b.x - from.x, b.y - from.y), aside: turned((Math.atan2(b.x - from.x, b.y - from.y) * 180) / Math.PI - yaw) }))
     .filter((b) => b.far < EMPTIES[k].far && Math.abs(b.aside) < ROUND && !blocked(b.bin)).sort((a, b) => a.far - b.far)[0] ?? null;
 }
+/** The same for somebody on a bench. */
+export const binFor = (world, seat, end, k) => binNear(world, sitterAt(seat, end), seat.f, k);
 const turned = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+
+const STOOP = 1.5, AHEAD = 55; // metres that somebody on foot reaches for a thing, and degrees aside of where they look
+/** Which of the `litter` somebody on foot could pick up, who looks `yaw` degrees from north: the one most nearly before them. */
+export function emptyBy(litter, { x, y }, yaw) {
+  let best = null, least = Infinity;
+  for (const l of litter) {
+    const far = Math.hypot(l.x - x, l.y - y), aside = Math.abs(turned((Math.atan2(l.x - x, l.y - y) * 180) / Math.PI - yaw)), cost = far + aside / 60;
+    if (far < STOOP && (aside < AHEAD || far < 0.4) && cost < least) { best = l; least = cost; }
+  }
+  return best;
+}
 
 /** Where the throwing hand is, as [to the side, up, ahead] of the middle of the chest: held out, drawn right back, and letting go. */
 export const HAND = { ready: [0.15, 0.92, 0.42], back: [0.24, 1.1, 0.06], loose: [0.12, 1.2, 0.48] };
