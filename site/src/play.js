@@ -1738,7 +1738,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     else if (key === "u") { if (mode === "up") sitDown(settled); else getUp(); }
     else if (key === "h") { if (mode === "up") comeDown(); else goUp(); }
     else if (key === "c") clock();
-    else if (key === "Escape") { if (!$("bag").hidden) { bag(false); $("open").focus({ preventScroll: true }); } else if (setting) letGo(true); else if (empty) keepEmpty(); else if (aiming) reckon(false); else if (feeding) feed(false); else if (mode === "up") comeDown(); else return; ev.preventDefault(); }
+    else if (key === "Escape") { if (!$("bag").hidden) { bag(false); $("open").focus({ preventScroll: true }); } else if (setting) letGo(true); else if (empty && !foot) keepEmpty(); else if (aiming) reckon(false); else if (feeding) feed(false); else if (mode === "up") comeDown(); else return; ev.preventDefault(); }
     else if (key === "Enter" && !onButton) { if (aiming) plant(); else if (feeding) throwFood(); else if (mode === "up") sitDown(chosen); }
     else if (key === " " && !onButton) { ev.preventDefault(); hurry = true; }
   });
