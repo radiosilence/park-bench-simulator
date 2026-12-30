@@ -515,7 +515,8 @@ test("what is said goes away once it has been read, and a question or an instruc
   await chrome.go(`http://127.0.0.1:${PORT}/?title`, "window.game?.frames > 1");
   await chrome.evaluate(`(() => { const k = "park-bench-simulator"; localStorage[k] = JSON.stringify({ ...JSON.parse(localStorage[k] ?? "{}"), cold: 1, settled: 1 }); return 1; })()`);
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=13&t=15:40&thing=tea&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
-  await chrome.evaluate("game.round.plan.callers.length = 0, 1");
+  // Nobody comes to sit down, and no bird turns up to be remarked on, which would be something new to read.
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.flock.step = () => {}, game.round.state.settled = 5, 1");
   await wait(5600);
   await chrome.evaluate("game.round.state.log.push({ type: 'cold', kind: 'tea', seat: 13, t: game.round.state.t }), 1");
   await h.until("/tea is cold/.test(document.getElementById('says').textContent)");
