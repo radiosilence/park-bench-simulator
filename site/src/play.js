@@ -312,8 +312,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const slides = () => mode === "seat" && !flight && !state.caller && !aiming && !state.company && state.out?.kind !== "doze" && !round.cat();
   const endAt = () => { const { x, y } = sitterAt(seat(), -handOf()); return spot.set(x, heightAt(world, x, y) + 0.55, -y); };
   let better = false;
-  /** Whether there is less harm in the light there. */
-  const sunnier = () => slides() && afternoon.chill(afternoon.at(state.seat, 1 - state.end, state.t, state.side)) < afternoon.chill(round.light());
+  /** Whether there is less harm there, by enough to be worth a shuffle. */
+  const sunnier = () => slides() && afternoon.harm(state.seat, 1 - state.end, state.t, state.side) < afternoon.harm(state.seat, state.end, state.t, state.side) - 0.05;
   const apart = new THREE.Vector3();
   /** The labels hang over what they name, or at the edge of the picture nearest to it. */
   function hangTags() {
