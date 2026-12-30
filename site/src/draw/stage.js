@@ -34,26 +34,39 @@ export function createRenderer(container) {
   return renderer;
 }
 
-/** Draws the park at a moment from a seat or from above. It reads the simulation and never changes it. */
-export function createStage(renderer, afternoon, { phone = false, palette = paletteFor(afternoon.date), seed = 1, calm = false, still = false, sky: holder = { sky: madeSky(afternoon.date, "clear") } } = {}) {
+/**
+ * Draws the park at a moment from a seat or from above. It reads the simulation and never changes it. It is made a part at a time, and
+ * `step(part, count)` is told what comes next, may give the screen a turn before it does, and may throw to have the rest left undone.
+ */
+export async function createStage(renderer, afternoon, { phone = false, palette = paletteFor(afternoon.date), seed = 1, calm = false, still = false, sky: holder = { sky: madeSky(afternoon.date, "clear") }, step = () => {} } = {}) {
   const { world, day } = afternoon;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1.5, 0.08, 6000);
 
+  await step("light");
   const shade = createShade(renderer, world, phone ? { near: 384, far: 512 } : {});
   shade.uniforms.uLeaf.value = afternoon.leaf;
   const skylight = createSkylight(palette, holder, { calm, still });
   const plate = createPlate(shade, palette, skylight.uniforms, world.town ? 0.45 : 1), press = createPress(renderer);
+  await step("ground");
   const ground = createGround(renderer, world, plate, palette, { cells: phone ? 120 : 200, fallen: leavesDown(afternoon.date), upside: !!world.town && !phone });
+  await step("trees", world.trees.length);
   const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf });
   const trunks = createTrunks(world, plate, palette);
+  await step("benches", world.seats.length);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
+  if (world.town) await step("road");
   const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts, { calm }) : null;
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);
+  await step("people");
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
   scene.add(life.group);
-  const greens = town && createGreens(world, plate, palette, ground, casts, { month: afternoon.date.m }), railings = town && createRailings(world, plate, ground);
+  if (town) await step("greens");
+  const greens = town && createGreens(world, plate, palette, ground, casts, { month: afternoon.date.m });
+  if (town) await step("railings");
+  const railings = town && createRailings(world, plate, ground);
+  await step("bins");
   const bins = createBins(world, plate, casts, life.near);
   const empties = createEmpties(world, plate, life.near);
   if (town) scene.add(greens, railings.group);
@@ -61,7 +74,9 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   scene.add(bins.group, bike.group, empties.group);
   const names = createNames(world);
   scene.add(names.mesh);
+  await step("birds");
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
+  const pigeons = createPigeonsView({ world, plate, casts, camera, seed, calm });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
     vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * (viewMatrix * vec4(position + cameraPosition, 1.0)); }",
@@ -69,15 +84,16 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   }));
   sky.frustumCulled = false;
   sky.renderOrder = 10;
+  await step("houses", (world.buildings ?? []).length);
   const buildings = (world.town ? createHouses : createBuildings)(world, plate, palette);
   scene.add(ground.group, leaves.group, trunks.group, buildings, seats.group, twig.group, sky);
-  const pigeons = createPigeonsView({ world, plate, casts, camera, seed, calm });
   if (pigeons) scene.add(pigeons.mesh);
 
+  await step("weather");
   const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
   scene.add(weather.group);
   const cells = createCells();
-  cells.sort(scene, casts);
+  await cells.sort(scene, casts, (n, of) => step("blocks", n, of));
   let from = afternoon.start;
 
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
@@ -91,26 +107,40 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
     return beams;
   }
 
-  const amber = new THREE.Color("#ffc98f");
-  /** Draws everything there is once, seen or not. A graphics card gets a thing ready when it is first drawn, which would hold up whichever frame that was. */
-  function warmUp() {
-    const was = [];
+  const amber = new THREE.Color("#ffc98f"), NOON = new THREE.Vector3(0.3, 0.9, 0.3), LOTS = 8;
+  /**
+   * Draws everything there is once, seen or not, before anybody looks: a graphics card gets a thing ready when it is first drawn, which would
+   * hold up whichever frame that was. The colours are all sent to be mixed at once, which it does without holding up the page.
+   */
+  async function warmUp(step) {
+    await press.ready(scene, camera, () => step("colours", 0, 1));
+    casts.ready(renderer);
+    const mixes = renderer.info.programs, all = mixes.length, mixed = () => mixes.filter((p) => p.isReady()).length;
+    for (let n = mixed(); n < all; n = mixed()) await step("colours", Math.max(1, n), all);
+    const was = [], drawn = [];
     scene.traverse((o) => {
+      if (!o.material) return;
       const many = o.isInstancedMesh ? o : o.geometry?.isInstancedBufferGeometry ? o.geometry : null, key = o.isInstancedMesh ? "count" : "instanceCount";
-      was.push([o, o.visible, o.frustumCulled, many, key, many?.[key]]);
-      o.visible = true;
-      o.frustumCulled = false;
-      if (many?.[key] === 0) many[key] = 1;
+      drawn.push([o, many, key]);
     });
-    casts.draw(renderer, plate.uSunDir.value, camera.position.x, camera.position.y, camera.position.z);
-    weather.warm(camera);
-    press.print(scene, camera);
-    for (const [o, visible, culled, many, key, n] of was) { o.visible = visible; o.frustumCulled = culled; if (many) many[key] = n; }
+    for (let lot = 0; lot < LOTS; lot++) {
+      await step("print", lot + 1, LOTS);
+      was.length = 0;
+      scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = !o.material; });
+      const now = drawn.filter((_, i) => i % LOTS === lot).map(([o, many, key]) => { const n = many?.[key]; o.visible = true; o.frustumCulled = false; if (n === 0) many[key] = 1; return [many, key, n]; });
+      casts.draw(renderer, NOON, camera.position.x, camera.position.y, camera.position.z);
+      if (!lot) weather.warm(camera);
+      press.print(scene, camera);
+      for (const [o, visible, culled] of was) { o.visible = visible; o.frustumCulled = culled; }
+      for (const [many, key, n] of now) if (many) many[key] = n;
+    }
+    casts.none();
+    await step("bench");
   }
 
   // Where everything drawn closely has got to, and whether somebody came there on foot.
   const HOP = 4, here = { x: Infinity, y: Infinity, f: 0, on: false }, away = (a, x, y) => Math.hypot(a.x - x, a.y - y), facing = new THREE.Vector3();
-  let settled = null, before = 0, chores = [], soaked = {}, warm = false;
+  let settled = null, before = 0, chores = [], soaked = {};
   /** Has the bins, the bicycle and what is lying about in the sharp shadow of a bench, if they are beside it. */
   function sharpen(seat) { bins.settle(seat); bike.by(seat); empties.settle(seat); }
   /** Draws a place closely, all at once: for whoever has not walked there. */
@@ -140,6 +170,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   return {
     renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, twig, names, bike, empties,
     get settling() { return chores.length > 0; },
+    /** Has it ready to be looked at, a part at a time, with what is round `seat` drawn closely if there is to be somebody on it. If the rest is to be left undone, what there is of it is let go. */
+    async warmUp(step = () => {}, seat = null) { try { await warmUp(step); if (seat) this.settle(seat, true); while (chores.length) { await step("bench"); chores.shift()(); } } catch (error) { this.dispose(); throw error; } },
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
     settle(seat, bit = false) {
       plate.uSeat.value.y = seat ? 1 : 0;
@@ -248,7 +280,6 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
       skylight.pass(dt);
-      if (!warm) { warm = true; warmUp(); }
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
     },

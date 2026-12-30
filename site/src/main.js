@@ -14,7 +14,8 @@ import { skyOf, known, lastSunny } from "./skies.js";
 import { kindOf, SUNNY, MADE } from "./sim/weather.js";
 import { KIND, TODAY, ANY_DAY, NO_SUN, LAST_SUN } from "./skywords.js";
 import { createPace } from "./pace.js";
-import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND } from "./words.js";
+import { createMaking } from "./making.js";
+import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, MAKING } from "./words.js";
 import { RULES, SETTLE } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
@@ -36,34 +37,36 @@ const carried = (place, date, sky) => (sky && !PICKED.some((a) => a.place === pl
 
 // The speaker plays what it is given here: anything with the methods described in music/tape.js.
 const print = $("print"), renderer = createRenderer(print), sound = createSound(createTape()), worlds = new Map(), loading = new Map();
+const making = createMaking({ calm }), LEFT_OFF = Symbol("the page has gone on to something else");
 let scene = null, frames = 0, before = 0, screen = "", turn = 0;
 
 function fetchPlace(place, onProgress) {
   if (worlds.has(place)) return Promise.resolve(worlds.get(place));
   if (!loading.has(place)) {
-    const job = { part: 0, listeners: [] };
-    job.world = loadWorld(`data/${place}`, (part) => { for (const tell of job.listeners) tell(part); }).then((world) => {
+    const job = { come: null, listeners: [] };
+    job.world = loadWorld(`data/${place}`, (...come) => { job.come = come; for (const tell of job.listeners) tell(...come); }, () => (job.watched ? making.step("unfold") : null)).then((world) => {
       if (phone) worlds.clear(); // one place at a time is plenty for a phone to hold
       worlds.set(place, world);
       return world;
     }).finally(() => loading.delete(place));
     loading.set(place, job);
   }
-  if (onProgress) loading.get(place).listeners.push(onProgress);
-  return loading.get(place).world;
+  const job = loading.get(place);
+  if (onProgress) { job.watched = true; job.listeners.push(onProgress); if (job.come) onProgress(...job.come); }
+  return job.world;
 }
-async function openPlace(place) {
-  if (worlds.has(place)) return worlds.get(place);
-  $("panel").innerHTML = `<p id="loading">Walking there</p>`;
-  try {
-    const world = await fetchPlace(place, (part) => { const l = $("loading"); if (l) l.textContent = `Walking there, ${Math.round(part * 100)}%`; });
-    $("panel").innerHTML = "";
-    await new Promise((r) => setTimeout(r));
-    return world;
-  } catch (error) {
-    $("panel").innerHTML = `<div><p>The way to ${PLACES[place]} is shut: the map wouldn't load.</p><button class="plain" type="button" id="retry">Try again</button></div>`;
-    await new Promise((r) => { $("retry").onclick = r; });
-    return openPlace(place);
+/** The map of a place, or nothing if the page has gone on to something else in the meantime. */
+async function openPlace(place, mine) {
+  for (;;) {
+    try {
+      const world = await fetchPlace(place, (got, all) => { if (mine === turn) making.map(PLACES[place], got, all); });
+      return mine === turn ? world : null;
+    } catch (error) {
+      if (mine !== turn) return null;
+      console.warn(error);
+      await making.fail(MAKING.shut(PLACES[place]));
+      making.begin(PLACES[place], place === "catford");
+    }
   }
 }
 
@@ -77,19 +80,34 @@ function show(name) {
   $("home").hidden = name !== "margin";
   if (name !== "ending") for (const id of ["yours", "best"]) $(id).setAttribute("d", "");
 }
-/** One scene at a time: the last lets go of the page before `make` builds the next. */
-function use(make) {
+/** One scene at a time: the last has let go of the page before `make` builds the next, which it leaves off if something else is wanted meanwhile. */
+async function use(make) {
+  const mine = turn;
+  for (;;) {
+    try {
+      const made = await make((...part) => { if (mine !== turn) throw LEFT_OFF; return making.step(...part); });
+      if (mine !== turn) { made.dispose(); return null; }
+      scene = made;
+      resize();
+      return made;
+    } catch (error) {
+      if (error === LEFT_OFF || mine !== turn) return null;
+      console.error(error);
+      await making.fail(MAKING.spoilt);
+    }
+  }
+}
+/** Lets go of the scene there is, and has the making of another to look at. */
+function clear(name, town) {
   scene?.dispose();
   scene = null;
-  scene = make();
-  resize();
+  making.begin(name, town);
+  return ++turn;
 }
 
-function title() {
-  turn++;
+async function title() {
+  clear();
   show("cover");
-  $("panel").innerHTML = "";
-  use(() => createHeading(renderer, { date: at ?? today(), phone, calm, at: numberIn(params, "title", null, -1, 59) }));
   const left = recall("sitting");
   $("go-on").hidden = !left;
   // There is nothing to open the shoebox for on a first visit.
@@ -99,6 +117,7 @@ function title() {
   $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.` : COVER;
   $("sunny").hidden = true;
   if (recall("played", 0)) withoutSun();
+  await use((step) => createHeading(renderer, { date: at ?? today(), phone, calm, at: numberIn(params, "title", null, -1, 59), step }));
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
 }
 
@@ -128,13 +147,17 @@ function giveUp({ place, date, options, round, back }) { if (back && round.gone 
 
 /** An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. */
 async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null } = {}) {
-  const mine = ++turn, sky = skyFor({ date, options }), world = await openPlace(place);
+  const mine = clear(PLACES[place], place === "catford"), sky = skyFor({ date, options }), world = await openPlace(place, mine);
+  if (!world) return null;
   // The weather is waited for a little, so that neither the picture nor the rules often change under anybody.
-  await Promise.race([sky.come, new Promise((r) => setTimeout(r, 3000))]);
+  let come = false;
+  sky.come.then(() => { come = true; });
+  await making.step("sky");
+  if (!come) await Promise.race([sky.come, new Promise((r) => setTimeout(r, 3000))]);
   if (mine !== turn) return null;
   let last = 0, card = null, own = !!left;
-  use(() => createPlay({
-    renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
+  return use((step) => createPlay({
+    step, renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
     keep: plain ? (sitting) => {
       const other = !own && latest("sitting");
@@ -168,7 +191,6 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       showEnding(result, { again, other: () => choose(place), card, before: last });
     },
   }));
-  return scene;
 }
 async function begin(afternoon, left = null) {
   remember("place", afternoon.place);
@@ -276,6 +298,7 @@ renderer.setAnimationLoop((now) => {
   // Nothing passes unseen while the browser has taken the graphics away; it gives them back by itself.
   if (!scene || renderer.getContext().isContextLost()) return;
   scene.frame(now, dt);
+  if (making.on) making.done();
   if (document.visibilityState === "visible") scene.stage.press.refine(pace(dt));
   if (screen === "cover") sound.scene({});
   game.frames = ++frames;
@@ -283,23 +306,25 @@ renderer.setAnimationLoop((now) => {
 
 const game = (window.game = {
   renderer, frames: 0, sound, title, choose, begin,
-  playAt: (place, date, options) => lay({ place, date, options }).then((s) => { show("margin"); s?.start(); }),
+  playAt: (place, date, options) => lay({ place, date, options }).then((s) => { if (!s) return; show("margin"); s.start(); }),
   get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get flock() { return scene?.flock; }, get mode() { return scene?.mode; }, get foot() { return scene?.foot; }, get screen() { return screen; },
 });
 
 const unsent = recall("unsent");
 if (unsent) send(unsent);
 
-if (moment) {
-  // A fixed moment starts there, with nothing in the way.
-  await lay({ place, date });
-  show("margin");
-  scene.start();
-} else if (params.has("title")) title();
-else if (params.has("choose")) await choose(place);
-else if (at || named) {
-  // Somebody sent this: the same afternoon they had, waiting to be begun.
-  picked = at && { id: "sent", name: "Sent to you", place, date, words: "Somebody else sat through this one. Same sky, same seat, same cats.", options: air ? { sky: air } : {} };
-  await choose(place, picked);
-} else title();
-window.ready = true;
+/** Opens the page at whatever its address asks for. */
+export async function open() {
+  if (moment) {
+    // A fixed moment starts there, with nothing in the way.
+    const laid = await lay({ place, date });
+    if (laid) { show("margin"); laid.start(); }
+  } else if (params.has("title")) await title();
+  else if (params.has("choose")) await choose(place);
+  else if (at || named) {
+    // Somebody sent this: the same afternoon they had, waiting to be begun.
+    picked = at && { id: "sent", name: "Sent to you", place, date, words: "Somebody else sat through this one. Same sky, same seat, same cats.", options: air ? { sky: air } : {} };
+    await choose(place, picked);
+  } else await title();
+  window.ready = true;
+}

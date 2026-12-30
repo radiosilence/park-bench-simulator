@@ -24,6 +24,47 @@ test("the title, the park and the high street all open without a complaint", { s
   assert.deepEqual(chrome.messages, []);
 });
 
+test("the page says what it is doing until there is a picture, and says so if something does not come", { skip, timeout: 90000 }, async () => {
+  const block = (...urls) => chrome.send("Network.setBlockedURLs", { urls: ["*open-meteo.com*", ...urls] }), line = () => h.read(`document.getElementById("doing").textContent`), page = `http://127.0.0.1:${PORT}/?`;
+  // Every line there is, and when, from before the first script.
+  const { identifier } = await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.said = []; document.addEventListener("DOMContentLoaded", () => { const l = document.getElementById("doing"), note = () => said.push([Math.round(performance.now()), +(l.getAttribute("aria-valuenow") ?? 0), l.textContent, document.getElementById("making").hidden]); note(); new MutationObserver(note).observe(l, { childList: true }); });` });
+  try {
+    await chrome.go(`${page}place=catford&d=2026-10-01&seat=74&t=15:40`, "window.game?.frames > 5");
+    await h.until(`document.getElementById("making").hidden`, 1500);
+    const said = await h.read("said"), come = await h.read(`Math.min(...performance.getEntriesByType("resource").filter((r) => r.name.includes("/data/")).map((r) => r.responseEnd))`), b = await h.box();
+    assert.ok(said[0][0] < come && said[0][2], "there is a line before there is any of the map");
+    assert.ok(said.every(([, along], i) => !i || along >= said[i - 1][1]), `it only goes forward: ${said.map(([, along]) => along).join()}`);
+    for (const part of [/^The map of Catford/, /^The trees, all \d/, /^The road/, /^The railings/, /^The birds/, /^Mixing the colours/, /^Your bench/]) assert.ok(said.some(([, , words]) => part.test(words)), `${part} is among ${said.map(([, , words]) => words).join(" ")}`);
+    assert.equal(await h.read(`document.elementFromPoint(${b.x + b.w / 2}, ${b.y + b.h / 3}).closest("#making")`), null, "and nothing of it is left over the picture");
+
+    // The way from one place to another says so too, and can be left for the title half way.
+    await h.read(`(game.begin({ place: "park", date: { y: 2026, m: 10, d: 1 }, options: { sky: "clear" } }), 1)`);
+    assert.equal(await h.read(`document.getElementById("making").hidden`), false);
+    await h.until(`/^The (trees|benches)/.test(document.getElementById("doing").textContent)`, 9000);
+    await h.press("#leave");
+    await h.until(`game.screen === "cover" && document.getElementById("making").hidden && !!game.stage && !game.round`, 9000);
+    assert.deepEqual(chrome.messages, []);
+
+    await block("*above.gz*");
+    await chrome.send("Page.navigate", { url: `${page}place=catford&d=2026-10-01&seat=74&t=15:40` });
+    await h.until(`document.getElementById("retry")?.hidden === false`);
+    assert.match(await line(), /^The way to Catford is shut/);
+    assert.match(await h.read(`document.getElementById("told").textContent`), /shut/, "and it is read out");
+    await block();
+    await h.press("#retry");
+    await h.until(`window.game?.mode === "seat" && document.getElementById("making").hidden`, 12000);
+
+    await block("*play.js*");
+    await chrome.send("Page.navigate", { url: page });
+    await h.until(`document.getElementById("retry")?.hidden === false`);
+    assert.match(await line(), /never came/);
+  } finally {
+    await block();
+    await chrome.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    chrome.messages.length = 0;
+  }
+});
+
 test("the mouse reaches the picture from the bench and from above, every time round", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40`, "window.game?.frames > 5 && game.mode === 'seat'");
   assert.ok(await h.drag() > 5, "dragging looks around");

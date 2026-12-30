@@ -258,6 +258,11 @@ nobody is a threat or a warning, nobody is based on anybody, and drugs are never
 Node. `site/src/draw` draws a moment and never changes one. `site/src/play.js` joins them to the hands and the clock, and
 `site/src/main.js` moves between the title, the list, an afternoon and its replay.
 
+The page itself says what it is doing before any script has come, and `site/src/boot.js` fetches the rest. A place is then
+made a part at a time: `createStage` and `warmUp` in `draw/stage.js` tell `step` of each part before they make it, and
+`making.js` says so in a line and gives the screen a turn when 24 ms have gone by without one. Whatever takes long to make
+should call `step` too. If a script or a map does not come, the line says that and offers to try again.
+
 The scan becomes four heights per square metre: ground, solid top, crown top, crown underside. From these a shader marches
 towards the sun once per square of a texture and records **how high the shade stands** there, instead of whether the
 ground is shaded. One lookup then lights the grass, a wall, a trunk or a shoe at its own height, and blending the heights

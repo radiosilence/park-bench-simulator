@@ -11,10 +11,35 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="vendor/three.core.js">
+<link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/play.js">
+<link rel="modulepreload" href="src/draw/stage.js">
 </head>
 <body>
 <main id="sheet">
   <div id="print" tabindex="0" role="application" aria-label="The view from the bench. Drag or use the arrow keys to look around.">
+    <div id="making">
+      <svg viewBox="0 0 480 270" aria-hidden="true">
+        <g data-part="light"><path fill="#dce9ea" d="M0 0h480v270H0z"/><circle cx="372" cy="62" r="25" fill="#ffe36e"/></g>
+        <g data-part="houses" fill="#d8a184"><g class="town"><path d="M0 62h74v96H0z"/><path fill="#c98468" d="M74 74h66v84H74z"/><path d="M140 58h70v100h-70z"/><path fill="#c98468" d="M210 78h64v80h-64z"/><path d="M274 66h72v92h-72z"/><path fill="#c98468" d="M346 82h62v76h-62z"/><path d="M408 70h72v88h-72z"/><path fill="#fbf7ec" d="M8 76h14v18H8zm26 0h14v18H34zm50 12h13v16H84zm26 0h13v16h-13zm42-16h14v18h-14zm28 0h14v18h-14zm42 20h12v15h-12zm24 0h12v15h-12zm38-12h14v18h-14zm28 0h14v18h-14zm44 16h12v15h-12zm24 0h12v15h-12zm40-12h14v18h-14zm30 0h14v18h-14z"/><path fill="#24384c" d="M4 128h64v30H4zm76 4h54v26H80zm66-4h58v30h-58zm70 6h52v24h-52zm64-4h60v28h-60zm72 6h50v22h-50zm62-6h60v28h-60z"/></g><path class="park" d="M0 134l18-15 18 15v22H0zm40 0l18-15 18 15v22H40zm40 0l18-15 18 15v22H80zm300-2l18-15 18 15v24h-36zm40 0l18-15 18 15v24h-36z"/></g>
+        <g data-part="ground"><path fill="#a9c48c" d="M0 154q120-10 240-4t240-2v122H0z"/><path class="town" fill="#d9d3c2" d="M0 154h480v116H0z"/><path class="park" fill="#e6d9b8" d="M0 238q140-22 270-14t210-10v24q-90 0-210 8T0 266z"/></g>
+        <g data-part="trees"><path fill="#6b5648" d="M52 100h9v72h-9zm76 18h7v48h-7zm310-14h9v66h-9z"/><path fill="#6f9a5e" d="M56 36c26-6 46 14 44 36s-20 40-46 38S8 92 12 68s22-28 44-32z"/><path fill="#82ab6c" d="M131 78c16-2 28 10 27 24s-14 24-28 23-25-12-24-26 11-19 25-21z"/><path fill="#6f9a5e" d="M442 46c24-4 42 14 40 34s-20 34-42 33-40-18-37-38 17-25 39-29z"/></g>
+        <g data-part="road" class="town"><path fill="#7d868b" d="M0 172h480v34H0z"/><path stroke="#fbf7ec" stroke-width="2" stroke-dasharray="18 14" d="M0 189h480"/><path fill="#c8452f" d="M292 136h92a5 5 0 0 1 5 5v52H287v-52a5 5 0 0 1 5-5z"/><path fill="#dce9ea" d="M293 143h90v11h-90zm0 21h90v13h-90z"/><path fill="#24384c" d="M302 188h16v10h-16zm56 0h16v10h-16z"/></g>
+        <g data-part="greens" class="town"><path fill="#82ab6c" d="M392 214h76v14h-76z"/><path fill="#c8452f" d="M400 208h6v6h-6zm18-2h6v6h-6zm20 3h6v6h-6zm16-3h6v6h-6z"/></g>
+        <g data-part="people" fill="#24384c"><path d="M206 160a6 6 0 1 0-.1 0zm-8 4h16l3 24h-5l-2 22h-9l-2-22h-4z"/><path fill="#8a5a3c" d="M226 192h20l6-7 5 3-5 7-2 15h-3l-2-11h-13l-2 11h-3z"/></g>
+        <path data-part="railings" class="town" stroke="#24384c" stroke-width="2" d="M0 206h150M0 224h150M6 202v26m12-26v26m12-26v26m12-26v26m12-26v26m12-26v26m12-26v26m12-26v26m12-26v26m12-26v26m12-26v26m12-26v26m12-26v26" fill="none"/>
+        <g data-part="benches" fill="#5b9558"><path d="M170 208h136v7H170zm0 11h136v7H170zm-4 14h144v6H166z"/><path fill="#24384c" d="M178 206h5v50h-5zm115 0h5v50h-5z"/></g>
+        <path data-part="bins" fill="#24384c" d="M334 222h26l-3 34h-20zm-3-6h32v5h-32z"/>
+        <g data-part="birds" fill="#24384c"><path d="M150 252c4-8 14-9 18-3l8 1-8 3c-3 7-10 8-13 5l-9 4z"/><path d="M236 40q8-8 14 0 6-8 14 0-8-3-14 5-6-8-14-5zm40-14q6-6 10 0 4-6 10 0-6-2-10 4-4-6-10-4z"/></g>
+        <path data-part="weather" fill="#fbf7ec" d="M196 56a16 16 0 0 1 28-9 20 20 0 0 1 36 6 12 12 0 0 1 2 24h-62a11 11 0 0 1-4-21zM390 34a11 11 0 0 1 20-5 13 13 0 0 1 24 5 8 8 0 0 1 0 15h-42a8 8 0 0 1-2-15z"/>
+      </svg>
+      <p id="doing" role="progressbar" aria-valuemin="0" aria-valuemax="100">Fetching the pencils.</p>
+      <noscript><p>The park is drawn by a script, and scripts are turned off here.</p></noscript>
+      <button class="plain" id="retry" type="button" hidden>Try again</button>
+      <p id="told" class="unseen" role="status"></p>
+    </div>
     <svg id="lines" aria-hidden="true"><path id="best"></path><path id="yours"></path></svg>
     <div id="benches"></div>
     <div id="ways" role="group" aria-label="Which way to face" hidden><button type="button"></button><button type="button"></button></div>
@@ -48,7 +73,6 @@
       <label id="cloudless"><input id="fair" type="checkbox">Clear sky</label>
       <button class="plain" id="let-go" type="button">Let it run</button>
     </div>
-    <div id="panel"></div>
   </div>
   <section id="cover" hidden>
     <h1 class="unseen">Park Bench Simulator</h1>
@@ -82,6 +106,6 @@
   <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
   </p>
 </footer>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/boot.js"></script>
 </body>
 </html>

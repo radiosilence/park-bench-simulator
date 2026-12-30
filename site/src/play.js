@@ -47,20 +47,25 @@ const GLIMPSE = 4.5; // seconds that a tap shows another time for
  * the day, and with `params` one exact moment. `left` is an afternoon broken off, to go on with, and `keep` is given what it
  * takes to go on with this one: now and then as it goes along, and nothing once it is over. `onDay` is given another date
  * and the same, when the date is changed on the bench. `onScore` hears of the end as soon as it comes, and `onOver` once it
- * is to be shown. `onPicture` is given the best picture of it so far, whenever there is a better one.
+ * is to be shown. `onPicture` is given the best picture of it so far, whenever there is a better one. `step` is told of each
+ * part of the place before it is made, as in draw/stage.js.
  */
-export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), sky, calm, phone, sound, hear = () => {}, left = null, keep, onDay, onPicture = () => {}, onScore = () => {}, onOver = () => {}, onLeave = () => {} }) {
+export async function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), sky, calm, phone, sound, hear = () => {}, left = null, keep, onDay, onPicture = () => {}, onScore = () => {}, onOver = () => {}, onLeave = () => {}, step = () => {} }) {
   const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
+  await step("sun");
   const afternoon = createAfternoon(world, date, { start: options.start, sky }), print = $("print");
+  await step("ways");
+  solidsOf(world);
   // Whoever has shared your bench before is to be found on one of theirs.
   const met = still ? [] : Object.entries(latest("regulars", {})).filter(([, k]) => k.n).map(([id]) => id);
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, known: met, ...options });
   const asked = number("seat", null, 0, world.seats.length - 1);
   if (asked !== null) { const i = Math.round(asked), side = twoWay(world.seats[i]) ? number("side", afternoon.sides[i]) : 0; Object.assign(plan, { seat: i, end: number("end", 1) > 0 ? 1 : 0, side: side ? 1 : 0 }); }
-  const stage = createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
+  const stage = await createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still, step }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
   if (startAt !== null) { state.t = clamp(startAt, afternoon.sunrise, afternoon.sunset - 1); state.gone = Math.max(0, state.t - afternoon.start); }
   if (left?.moved) round.setClock(state.t);
   stage.morning(state.t);
+  await stage.warmUp(step, sideOf(world.seats[state.seat], state.side));
   const stop = new AbortController(), listen = (el, type, fn, more = {}) => el.addEventListener(type, fn, { signal: stop.signal, ...more });
   const chance = dice(`words ${plan.seed}`), any = (list) => list[Math.floor(chance() * list.length)];
 
@@ -1555,7 +1560,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     }
     // A bench's sign may be the start of a drag, but the pointer is only taken from it once it has moved, or it would never be clicked.
     const sign = !!ev.target.closest("#benches button");
-    if (!sign && ev.target.closest("button, #panel > *, #scrap, #dial, #bag")) return;
+    if (!sign && ev.target.closest("button, #making, #scrap, #dial, #bag")) return;
     if (ev.pointerType === "mouse" ? ev.button && !(ev.button === 2 && mode === "up") : drag && !ev.isPrimary && mode !== "up") return;
     if (ev.pointerType === "touch") {
       if (ev.isPrimary) fingers.clear();

@@ -95,11 +95,14 @@ async function gunzip(url, tally) {
   return new Uint8Array(await new Response(counted.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 }
 
-export async function loadWorld(folder, onProgress = () => {}) {
-  let total = 0, got = 0;
-  const tally = { add: (n) => { total += n; }, got: (n) => { got += n; onProgress(got / Math.max(total, 1)); } };
-  const [scene, names, ground, above, under] = await Promise.all([
-    fetch(`${folder}/scene.json`).then((r) => r.json()), fetch(`${folder}/names.json`).then((r) => r.json()).catch(() => null), gunzip(`${folder}/ground.gz`, tally), gunzip(`${folder}/above.gz`, tally), gunzip(`${folder}/under.gz`, tally),
+/** The map in a folder. `onProgress` is told how many bytes of it have come and how many there are, or 0 until that is known; `unfold` is waited for once all have. */
+export async function loadWorld(folder, onProgress = () => {}, unfold = () => {}) {
+  const LAYERS = ["ground", "above", "under"];
+  let total = 0, got = 0, known = 0;
+  const tally = { add: (n) => { total += n; if (n) known++; }, got: (n) => { got += n; onProgress(got, known === LAYERS.length ? Math.max(total, got) : 0); } };
+  const [scene, names, ...layers] = await Promise.all([
+    fetch(`${folder}/scene.json`).then((r) => { if (!r.ok) throw new Error(`${folder}/scene.json: ${r.status}`); return r.json(); }), fetch(`${folder}/names.json`).then((r) => r.json()).catch(() => null), ...LAYERS.map((name) => gunzip(`${folder}/${name}.gz`, tally)),
   ]);
-  return buildWorld({ ...scene, names }, ground, above, under); // a map whose names went missing is still a map
+  await unfold();
+  return buildWorld({ ...scene, names }, ...layers); // a map whose names went missing is still a map
 }

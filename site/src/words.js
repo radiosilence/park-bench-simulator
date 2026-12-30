@@ -239,3 +239,33 @@ export const FOOT = {
   edge: ["There's nothing for you down there.", "That way it's all just more of it, with no benches.", "You've gone far enough for somebody who came to sit down."],
   horn: ["Somebody would like the road back.", "A horn. It's you they mean.", "You're standing in the road. It has been pointed out."],
 };
+
+const lot = (n) => n.toLocaleString("en-GB");
+/** What is said while a place is fetched and made. Each line is about what is being done just then. */
+export const MAKING = {
+  to: (name) => `Walking to ${name}.`,
+  map: (name, got, all) => `The map of ${name}, ${(got / 1e6).toFixed(1)} ${all ? `of ${(all / 1e6).toFixed(1)} MB` : "MB so far"}.`,
+  unfold: () => "Unfolding the map.",
+  sky: () => "Asking what the sky is doing.",
+  sun: () => "Where the sun will be, minute by minute.",
+  ways: () => "What there is to walk into.",
+  light: () => "The light.",
+  ground: (n, town) => (town ? "The ground, slab by slab." : "The ground, hills and all."),
+  trees: (n) => `The trees, all ${lot(n)} of them.`,
+  benches: (n) => (n < 2 ? "The bench." : `The benches, ${n} of them.`),
+  road: () => "The road, and the buses.",
+  people: () => "The people, and somebody's dog.",
+  greens: () => "The flowerbeds.",
+  railings: () => "The railings, a bar at a time.",
+  bins: () => "The bins, and your bicycle.",
+  birds: () => "The birds.",
+  houses: (n, town) => (town ? `The shops, and the ${lot(n)} roofs behind them.` : `The houses beyond, ${lot(n)} of them.`),
+  weather: () => "The weather.",
+  blocks: (n, of) => `Cutting the blocks, ${n} of ${of}.`,
+  colours: (n, of) => (n ? `Mixing the colours, ${n} of ${of}.` : "Getting the colours out."),
+  print: (n, of) => `The first print, ${n} of ${of} pulls.`,
+  bench: () => "Your bench.",
+  shut: (name) => `The way to ${name} is shut: the map wouldn't come.`,
+  spoilt: "The print came out blank.",
+  again: "Try again",
+};
