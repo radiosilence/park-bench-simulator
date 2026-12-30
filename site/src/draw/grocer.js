@@ -61,9 +61,9 @@ function furnish(b, shop, l, [x0, x1]) {
           if (j === 0 || j === 4) { const green = c(["#5a7a4a", "#7a5230", "#3f6a58"][Math.floor(i / 3 + j + k) % 3]); can(x, y, z, 0.031, 0.17, green); can(x, y + 0.17, z, 0.013, 0.075, green, 8); can(x, y + 0.045, z, 0.0322, 0.07, c(DRINKS[(k + j + Math.floor(i / 3)) % 6])); }
           else if (!row && k === 3 && (j === 2 || j === 3)) lagerCan(b, new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 + (chance(seed) - 0.5) * 0.7)));
           else { can(x, y, z, 0.033, 0.066, c("#1d4654")); can(x, y + 0.066, z, 0.033, 0.094, c("#f6e9c8")); }
-        } else if (j === 3 && !row) popCan(b, new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 + (chance(seed) - 0.5) * 0.7)));
+        } else if (j === 2 && !row) popCan(b, new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 + (chance(seed) - 0.5) * 0.7)));
         else if (j < 2) { const colour = c(DRINKS[(j * 3 + Math.floor(i / 2)) % 6]); can(x, y, z, 0.034, 0.19, colour); can(x, y + 0.19, z, 0.014, 0.05, CREAM, 8); }
-        else can(x, y, z, 0.033, 0.115, c(j === 3 ? "#a8234a" : DRINKS[(j + Math.floor(i / 2)) % 6]));
+        else can(x, y, z, 0.033, 0.115, c(j === 2 ? "#a8234a" : DRINKS[(j + Math.floor(i / 2)) % 6]));
       }
     }
   }
@@ -97,7 +97,7 @@ function furnish(b, shop, l, [x0, x1]) {
   const till = a - 0.72; box(till - 0.18, till + 0.18, top, top + 0.07, far + 0.18, far - 0.02, BLACK); b.add(new THREE.BoxGeometry(0.3, 0.21, 0.02), BLACK, new THREE.Matrix4().makeTranslation(till, top + 0.2, far + 0.06).multiply(new THREE.Matrix4().makeRotationX(0.28))); b.add(new THREE.BoxGeometry(0.17, 0.09, 0.012), c("#8fc7b0"), new THREE.Matrix4().makeTranslation(till, top + 0.24, far + 0.082).multiply(new THREE.Matrix4().makeRotationX(0.28)), PRINT);
   { const x = a + 0.72; box(x - 0.2, x + 0.2, top, top + 0.5, near - 0.16, far + 0.06, c("#dfe9ea")); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const u = x - 0.15 + i * 0.1, y = top + 0.06 + j * 0.145; over.quad(u - 0.042, u + 0.042, y, y + 0.125, near - 0.154, c(["#e0407a", "#f0b93a", "#3fa0c8", "#7ac04a", "#f07a2a"][(i * 2 + j) % 5]), PRINT); over.quad(u - 0.022, u + 0.022, y + 0.04, y + 0.085, near - 0.148, CREAM, PRINT); } box(x - 0.2, x + 0.2, top + 0.5, top + 0.64, near - 0.15, near - 0.18, c("#e0407a"), PRINT); over.words([["FEELING LUCKY", "#fff3b0"]], x, top + 0.535, 0.075, 0.36, near - 0.142, { lit: 1 }); }
   // A card of lighters by the way through.
-  { const x = a + 0.33; box(x - 0.075, x + 0.075, top, top + 0.012, far + 0.24, far + 0.06, BLACK); for (let i = 0; i < 12; i++) { const u = x - 0.055 + (i % 4) * 0.0365, z = far + 0.21 - Math.floor(i / 4) * 0.05, y = top + 0.012 + Math.floor(i / 4) * 0.022; box(u - 0.011, u + 0.011, y, y + 0.058, z, z - 0.013, c(LIGHTERS[i % LIGHTERS.length])); box(u - 0.01, u + 0.01, y + 0.058, y + 0.071, z, z - 0.012, STEEL); } }
+  { const x = a - 0.33; box(x - 0.075, x + 0.075, top, top + 0.012, far + 0.24, far + 0.06, BLACK); for (let i = 0; i < 12; i++) { const u = x - 0.055 + (i % 4) * 0.0365, z = far + 0.21 - Math.floor(i / 4) * 0.05, y = top + 0.012 + Math.floor(i / 4) * 0.022; box(u - 0.011, u + 0.011, y, y + 0.058, z, z - 0.013, c(LIGHTERS[i % LIGHTERS.length])); box(u - 0.01, u + 0.01, y + 0.058, y + 0.071, z, z - 0.012, STEEL); } }
   // The papers, by the end of the fridges.
   { const x = x0 + 0.36, z = -4.42; box(x - 0.3, x + 0.3, FLOOR, 0.44, z + 0.24, z - 0.26, WOOD); for (let i = 0; i < 9; i++) b.add(new THREE.BoxGeometry(0.42, 0.017, 0.34), c(i % 3 ? "#efe8d6" : "#e2dac4"), new THREE.Matrix4().makeTranslation(x, 0.45 + i * 0.0175, z).multiply(new THREE.Matrix4().makeRotationY((chance(i) - 0.5) * 0.12))); }
 
@@ -122,8 +122,8 @@ export function grocer(shop, l, who) {
     // The way up the aisle, as [across, in]: what is on the shelves is had by whoever wants it, who stops for it so far `in`.
     aisle: [[door, -0.72], [a, -1.9], [a, -3.42]],
     kept: {
-      lager: { at: fridge(3, 2), stop: -3.42 }, pop: { at: fridge(1, 3), stop: -1.95 }, lolly: { at: fridge(0, 3), stop: -1.25 }, crisps: { at: [s + 0.05, 1.7, -2.9], stop: -2.4 }, choc: { at: [a + 0.2, 0.72, COUNTER.near + 0.1], stop: -3.42 },
-      tobacco: { at: [a + 0.05, 2.06, BACK + 0.24], from, reach: [a + 0.05, 1.5, BACK + 0.36], behind: true }, lighter: { at: [a + 0.33, top + 0.1, far + 0.14], from: [a + 0.2, STANDS], reach: [a + 0.33, top + 0.08, far + 0.06] }, cuppa: { at: [a + 0.72, 1.14, BACK + 0.2], from: [a + 0.66, STANDS], reach: [a + 0.72, 1.14, BACK + 0.3], behind: true, takes: 2.6 },
+      lager: { at: fridge(3, 2), stop: -3.42 }, pop: { at: fridge(1, 2), stop: -1.95 }, lolly: { at: fridge(0, 3), stop: -1.25 }, crisps: { at: [s + 0.05, 1.7, -2.9], stop: -2.4 }, choc: { at: [a + 0.2, 0.46, COUNTER.near + 0.1], stop: -3.42 },
+      tobacco: { at: [a + 0.05, 2.06, BACK + 0.24], from, reach: [a + 0.05, 1.5, BACK + 0.36], behind: true }, lighter: { at: [a - 0.33, top + 0.1, far + 0.14], from: [a - 0.2, STANDS], reach: [a - 0.33, top + 0.08, far + 0.06] }, cuppa: { at: [a + 0.72, 1.14, BACK + 0.2], from: [a + 0.66, STANDS], reach: [a + 0.72, 1.14, BACK + 0.3], behind: true, takes: 2.6 },
     },
     goods: {
       lager: (b) => lagerCan(b), pop: (b) => popCan(b), crisps: (b) => crispBag(b), choc: (b) => chocolate(b, new THREE.Matrix4(), { shut: true }), lolly: (b) => lolly(b, new THREE.Matrix4(), { shut: true }), cuppa: (b) => cuppa(b),
