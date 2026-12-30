@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { createCan } from "./lager.js";
+import { paperCup, RIM } from "./coffee.js";
 import { createHands } from "./hands.js";
 import { createBox } from "./speaker.js";
 import { footing } from "../sim/sides.js";
@@ -148,6 +149,8 @@ function createThings(material, plate) {
   const brew = make((b) => b.add(new THREE.CircleGeometry(0.035, 20).rotateX(-Math.PI / 2), c("#b9722f")));
   brew.position.set(0, S + 0.055, 0);
   tea.add(flask, cup, brew);
+  const coffee = new THREE.Group(), paperOne = make((b) => paperCup(b, new THREE.Matrix4().makeTranslation(0, S, 0)));
+  coffee.add(paperOne);
   const sheet = make((b) => {
     b.box(0, S + 0.006, 0, 0.21, 0.01, 0.27, c("#f5ecd6"));
     for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) if ((i * 3 + j * 5) % 7 < 2 || (i % 2 && j % 2)) b.box(-0.063 + i * 0.021, S + 0.012, -0.095 + j * 0.021, 0.019, 0.001, 0.019, c("#39424a"));
@@ -191,7 +194,7 @@ function createThings(material, plate) {
     b.tube([[-0.06, S + 0.09, 0.02, 0.004], [-0.05, S + 0.112, 0.02, 0.004], [0.04, S + 0.112, 0.02, 0.004], [0.05, S + 0.09, 0.02, 0.004]], c("#24384c"), { sides: 6 });
   }));
 
-  const all = { orange, tea, knitting, radio, crossword: paper, chapter: book, doze: hat }, group = new THREE.Group();
+  const all = { orange, tea, coffee, knitting, radio, crossword: paper, chapter: book, doze: hat }, group = new THREE.Group();
   for (const g of Object.values(all)) { group.add(g); g.children.forEach((m) => { m.visible = true; }); g.visible = false; }
   const step = letters.geometry.attributes.position.count;
   return {
@@ -199,11 +202,13 @@ function createThings(material, plate) {
     /** The can stands by itself, beside whatever else is out. `level` is what is left in it, 0 when it is crushed. */
     can(level) { this.level = level; can.visible = !!level; crushed.visible = level === 0; },
     /** Where a thing is, in the sitter's frame. */
-    anchor(kind) { if (kind !== "lager" && kind !== "tea" && kind !== "orange") return new THREE.Vector3(0, S + 0.02, 0).applyEuler(group.rotation).add(group.position); return kind === "lager" ? can.position.clone().applyEuler(aside.rotation).add(aside.position) : ({ tea: cup, orange: fruit }[kind]).position.clone().add(new THREE.Vector3(kind === "orange" ? 0.09 : 0, S, 0)).add(group.position); },
+    anchor(kind) { if (!["lager", "tea", "coffee", "orange"].includes(kind)) return new THREE.Vector3(0, S + 0.02, 0).applyEuler(group.rotation).add(group.position); return kind === "lager" ? can.position.clone().applyEuler(aside.rotation).add(aside.position) : ({ tea: cup, coffee: paperOne, orange: fruit }[kind]).position.clone().add(new THREE.Vector3(kind === "orange" ? 0.09 : 0, S, 0)).add(group.position); },
     /** How far round the can stands. */
     get turned() { return aside.rotation.y + can.rotation.y; },
     /** Takes a drink off the bench while a hand has it. */
-    hold(kind, on) { if (kind === "lager") aside.visible = !on; if (kind === "tea") cup.visible = brew.visible = !on; },
+    hold(kind, on) { if (kind === "lager") aside.visible = !on; if (kind === "tea") cup.visible = brew.visible = !on; if (kind === "coffee") paperOne.visible = !on; },
+    /** Where a hot drink steams from, in the sitter's frame, or nothing if there is none standing there. */
+    get steams() { return this.kind === "tea" && cup.visible ? this.anchor("tea").add(new THREE.Vector3(0, 0.06, 0)) : this.kind === "coffee" && paperOne.visible ? this.anchor("coffee").add(new THREE.Vector3(...RIM.lip)) : null; },
     /** Moves the flask away from the cup, as when one is on a knee and the other on the slats. */
     stand(x, y, z) { flask.position.set(x, y, z); },
     show(kind, progress = 0) {

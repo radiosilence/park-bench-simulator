@@ -4,11 +4,12 @@ import { CAN, HOLD, unitsIn } from "./sim/things.js";
 
 const plain = (n) => String(+n.toFixed(2));
 
-export const NAMES = { orange: "Orange", tea: "Tea", lager: "Lager", knitting: "Knitting", crossword: "Crossword", radio: "Football", chapter: "Chapter", doze: "Doze" };
+export const NAMES = { orange: "Orange", tea: "Tea", coffee: "Coffee", lager: "Lager", knitting: "Knitting", crossword: "Crossword", radio: "Football", chapter: "Chapter", doze: "Doze" };
 
 export const OUT = {
   orange: "You start the peel and try to keep it in one piece.",
   tea: "You pour. Too hot. It's always too hot.",
+  coffee: "You find the little hole in the lid. It's hotter than you thought.",
   lager: `Półcień, ${CAN.strength}%. While it's cold, you won't mind the shade.`,
   knitting: "Row one. It's a scarf. It has always been a scarf.",
   crossword: "You do it in pen.",
@@ -18,6 +19,7 @@ export const OUT = {
 export const DONE = {
   orange: "Orange finished. Your hands will smell of it till Friday.",
   tea: "Tea finished, warm to the last inch.",
+  coffee: "Coffee finished. You shake the cup to make sure.",
   knitting: "Eight inches of scarf. Somebody's getting it for Christmas.",
   crossword: "Crossword done. Fourteen down is a guess, and it stays between us.",
   radio: "Full time. You breathe out for the first time since the hour mark.",
@@ -25,11 +27,12 @@ export const DONE = {
   doze: "You wake up warm, with the brim of your hat printed on your nose.",
 };
 /** The same, where it was finished in the shade with cold hands. */
-export const DONE_COLD = { orange: "Orange finished. It was like eating a snowball.", tea: "You finish the tea cold. It's still tea.", doze: "You wake up stiff as a plank, and every bit as warm." };
+export const DONE_COLD = { orange: "Orange finished. It was like eating a snowball.", tea: "You finish the tea cold. It's still tea.", coffee: "You finish the coffee cold. People pay extra for that.", doze: "You wake up stiff as a plank, and every bit as warm." };
 /** Said as the cold gets to somebody, by what they have out. */
 export const COLD = {
   orange: "The sun's gone round. Nobody wants a cold orange.",
   tea: "The sun's gone round. The tea is cold.",
+  coffee: "The sun's gone round. The cup's keeping one hand going, and there are two of them.",
   knitting: "The sun's gone round, and you've dropped a stitch you can't feel your way back to.",
   crossword: "The sun's gone round, and you've lost the will for nine letters.",
   radio: "The sun's gone round. You're too cold to care who wins.",
@@ -40,6 +43,7 @@ export const COLD = {
 export const PACKED = {
   orange: "You wrap up the other half for later. It'll be all right.",
   tea: "Lid back on. It'll stay hot till you want it.",
+  coffee: "You wedge it upright in the bag and hope for the best.",
   knitting: "You wind it up mid-row. You'll remember where you were.",
   crossword: "You fold it up half done, with the top corner looking good.",
   radio: "You switch off at nil-nil. They'll manage without you.",
@@ -47,7 +51,7 @@ export const PACKED = {
   doze: "You sit up. The rest of it'll keep.",
 };
 /** Said when a thing that was put away half done comes out again. */
-export const GO_ON = { orange: "The other half. It's held up.", tea: "Still hot. Good flask, this.", knitting: "You count the stitches. You count them again.", crossword: "You look at it fresh. It looks back.", radio: "Still nil-nil. You haven't missed a thing.", chapter: "You find your corner of the page.", doze: "Where were you. Oh, yes." };
+export const GO_ON = { orange: "The other half. It's held up.", tea: "Still hot. Good flask, this.", coffee: "Still upright, and most of it's still in the cup.", knitting: "You count the stitches. You count them again.", crossword: "You look at it fresh. It looks back.", radio: "Still nil-nil. You haven't missed a thing.", chapter: "You find your corner of the page.", doze: "Where were you. Oh, yes." };
 /** What the bag says of the can: that it is good against the shade, or that the sun has been at it. */
 export const BAG = { shade: "shade-proof", soup: "gone warm", left: (name, n) => `${name}, ${n} minutes left` };
 /** What the rest of the bag is for. */
@@ -80,7 +84,7 @@ export const PICK = "Pick a bench in the sun. The walk takes time.";
 export const COVER = "Three hours till sunset. Sit where it's comfortable.";
 /** An afternoon broken off, as the cover tells it. */
 export const LEFT = {
-  none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",
+  none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", coffee: "Nobody's touched your coffee.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",
   crossword: "Nobody's filled any of it in for you.", radio: "They've held the match.", chapter: "Your thumb's still in the page.", doze: "You're still asleep on it.",
 };
 /** The same, for one begun under rules that have changed since. */
@@ -91,7 +95,7 @@ export const GIVES_UP = (time) => `This ends the one you left at ${time}.`;
 export const BACK_AGAIN = (place) => `${place}, just as you left it.`;
 export const MOVED = "They've moved the benches about since you were last here. You start again.";
 /** What the hand can do with a thing that is out, and what comes of it. */
-export const HANDS = { lager: "Swig", tea: "Sip", orange: "Have a bit" };
+export const HANDS = { lager: "Swig", tea: "Sip", coffee: "Sip", orange: "Have a bit" };
 export const SWIGS = {
   cold: ["Cold enough to hurt a tooth.", "That's the stuff. Bread, but quicker.", "You say “ahh” and mean it.", "A burp comes up like a lift. Nobody saw.", "Crisp. You nod at the can, and the can knows."],
   cool: ["Not as cold as it was.", "The sun's had a bit of that.", "You hold it up to the light, for no reason."],
@@ -102,6 +106,16 @@ export const SWIGS = {
 /** Said once, at the first swig ever. */
 export const UNITS = `A unit is 10 ml of pure alcohol, which is four swigs of this. The can is ${plain(unitsIn(CAN.ml))}.`;
 export const SIPS = ["Still hot.", "That'll do.", "You blow on it first, out of respect.", "Tea. Nothing wrong with tea."];
+/** The coffee, by how hot it is still, and on a day cold enough to want both hands round it. */
+export const COFFEE = {
+  cold: ["Both hands round it. That's better.", "You're holding it more than drinking it.", "The steam gets your glasses, or it would if you'd brought them."],
+  hot: ["Hot. You felt that one all the way down.", "That's a good coffee.", "You burn the same bit of tongue as last time."],
+  warm: ["Just right. It'll last about a minute.", "Going down nicely.", "You swirl it round, like somebody who knows."],
+  luke: ["Lukewarm. You carry on as if it isn't.", "It's got to the same temperature as you.", "You should have drunk it quicker. You always should have."],
+};
+/** On the benches by the corner of Hawstead Road, where the cafe is. */
+export const CORNER = ["From the little black cafe, just across the pavement. It hasn't had time to cool.", "Across the pavement for a coffee, and back before the bench noticed."];
+export const byCafe = (seat) => /by (Hawstead Road|George Lane)$/.test(seat.near ?? "");
 export const BITS = ["A good one.", "That one had a pip in it.", "You get some in your eye."];
 export const ROLLUP = {
   names: { roll: "Roll one", toke: "Toke", relight: "Relight" },
