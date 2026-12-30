@@ -152,6 +152,9 @@ function lock(b) {
   b.tube([...[[0, 0], [0.13, 0]].map(([y]) => [0, y, -0.054, 0.0078]), ...Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [0, 0.15 + Math.sin(a) * 0.054, -Math.cos(a) * 0.054, 0.0078]; }), ...[[0.13, 0], [0, 0]].map(([y]) => [0, y, 0.054, 0.0078])], c("#2a3136"), { sides: 10 });
 }
 
+/** All of it that could knock against something, into one builder. */
+export function bikeParts(b) { wheel(b, REAR, { fixed: true }); wheel(b, FRONT); drive(b); frame(b); fittings(b); return b; }
+
 /** The printed parts, whose tint is a place on the sheet with 2 added to it. */
 function printed(b) {
   const spot = (u, v) => ({ r: 2 + u / SHEET, g: v / SHEET, b: 0 }), corners = [];
@@ -189,10 +192,16 @@ function shape() {
   return b.geometry();
 }
 
+/** Where that puts it: its place in the world and how it is turned there, on ground that may slope along it. */
+export function poseOf(world, { x, y, f, lean, on }) {
+  const a = (f * Math.PI) / 180, flat = on === "grass", at = (u, v) => heightAt(world, x + Math.sin(a) * u + Math.cos(a) * v, y + Math.cos(a) * u - Math.sin(a) * v), front = at(0.49, 0), back = at(-0.49, 0), roll = flat ? Math.atan2(at(0, 0.1) - at(0, -0.8), 0.9) : 0;
+  return { position: v3(x, (front + back) / 2 - (flat ? 0.012 : 0.002), -y), rotation: new THREE.Euler(Math.atan2(front - back, 0.985), -a, -lean + roll, "YXZ") };
+}
+
 /** The player's own bicycle, left somewhere sensible near whichever bench they are on. */
 export function createBike(world, plate, casts, ground, near) {
   const b = builder(), art = builder(), parts = builder(), hung = builder();
-  wheel(b, REAR, { fixed: true }); wheel(b, FRONT); drive(b); frame(b); fittings(b);
+  bikeParts(b);
   const spots = printed(art), solid = b.geometry(), prints = art.geometry(), joined = new THREE.BufferGeometry();
   spots.forEach(({ r, g, b: blue }, i) => prints.attributes.tint.setXYZ(i, r, g, blue));
   for (const name of ["position", "normal", "tint", "base"]) { const [p, q] = [solid, prints].map((g) => g.attributes[name]), all = new Float32Array(p.array.length + q.array.length); all.set(p.array); all.set(q.array, p.array.length); joined.setAttribute(name, new THREE.BufferAttribute(all, p.itemSize)); }
@@ -229,9 +238,9 @@ export function createBike(world, plate, casts, ground, near) {
     settle(seat, trunks) {
       if (seat.kind === "foot") return; // it stays where it was left by somebody who is only walking about
       parked = parkBike(world, seat, { kind: ground.kind, trunks });
-      const { x, y, f, lean, on } = parked, a = (f * Math.PI) / 180, flat = on === "grass", at = (u, v) => heightAt(world, x + Math.sin(a) * u + Math.cos(a) * v, y + Math.cos(a) * u - Math.sin(a) * v), rise = Math.atan2(at(0.49, 0) - at(-0.49, 0), 0.985), roll = flat ? Math.atan2(at(0, 0.1) - at(0, -0.8), 0.9) : 0;
-      body.position.set(x, (at(0.49, 0) + at(-0.49, 0)) / 2 - (flat ? 0.012 : 0.002), -y);
-      body.rotation.set(rise, -a, -lean + roll);
+      const { x, y, lean, on } = parked, { position, rotation } = poseOf(world, parked);
+      body.position.copy(position);
+      body.rotation.copy(rotation);
       const s = Math.sign(lean), locked = on === "rail" || on === "stand";
       // Round the seat tube and whatever is beyond it, with the bar on the far side; or hung in its bracket.
       if (locked) { shackle.position.set(s * 0.18, 0.42, -LOCK); shackle.rotation.set(0, 0, s * (Math.PI / 2)); } else { shackle.position.set(0, 0.868, 0.386); shackle.rotation.set(Math.PI - 0.2, 0, 0); }
