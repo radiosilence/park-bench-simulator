@@ -3,6 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { createCan } from "./lager.js";
 import { paperCup, RIM } from "./coffee.js";
+import { burger, popCan, wingsBox, wrapper } from "./fare.js";
 import { createHands } from "./hands.js";
 import { createBox } from "./speaker.js";
 import { makeOf } from "../sim/benches.js";
@@ -205,7 +206,17 @@ function createThings(material, plate) {
     b.tube([[-0.06, S + 0.09, 0.02, 0.004], [-0.05, S + 0.112, 0.02, 0.004], [0.04, S + 0.112, 0.02, 0.004], [0.05, S + 0.09, 0.02, 0.004]], c("#24384c"), { sides: 6 });
   }));
 
-  const all = { orange, tea, coffee, knitting, radio, crossword: paper, chapter: book, doze: hat }, group = new THREE.Group();
+  const wings = new THREE.Group(), bun = new THREE.Group(), pop = new THREE.Group(), slats = (b, z = 0) => { b.translate(0, S, z); return b; };
+  // Wings and a burger are got through a bit at a time, and the box stays open till the last of it.
+  const dinner = wingsBox(), bits = dinner.bits.map((b) => new THREE.Mesh(slats(b.geometry()), material));
+  wings.add(new THREE.Mesh(slats(dinner.card.geometry()), material), ...bits);
+  const quarters = [0, 1, 2, 3].map((i) => make((b) => burger(b, new THREE.Matrix4().makeTranslation(0, S + 0.002, 0), 0.6 + (i * Math.PI) / 2, Math.PI / 2)));
+  bun.add(make((b) => wrapper(b, new THREE.Matrix4().makeTranslation(0, S, 0))), ...quarters);
+  const popOne = make((b) => popCan(b));
+  popOne.position.y = S;
+  popOne.rotation.y = -0.2;
+  pop.add(popOne);
+  const all = { wings, burger: bun, pop, orange, tea, coffee, knitting, radio, crossword: paper, chapter: book, doze: hat }, group = new THREE.Group();
   for (const g of Object.values(all)) { group.add(g); g.children.forEach((m) => { m.visible = true; }); g.visible = false; }
   const step = letters.geometry.attributes.position.count;
   return {
@@ -213,11 +224,11 @@ function createThings(material, plate) {
     /** The can stands by itself, beside whatever else is out. `level` is what is left in it, 0 when it is crushed. */
     can(level) { this.level = level; can.visible = !!level; crushed.visible = level === 0; },
     /** Where a thing is, in the sitter's frame. */
-    anchor(kind) { if (!["lager", "tea", "coffee", "orange"].includes(kind)) return new THREE.Vector3(0, S + 0.02, 0).applyEuler(group.rotation).add(group.position); return kind === "lager" ? can.position.clone().applyEuler(aside.rotation).add(aside.position) : ({ tea: cup, coffee: paperOne, orange: fruit }[kind]).position.clone().add(new THREE.Vector3(kind === "orange" ? 0.09 : 0, S, 0)).add(group.position); },
+    anchor(kind) { if (!["lager", "tea", "coffee", "orange", "wings", "burger", "pop"].includes(kind)) return new THREE.Vector3(0, S + 0.02, 0).applyEuler(group.rotation).add(group.position); return kind === "lager" ? can.position.clone().applyEuler(aside.rotation).add(aside.position) : ({ tea: cup, coffee: paperOne, orange: fruit, wings, burger: bun, pop }[kind]).position.clone().add(new THREE.Vector3(kind === "orange" ? 0.09 : 0, S, 0)).add(group.position); },
     /** How far round the can stands. */
     get turned() { return aside.rotation.y + can.rotation.y; },
     /** Takes a drink off the bench while a hand has it. */
-    hold(kind, on) { if (kind === "lager") aside.visible = !on; if (kind === "tea") cup.visible = brew.visible = !on; if (kind === "coffee") paperOne.visible = !on; },
+    hold(kind, on) { if (kind === "lager") aside.visible = !on; if (kind === "tea") cup.visible = brew.visible = !on; if (kind === "coffee") paperOne.visible = !on; if (kind === "pop") popOne.visible = !on; },
     /** Where a hot drink steams from, in the sitter's frame, or nothing if there is none standing there. */
     get steams() { return this.kind === "tea" && cup.visible ? this.anchor("tea").add(new THREE.Vector3(0, 0.06, 0)) : this.kind === "coffee" && paperOne.visible ? this.anchor("coffee").add(new THREE.Vector3(...RIM.lip)) : null; },
     /** Moves the flask away from the cup, as when one is on a knee and the other on the slats. */
@@ -227,6 +238,8 @@ function createThings(material, plate) {
       for (const [k, g] of Object.entries(all)) g.visible = k === kind;
       this.kind = kind;
       if (kind === "orange") { fruit.scale.setScalar(1); fruit.visible = progress < 0.97; peel.visible = progress > 0.12; }
+      if (kind === "wings") bits.forEach((m, i) => { m.visible = bits.length - i > progress * (bits.length + 1); });
+      if (kind === "burger") quarters.forEach((m, i) => { m.visible = progress * 4 < i + 0.6; });
       if (kind === "tea") { brew.position.y = S + 0.055 - 0.045 * progress; brew.visible = progress < 0.97; }
       if (kind === "knitting") { scarf.scale.z = 0.08 + progress; ball.scale.setScalar(1); ball.visible = progress < 0.96; needles.rotation.y = Math.sin(progress * 240) * 0.05; }
       if (kind === "crossword") letters.geometry.setDrawRange(0, Math.floor((step / 36) * progress) * 36);

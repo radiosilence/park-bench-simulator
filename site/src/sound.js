@@ -100,6 +100,13 @@ export function createSound(source) {
     radio() { note({ long: 0.02, from: 1400, to: 500, level: 0.25, wave: "square" }); puff({ at: 0.06, long: 0.5, from: 700, to: 2900, Q: 4, level: 0.2 }); note({ at: 0.1, long: 0.42, from: 2600, to: 700, level: 0.03, wave: "sawtooth" }); },
     chapter() { puff({ long: 0.34, attack: 0.12, from: 1500, to: 5200, Q: 0.8, level: 0.2 }); puff({ at: 0.27, long: 0.1, from: 2500, to: 900, level: 0.14 }); },
     doze() { puff({ long: 1.7, attack: 0.7, from: 500, to: 320, Q: 1.5, level: 0.2 }); },
+    wings() { puff({ long: 0.05, from: 900, to: 500, level: 0.24 }); crackle(5, 0.25, (at) => puff({ at: 0.06 + at, long: 0.04, from: 1800, Q: 1.5, level: 0.09 })); },
+    burger() { crackle(16, 0.6, (at) => puff({ at, long: 0.03, from: rnd(2600, 5600), Q: 3, level: rnd(0.05, 0.2) })); },
+    pop() { SOUNDS.lager(); },
+    /** The bell over a shop door. */
+    bell() { for (const [at, from] of [[0, 2093], [0.09, 1661], [0.34, 2093]]) note({ at, long: 0.9, from, wave: "triangle", level: at > 0.2 ? 0.035 : 0.07 }); puff({ long: 0.12, from: 500, to: 260, level: 0.1 }); },
+    /** Something put down on a counter. */
+    served() { puff({ long: 0.06, from: 700, to: 320, level: 0.3 }); puff({ at: 0.02, long: 0.12, from: 2600, to: 1500, level: 0.06 }); },
     lift() { puff({ long: 0.13, attack: 0.03, from: 900, to: 2400, level: 0.07 }); },
     swig() { gulp(0); gulp(0.33); if (Math.random() < 0.5) puff({ at: 0.75, long: 0.6, attack: 0.08, from: 900, to: 480, Q: 1.4, level: 0.14 }); },
     bite() { crackle(6, 0.2, (at) => puff({ at, long: 0.04, from: rnd(900, 2200), Q: 2, level: 0.18 })); },
@@ -125,7 +132,7 @@ export function createSound(source) {
     toss() { puff({ long: 0.16, attack: 0.05, from: 700, to: 2100, level: 0.06 }); },
     /** Something that has been thrown: `k` is what, and `hard` how fast it met whatever it met, in metres a second. */
     lob({ k, what, hard = 3, far = 3, side = 0 }) {
-      const into = towards(side, far), much = near(far) * Math.min(1, hard / 6) * 2, metal = k === "can", soft = k === "butt" ? 0.16 : k === "peel" ? 0.5 : 1;
+      const into = towards(side, far), much = near(far) * Math.min(1, hard / 6) * 2, metal = k === "can" || k === "tin", soft = k === "butt" ? 0.16 : k === "peel" || k === "wrapper" ? 0.5 : 1;
       const ring = (at, tones, long, level) => { for (const f of tones) note({ at, long: long * rnd(0.8, 1.2), from: f, wave: "triangle", level: level * much, into }); }, knock = (at, from, level, long = 0.05) => puff({ at, long, from, to: from * 0.55, Q: 1.3, level: level * much * soft, into });
       if (what === "rim") { knock(0, metal ? 3200 : 1500, 0.3, 0.03); if (metal) ring(0, [1870, 2790, 4130], 0.34, 0.07); else ring(0, [410], 0.09, 0.05); }
       if (what === "side") { knock(0, 900, 0.34, 0.07); ring(0, metal ? [230, 1240] : [210], 0.16, 0.08 * soft); }

@@ -20,9 +20,8 @@ export function row(words, size, style = {}) {
 
 export function createShopfronts(world, material, casts, ground) {
   const b = builder();
-  for (const shop of world.shops) {
-    front(b, shop, ground);
-  }
+  // One that can be gone into is by itself, since it opens.
+  for (const shop of world.shops) if (!shop.room) front(b, shop, ground);
   const mesh = new THREE.Mesh(b.geometry(), material);
   mesh.frustumCulled = false;
   return casts.add(mesh);
@@ -95,11 +94,12 @@ function mural(b, at, [s0, s1, high], [line, white, fur, ...ribbons]) {
   blob(x, y - 0.1, 0.06, 0.04, d + 0.012, line, 8);
 }
 
-function front(b, shop, ground) {
+/** One front. `open` is how it is: glass, a shutter that is down, brick arches, a door in a wall, or `through` for glass that is seen out of. */
+export function front(b, shop, ground) {
   const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
   if (open) {
     const { entry } = shop, wood = c(shop.front), edge = 0.2, T = shop.top ?? TOP, s0 = edge + (entry?.wide ?? 0), s1 = l - edge, name = shop.sign ? T - (shop.sign.tall ?? SIGN) : T, head = name - (shop.strip ? shop.strip.tall ?? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
-    if (open === "arches") arches(shop, { l, at, quad, slab, words }, b, wood, dark); else quad(0.02, l - 0.02, -0.3, T, DEEP.wood, wood);
+    if (open === "arches") arches(shop, { l, at, quad, slab, words }, b, wood, dark); else quad(0.02, l - 0.02, open === "through" ? head - 0.1 : -0.3, T, DEEP.wood, wood);
     if (open !== "arches") for (const s of [0.02, l - 0.02 - edge]) slab(s, s + edge, -0.3, name, DEEP.pier, piers ? c(piers) : wood);
     if (shop.sign) sign(shop.sign, 0.02, l - 0.02, name, T - 0.02, DEEP.sign + 0.03);
     if (shop.strip) { sign(shop.strip, 0.02, l - 0.02, head, name, DEEP.sign); if (shop.strip.food) menu(b, at, undefined, shop.strip.food, [0.15, head + 0.03, l - 0.3, name - head - 0.06], DEEP.sign + 0.03, { base: PRINT }); }
@@ -119,6 +119,12 @@ function front(b, shop, ground) {
       slab(s0, s1, head - 0.24, head, DEEP.bar + 0.04, metal.clone().lerp(INK, 0.25));
       quad(l / 2 - 0.12, l / 2 + 0.12, 0.62, 0.7, DEEP.bar, INK);
       if (shop.mural) mural(b, at, [s0, s1, head - 0.26], shop.mural.map(c));
+    }
+    if (open === "through") {
+      const { panes, sill, door: { pane: door } } = shop, w = (s1 - s0) / panes, bar = 0.055, transom = Math.min(2.35, head - 0.5);
+      for (let i = 0; i <= panes; i++) slab(s0 + i * w - bar, s0 + i * w + bar, 0, head, DEEP.bar - 0.012, light);
+      slab(s0, s1, transom - bar, transom + bar, DEEP.bar, light); slab(s0, s1, head - 0.12, head, DEEP.bar, light);
+      for (let i = 0; i < panes; i++) if (i !== door) slab(s0 + i * w + bar, s0 + (i + 1) * w - bar, -0.3, sill, DEEP.glass, dark);
     }
     if (open === "glass") {
       const { panes, sill = 0.5, goods, blinds, tints } = shop, door = shop.door?.pane ?? shop.door, w = (s1 - s0) / panes, bar = 0.055, top = head - 0.1, transom = Math.min(2.35, top - 0.4);

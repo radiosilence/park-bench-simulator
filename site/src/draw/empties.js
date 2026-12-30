@@ -3,6 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { createCan } from "./lager.js";
 import { paperCup } from "./coffee.js";
+import { crumpled, popCan, wingsBox } from "./fare.js";
 import { footing } from "../sim/sides.js";
 import { heightAt } from "../sim/world.js";
 
@@ -13,6 +14,9 @@ const MAKES = {
   cup: { stands: 0.057, lies: 0.039, over: Math.PI / 2 },
   butt: { stands: 0.004, lies: 0.004, over: 0 },
   peel: { stands: 0.008, lies: 0.008, over: 0 },
+  box: { stands: 0.027, lies: 0.027, over: 0 },
+  wrapper: { stands: 0.026, lies: 0.026, over: 0 },
+  tin: { stands: 0.058, lies: 0.034, over: Math.PI / 2 },
 };
 
 /** What has been finished with: beside whoever had it, in the air, and wherever it came down. */
@@ -24,7 +28,12 @@ export function createEmpties(world, plate, near) {
     if (k === "cup") paperCup(b, new THREE.Matrix4().makeTranslation(0, -MAKES.cup.stands, 0));
     if (k === "butt") { b.tube([[-0.011, 0, 0, 0.0036], [0.006, 0, 0, 0.0036]], c("#efe6d0"), { sides: 8 }); b.tube([[0.006, 0, 0, 0.0036], [0.0095, 0.0004, 0, 0.0034], [0.012, 0, 0, 0.002]], c("#5d5a55"), { sides: 8 }); }
     if (k === "peel") for (let i = 0; i < 5; i++) b.add(new THREE.CylinderGeometry(0.018, 0.021, 0.004, 7), c(i % 2 ? "#f6dba8" : "#f08a24"), new THREE.Matrix4().makeTranslation(0.018 * Math.cos(i * 2.2), i * 0.0025 - 0.005, 0.018 * Math.sin(i * 2.2)));
-    return new THREE.Mesh(b.geometry(), material);
+    if (k === "box") wingsBox({ shut: true, into: b });
+    if (k === "wrapper") crumpled(b);
+    if (k === "tin") popCan(b, new THREE.Matrix4().makeTranslation(0, -MAKES.tin.stands, 0));
+    const mesh = new THREE.Mesh(b.geometry(), material);
+    if (k === "box") mesh.geometry.translate(0, -MAKES.box.stands, 0);
+    return mesh;
   };
   /** One of them, with its middle at the origin. */
   function make(k) {

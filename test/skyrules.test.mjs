@@ -7,13 +7,15 @@ import { planDay } from "../site/src/sim/plan.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { scout } from "../site/src/sim/flock.js";
 import { madeSky, kindOf, fine } from "../site/src/sim/weather.js";
-import { STORY, SETTLE, PEACE, CLOUD, RAIN, DAMP, KINDS } from "../site/src/sim/things.js";
+import { STORY, SETTLE, PEACE, CLOUD, RAIN, DAMP, KINDS, FARES, COUNTERS } from "../site/src/sim/things.js";
 import { scoreKey } from "../site/src/afternoons.js";
 import { STORIES } from "../site/src/stories.js";
-import { STRANGERS, MET, COLD } from "../site/src/words.js";
+import * as W from "../site/src/words.js";
+import { ICONS } from "../site/src/icons.js";
 import { seenDoing } from "../site/src/regularwords.js";
 import * as S from "../site/src/skywords.js";
 
+const { STRANGERS, MET, COLD } = W;
 const world = loadPlace("park"), JUNE = { y: 2026, m: 6, d: 21 }, DECEMBER = { y: 2026, m: 12, d: 21 };
 const under = (sky, date = JUNE) => createAfternoon(world, date, { sky: { sky: madeSky(date, sky) } });
 const wet = under("rain"), bare = under("rain", DECEMBER), dewy = under("damp", DECEMBER), grey = under("grey"), broken = under("broken"), misty = under("mist");
@@ -213,4 +215,13 @@ test("there is something to say for every kind of day and everybody's story", ()
   for (const why of ["rain", "dew", "frost", "snow"]) assert.ok(S.DAMP[why] && S.WOOD(0.5, why));
   // Nobody can be cold from the bench with the crossword out, because the rest of the paper is underneath them.
   for (const kind of KINDS) if (kind !== "lager" && kind !== "crossword") assert.ok(S.DAMP_COLD[kind], kind);
+});
+
+test("whatever a counter has can be asked for, had on a bench and left there in so many words", () => {
+  for (const kind of FARES) for (const said of [W.NAMES, W.OUT, W.DONE, W.DONE_COLD, W.COLD, W.PACKED, W.GO_ON, W.LEFT, W.HANDS, W.EATS, S.WET, S.DAMP_COLD, S.DONE_WET, ICONS]) assert.ok(said[kind]?.length, kind);
+  for (const [room, kinds] of Object.entries(COUNTERS)) {
+    const { go, sells, hello, soon, here, more, bye } = W.SHOPS[room];
+    assert.ok(go && hello.length && soon.length && bye.length, room);
+    for (const said of [sells, here, more]) assert.deepEqual(Object.keys(said), kinds, room);
+  }
 });

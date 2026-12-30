@@ -14,6 +14,17 @@ export const THINGS = {
   doze: { minutes: 75 },
 };
 export const KINDS = Object.keys(THINGS);
+/** What is to be had over a counter. Whoever has been given one has it in the bag for the rest of the afternoon, like everything else in there. */
+export const FARE = {
+  wings: { minutes: 16, endless: true },
+  burger: { minutes: 10, endless: true },
+  pop: { minutes: 18, endless: true },
+};
+export const FARES = Object.keys(FARE);
+/** Everything a hand can have out on a bench. */
+export const ALL = { ...THINGS, ...FARE };
+/** What each counter has, by the name its door has in the scene's list `doors`. */
+export const COUNTERS = { chicken: ["wings", "burger", "pop"] };
 export const RULES = 2; // goes up when an afternoon begun under the last rules cannot be gone on with
 export const SETTLE = 5; // minutes on a bench before sitting there counts
 export const CHILL = 3; // minutes of full shade before a sitter is cold, or of full sun before a can is warm
@@ -46,4 +57,4 @@ export const BACK = { seat: 10, above: 30 }, AHEAD = 30; // minutes seen by look
 export const speakerSpot = ({ back, table }, end) => (table ? [end * 0.74, -0.62, 0.761] : back ? [end * -0.07, -0.13, 0.468] : [end * 0.76, -0.12, 0.468]);
 
 /** London minutes that pass in a second of play with each thing out, or a can beside you. Time goes quicker in a good book. */
-export const PACE = { idle: 0.3, orange: 0.32, tea: 0.4, coffee: 0.4, lager: 0.42, knitting: 0.45, crossword: 0.45, radio: 0.6, chapter: 0.65, doze: 1.35, hurry: 5 };
+export const PACE = { idle: 0.3, orange: 0.32, tea: 0.4, coffee: 0.4, lager: 0.42, wings: 0.36, burger: 0.32, pop: 0.4, knitting: 0.45, crossword: 0.45, radio: 0.6, chapter: 0.65, doze: 1.35, hurry: 5 };

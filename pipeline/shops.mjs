@@ -98,6 +98,8 @@ export function doors(scene) {
   for (const shop of scene.shops) if (shop.enter) {
     const { wall: [ax, ay, bx, by], entry, panes, door } = shop, l = Math.hypot(bx - ax, by - ay), [dx, dy] = [(bx - ax) / l, (by - ay) / l], from = 0.2 + (entry?.wide ?? 0), s = from + ((door + 0.5) / panes) * (l - 0.2 - from), out = 0.6;
     shop.door = { pane: door, x: Math.round((ax + dx * s + dy * out) * 100) / 100, y: Math.round((ay + dy * s - dx * out) * 100) / 100, f: (Math.round((Math.atan2(-dy, dx) * 180) / Math.PI) + 360) % 360 };
+    // One with a counter to be served at has a door on foot, which looks the other way.
+    if (shop.enter !== 1) { shop.room = shop.enter; (scene.doors ??= []).push({ x: Math.round((ax + dx * s + dy * 0.2) * 100) / 100, y: Math.round((ay + dy * s - dx * 0.2) * 100) / 100, f: (shop.door.f + 180) % 360, does: shop.room }); }
     delete shop.enter;
   }
 }

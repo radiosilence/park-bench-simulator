@@ -23,7 +23,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | drag, arrows | | look around |
 | C | the clock | opens a slider for the time and a box for the date. Arrows move it a minute, Page Up and Page Down further; Escape puts it back |
 | O | Bag | everything there is to take out. It shuts once something is chosen, or when the picture is touched |
-| 1 to 9 | in the bag | take a thing out, or go on with it from where it was left. Tea, coffee and oranges are had alongside whatever is out, and again for a sip or a bite; anything else takes its place. Knitting, the crossword, the football, a book or a doze again puts it away |
+| 1 to 9 | in the bag | take a thing out, or go on with it from where it was left. Tea, coffee and oranges are had alongside whatever is out, and again for a sip or a bite; anything else takes its place. What came from a shop comes first in the bag, without a number. Knitting, the crossword, the football, a book or a doze again puts it away |
 | P | the thing itself | put away what is out, to go on with later |
 | W | Swig, or the can itself | opens a can, and then drinks from it. Once the sun has warmed it, the bag opens another |
 | T | Roll one in the bag, then Toke, or the rollup itself | roll it, smoke it, light it again |
@@ -33,6 +33,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | W A S D, arrows | the left thumb, on a phone | on foot, walk. The left and right arrows turn, as do Q and E, and Page Up and Page Down look up and down. Shift goes quicker, and so does pushing the thumb further |
 | the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
 | U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
+| Enter | the label on the door | on foot, go in at a shop with a counter. There 1 to 3, a label or the thing itself asks for something, a drag looks round, and U, Escape or Back outside goes out again |
 | H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
@@ -53,7 +54,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
-right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up`, `view=end` or `view=foot` (with `x` and `y` in metres of the scan, beside the bench if left out), `still` (the clock stops),
+right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up`, `view=end`, `view=foot` (with `x` and `y` in metres of the scan, beside the bench if left out) or `view=counter` (in the first shop that has one, with `ask` for a thing it has and `asked` for how many seconds ago), `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen`, `damp` or `gale`: made up in place of the
 day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
@@ -62,7 +63,7 @@ day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
 An afternoon that is broken off, by a reload or by Pause, is kept in the browser and offered on the cover until it is
-finished or another is begun. It holds where and when it was, how far along everything in the bag is, the can, the twig, the speaker and the
+finished or another is begun. It holds where and when it was, what was had at a shop, how far along everything in the bag is, the can, the twig, the speaker and the
 piece on it, a lit rollup, the clue in hand with its letters, who was there, and whether its time was set by hand. The speaker is silent until it is asked for again. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
 whose benches have since changed is begun afresh. So is one begun under other rules: `RULES` in `sim/things.js` goes up
 whenever what is kept stops meaning what it did. One opened from an address is not kept.
@@ -78,7 +79,7 @@ same whichever way one faces, and the light at a table is that of the side sat o
 
 A walk takes as many minutes on foot as it does to a bench that is picked from above, eighty metres to each, however quickly
 the keys get through it (`minutesOn` in `sim/walk.js`). Whoever stands still for a few seconds is back at the clock's usual pace. Being on foot neither
-counts as comfortable nor costs anything else. What was in hand goes back in the bag, and the bicycle stays where it is until another bench is sat on.
+counts as comfortable nor costs anything else. Being at a counter is being on foot at the door of the shop, to the clock and to what is kept. What was in hand goes back in the bag, and the bicycle stays where it is until another bench is sat on.
 
 ## What counts
 
@@ -108,7 +109,10 @@ at 5% holds 500 × 5 / 1000 = 2.5. The running total is beside the date, and the
 cards kept before they were counted leave the line out. From one unit up the picture swims a little. The footer turns
 that off, and reduced motion never has it.
 
-An empty can or cup, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
+What a shop has over the counter goes into the bag, stays there for the afternoon and can be had on any bench. Nobody pays, nothing runs
+out, and none of it counts towards anything.
+
+An empty can, cup or box, a wrapper, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
 Nothing depends on it and nothing is counted. `sim/lob.js` has the flight, with half of the day's wind in it, and the rim, and says
 which bins can be reached from which end of a bench (`binFor`): within the hardest throw of that thing, no further round
 than a head turns, and with nothing tall in the way. The furthest wants about three quarters
@@ -323,7 +327,10 @@ can step out where it could not.
 
 A scene may have `doors`, each `{ x, y, f, does }`: a place on the ground in front of a door, the way it faces out of its
 building, and what is to be done there. `DOINGS` in `play.js` says what each `does` is, as `{ words, act }`; the words are
-the label that appears to whoever walks up to the door. There are none yet.
+the label that appears to whoever walks up to the door. A shop whose table entry says `enter: "chicken"` gets such a door from
+`pipeline/shops.mjs`, and with it a counter to be served at. `COUNTERS` in `sim/things.js` has what each counter sells, `FARE` how
+long that lasts on a bench, `SHOPS` in `words.js` what is said, and `draw/counter.js` the room and whoever works there. The front of
+that shop is drawn open while somebody is inside, so the street behind them is the street itself. The room is in the picture only then.
 
 ### What moves
 

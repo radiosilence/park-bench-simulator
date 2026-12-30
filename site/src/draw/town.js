@@ -6,7 +6,8 @@ import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops, MOST, RIDERS } from "./stops.js";
 import { createPassers } from "./passers.js";
 import { createStreet } from "./street.js";
-import { createShopfronts } from "./shopfronts.js";
+import { createShopfronts, front } from "./shopfronts.js";
+import { createCounter } from "./counter.js";
 import { createSides } from "./sides.js";
 import { createGlow } from "./takeaway.js";
 import { createPaint } from "./paint.js";
@@ -76,6 +77,14 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground));
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
+  // The shops that can be gone into, each with its front as it is from the road.
+  const counters = (world.shops ?? []).filter((shop) => shop.room).map((shop) => {
+    const b = builder();
+    front(b, shop, ground);
+    const counter = createCounter(shop, { plate, material, ground, shut: show(new THREE.Mesh(b.geometry(), material)), calm });
+    group.add(counter.group);
+    return counter;
+  });
   if (world.beyond?.length) group.add(createBuildings({ buildings: world.beyond, minH: world.minH }, plate, palette));
   if (world.sides?.length) group.add(createSides(world, plate));
   const glow = world.shops && createGlow(world, plate, ground);
@@ -103,7 +112,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   const STAYS = 70; // metres from a seat within which a stop is kept that somebody has walked past
 
   return {
-    group, lanes, traffic,
+    group, lanes, traffic, counters,
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
     shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes, ...passers.shapes],
     /** Where every bus is. */

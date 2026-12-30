@@ -91,7 +91,7 @@ export function seatBy(world, { x, y }, yaw, { sideOf, twoWay }) {
   return best;
 }
 
-const REACH = 1.6; // metres from a door that somebody may be to go in by it
+const REACH = 2.4; // metres from a door that somebody may be to go in by it: across half the pavement
 /** The door that somebody at a place and looking `yaw` degrees is in front of, from the scene's list `doors` of { x, y, f, does }, each looking `f` degrees out of its building. */
 export function doorBy({ doors = [] }, { x, y }, yaw) {
   const way = (yaw * Math.PI) / 180;
