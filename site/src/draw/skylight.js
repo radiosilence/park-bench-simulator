@@ -64,29 +64,24 @@ const vec3 SNOW = vec3(0.985, 0.985, 0.99);
 
 /** Laid on in washes: the steps show, and their edges are soft. */
 float washed(float m) { float s = m * 7.0; return mix(m, (floor(s) + smoothstep(0.3, 0.7, fract(s))) / 7.0, 0.5); }
-/** Mist lies along the ground, thicker further off, in banks that drift. */
-float mistTo(vec3 world) {
-  if (uMist < 0.004) return 0.0;
-  float d = distance(world, cameraPosition), up = max(0.0, world.y - texture(uField, vec2(world.x, -world.z) / uWorld).r);
-  float bank = noise2(world.xz * 0.021 + uBlow.xy * uTime * 0.02) * 0.62 + noise2(world.xz * 0.06 - uTime * 0.009) * 0.38;
-  float thick = uMist * (0.35 + 1.1 * bank) * mix(exp(-up / 5.0), 1.0, 0.35 + 0.4 * uMist) * uAir;
-  float m = 1.0 - exp(-max(0.0, d - 5.0) * 0.026 * thick);
-  return min(0.965, washed(m));
-}
 
 ${NIGHT_GLSL}
 ${THROUGH_GLSL}
-/** The mist that lies along the ground, which somebody sitting looks out over the top of. */
-float layerTo(vec3 world, float d, float up) {
-  float a = uEyeUp / ${LAYER}, b = up / ${LAYER}, mean = abs(a - b) < 0.01 ? exp(-a) : (exp(-min(a, b)) - exp(-max(a, b))) / abs(a - b);
-  float bank = noise2(world.xz * 0.043 + uBlow.xy * uTime * 0.03 + 5.0) * 0.6 + noise2(world.xz * vec2(0.11, 0.17) - uTime * 0.012) * 0.4;
-  return uLies * uAir * mix(0.3, 1.25, smoothstep(0.3, 0.6, bank)) * mean * max(0.0, d - 7.0) * 0.16;
-}
-/** What stands in the air between the eye and a place: its colour, and how much it hides. The sun comes through it in shafts where nothing keeps it off, and a lamp lights what is round it. */
+/**
+ * What stands in the air between the eye and a place: its colour, and how much it hides. Mist is thicker further off, in banks that
+ * drift, and some of it lies along the ground, where somebody sitting looks out over the top of it. The sun comes through it in shafts
+ * where nothing keeps it off, and a lamp lights what is round it.
+ */
 vec4 airTo(vec3 world) {
-  if (uMist < 0.004 && uLies < 0.004) return vec4(uFog, 0.0);
-  float d = distance(world, cameraPosition), up = max(0.0, world.y - texture(uField, vec2(world.x, -world.z) / uWorld).r);
-  float m = 1.0 - (1.0 - mistTo(world)) * (1.0 - washed(1.0 - exp(-(uLies > 0.004 ? layerTo(world, d, up) : 0.0))));
+  float d = distance(world, cameraPosition);
+  if (d < 5.0 || max(uMist, uLies) < 0.004) return vec4(uFog, 0.0);
+  float up = max(0.0, world.y - texture(uField, vec2(world.x, -world.z) / uWorld).r);
+  float bank = noise2(world.xz * 0.021 + uBlow.xy * uTime * 0.02) * 0.62 + noise2(world.xz * 0.06 - uTime * 0.009) * 0.38;
+  float m = washed(1.0 - exp((5.0 - d) * 0.026 * uMist * (0.35 + 1.1 * bank) * mix(exp(-up / 5.0), 1.0, 0.35 + 0.4 * uMist) * uAir));
+  if (uLies > 0.004 && d > 7.0) {
+    float a = uEyeUp / ${LAYER}, b = up / ${LAYER}, mean = abs(a - b) < 0.01 ? exp(-a) : (exp(-min(a, b)) - exp(-max(a, b))) / abs(a - b);
+    m = 1.0 - (1.0 - m) * (1.0 - washed(1.0 - exp((7.0 - d) * 0.16 * uLies * uAir * mix(0.3, 1.25, smoothstep(0.3, 0.6, bank)) * mean)));
+  }
   if (m < 0.01) return vec4(uFog, 0.0);
   vec3 air = uFog;
   float sun = uStrong * (1.0 - uGloom);
