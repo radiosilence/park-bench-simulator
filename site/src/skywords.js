@@ -1,6 +1,6 @@
 // What is said about the sky, and what is said instead when there is no sun or it is raining. Whatever is written on or
 // under the picture has to be true in the weather it shows.
-import { CAN as CAN_OF } from "./sim/things.js";
+import { CAN as CAN_OF, DAMP as WETS } from "./sim/things.js";
 import { dateWords } from "./words.js";
 
 const some = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -28,11 +28,12 @@ export const CAN = {
   rain: `Półcień, ${CAN_OF.strength}%. While it's cold, you won't mind the rain.`,
   dry: `Półcień, ${CAN_OF.strength}%. You're dry already, but it's good against the rain.`,
   cloud: `Półcień, ${CAN_OF.strength}%. No sun on it, so it'll stay cold.`,
+  damp: `Półcień, ${CAN_OF.strength}%. Cold in the hand, warm in spirit. You stop minding the bench.`,
 };
 export const ANOTHER = "Another can. This one's just for drinking.";
 export const SPENT_WET = "That's all a can can do about the rain. They're only for drinking now.";
 /** What the bag says of a cold can when there is rain about. */
-export const RAIN_PROOF = "rain-proof";
+export const RAIN_PROOF = "rain-proof", DAMP_PROOF = "damp-proof";
 
 /** The rain getting to somebody: how long they have, that it has, by what is out, and what to do about it. */
 export const MOOD_WET = { chilly: (n) => `soaked in ${n} min`, cold: () => "too wet" };
@@ -52,6 +53,24 @@ export const WET = {
   none: "You're soaked. It's found the way in at the collar.",
 };
 export const WET_FIRST = "Nothing counts till you've dried off, or stopped minding.";
+/** A wet bench, by what wetted it, said once in an afternoon, and what there is to be done about one. */
+export const DAMP = {
+  rain: "The bench is damp. So are you, now.", dew: "The bench is damp. It hasn't rained. It's just that sort of month.",
+  frost: "There was frost on the bench. You've seen to that.", snow: "You brush the snow off the bench. Most of it.", raining: "The bench is as wet as you are.",
+};
+export const DRIES = "It'll dry under you, or there's the newspaper to sit on.";
+export const PAPER = "The sports pages go under you, where they'll do some good.";
+/** The bench getting to somebody, by what is out. */
+export const DAMP_COLD = {
+  orange: "The wet's got through your trousers. The orange isn't helping.",
+  tea: "The wet's got through your trousers. The tea's warming the wrong end.",
+  knitting: "The wet's got through your trousers. You look at the scarf, and think about it.",
+  radio: "The wet's got through your trousers. It's half time at both ends.",
+  chapter: "The wet's got through your trousers. It's all right for them in the book.",
+  doze: "You wake up damp, from the bottom up.",
+  none: "The wet's got through your trousers. You've been to beaches that were drier.",
+};
+export const SPENT_DAMP = "That's all a can can do about the bench. They're only for drinking now.";
 /** Comfortable again, by what it is like now and whether it was the rain that had got to them. */
 export const WARM = {
   cloud: ["The sun's gone in for everybody, so you stop minding.", "Cloud. It's nobody's sun now, and you can live with that."],
@@ -59,10 +78,11 @@ export const WARM = {
   dry: ["You're under something. You steam a bit.", "Dry overhead. The rest'll follow."],
   soaked: ["You're as wet as you're going to get. After that it's just sitting.", "There's no more of you left to get wet. You stop minding."],
   can: ["You can't feel the rain. You can hardly feel your ears.", "Rain outside, lager inside. It evens out."],
+  bench: ["The bench has dried. Your trousers have it now.", "You've warmed the bench up. It never said thank you."],
   sun: ["The sun's on you. You steam like a horse.", "Sun, on wet wool. You smell like a school trip, and you don't care."],
 };
 /** Settling in, where there is something to be said for it. */
-export const SETTLED = { dry: "Settled, and dry. You can hear it not landing on you.", rain: "Settled, in the wet.", still: "Settled. There's no sun to lose, so nothing's going to move you but you." };
+export const SETTLED = { dry: "Settled, and dry. You can hear it not landing on you.", rain: "Settled, in the wet.", damp: "Settled, on a damp bench.", still: "Settled. There's no sun to lose, so nothing's going to move you but you." };
 /** What was finished out in the rain with it running down their neck, and a doze with no sun to wake up to. */
 export const DONE_WET = { orange: "Orange finished. Most of the juice was rain.", tea: "Tea finished. It took a while to get to the bottom of, with the rain topping it up.", doze: "You wake up wet through. It turns out you can sleep in anything." };
 export const DOZED = "You wake up with the brim of your hat printed on your nose, and nothing's changed. Lovely.";
@@ -79,6 +99,8 @@ export const TOO_FAR = "You can't see that one from here.";
 /** What somebody has said about a bench: aloud, and on its sign. */
 export const TOLD_DRY = (place, until) => `“${place} stays dry till ${until},” they say. “I've been coming here years.”`;
 export const SIGN = { sun: (until) => `sun till ${until}, they said`, cloud: (until) => `no shade till ${until}, they said`, dry: (until) => `dry till ${until}, they said` };
+/** How the wood of a bench looks from above, by how wet it is and what wetted it, where any of them is wet. */
+export const WOOD = (wet, why) => (wet <= WETS.felt ? "looks dry" : why === "snow" ? "has snow on it" : why === "frost" ? "has frost on it" : wet > 0.6 ? "looks wet" : "looks damp");
 /** What a crow on a bench means, when it is raining. */
 export const SCOUT_DRY = (name) => `${name} has gone ahead and sat on one. In the rain, a crow only picks a bench that's going to stay dry.`;
 
@@ -90,7 +112,7 @@ export const TWIG_HIDDEN = {
 };
 
 /** Where somebody is, for whoever cannot see it. */
-export const HERE = { cloud: "The sun is behind cloud, and nobody is in the shade.", still: "There is no sun, and no shade.", rain: "It is raining, and there is nothing over you.", dry: "It is raining, and you are dry where you are." };
+export const HERE = { cloud: "The sun is behind cloud, and nobody is in the shade.", still: "There is no sun, and no shade.", rain: "It is raining, and there is nothing over you.", dry: "It is raining, and you are dry where you are.", damp: "The bench is wet." };
 
 /** Something for the back of the card. */
 export const CARD = {

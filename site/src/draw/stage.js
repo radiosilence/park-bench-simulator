@@ -82,7 +82,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   }
 
   const warm = new THREE.Color("#ffc98f");
-  let settled = null, before = 0, chores = [];
+  let settled = null, before = 0, chores = [], soaked = {};
   return {
     renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, ground, press, twig,
     get settling() { return chores.length > 0; },
@@ -111,6 +111,13 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       const drawn = shade.show(day, from, to, blend, next), now = from + (to - from) * blend, altitude = day.at(now).altitude;
       plate.uSunTint.value.copy(palette.sun).lerp(warm, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
       skylight.show(now, altitude);
+      // Benches are looked at every other minute, and again when there is another sky.
+      const { sky } = skylight, look = Math.floor(now / 2) * 2;
+      if (soaked.sky !== sky || soaked.look !== look) {
+        soaked = { sky, look };
+        const ice = sky && afternoon.wetted(look) === "frost" ? -1 : 1;
+        seats.soak(world.seats.map((_, i) => ice * afternoon.damp(i, look)));
+      }
       // Lamps are lit as the light goes, whether the sun is setting or the sky has shut.
       plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * skylight.now.dark);
       return drawn;

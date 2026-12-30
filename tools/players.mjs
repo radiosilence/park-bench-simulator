@@ -13,25 +13,34 @@ import { PACE, AHEAD, NEAR_ENOUGH, TWIG, SETTLE, CHILL } from "../site/src/sim/t
 const days = +(process.argv[2] ?? 3), only = process.argv[3];
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const SOAK = 18; // minutes lost to steady rain with nothing overhead
 const IN_SIGHT = 14; // benches a person would weigh up before choosing
 const mean = (list) => list.reduce((x, y) => x + y, 0) / list.length;
 
 /**
  * `moves` is false for somebody who never leaves the first bench. `error` is how far out a guess at the remaining sun may
  * be, as a share of it; null goes to the nearest sunny bench. `uses` lists what else the player does: shuffle, can (one,
- * once cold with nowhere better to be), twig, share, dog, cat, and drink (another can whenever there is none). `thing` is
+ * once cold with nowhere better to be), twig, share, dog, cat, paper (under them, on a wet bench), and drink (another can whenever there is none). `thing` is
  * kept out all afternoon. `crows` is how many of them are friends, who sit on benches that are good for a while.
  */
 function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = null }) {
   const round = createRound(a, plan), { state } = round, does = (what) => uses.includes(what);
-  let seconds = 5, planted = 0, judged = -Infinity, known = 0; // `known` is how far ahead a twig has shown the shade
+  let seconds = 5, planted = 0, judged = -Infinity, sheltered = false, known = 0; // `known` is how far ahead a twig has shown the shade
   const harm = (s, e, t) => a.harm(s, e, t);
   const guess = (s, t) => {
     const real = a.lasts(s, undefined, t, { limit: CHILL }), about = real * (1 + (rnd() * 2 - 1) * error);
     // What has been seen is certain, and the rest is judgement.
     return t + real <= known ? real : Math.max(known - t, about);
   };
+  /** Somewhere enough drier to be worth the walk. The rain is minded for about as long as the square of how much of it lands on one. */
+  function shelter() {
+    const minds = (s, t, off = 0) => SOAK * Math.min(a.open(s, 0, t), a.open(s, 1, t)) ** 2 * (1 + (rnd() * 2 - 1) * off);
+    const here = minds(state.seat, state.t), near = Array.from({ length: a.seats }, (_, s) => s).filter((s) => s !== state.seat && round.knows(s));
+    const [best] = near.map((s) => ({ s, saves: here - minds(s, state.t, error ?? 1) - a.walk(state.seat, s) - SETTLE })).sort((x, y) => y.saves - x.saves);
+    return best?.saves > 0 ? best.s : null;
+  }
   function find() {
+    if (a.rains(state.t) && Math.min(harm(state.seat, 0, state.t), harm(state.seat, 1, state.t)) > 0) { if (sheltered) return null; sheltered = true; return shelter(); }
     const open = Array.from({ length: a.seats }, (_, s) => s).filter((s) => s !== state.seat && round.knows(s) && Math.min(harm(s, 0, state.t), harm(s, 1, state.t)) < 0.3)
       .sort((x, y) => a.walk(state.seat, x) - a.walk(state.seat, y)).slice(0, IN_SIGHT);
     const scouted = scout(a, { seat: state.seat, t: state.t, used: new Set(), n: scouts(crows), roll: rnd }), pointed = open.filter((s) => scouted.includes(s));
@@ -54,6 +63,7 @@ function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = 
     if (thing && !state.out) round.takeOut(thing);
     if (does("drink")) round.open();
     if (does("drink") && rnd() < 0.05) round.swig();
+    if (does("paper") && round.damp && (!state.out || state.out.kind !== "crossword") && !thing) round.takeOut("crossword");
     const here = harm(state.seat, state.end, state.t);
     if (does("shuffle") && here > harm(state.seat, 1 - state.end, state.t)) round.shuffle();
     // Nobody gets up at the first leaf: only once the shade has nearly got to them, and not twice in a minute.
@@ -80,7 +90,7 @@ function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = 
   return { spent: state.warm, benches: state.log.filter((e) => e.type === "sit").length, longest: state.longest, seconds };
 }
 
-const careful = ["shuffle", "can", "twig", "share", "dog", "cat"], without = (what) => careful.filter((c) => c !== what), judge = { error: 0.3, uses: careful };
+const careful = ["shuffle", "can", "twig", "share", "dog", "cat", "paper"], without = (what) => careful.filter((c) => c !== what), judge = { error: 0.3, uses: careful };
 const people = {
   "never moves": { moves: false },
   "never moves, one can": { moves: false, uses: ["can"] },
@@ -100,8 +110,8 @@ const people = {
   "  30%, a crow army": { ...judge, crows: ARMY },
 };
 const seasons = { March: [2027, 3, 14], June: [2027, 6, 14], October: [2027, 10, 1], December: [2026, 12, 28] };
-const skies = { clear: null, broken: "broken", grey: "grey", wet: "rain", mist: "mist" };
-const several = ["never moves", "never moves, one can", "nearest sun", "judges within 60%", "judges within 30%", "judges perfectly"]; // those worth following from sky to sky
+const skies = { clear: null, broken: "broken", grey: "grey", wet: "rain", mist: "mist", damp: "damp" };
+const several = ["never moves", "never moves, one can", "nearest sun", "the same, using every rule", "judges within 60%", "judges within 30%", "judges perfectly"]; // those worth following from sky to sky
 const row = (name, cells, more = "") => console.log(`${name.padEnd(28)}${cells.map((v) => (typeof v === "string" ? v : v.toFixed(0)).padStart(10)).join("")}${more}`);
 
 /** Everybody's afternoons in one place under one sky: for each season, what the best route has and what each of `who` made of it. */

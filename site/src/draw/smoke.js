@@ -35,16 +35,16 @@ export function createSmoke(world, plate, wind) {
   const cloud = new THREE.InstancedBufferGeometry();
   cloud.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   cloud.setIndex([0, 1, 2, 0, 2, 3]);
-  const where = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 2), 2);
+  const where = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 3), 3);
   cloud.setAttribute("puff", where);
   cloud.setAttribute("how", how);
   const cloudMesh = new THREE.Mesh(cloud, new THREE.ShaderMaterial({
     uniforms: plate, transparent: true, depthWrite: false,
-    vertexShader: "attribute vec4 puff; attribute vec2 how; varying vec2 vAt, vHow; varying vec3 vWorld; void main() { vAt = position.xy; vHow = how; vec4 eye = viewMatrix * vec4(puff.xyz, 1.0); eye.xy += position.xy * puff.w; vWorld = puff.xyz + (transpose(mat3(viewMatrix)) * vec3(position.xy * puff.w, 0.0)); gl_Position = projectionMatrix * eye; }",
-    fragmentShader: `${lit} varying vec2 vAt, vHow; varying vec3 vWorld;
+    vertexShader: "attribute vec4 puff; attribute vec3 how; varying vec2 vAt; varying vec3 vHow; varying vec3 vWorld; void main() { vAt = position.xy; vHow = how; vec4 eye = viewMatrix * vec4(puff.xyz, 1.0); eye.xy += position.xy * puff.w; vWorld = puff.xyz + (transpose(mat3(viewMatrix)) * vec3(position.xy * puff.w, 0.0)); gl_Position = projectionMatrix * eye; }",
+    fragmentShader: `${lit} varying vec2 vAt; varying vec3 vHow; varying vec3 vWorld;
       void main() {
         float r = length(vAt), n = noise2(vAt * 2.1 + vHow.y * 40.0 + uClock * 0.25) * 0.65 + noise2(vAt * 5.2 - vHow.y * 9.0 - uClock * 0.3) * 0.35;
-        float a = smoothstep(0.0, 0.42, 0.88 - r - n * (0.45 + 0.5 * vHow.x)) * 0.62 * (1.0 - vHow.x) * smoothstep(0.0, 0.05, vHow.x);
+        float a = smoothstep(0.0, 0.42, 0.88 - r - n * (0.45 + 0.5 * vHow.x)) * vHow.z * (1.0 - vHow.x) * smoothstep(0.0, 0.05, vHow.x);
         if (a < 0.008) discard;
         gl_FragColor = vec4(smoke(vWorld), a);
       }`,
@@ -54,8 +54,8 @@ export function createSmoke(world, plate, wind) {
   let clock = 0, due = 0;
   return {
     group,
-    /** A lungful, sent from `from` along `dir` over the next second. */
-    breathe(from, dir, much = 1) { for (let i = 0; i < 18 * much; i++) puffs.push({ wait: i * 0.05, p: from.clone(), v: dir.clone().multiplyScalar(1.5 - i * 0.05).add(new THREE.Vector3((Math.random() - 0.5) * 0.42, (Math.random() - 0.4) * 0.3, (Math.random() - 0.5) * 0.42)), age: 0, seed: Math.random(), size: 0.022 + 0.012 * Math.random() }); },
+    /** A lungful, sent from `from` along `dir` over the next second; `thick` is how much of what is behind it shows. */
+    breathe(from, dir, much = 1, thick = 0.62) { for (let i = 0; i < 18 * much; i++) puffs.push({ wait: i * 0.05, p: from.clone(), v: dir.clone().multiplyScalar(1.5 - i * 0.05).add(new THREE.Vector3((Math.random() - 0.5) * 0.42, (Math.random() - 0.4) * 0.3, (Math.random() - 0.5) * 0.42)), age: 0, thick, seed: Math.random(), size: 0.022 + 0.012 * Math.random() }); },
     /** Moves everything on. `source` is the burning end, or null; `strength` is how much it gives off. */
     update(dt, camera, source, strength = 1) {
       clock += dt;
@@ -87,7 +87,7 @@ export function createSmoke(world, plate, wind) {
         q.v.multiplyScalar(Math.exp(-dt * 1.9));
         q.p.addScaledVector(q.v, dt);
         q.p.x += wx * 0.7 * dt; q.p.z -= wy * 0.7 * dt; q.p.y += 0.05 * dt;
-        if (n < PUFFS && q.age < 1) { where.setXYZW(n, q.p.x, q.p.y, q.p.z, q.size + 0.34 * q.age ** 0.7); how.setXY(n++, q.age, q.seed); }
+        if (n < PUFFS && q.age < 1) { where.setXYZW(n, q.p.x, q.p.y, q.p.z, q.size + 0.34 * q.age ** 0.7); how.setXYZ(n++, q.age, q.seed, q.thick); }
       }
       for (let i = puffs.length; i--;) if (puffs[i].age >= 1) puffs.splice(i, 1);
       cloud.instanceCount = n;
