@@ -25,3 +25,17 @@ test("the trees by the northern greens stand in the scan at least as high as the
   const off = mine.filter(([x, y, top]) => { const at = heightAt(world, x + 0.5, y + 0.5, CROWN) - heightAt(world, x + 0.5, y + 0.5); return at < top - 3; });
   assert.deepEqual(off, []);
 });
+
+test("the wing of the hospital, what stands round it and the obelisk are in the scan at the height they are drawn", () => {
+  const { wing } = world.north.hospital, stone = world.north.obelisk, [ax, ay, bx, by] = wing.line, l = Math.hypot(bx - ax, by - ay), half = wing.wide / 2;
+  const high = (x, y) => heightAt(world, x, y, SOLID) - heightAt(world, x, y);
+  for (const u of [0.2, 0.5, 0.8]) { const h = high(ax + (bx - ax) * u - ((by - ay) / l) * half, ay + (by - ay) * u + ((bx - ax) / l) * half); assert.ok(h > wing.eave && h < wing.ridge + 3.5, `${h} at ${u}`); }
+  for (const [p, h] of [[wing.annex, 6.7], [wing.clad, 3.7], [wing.pale, 7.9]]) { const at = high(...middle(p)); assert.ok(Math.abs(at - h) < 2.5, `${at} against ${h}`); }
+  assert.ok(Math.abs(high(stone.x, stone.y) - 7.9) < 0.5);
+});
+
+test("nobody sits by the war memorial, and no dog is walked past it", () => {
+  const { x, y } = world.north.obelisk, near = ([u, v], by) => Math.hypot(u - x, v - y) < by;
+  assert.ok(world.seats.every((s) => !near([s.x, s.y], 15)));
+  for (const r of world.routes) for (const p of r.p ?? r) if (Array.isArray(p)) assert.ok(!near(p, 5));
+});

@@ -109,3 +109,11 @@ test("birds face a wind, fly slower into it, and keep in out of the wet", () => 
   assert.ok(faced > stood * 0.6, `${faced} of ${stood}`);
   assert.ok(shaken > 5);
 });
+
+test("a friend may sit on the bicycle, one at a time, and only if there is one", () => {
+  const bike = { x: 3, y: -1, z: 0.98, yaw: 0.4 }, watch = (with1) => { let on = 0, most = 0; for (let seed = 1; seed < 5; seed++) { const f = createFlock({ place: "park", saved: { known: crows(4) }, seed }); f.settle(with1 ? { ...bench, bike: () => bike } : bench, land); feed(f, 120, { each: () => { const there = f.birds.filter((b) => b.spot === "bike"); most = Math.max(most, there.length); if (there.some((b) => b.at === "perch" && Math.hypot(b.x - bike.x, b.y - bike.y) < 0.05 && Math.abs(b.z - bike.z) < 0.05)) on++; } }); } return [on, most]; };
+  const [on, most] = watch(true);
+  assert.ok(on > 0, "nobody sat on it");
+  assert.equal(most, 1);
+  assert.deepEqual(watch(false), [0, 0]);
+});

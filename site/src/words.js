@@ -127,6 +127,15 @@ export const ROLLUP = {
   putoff: "Somebody comes to sit down, meets the smoke, and finds they'd rather stand.",
 };
 
+/** What there is to say about your own bicycle, by what it is against. */
+export const BIKE = {
+  rail: "Your bicycle, locked to the railings. It's got one gear, and has never asked about another.",
+  lamp: "Your bicycle, against a lamp post. It'd say it was waiting for somebody.",
+  tree: "Your bicycle, leaning on a tree. The tree's been leant on by better.",
+  bench: "Your bicycle, against the end of the bench. It got here before you did, by about a foot.",
+  grass: "Your bicycle, lying in the grass. One of you had to show the other how it's done.",
+};
+
 export const TWIGS = {
   ask: "Point at the ground where the edge of the shade will be in ten minutes.",
   first: "Get it right, and you'll see where the shade will be in half an hour.",
