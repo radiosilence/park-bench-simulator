@@ -36,13 +36,13 @@ function spraySheet() {
     ctx.moveTo(x, y);
     ctx.quadraticCurveTo(x + Math.cos(a + bend) * len * 0.5, y + Math.sin(a + bend) * len * 0.5, x2, y2);
     ctx.stroke();
-    if (len > half * 0.05) for (const s of rnd() > 0.3 ? [-1, 1] : [rnd() > 0.5 ? 1 : -1]) twig(x2, y2, a + s * (0.14 + rnd() * 0.42), len * (0.7 + rnd() * 0.2), Math.max(2.4, wide * 0.68));
+    if (len > half * 0.05) for (const s of rnd() > 0.3 ? [-1, 1] : [rnd() > 0.5 ? 1 : -1]) twig(x2, y2, a + s * (0.14 + rnd() * 0.42), len * (0.7 + rnd() * 0.2), Math.max(1.8, wide * 0.66));
     // The one that a number in the last quarter picks has its seeds still hanging on it.
     else if (hung && rnd() > 0.45) { ctx.beginPath(); ctx.ellipse(x2, y2 + 9, 4.5, 11, (rnd() - 0.5) * 0.7, 0, 6.283); ctx.fillStyle = "#400"; ctx.fill(); }
   };
   // A bough comes in at the foot of the sheet and opens upwards.
   let hung = false;
-  for (let v = 0; v < 4; v++) { hung = v === 1; for (let i = 0; i < 3; i++) twig((v % 2) * half + half * (0.5 + (i - 1) * 0.07), size + (v >> 1) * half + half * 0.93, -1.571 + (i - 1) * 0.5 + (rnd() - 0.5) * 0.2, half * (0.23 + 0.03 * rnd()), 8); }
+  for (let v = 0; v < 4; v++) { hung = v === 1; for (let i = 0; i < 3; i++) twig((v % 2) * half + half * (0.5 + (i - 1) * 0.07), size + (v >> 1) * half + half * 0.93, -1.571 + (i - 1) * 0.5 + (rnd() - 0.5) * 0.2, half * (0.23 + 0.03 * rnd()), 6.5); }
   const t = new THREE.CanvasTexture(canvas);
   t.anisotropy = 4;
   return t;
@@ -75,7 +75,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   const hash = (a, b, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   const hue = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
   // Hollies, ivies and pines keep theirs all year.
-  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1), green = new THREE.Color("#5b8050"), DARK = new THREE.Color("#46603f");
+  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1), green = new THREE.Color("#5b8050"), DARK = new THREE.Color("#34493a"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
 
   const material = (isNear) => new THREE.ShaderMaterial({
     uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,
@@ -156,13 +156,13 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   for (let k = 0; k < 256; k++) (Math.floor((((k / 255) * 17.3) % 1) * 4) === 3 ? seeds : plain).push(k);
   function fill(target, sprays) {
     // Twigs are finer than leaves, and there is sky between them.
-    sprays = sprays.filter(([, , , , tree], i) => tree < 0 || evergreen(tree) || hash(i, 5) <= leaf || hash(i, 9) > 0.72);
+    sprays = sprays.filter(([, , , , tree], i) => tree < 0 || evergreen(tree) || hash(i, 5) <= leaf || hash(i, 9) > 0.76);
     const place = new Float32Array(sprays.length * 4), paper = new Uint8Array(sprays.length * 4);
     sprays.forEach(([x, y, z, size, tree, r], i) => {
       const own = tree >= 0 && evergreen(tree), bare = tree >= 0 && !own && hash(i, 5) > leaf;
       place.set([x, z, -y, bare ? -size : size], i * 4);
       const jitter = 0.86 + 0.24 * hash(i, r);
-      colour.copy(bare ? palette.bark : own && kind(tree) === 1 ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
+      colour.copy(bare ? TWIG : own && kind(tree) === 1 ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), bare ? (kind(tree) === 4 ? seeds : plain)[Math.floor(r * 0.999 * (kind(tree) === 4 ? seeds : plain).length)] : r * 255], i * 4);
     });
     // Frees the last bench's leaves, whose number would otherwise be the most that could ever be drawn.

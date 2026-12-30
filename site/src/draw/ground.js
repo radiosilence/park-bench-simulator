@@ -57,7 +57,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const b of world.buildings) if (b.t !== "house" && b.t !== "shed" && near(b.p, 60)) { trace(b.p, true); ctx.strokeStyle = PAVING; ctx.lineWidth = (b.t === "shop" ? 16 : 11) * k; ctx.stroke(); ctx.fill(); }
   for (const l of of("plaza")) { stroke(l, PAVING, l.w + 6); if (l.area) { trace(l.p, true); ctx.fill(); } }
   // Rows of small bricks run along the outside of the railings and across the pavement.
-  for (const p of world.drifts ?? []) if (near(p, 10)) { trace(p, true); ctx.strokeStyle = SETTS; ctx.lineWidth = 1.3 * k; ctx.stroke(); }
+  for (const p of world.drifts ?? []) if (near(p, 10)) { trace(p, true); ctx.strokeStyle = SETTS; ctx.lineWidth = 0.62 * k; ctx.stroke(); }
   for (const [ax, ay, bx, by] of world.bands ?? []) if (near([[ax, ay]], 20)) { trace([[ax, ay], [bx, by]]); ctx.lineCap = "butt"; ctx.strokeStyle = SETTS; ctx.lineWidth = 0.44 * k; ctx.stroke(); ctx.lineCap = "round"; }
   for (const a of areas) if (["grass", "garden", "pitch", "meadow", "scrub"].includes(a.k)) { trace(a.p, true); ctx.fillStyle = GRASS; ctx.fill(); }
   for (const p of world.pads) if (near(p, 10)) { trace(p, true); ctx.fillStyle = PAVING; ctx.fill(); }
@@ -161,7 +161,8 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
         float litter = noise2(at * 0.23 + 5.0) * 0.6 + noise2(at * 1.3) * 0.25 + noise2(at * 6.0) * 0.06 + min(wood, 8.0) * 0.034 - 0.05, lw = max(fwidth(litter), 0.004);
         #ifdef TOWN
           // Little greens wear down to earth, in patches, wherever the crowns keep the light off.
-          litter = smoothstep(0.7 - lw, 0.7 + lw, litter);
+          litter += (noise2(at * 11.0) - 0.5) * 0.12 + (noise2(at * 27.0) - 0.5) * 0.08 - 0.03; lw = max(fwidth(litter), 0.01);
+          litter = smoothstep(0.7 - lw, 0.7 + lw, litter) * mix(0.7, 1.0, fine);
           paper = mix(paper, mix(uFloor, vec3(0.47, 0.41, 0.33), 0.62), litter);
         #else
           litter = smoothstep(0.62 - lw, 0.62 + lw, litter);
@@ -179,7 +180,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
           float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
           // Some are the colour of sand and some of slate, all of them trodden, and moss keeps to the joints.
           float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0), nigh = 1.0 - smoothstep(10.0, 26.0, d);
-          vec3 paving = uPaving * mix(vec3(0.80, 0.77, 0.71), mix(vec3(0.735, 0.72, 0.70), vec3(0.85, 0.80, 0.71), smoothstep(0.25, 0.75, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.10 * fine);
+          vec3 paving = uPaving * mix(vec3(0.80, 0.77, 0.71), mix(vec3(0.755, 0.735, 0.70), vec3(0.83, 0.785, 0.71), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.10 * fine);
           paving *= 1.0 - 0.09 * smoothstep(0.52, 0.56, noise2(at * 1.9 + whose * 40.0) * 0.6 + noise2(at * 7.0) * 0.4) * nigh;
           paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
           paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);
@@ -224,11 +225,18 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
         #ifdef TOWN
           // Plane leaves, with five points to them. They lie from October until the wind or the council has them.
           float points = 0.15 * (0.5 + 0.5 * abs(cos(atan(lp.y, lp.x) * 2.5)));
-          float leaf = step(length(lp), points) * step(1.0 - 0.004 - uFallen * (0.012 + grass * 0.2 + 0.10 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(18.0, 36.0, d)) * (1.0 - road);
+          float drift = smoothstep(0.42, 0.7, noise2(at * 0.45 + 21.0) * 0.7 + noise2(at * 1.7) * 0.3), much = uFallen * (0.012 + grass * (0.16 + 0.3 * drift) + 0.10 * smoothstep(0.0, 3.0, wood));
+          float leaf = step(length(lp), points) * step(1.0 - 0.004 - much, hash21(lc + 5.0));
+          // Smaller ones between them, thick where they have drifted.
+          vec2 mc = floor(at * 6.1 + 0.37); vec2 mf = fract(at * 6.1 + 0.37) - 0.5; float mr = hash21(mc + 41.0), spin = mr * 6.283;
+          vec2 mp = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * (mf - vec2(hash21(mc + 7.0), hash21(mc + 9.0)) * 0.5 + 0.25);
+          float less = step(length(mp), 0.27 * (0.5 + 0.5 * abs(cos(atan(mp.y, mp.x) * 2.5)))) * step(1.0 - much * 0.9, hash21(mc + 13.0));
+          if (less > leaf) lr = mr;
+          leaf = max(leaf, less) * (1.0 - smoothstep(18.0, 40.0, d)) * (1.0 - road);
         #else
           float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
         #endif
-        paper = mix(paper, lr > 0.5 ? uLeafA : uLeafB, leaf);
+        paper = mix(paper, (lr > 0.5 ? uLeafA : uLeafB) * (fract(lr * 7.0) > 0.6 ? 0.78 : 1.0), leaf);
 
         // A gust goes over the grass as a paler wave, combed the way it blows.
         if (uBlow.w > 0.12 && d < 120.0) {

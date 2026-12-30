@@ -84,22 +84,22 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   });
   for (const { k, x, y, f, paint } of world.street ?? []) if (k === "car") parked.push([place(x, y, (f * Math.PI) / 180), paint]);
   // Mapped lamps stand where they are, and lean over the nearest road.
-  for (const [x, y] of world.lamps) {
+  for (const [x, y, f] of world.lamps) {
     if (!inTown(x, y) || !clearOfSeats(x, y, 0.8)) continue;
     let best = 30, yaw = 0;
     for (const { k, p } of world.lines) if (k === "road") for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), u = ax + dx * t - x, v = ay + dy * t - y, d = Math.hypot(u, v); if (d < best) { best = d; yaw = Math.atan2(u, v); } }
-    lit.push(place(x, y, yaw));
+    lit.push(place(x, y, f === undefined ? yaw : (f * Math.PI) / 180));
   }
   // One of them has had something back into it.
   for (const { k, x, y, f, lean } of world.street ?? []) if (k === "lamp") lit.push(place(x, y, (f * Math.PI) / 180).multiply(new THREE.Matrix4().makeRotationZ(lean)));
   const slim = builder();
   slim.tube([[0, -0.3, 0, 0.085], [0, 1.2, 0, 0.08], [0, 1.3, 0, 0.052], [0, 6.5, 0, 0.04], [0, 6.68, -0.16, 0.034], [0, 6.72, -0.5, 0.03]], BLACK, { sides: 7 });
-  slim.box(0, 6.72, -0.82, 0.22, 0.07, 0.66, BLACK); slim.box(0, 6.678, -0.86, 0.16, 0.02, 0.46, CREAM, -2);
+  slim.box(0, 6.72, -0.82, 0.22, 0.07, 0.66, BLACK); slim.box(0, 6.678, -0.86, 0.16, 0.02, 0.46, CREAM, -1);
   stand(slim, lit);
   const post = builder();
   post.tube([[0, -0.3, 0, 0.1], [0, 1.1, 0, 0.095], [0, 1.2, 0, 0.06], [0, 6.6, 0, 0.05], [0, 7.0, -0.25, 0.045], [0, 7.12, -0.9, 0.04]], POST, { sides: 7 });
   post.box(0, 7.1, -1.2, 0.24, 0.09, 0.66, POST);
-  post.box(0, 7.045, -1.2, 0.18, 0.03, 0.56, CREAM, -2);
+  post.box(0, 7.045, -1.2, 0.18, 0.03, 0.56, CREAM, -1);
   stand(post, posts);
 
   const car = builder();

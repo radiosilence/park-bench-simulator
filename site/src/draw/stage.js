@@ -112,7 +112,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       plate.uSunTint.value.copy(palette.sun).lerp(warm, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
       skylight.show(now, altitude);
       // Lamps are lit as the light goes, whether the sun is setting or the sky has shut.
-      plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * skylight.now.dark);
+      plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * THREE.MathUtils.smoothstep(skylight.now.dark, 0.3, 0.9));
       return drawn;
     },
     resize(width, height, dpr) {

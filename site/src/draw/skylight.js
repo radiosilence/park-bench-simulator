@@ -129,8 +129,8 @@ vec3 skyColour(vec3 dir) {
     vec2 b = at * vec2(7.0, 17.0);
     float wash = noise2(b + 1.4 * noise2(b * 0.5)) * 0.72 + noise2(b * vec2(3.1, 2.3)) * 0.2 + noise2(b * vec2(9.0, 5.0)) * 0.08, ww = max(fwidth(wash), 0.004);
     float full = smoothstep(0.8, 1.0, uCover.x);
-    vec3 sheet = mix(mix(lit, dark, 0.62), mix(lit, dark, 0.86), smoothstep(0.42 - ww - 0.03, 0.42 + ww + 0.03, wash));
-    sheet = mix(sheet, dark * mix(0.97, 0.86, uGloom), smoothstep(0.56 - ww, 0.56 + ww, wash));
+    vec3 sheet = mix(mix(lit, dark, 0.45), mix(lit, dark, 0.78), smoothstep(0.34, 0.5, wash));
+    sheet = mix(sheet, dark * mix(0.97, 0.86, uGloom), smoothstep(0.54 - ww, 0.6 + ww, wash));
     // In a storm the bellies of it hang down.
     sheet = mix(sheet, dark * 0.72, uGloom * smoothstep(0.66 - ww, 0.66 + ww + 0.04, wash));
     cloud = mix(cloud, sheet, full * smoothstep(0.1, 0.5, deep));
@@ -145,7 +145,7 @@ vec3 skyColour(vec3 dir) {
 }`;
 
 // What the colours of a clear day are mixed towards.
-const GREY = { zenith: c("#a3b0b6"), horizon: c("#dedfd6"), cloud: c("#d3d7d4"), shade: c("#aeb7ba"), haze: c("#c3cccb"), light: c("#e2e6e1"), ink: c("#7b8d98") };
+const GREY = { zenith: c("#c3cbcd"), horizon: c("#e4e6e0"), cloud: c("#e0e4e3"), shade: c("#bcc4c7"), haze: c("#c3cccb"), light: c("#e2e6e1"), ink: c("#7b8d98") };
 const STORM = { zenith: c("#47535f"), horizon: c("#c9c3a4"), cloud: c("#909ba1"), shade: c("#5a6773"), haze: c("#7f8e94"), light: c("#a2b0b7"), ink: c("#566774") };
 const SNOWY = { horizon: c("#e9ebee"), light: c("#e6ebf0"), ink: c("#a0b2c6"), shade: c("#c6ced4"), cloud: c("#e3e7e8") };
 const FAIR = { shade: c("#c3c4bf"), ember: c("#f59a5b"), pink: c("#ee8f82"), dusk: c("#6f7ba0"), fog: c("#e8e6da"), fogGrey: c("#cdd3d1") };
