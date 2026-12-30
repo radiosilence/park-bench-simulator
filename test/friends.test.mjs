@@ -19,6 +19,9 @@ test("four friends and a speaker have room outside a cafe, and the park has none
   for (const [i, p] of people.entries()) if (FRIENDS[i].out > 2.2) assert.ok(heightAt(catford, p.x, p.y, SOLID) - heightAt(catford, p.x, p.y) < 0.5, p.id);
   for (const p of people) { assert.ok(!fenced(catford, p.x, p.y, 0.4), p.id); for (const o of [box, ...people]) if (o !== p) assert.ok(Math.hypot(o.x - p.x, o.y - p.y) > 0.7, `${p.id} has no room`); }
   assert.ok(SPEAKER.out > 0.4);
+  // Whoever sits nearest to it across the road can see the lights, and nobody's back.
+  const near = catford.seats.reduce((a, s) => (Math.hypot(s.x - box.x, s.y - box.y) < Math.hypot(a.x - box.x, a.y - box.y) ? s : a)), long = Math.hypot(box.x - near.x, box.y - near.y);
+  for (const p of people) assert.ok(Math.abs((box.x - near.x) * (p.y - near.y) - (box.y - near.y) * (p.x - near.x)) / long > 0.6, `${p.id} is in the way`);
 });
 
 test("they are out most evenings, later at the end of the week, and stay in when it pours or freezes", () => {

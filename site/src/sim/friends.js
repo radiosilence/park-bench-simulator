@@ -6,15 +6,15 @@ import { heightAt, SOLID } from "./world.js";
 
 /**
  * Where each is, in metres along the front of the cafe and out from it, and what they are looking towards. Marcia has the
- * speaker, and works the echo. Errol listens. Junior tells it, whatever it is, and Paulette has brought her own chair.
+ * speaker, and works the echo. Nobody stands between it and the green. Errol listens. Junior tells it, whatever it is, and Paulette has brought her own chair.
  */
 export const FRIENDS = [
-  { id: "marcia", along: -0.82, out: 0.98, faces: [0.5, 2.1] },
-  { id: "errol", along: -2.75, out: 1.75, faces: [0.1, 1.9] },
-  { id: "junior", along: 0.15, out: 2.75, faces: [-0.3, 0.9] },
-  { id: "paulette", along: 1.35, out: 1.4, faces: [-1, 2.2], sits: true },
+  { id: "marcia", along: 0.82, out: 0.98, faces: [-0.3, 2.1] },
+  { id: "errol", along: 3, out: 0.95, faces: [0.6, 2] },
+  { id: "junior", along: 1, out: 2.5, faces: [-0.2, 1.1] },
+  { id: "paulette", along: -1.7, out: 1.4, faces: [1, 2.2], sits: true },
 ];
-export const SPEAKER = { along: -1.55, out: 0.62 };
+export const SPEAKER = { along: 1.55, out: 0.62 };
 export const NOD = 19; // metres within which it is as good as having it on yourself
 export const FAR = 75; // and past which there is nothing to hear
 const DRY = 1.2, COLD = 3; // millimetres of rain an hour, and degrees, that keep them in
@@ -35,7 +35,7 @@ export function standing(world) {
   const [e, n] = cafe.out, at = (along, out) => ({ x: cafe.x + n * along + e * out, y: cafe.y - e * along + n * out });
   const bearing = (from, to) => Math.atan2(to.x - from.x, to.y - from.y), box = at(SPEAKER.along, SPEAKER.out);
   return {
-    at, box: { ...box, yaw: Math.atan2(e, n) }, middle: at(-0.4, 1.8),
+    at, box: { ...box, yaw: Math.atan2(e, n) }, middle: at(0.6, 1.6),
     people: FRIENDS.map(({ id, along, out, faces, sits }) => { const p = at(along, out); return { id, ...p, yaw: bearing(p, at(...faces)), sits: !!sits }; }),
   };
 }

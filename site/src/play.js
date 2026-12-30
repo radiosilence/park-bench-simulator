@@ -972,7 +972,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const once = (what, words) => { if (party.told.has(what)) return; party.told.add(what); mutter(any(words)); };
     if (!about() || still || party.metres > 28 || flight || state.caller || state.out?.kind === "doze" || holding() || performance.now() - murmured < 3800) return;
     if (party.is === "music") {
-      once("there", N.FRIENDS.there);
+      once("there", foot ? N.FRIENDS.there : [...N.FRIENDS.there, ...N.FRIENDS.felt]);
       if (foot && Math.hypot(foot.x - there.middle.x, foot.y - there.middle.y) < 3.4) once("over", N.FRIENDS.over);
       if (music1?.loud > 0 && party.metres < NOD) once("ours", N.FRIENDS.ours);
     } else if (party.is && party.told.has("there")) once("goodbyes", N.FRIENDS.goodbyes);

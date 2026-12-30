@@ -10,7 +10,7 @@ import { story } from "../sim/friends.js";
 // for. `want.is` is what they are at, as sim/friends.js has it, and `want.tale` how far Junior has got with it.
 const X = BONE.extra, c = (hex) => new THREE.Color(hex), GOLD = "#e6b04a";
 const spot = (r, u, f, pole = [Math.sign(r) * 0.7, -0.7, -0.3]) => (b) => ({ at: b.chestAt(r, u, f), pole });
-const glasses = ({ b }) => { for (const k of [-1, 1]) { b(k * 0.034, 0.171, -0.0935, 0.023, 0.019, 0.004, "#2a2d33", { fine: 12 }); b(k * 0.034, 0.171, -0.0965, 0.0175, 0.0145, 0.003, "#b9cfd2", { fine: 12 }); b(k * 0.074, 0.174, -0.045, 0.004, 0.004, 0.045, "#2a2d33", { fine: 6 }); } };
+const glasses = ({ b }) => { for (const k of [-1, 1]) { b(k * 0.034, 0.171, -0.0935, 0.023, 0.019, 0.004, "#2a2d33", { fine: 12 }); b(k * 0.034, 0.171, -0.0965, 0.0175, 0.0145, 0.003, "#6d5a50", { fine: 12 }); b(k * 0.074, 0.174, -0.045, 0.004, 0.004, 0.045, "#2a2d33", { fine: 6 }); } };
 const hoops = ({ s, N, u, B }) => { for (const k of [-1, 1]) s.tube(B, Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * TAU; return [u(k * 0.088), N + u(0.1) + u(0.021) * Math.cos(a), u(0.006) + u(0.021) * Math.sin(a), u(0.0035)]; }), GOLD, { sides: 5 }); };
 
 export const LOOKS = {
@@ -18,13 +18,14 @@ export const LOOKS = {
   marcia: {
     manner: { tall: 0.98, build: 1.02, arms: 0.4, lean: 0.02, curious: 0.7 }, skin: "#7b4b34", hair: "#4a4340", coat: "#6a3f63", collar: GOLD, legs: "#2f3b44", shoes: "#a8622f", skirt: 0.44, head: { draw: glasses },
     want(b, { is, on, knob, works }) {
-      if (is !== "music") return { hands: [() => ({ at: on, pole: [-0.7, -0.4, -0.3] }), null], beat: null };
-      return works ? { hands: [() => ({ at: on, pole: [-0.7, -0.4, -0.3] }), () => ({ at: add(knob, [0.012 * Math.sin(b.time * 5), 0, 0.012 * Math.cos(b.time * 5)]), pole: [0.7, -0.5, -0.2] })], look: knob, lean: 0.14, crouch: 0.03 } : { hands: [() => ({ at: on, pole: [-0.7, -0.4, -0.3] }), null] };
+      const rests = () => ({ at: on, pole: [0.7, -0.4, -0.3] });
+      if (is !== "music") return { hands: [null, rests], beat: null };
+      return works ? { hands: [() => ({ at: add(knob, [0.012 * Math.sin(b.time * 5), 0, 0.012 * Math.cos(b.time * 5)]), pole: [-0.7, -0.5, -0.2] }), rests], look: knob, lean: 0.14, crouch: 0.03 } : { hands: [null, rests] };
     },
   },
   // He came out for the bass. His hands stay behind his back until it has been away and come in again.
   errol: {
-    manner: { tall: 1.05, build: 0.95, arms: 0.3, lean: -0.02, curious: 0.35, idle: 0.6 }, skin: "#5a3a2a", hair: "#d8d4c8", coat: "#3f4350", collar: "#c9c2b2", legs: "#6a5a4a", shoes: "#8a4a2c", skirt: 0.46, head: { beard: "#e2ded2", draw: felt("#4b5a4a", "#c98a3c") },
+    manner: { tall: 1.05, build: 0.95, arms: 0.3, lean: -0.02, curious: 0.35, idle: 0.6 }, skin: "#5a3a2a", hair: "#6f6a64", coat: "#7a4a3a", collar: "#c9c2b2", legs: "#6a5a4a", shoes: "#8a4a2c", skirt: 0.46, head: { beard: "#7d766e", draw: felt("#4b5a4a", "#c98a3c") },
     want: (b, { back }) => { const k = smooth(back, 0.1, 0.5) * (1 - smooth(back, 2.4, 3)); return { hands: [spot(-0.05, 0.02, -0.19, [-0.95, 0, -0.35]), k > 0.02 ? spot(0.26, 0.2 + 0.44 * k, 0.2 + 0.08 * k, [0.8, -0.6, -0.1]) : spot(0.05, 0.02, -0.19, [0.95, 0, -0.35])], nod: 0.1 * k }; },
   },
   // Everything that has ever happened happened to Junior, and it takes both hands.
@@ -93,6 +94,8 @@ function createStack(plate, casts) {
     group,
     /** The colour that most of it is just now, for the pavement. */
     glow: "#ffb13c",
+    /** And what is left of it on whoever is standing about, who keep most of their own colour. */
+    near: "#ffd9a0",
     /** `beats` since the tune began, or null when it is off, and how hard the cones are being pushed. */
     update(dt, beats, push) {
       pushed += (push - pushed) * Math.min(1, dt * (push > pushed ? 60 : 20));
@@ -106,7 +109,7 @@ function createStack(plate, casts) {
       for (let i = 0; i < SECTORS * 2; i++) one(i, pick(i % SECTORS, i < SECTORS ? 0 : 1));
       for (let i = 0; i < STRIP * 2; i++) one(SECTORS * 2 + i, step === null || (i % STRIP) > [6, 2, 4, 1][step % 4] ? OFF : HUES[(base + 4) % 6]);
       hue.needsUpdate = true;
-      this.glow = `#${HUES[base % 6].getHexString()}`;
+      this.glow = `#${HUES[base % 6].getHexString()}`; this.near = `#${tone.set("#ffe2b8").lerp(HUES[base % 6], 0.3).getHexString()}`;
     },
   };
 }
@@ -124,7 +127,7 @@ export function createFriends({ there, person, plate, casts, ground, group, seen
   const stack = createStack(plate, casts), seat = casts.add(chair(solidMaterial(plate, { near: true }))), all = new THREE.Group(), { box, people } = there;
   const stand = (o, { x, y, yaw }) => { o.position.set(x, ground(x, -y), -y); o.rotation.y = -yaw; o.updateMatrixWorld(true); };
   const high = ground(box.x, -box.y), e = Math.sin(box.yaw), n = Math.cos(box.yaw), onTop = (right, fore) => [box.x + n * right + e * fore, high + TOP + 0.03, -(box.y - e * right + n * fore)];
-  const on = onTop(0.2, -0.04), knob = onTop(-0.05 + 0.09, 0.06);
+  const on = onTop(-0.2, -0.04), knob = onTop(-0.04, 0.06);
   stand(stack.group, box);
   const folk = people.map((one) => { const p = person(LOOKS[one.id]); if (one.sits) stand(seat, one); all.add(p.mesh); return { ...one, p, up: false }; });
   all.add(stack.group, seat);
@@ -134,7 +137,7 @@ export function createFriends({ there, person, plate, casts, ground, group, seen
   return {
     get out() { return out; },
     /** What the speaker throws on the pavement, for draw/night.js. */
-    get glows() { return all.visible && out === "music" ? [{ x: box.x + e * 0.2, y: box.y + n * 0.2, out: [e, n], half: 0.5, deep: 3.4, spread: 0.35, hue: stack.glow }] : []; },
+    get glows() { return all.visible && out === "music" ? [{ x: box.x + e * 0.2, y: box.y + n * 0.2, out: [e, n], half: 0.5, deep: 3.4, spread: 0.35, hue: stack.glow }, { x: there.middle.x, y: there.middle.y, out: [e, n], half: 4.2, deep: 3.6, hue: stack.near, round: 1 }] : []; },
     get folk() { return all.visible ? [...folk.map(({ p, sits }) => ({ x: p.at[0], y: -p.at[2], r: sits ? 0.34 : 0.25 })), { x: box.x, y: box.y, r: 0.36 }] : []; },
     /** Whoever looks has only just got here, so whoever is out is out already. */
     settle() { fresh = true; },

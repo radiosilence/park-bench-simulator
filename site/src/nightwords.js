@@ -67,7 +67,8 @@ export const FOX = {
 
 /** The four outside the cafe: when they are first noticed, when somebody walks over, when there are two speakers, and once theirs is off. */
 export const FRIENDS = {
-  there: ["Four friends outside the cafe have a speaker the size of a fridge, with lights. They're very proud of it, and they're right.", "There's bass coming through the bench. It's four friends outside the cafe, and a speaker with lights on."],
+  there: ["Four friends outside the cafe have a speaker the size of a fridge, with lights. They're very proud of it, and they're right."],
+  felt: ["There's bass coming through the bench. It's four friends outside the cafe, and a speaker with lights on."],
   over: ["The one telling the story puts a hand up to you, and doesn't stop telling it.", "They make room, the way people do when there's plenty. You've missed the start of the story. Everybody has."],
   ours: ["She looks at your speaker, and then at hers. Then she nods, one owner to another."],
   goodbyes: ["The music's off. Now there's only the goodbyes, which take longer.", "That's the last tune. They've been leaving for ten minutes, and nobody has moved."],
