@@ -771,7 +771,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (foot.edged > 0.7 && !foot.told) { foot.told = true; say(any(W.FOOT.edge)); } else if (!foot.held && foot.speed > 1) foot.told = false;
     if (foot.hint && ((foot.hint -= dt) <= 0 || foot.far > 5)) { if (foot.far > 1) remember("walked", 1); foot.hint = 0; $("note").hidden = true; }
     unbidden = true;
-    round.pass(dt * PACE.real);
+    round.pass(dt * usual());
     if (state.log.length > heard || state.phase === "over") react();
     const left = `${Math.floor(state.t * 2)}`;
     if (left !== counted) { counted = left; drawBag(); }
@@ -1231,11 +1231,17 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode === "up") { send(); drawBenches(); }
     drawBag();
   }
+  let late = 0; // minutes that a sitting of today is behind the time outside, or ahead of it if less than nothing
+  /** Minutes to a second of play when nothing hurries it. A slow frame or a look at the clock loses a little, which is made up unnoticed. */
+  const usual = () => PACE.real * (Math.abs(late) > 0.05 && Math.abs(late) < 1.5 ? 1 + Math.sign(late) / 4 : 1);
   /** What the time is outside, for a sitting of today that has got more than a minute and a half away from it, or null. */
   function outThere() {
+    late = 0;
     if (options.now === undefined || still || setting || state.phase !== "sitting") return null;
     const now = present();
-    return sameDay(now.date, date) && Math.abs(now.t - state.t) < 1.5 ? null : now;
+    if (!sameDay(now.date, date)) return now;
+    late = now.t - state.t;
+    return Math.abs(late) < 1.5 ? null : now;
   }
   /** Back to the present on the same bench, from ahead of it or behind. Nothing counts for the time between. */
   function toNow() {
@@ -1830,7 +1836,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     replay = { t: from1, from: from1, to: Math.max(afternoon.sunset - 1, state.t), best: null, done: false };
     lids = 0;
     $("margin").hidden = true;
-    $("benches").hidden = $("ways").hidden = $("compass").hidden = $("scrap").hidden = $("note").hidden = true;
+    $("benches").hidden = $("ways").hidden = $("compass").hidden = $("round").hidden = $("scrap").hidden = $("note").hidden = true;
     stage.settle(null);
     stage.seats.sit(null);
     stage.twig.show(null);
@@ -2130,7 +2136,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         unbidden = true;
         const rush = !empty && (hurry || (drag && !drag.spent && drag.far < 6 && performance.now() - drag.since > 350));
         tellHurry(dt, rush);
-        const quick = rush ? PACE.hurry : state.out?.kind === "doze" ? PACE.doze : PACE.real;
+        const quick = rush ? PACE.hurry : state.out?.kind === "doze" ? PACE.doze : usual();
         round.pass(dt * (state.caller ? Math.min(quick, PACE.asked) : quick), { peeking: held === "peek" });
         if (state.log.length > heard || state.phase === "over") react();
         else if (state.out && !hands.drinking) things.show(state.out.kind, state.out.done / state.out.minutes);
@@ -2164,7 +2170,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       aim(above());
       // The world goes on below. What there is to be said of it waits until somebody is down there again.
       if (!still && !setting) {
-        round.pass(dt * PACE.real, { away: true });
+        round.pass(dt * usual(), { away: true });
         const left = `${Math.floor(state.t * 2)}`;
         if (left !== counted) { counted = left; drawBag(); drawBenches(); }
         if (state.phase === "over") react();

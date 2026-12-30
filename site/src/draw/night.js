@@ -17,6 +17,7 @@ const FINE = 512, SPAN = 104; // texels and metres across the map that follows t
 export const NIGHT_GLSL = /* glsl */ `
 uniform float uMoon; // how clearly the moon is seen where uSunDir points
 uniform vec3 uAway; // towards the sun that lights it
+uniform float uBlind; // how far there is neither moon nor lamp to see by
 uniform float uNight, uLamps, uTown; // how far the day has gone out, how far the lamps have come on, and how much of a town there is under the sky
 uniform sampler2D uPools, uPoolsNear; // light on the ground: its colour, and how near its middle a place is
 uniform vec4 uPoolBox, uPoolNearBox; // corner, extent
@@ -39,7 +40,7 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.86, 0.98, 1.3), 0.42 * uNight);
   // Dark paper is never black, and where there is no lamp whoever sits there has got used to it and makes out what is close by.
   float close = 1.0 - smoothstep(3.0, 18.0, distance(cameraPosition, world));
-  c = mix(c, c * mix(1.5 + 0.55 * close, 1.72, uTown) + mix(vec3(0.011, 0.0145, 0.027) * (1.0 + 0.6 * close), vec3(0.021, 0.026, 0.046), uTown), uNight);
+  c = mix(c, c * mix(1.5 + (0.55 + 0.5 * uBlind) * close, 1.72, uTown) + mix(vec3(0.011, 0.0145, 0.027) * (1.0 + (0.6 + 1.1 * uBlind) * close), vec3(0.021, 0.026, 0.046), uTown), uNight);
   if (uLamps <= 0.0) return c;
   vec2 at = vec2(world.x, -world.z) + vec2(faces.x, -faces.z) * 0.5;
   vec4 p = dot(faces, faces) > 0.0 ? poolAt(at) : groundPoolAt(at);
@@ -110,7 +111,7 @@ function painter(room) {
   };
 }
 
-export const nightUniforms = () => ({ uNight: { value: 0 }, uMoon: { value: 0 }, uAway: { value: new THREE.Vector3(0, -1, 0) }, uLamps: { value: 0 }, uTown: { value: 0 }, uPools: { value: null }, uPoolsNear: { value: null }, uPoolBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolNearBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolsClose: { value: null }, uPoolCloseBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolCloseAt: { value: new THREE.Vector4() } });
+export const nightUniforms = () => ({ uNight: { value: 0 }, uBlind: { value: 0 }, uMoon: { value: 0 }, uAway: { value: new THREE.Vector3(0, -1, 0) }, uLamps: { value: 0 }, uTown: { value: 0 }, uPools: { value: null }, uPoolsNear: { value: null }, uPoolBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolNearBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolsClose: { value: null }, uPoolCloseBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolCloseAt: { value: new THREE.Vector4() } });
 
 /** Keeps the map of light, and turns the day down. `town` is null where there are no lamps. */
 export function createNight(renderer, world, plate, palette, town) {
@@ -144,6 +145,7 @@ export function createNight(renderer, world, plate, palette, town) {
       plate.uInk.value.copy(ink);
       plate.uGlow.value.copy(glow);
       plate.uMoon.value = 0;
+      plate.uBlind.value = town ? 0 : night;
       if (!night) return;
       const to = (k, colour, by = night) => plate[k].value.lerp(colour, by);
       to("uGrey", NIGHT.light); to("uSunTint", NIGHT.light); to("uGreyInk", NIGHT.ink); to("uInk", NIGHT.ink); to("uGlow", GLINT);
@@ -153,6 +155,7 @@ export function createNight(renderer, world, plate, palette, town) {
       if (!moon) return;
       const shows = smoothstep(moon.altitude, 0, 0.06) * smoothstep(MOONLIT - altitude, 0, 0.05), power = shows * smoothstep(moon.altitude, 0.02, 0.3) * moon.full ** 0.7;
       plate.uMoon.value = shows;
+      if (!town) plate.uBlind.value *= 1 - Math.min(1, strong * power * 2);
       plate.uAway.value.set(sun.x, sun.rise, -sun.y).normalize();
       plate.uStrong.value += strong * power;
       plate.uSunTint.value.lerp(MOON, power);

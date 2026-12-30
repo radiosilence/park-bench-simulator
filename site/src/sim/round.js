@@ -79,7 +79,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     afoot: null, // where somebody has got to who is up and about, as { x, y }, with `seat` still the bench that they left
     // `gone` is how many minutes have been spent. It is what the clock says less what it said at the start, until somebody moves its hands.
   };
-  let rested = null; // minutes since settling here, once any have gone by
+  let rested = null; // minutes since settling here or waking up, once any have gone by
   let music = false; // whether there is something on that is worth nodding to
   const callers = plan.callers.slice(), from = () => state.afoot ?? state.seat;
   const note = (type, more = {}) => state.log.push({ type, t: state.t, seat: state.seat, end: state.end, ...more });
@@ -464,7 +464,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
           if (company.told < STORY.parts - 1 || company.until >= state.t + 3) { note("story", { who: company.who, part: company.told, last: company.told === STORY.parts - 1 }); company.told++; }
           company.next = state.t + STORY.every;
         }
-        rested = state.settled < SETTLE - EPS ? 0 : (rested ?? 1) + step; // somebody gone back to has been settled for longer than that
+        rested = state.settled < SETTLE - EPS || state.out?.kind === "doze" ? 0 : (rested ?? 1) + step; // somebody gone back to has been settled for longer than that
         if (state.settled < SETTLE - EPS) { if ((state.settled = Math.min(SETTLE, state.settled + step)) >= SETTLE - EPS) { note("settled"); if (cat()) state.met.push({ type: "cat", who: 0 }); } }
         else if (comfortable && !round.had) { state[night ? "late" : "well"] += step; if ((state.here += step) > state.longest) { state.longest = state.here; state.longestAt = state.seat; } }
         if (can) { if ((state.cool = Math.max(0, state.cool - step)) <= EPS) note("spent"); } else if (rate) state.wet = rain;

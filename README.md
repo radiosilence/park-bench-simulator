@@ -91,7 +91,7 @@ counts as comfortable nor costs anything else. Being at a counter is being on fo
 ## What counts
 
 A sitting of today keeps the time outside, on the bench, on foot and from above, and stands still while it is paused or the page is
-hidden. Once it is more than a minute and a half out, by hurrying, by setting the clock or by coming back to it later, "Back to now"
+hidden. What slow frames lose is made up by a clock that goes a quarter quicker until it is right. Once it is more than a minute and a half out, by hurrying, by setting the clock or by coming back to it later, "Back to now"
 beside the clock takes the same bench, with everything on it, to the present time and weather. Nothing counts for the time
 jumped, and a stretch that was sat through before going back (`had` in `sim/round.js`) does not count again. If the present is
 another day, the first one is ended with its card.
@@ -606,7 +606,7 @@ which comes down in the last three minutes that the lights are on (`closed()`, a
 Minutes go on past midnight, so that 1500 is one in the morning. The signals show green or red with the traffic, and the red or green figure with them.
 
 Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw
-its shadows and the same clouds cover it. How strong it is goes by its phase. It is the only light that the park has.
+its shadows and the same clouds cover it. How strong it is goes by its phase. It is the only light that the park has. When there is none, `uBlind` lifts what is within a few metres of the eye, so that the bench, the path and the sitter's legs can be made out.
 
 `PAINT` in the same file is what is painted on the road from the lights to the bookshop: lines, dashes, zigzags and words,
 measured from the kerbs given in `ROAD`. It becomes `paint` in the scene, which any stretch may add to, and `draw/paint.js`

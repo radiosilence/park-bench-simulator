@@ -1340,7 +1340,7 @@ test("the margin says how it is to sit there, and when the minutes count", { ski
   const open = async (query) => { await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&${query}&calm`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate("game.round.plan.callers.length = 0, 1"); }, mood = () => h.read("document.getElementById('mood').textContent");
   await open("seat=8&t=15:38");
   assert.equal(await h.read(`[...document.querySelectorAll("#bag button span")].map((s) => s.textContent).join("")`), "shade-proof", "nothing else in the bag has anything to do with the sun");
-  assert.equal(await mood(), "settling in");
+  assert.equal(await mood(), "settled in 5 min");
   assert.ok(await h.read("document.querySelector('#tally b').hidden"), "there are no minutes to show yet");
   await chrome.evaluate("game.round.pass(5), 1");
   await h.until("document.getElementById('says').textContent.startsWith(\"That's you settled\")", 20000);
