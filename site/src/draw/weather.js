@@ -174,15 +174,20 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   // --- the street upside down, for the wet to show
   const upside = world.town && !phone ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, generateMipmaps: false }) : null, under = new THREE.PerspectiveCamera(), looked = new THREE.Matrix4(), dir = new THREE.Vector3(), level = { y: 0 };
   ground.uniforms.uPuddle.value = upside?.texture ?? null;
-  let drawnAt = -1;
+  let drawnAt = -1, since = 0;
+  /** How far the view has gone from the one that was drawn, in metres and, near enough, radians. */
+  const strayed = ({ elements: a }, { elements: b }) => Math.max(Math.hypot(a[12] - b[12], a[13] - b[13], a[14] - b[14]), Math.hypot(a[8] - b[8], a[9] - b[9], a[10] - b[10]));
   function mirror(camera, clock, hidden) {
     const on = upside && plate.uGround.value.x > 0.12 && camera.position.y - level.y < 6, u = ground.uniforms;
     u.uPuddleAt.value.set(level.y, on ? 1 : 0);
     if (!on) return;
     camera.updateMatrixWorld();
-    // It is drawn again whenever the view moves, and otherwise on twos like the ripples in it.
-    if (drawnAt === clock && looked.equals(camera.matrixWorld)) return;
+    // It is drawn again on twos like the ripples in it, and in every second frame while the view moves. In between it is
+    // looked up through the view it was drawn for, so that nothing in it slides.
+    const far = strayed(looked, camera.matrixWorld);
+    if (drawnAt >= 0 && far < 0.1 && (++since < 2 || (drawnAt === clock && far < 0.004))) return;
     drawnAt = clock;
+    since = 0;
     looked.copy(camera.matrixWorld);
     under.projectionMatrix.copy(camera.projectionMatrix);
     under.position.set(camera.position.x, 2 * level.y - camera.position.y, camera.position.z);
