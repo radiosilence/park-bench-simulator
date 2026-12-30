@@ -153,6 +153,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     return { ...best, left: -reach(-1), right: reach(1) };
   }
   const onLane = (u) => local(u, -(lane.d + u * lane.tilt)), look = new THREE.Vector3();
+  /** Well inside the picture, where what somebody does can be watched. */
+  const watched = (x, y) => { look.set(x, at(x, y) + 1, -y).project(camera); return look.z < 1 && Math.abs(look.x) < 0.5 && look.y > -1 && look.y < 0.55; };
   const seen = (x, y) => { look.set(x, at(x, y) + 1, -y).project(camera); return look.z < 1 && Math.abs(look.x) < 1.15 && Math.abs(look.y) < 1.3; };
 
   // --- the neighbour
@@ -200,7 +202,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       if (act.what === "asks" && music.mood === WANTS[w.kind]) { Object.assign(act, { what: "dances", left: 9 }); events.push({ kind: w.kind, what: "thanks" }); }
       if (act.left <= 0) w.act = null;
       else return { speed: 0, still: true, dance: act.what === "dances" || act.what === "sits" ? (music.calm ? 2 : [0, 1, 2, 1][Math.floor(music.steps) & 3]) : null };
-    } else if (!w.heard && Math.abs(w.u) < 2.6 && !(w.done ??= {})[music.title]) {
+    } else if (!w.heard && !(w.done ??= {})[music.title] && Math.abs(w.u) < 6 && watched(...onLane(w.u))) {
       w.done[music.title] = true;
       const what = Math.random() < 0.8 ? passing(w.kind, music) : null;
       if (what) {
@@ -279,7 +281,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
             if (!walks.some((w) => w?.kind === kind)) { cards[slot].dress(kind); walks[slot] = { kind, dir, u: start, f: Math.random() }; }
           }
         }
-        due = 7 + Math.random() * 15;
+        due = (7 + Math.random() * 15) * (music?.loud > 1 ? 0.6 : 1); // word gets about
       }
       walks.forEach((w, i) => {
         if (!w) return;

@@ -168,12 +168,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     sound.play("wake");
     say(recall("speaker") ? L.TAKEN_OUT.again : L.TAKEN_OUT.first);
     remember("speaker", 1);
-    // It stands lower than anybody looks, so the first thing is a glance at it.
-    glance = calm ? 0 : 1;
+    // It stands lower than anybody looks, so the first thing is a glance at it and back.
+    glance = calm ? null : { left: 2.6, yaw: look.yaw, pitch: look.pitch };
     drawBag();
     setTimeout(() => { if (box.out && !box.on && !stop.signal.aborted) listen1(true, true); }, 900);
   }
-  let glance = 0;
+  let glance = null;
   function skip() { if (!box.out) return; sound.play("button"); tunes.next(); if (box.on) begins(); }
   function louder() {
     if (!box.out) return;
@@ -210,7 +210,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!music || mode !== "seat") { box.listener = null; return; }
     if (music.title !== box.title && !still) begins();
     const once = (key, words, after) => { if (!words || box.told.has(key) || !room()) return false; box.told.add(key); say(words); after?.(); return true; };
-    for (const { kind, what } of passed) once(`${kind} ${what}`, L.PASSING[kind]?.[what]);
+    for (const { kind, what } of passed) if (what !== "thanks" || box.told.has(`${kind} asks`)) once(`${kind} ${what}`, L.PASSING[kind]?.[what]);
     if (state.company && box.who !== state.company) { box.who = state.company; box.listener = createListener(state.company.who); }
     if (!state.company) box.who = box.listener = null;
     const what = box.listener?.step(dt, music), words = state.company && L.BESIDE[state.company.who][what];
@@ -885,7 +885,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       t = flight.clock[0] + (flight.clock[1] - flight.clock[0]) * k;
       if (flight.k === 1) { const { then } = flight; flight = null; then(); }
     } else if (mode === "seat") {
-      if (glance > 0) { glance = Math.max(0, glance - dt / 0.9); if (pressed.size || drag) glance = 0; look.pitch += (Math.min(look.pitch, -27) - look.pitch) * Math.min(1, dt * 5); look.yaw += (clamp(look.yaw, ...(stage.seats.box.group.position.x < 0 ? [-60, -22] : [22, 60])) - look.yaw) * Math.min(1, dt * 5); }
+      if (glance) {
+        const { yaw, pitch } = glance, down = glance.left > 1.1, ease = Math.min(1, dt * 5);
+        look.pitch += ((down ? Math.min(pitch, -27) : pitch) - look.pitch) * ease;
+        look.yaw += ((down ? clamp(yaw, ...(stage.seats.box.group.position.x < 0 ? [-60, -22] : [22, 60])) : yaw) - look.yaw) * ease;
+        if ((glance.left -= dt) <= 0 || pressed.size || drag) glance = null;
+      }
       for (const k of pressed) turn(ARROWS[k][0] * 55 * dt, -ARROWS[k][1] * 40 * dt);
       slide += clamp(state.end * 2 - 1 - slide, -dt * 4, dt * 4);
       const looking = held === "back" || held === "ahead" || (held === null && back > 0.02);

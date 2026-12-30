@@ -434,7 +434,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     if (mood.music && rnd() < 0.3) {
       const near = mood.speaker && bold > 0.1 && !mood.busy && !taken("speaker");
       if (near) yield* fly(b, topOf(), { spot: "speaker" });
-      tell("rival", { who: b.id, on: near });
+      tell(near ? "ontop" : "rival", { who: b.id });
       yield* caw(b);
       return yield* rest(b, near ? between(3, 5) : 1);
     }
