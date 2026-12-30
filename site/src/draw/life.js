@@ -206,7 +206,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     return back < 0 && lane.d + back < 2 ? Math.max(back, 2 - lane.d) : back;
   }
   const events = [];
-  const regulars = world.place === "catford" ? createRegulars({ date, person, go, free: (x, y) => free(x, y) && !["water", "road"].includes(ground.kind(x, y)) && !underRoost(world, x, y), seen, heightOf: at, lanes, plate, casts, ground: (x, z) => at(x, -z), group: near, seats: world.seats, calm }) : null;
+  const things = [...(world.bins ?? []).map((b) => [b.x, b.y]), ...(world.shrubs ?? []), ...(world.saplings ?? [])], clear = (x, y) => free(x, y) && !things.some(([u, v]) => Math.hypot(u - x, v - y) < 0.6) && !["water", "road"].includes(ground.kind(x, y)) && !underRoost(world, x, y);
+  const regulars = world.place === "catford" ? createRegulars({ date, person, go, free: clear, parted: (x, y) => crosses(world, [seat.x, seat.y], [x, y]), seen, heightOf: at, lanes, plate, casts, ground: (x, z) => at(x, -z), group: near, seats: world.seats, calm }) : null;
   /** Everybody the callers in words.js may be. */
   const callerOf = (who) => regularOf(who) ?? CALLERS[who % CALLERS.length];
 

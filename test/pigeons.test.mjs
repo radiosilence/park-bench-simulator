@@ -42,11 +42,11 @@ test("the whole crowd goes up in a wave, wheels as one body, and comes down in a
     for (const b of crowd.birds) { if (b.at === "air" && !up.has(b)) up.set(b, t); if (b.at === "roof" && !down.has(b)) down.set(b, t); assert.ok(Number.isFinite(b.x + b.y + b.z + b.yaw + b.roll + b.beat)); }
     const air = crowd.birds.filter((b) => b.at === "air");
     aloft = Math.max(aloft, air.length);
+    crossed ||= air.length > CROWD * 0.8 && middleOf(air.map((b) => b.x)) > haunt.road.x;
     if (crowd.guide && !crowd.guide.homing && crowd.guide.age > 6) {
       const x = middleOf(air.map((b) => b.x)), y = middleOf(air.map((b) => b.y)), far = air.map((b) => Math.hypot(b.x - x, b.y - y)).toSorted((a, b) => a - b);
       tight = Math.max(tight, far[Math.floor(far.length * 0.9)]);
       if (Math.abs(crowd.guide.spin) > 0.6) { turns++; if (Math.sign(middleOf(air.map((b) => b.roll))) === Math.sign(crowd.guide.spin)) leans++; }
-      crossed ||= x > haunt.road.x;
     }
     return crowd.state === "up";
   });

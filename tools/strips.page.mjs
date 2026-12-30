@@ -1,5 +1,5 @@
 // What each sheet of tools/strips.mjs shows. `run` is run in the page and gives what to do for every sixtieth of a second.
-const PARK = "seat=26&t=15:44", TOWN = "place=catford&seat=65&t=14:30", PIGEONS = "place=catford&seat=69&t=14:30&pigeons=green";
+const PARK = "seat=26&t=15:44", TOWN = "place=catford&seat=65&t=14:30", PIGEONS = "place=catford&seat=67&t=14:30&pigeons=green";
 /** Somebody from people.js crossing in front of the seat, seen from the side, or from `from`. */
 const walker = (kind, more = {}) => ({
   at: PARK, cell: [240, 300], cols: 10, frames: 10, gap: 1 / 10, ...more,
@@ -131,9 +131,9 @@ async function crowd({ stage, look, wait }, { at = "green", up = null, aloft = 0
   };
 }
 export const STRIPS = {
-  "pigeons-green": { at: PIGEONS, cell: [300, 200], cols: 6, frames: 18, gap: 1 / 4, run: crowd, args: [{ from: [928.6, 940.6, 7.1], to: [930.4, 946.8, 5.7], fov: 50 }] },
+  "pigeons-green": { at: PIGEONS, cell: [300, 200], cols: 6, frames: 18, gap: 1 / 4, run: crowd, args: [{ from: [928, 941.4, 7.1], to: [929.8, 945.6, 5.7], fov: 52 }] },
   "pigeon-walks": { at: PIGEONS, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 12, run: crowd, args: [{ one: 12, warm: 3, far: 1.3, high: 0.12, fov: 36 }] },
-  "pigeons-rise": { at: PIGEONS, cell: [360, 240], cols: 5, frames: 20, gap: 1 / 6, run: crowd, args: [{ up: [929, 944], from: [922.6, 941.5, 7.2], to: [930.4, 947.5, 7.2], fov: 66 }] },
+  "pigeons-rise": { at: PIGEONS, cell: [360, 240], cols: 5, frames: 20, gap: 1 / 6, run: crowd, args: [{ up: [929, 944], from: [927, 940.6, 7.2], to: [929.9, 946.5, 7.3], fov: 70 }] },
   "pigeon-rises": { at: PIGEONS, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 20, run: crowd, args: [{ up: [928, 962], one: 30, far: 2, high: 0.1, fov: 40 }] },
   "pigeons-wheel": { at: PIGEONS, cell: [360, 240], cols: 5, frames: 25, gap: 1 / 2, run: crowd, args: [{ up: [928, 955], aloft: 6, from: [953.5, 1000, 7.2], fov: 66 }] },
   "pigeon-wheels": { at: PIGEONS, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 20, run: crowd, args: [{ up: [928, 962], aloft: 6, one: 30, far: 2.2, high: 0.1, fov: 44 }] },

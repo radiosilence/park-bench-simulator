@@ -37,19 +37,20 @@ export function findHaunt(world) {
   }).sort((a, b) => a.far - b.far);
   // The green and the paving round it, but no road, nor anywhere somebody's feet or a trunk would be.
   const xs = lawns.flat().map((p) => p[0]), ys = lawns.flat().map((p) => p[1]), x0 = Math.min(...xs) - SPILL, y0 = Math.min(...ys) - SPILL, w = Math.ceil((Math.max(...xs) + SPILL - x0) / CELL), h = Math.ceil((Math.max(...ys) + SPILL - y0) / CELL);
-  const lines = (world.lines ?? []).filter((l) => ["road", "service"].includes(l.k) && l.p.some(([x, y]) => Math.hypot(x - gx, y - gy) < 150)), trunks = world.trees.map(([x, y]) => [x + 0.5, y + 0.5]).filter(([x, y]) => Math.hypot(x - gx, y - gy) < 40);
+  const lines = (world.lines ?? []).filter((l) => ["road", "service"].includes(l.k) && l.p.some(([x, y]) => Math.hypot(x - gx, y - gy) < 150));
+  const standing = [...world.trees.map(([x, y]) => [x + 0.5, y + 0.5]), ...(world.bins ?? []).map((b) => [b.x, b.y]), ...(world.shrubs ?? []), ...(world.saplings ?? [])].filter(([x, y]) => Math.hypot(x - gx, y - gy) < 40);
   const ground = new Uint8Array(w * h);
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
     const x = x0 + (c + 0.5) * CELL, y = y0 + (r + 0.5) * CELL, green = onGrass(x, y);
     if (!green && (toGrass(x, y) > SPILL || lines.some((l) => toEdge(x, y, l.p) < l.w / 2 + 0.5))) continue;
-    if (heightAt(world, x, y, SOLID) - heightAt(world, x, y) > 0.3 || trunks.some(([u, v]) => Math.hypot(u - x, v - y) < 0.55) || world.seats.some((s) => Math.hypot(s.x - x, s.y - y) < 1.15)) continue;
+    if (heightAt(world, x, y, SOLID) - heightAt(world, x, y) > 0.3 || standing.some(([u, v]) => Math.hypot(u - x, v - y) < 0.55) || world.seats.some((s) => Math.hypot(s.x - x, s.y - y) < 1.15)) continue;
     ground[r * w + c] = green ? 1 : 2;
   }
   // The backs of the benches there, which are the best seats for a bird as well.
   const rails = world.seats.flatMap((s, seat) => {
     if (!s.back || !(onGrass(s.x, s.y) || toGrass(s.x, s.y) < SPILL)) return [];
-    const a = (s.f * Math.PI) / 180, z = heightAt(world, s.x, s.y) + 0.9;
-    return Array.from({ length: 7 }, (_, i) => { const u = (i - 3) * RAIL; return { seat, x: s.x - Math.sin(a) * 0.317 + Math.cos(a) * u, y: s.y - Math.cos(a) * 0.317 - Math.sin(a) * u, z, yaw: a }; });
+    const a = (s.f * Math.PI) / 180, z = heightAt(world, s.x, s.y) + 0.9, behind = s.make === "plank" ? 0.235 : 0.317;
+    return Array.from({ length: 7 }, (_, i) => { const u = (i - 3) * RAIL; return { seat, x: s.x - Math.sin(a) * behind + Math.cos(a) * u, y: s.y - Math.cos(a) * behind - Math.sin(a) * u, z, yaw: a }; });
   });
   return { feed: green.feed, middle: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], rails, ground: { x0, y0, w, h, kind: ground }, perches, road, height: (x, y) => heightAt(world, x, y) };
 }
@@ -147,7 +148,7 @@ export function createPigeons({ feed, middle, rails, ground, perches, road, heig
   }
   /** The places they make for in turn: round and round over the road, never twice the same. */
   function route() {
-    const way = rnd() < 0.5 ? 1 : -1, n = 5 + Math.floor(rnd() * 8), [ax, ay] = road.along, points = [];
+    const way = rnd() < 0.5 ? 1 : -1, n = 7 + Math.floor(rnd() * 7), [ax, ay] = road.along, points = [];
     let a = rnd() * TAU, dir = way;
     for (let i = 0; i < n; i++) {
       a += dir * between(0.8, 1.25);

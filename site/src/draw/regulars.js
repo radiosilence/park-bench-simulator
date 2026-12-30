@@ -247,10 +247,10 @@ function createPigeon({ plate, casts, ground, group, calm }) {
  * Has them come, one at a time and sometimes two. `person(id)` makes somebody or gives them back, `go` moves them, and
  * `lanes` are the street's, for whoever is conducting it. What they have begun is added to `events` as { id, what }.
  */
-export function createRegulars({ date, person, go, free, seen, heightOf, lanes = [], plate, casts, ground, group, seats, calm }) {
+export function createRegulars({ date, person, go, free, parted, seen, heightOf, lanes = [], plate, casts, ground, group, seats, calm }) {
   const rota = createRota(date), here = [], events = [], pigeon = createPigeon({ plate, casts, ground, group, calm });
   let seat = null, lane = null, due = 8, ways = new Map(), road = null;
-  const waysFor = (id) => { const clear = id === "phils" ? 0.7 : 0, taken = here.find((m) => m.id !== id && m.visit.doing !== "goes")?.place ?? null, key = `${clear} ${taken}`; if (!ways.has(key)) ways.set(key, findWays(seat, free, { clear, lane, others: seats, taken })); return ways.get(key); };
+  const waysFor = (id) => { const clear = id === "phils" ? 0.7 : 0, taken = here.find((m) => m.id !== id && m.visit.doing !== "goes")?.place ?? null, key = `${clear} ${taken}`; if (!ways.has(key)) ways.set(key, findWays(seat, free, { clear, lane, others: seats, taken, parted })); return ways.get(key); };
   /** The nearest bit of road that somebody on the seat can see. */
   function findRoad() {
     const a = (seat.f * Math.PI) / 180;

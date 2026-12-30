@@ -185,7 +185,7 @@ have an armchair to move. Rain, an open can, the speaker or a crow on the ground
 Two of them stay in when it is heavy: `dry` in `sim/regulars.js` is as much rain as they put up with.
 
 Most benches there have no path in front of them, so `sim/ways.js` searches the ground round the seat for a clear place to
-stand in view and a way in and out of it that avoids walls, railings, roads and other benches. Where there is no such place
+stand in view and a way in and out of it that avoids walls, railings, roads, bins and other benches, and keeps to the seat's side of a railing where there is room. Where there is no such place
 nobody comes. Mags watches the real buses: her hand goes up when one stops and beckons when it pulls out.
 
 Five of them are also among the strangers who ask to sit down, drawn from dice of their own so that the rest of the day's

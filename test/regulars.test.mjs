@@ -6,6 +6,7 @@ import { about, createRota, createVisit, greets, regular, regularOf, OTHERS, REG
 import { planDay } from "../site/src/sim/plan.js";
 import { NEIGHBOURS } from "../site/src/sim/taste.js";
 import { findWays } from "../site/src/sim/ways.js";
+import { crosses } from "../site/src/sim/gates.js";
 import { fenced, heightAt, SOLID } from "../site/src/sim/world.js";
 import { createTalk } from "../site/src/regulartalk.js";
 import { REGULARS as WORDS } from "../site/src/regularwords.js";
@@ -122,11 +123,12 @@ test("what they do is told when there is room, once, and forgotten when it is ov
 
 test("there is a way to nearly every bench on foot, clear of walls, railings and other benches", () => {
   const free = (x, y) => x > 2 && y > 2 && x < catford.w - 2 && y < catford.h - 2 && heightAt(catford, x, y, SOLID) - heightAt(catford, x, y) < 0.45 && !fenced(catford, x, y, 0.45);
-  let reached = 0;
+  let reached = 0, inside = 0;
   for (const seat of catford.seats) {
-    const found = findWays(seat, free, { others: catford.seats });
+    const parted = (x, y) => crosses(catford, [seat.x, seat.y], [x, y]), found = findWays(seat, free, { others: catford.seats, parted });
     if (!found) continue;
     reached++;
+    if (!parted(...found.place)) inside++;
     const far = ([x, y]) => Math.hypot(x - seat.x, y - seat.y);
     assert.ok(far(found.place) > 2 && far(found.place) < 10);
     for (const { points } of found.ways) {
@@ -135,5 +137,6 @@ test("there is a way to nearly every bench on foot, clear of walls, railings and
       assert.ok(points.every((p) => catford.seats.every((s) => Math.hypot(s.x - p[0], s.y - p[1]) > 0.7)), "and through nobody's bench");
     }
   }
+  assert.ok(inside / reached > 0.95, "on the bench's side of the railings");
   assert.ok(reached / catford.seats.length > 0.9, `${reached} of ${catford.seats.length}`);
 });
