@@ -31,6 +31,11 @@ test("a painted letter turns its corners cleanly, and stays inside its height", 
   const [, ...round] = boards("O", 1, { solid: 0.86 }).boards;
   round.slice(0, -1).forEach(([, a, b], i) => { const [p, , , q] = round[i + 1]; for (const [u, v] of [[a, p], [b, q]]) assert.ok(Math.hypot(u[0] - v[0], u[1] - v[1]) < 1e-9, "one stroke ends where the next begins"); });
 });
+test("every off licence with its lights on can be gone into, and so can the shop that never shuts", () => {
+  const says = scene.shops.filter((s) => s.open === "glass" && said(s).some((words) => /OFF LICENCE|WINE/.test(words))), all = [...says, scene.shops.find((s) => s.hours?.always)];
+  assert.ok(says.length > 3);
+  for (const shop of all) assert.ok(shop.room === "grocer" && scene.doors.some((d) => d.does === "grocer" && Math.hypot(d.x - shop.door.x, d.y - shop.door.y) < 1), shop.sign.says[0][0]);
+});
 test("every chicken shop with its lights on can be gone into", () => {
   const open = scene.shops.filter((s) => /chicken/.test(s.trade) && s.open === "glass");
   assert.ok(open.length > 1);

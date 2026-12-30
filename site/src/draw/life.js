@@ -23,8 +23,8 @@ const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p),
 const ball = (b, x, y, z, sx, sy, sz, colour) => b.add(new THREE.SphereGeometry(1, 16, 12), colour, new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion(), v3(sx, sy, sz)));
 
 // --- a cat, asleep in a ring.
-const CATS = [["#d98c3f", "#b86a2b", "#f3e3c4"], ["#59646b", "#434d54", "#f3ead6"], ["#3b434a", "#2f373d", "#3b434a"], ["#cfc4ad", "#a89a80", "#f3ead6"]];
-function catParts([coat, stripe, bib]) {
+export const CATS = [["#d98c3f", "#b86a2b", "#f3e3c4"], ["#59646b", "#434d54", "#f3ead6"], ["#3b434a", "#2f373d", "#3b434a"], ["#cfc4ad", "#a89a80", "#f3ead6"]];
+export function catParts([coat, stripe, bib]) {
   const b = builder(), COAT = c(coat), STRIPE = c(stripe), ring = [];
   for (let i = 0; i <= 14; i++) { const a = -0.6 + (i / 14) * 4.6, r = 0.028 + 0.052 * Math.sin(Math.min(1, i / 9) * Math.PI * 0.62); ring.push([Math.cos(a) * 0.105, 0.07 - 0.012 * (i > 11), Math.sin(a) * 0.085, i > 11 ? 0.03 : r]); }
   b.tube(ring, COAT, { sides: 12 });

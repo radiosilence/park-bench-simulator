@@ -6,6 +6,7 @@ import { FOODS } from "./sim/flock.js";
 import { checkedRound } from "./sim/round.js";
 import { regular } from "./sim/regulars.js";
 import { isDate } from "./sim/sun.js";
+import { COUNTERS } from "./sim/things.js";
 import { MADE } from "./sim/weather.js";
 
 const KEY = "park-bench-simulator";
@@ -19,7 +20,8 @@ const presents = (v) => list(v).map(object).filter(({ k, by }) => oneOf(GIFTS)(k
 
 const CHECKS = {
   place: oneOf(PLACES),
-  played: count, book: count, clues: count,
+  played: count, book: count, clues: count, lighter: count,
+  usual: (v) => (COUNTERS.grocer.includes(v) ? v : undefined),
   loud: (v) => (count(v) <= 3 ? v : undefined),
   food: (v) => (FOODS.includes(v) ? v : undefined),
   well: (v) => entries(v, count),

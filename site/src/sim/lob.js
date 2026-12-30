@@ -16,6 +16,8 @@ export const EMPTIES = {
   cup: { r: 0.04, drag: 0.16, bounce: 0.34, rolls: 1.3, odd: 0.4, round: true, cone: 0.4, far: 5.3 },
   box: { r: 0.045, drag: 0.2, bounce: 0.2, rolls: 6, odd: 0.6, far: 4.6 },
   wrapper: { r: 0.03, drag: 0.17, bounce: 0.22, rolls: 4, odd: 0.7, far: 5.1 },
+  packet: { r: 0.03, drag: 0.24, bounce: 0.12, rolls: 5, odd: 0.7, far: 4.2 },
+  stick: { r: 0.005, drag: 0.1, bounce: 0.26, rolls: 6, odd: 0.6, far: 6.2 },
   tin: { r: 0.033, drag: 0.12, bounce: 0.44, rolls: 2.4, odd: 0.7, far: 6.2 },
 };
 /** What else is thrown, and is nobody's litter. */

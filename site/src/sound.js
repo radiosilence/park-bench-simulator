@@ -149,6 +149,14 @@ export function createSound(source, party, { context = () => new AudioContext(),
     wings() { puff({ long: 0.05, from: 900, to: 500, level: 0.24 }); crackle(5, 0.25, (at) => puff({ at: 0.06 + at, long: 0.04, from: 1800, Q: 1.5, level: 0.09 })); },
     burger() { crackle(16, 0.6, (at) => puff({ at, long: 0.03, from: rnd(2600, 5600), Q: 3, level: rnd(0.05, 0.2) })); },
     pop() { SOUNDS.lager(); },
+    crisps() { crackle(22, 0.55, (at) => puff({ at, long: 0.025, from: rnd(2800, 7200), Q: 3, level: rnd(0.06, 0.26) })); puff({ at: 0.5, long: 0.05, from: 1500, to: 4200, level: 0.3 }); },
+    choc() { crackle(12, 0.45, (at) => puff({ at, long: 0.022, from: rnd(3600, 7600), Q: 4, level: rnd(0.04, 0.14) })); puff({ at: 0.62, long: 0.03, from: 2100, Q: 2.5, level: 0.4 }); },
+    lolly() { SOUNDS.choc(); },
+    cuppa() { puff({ long: 0.05, from: 900, to: 500, level: 0.18 }); puff({ at: 0.3, long: 0.9, attack: 0.15, from: 1300, to: 700, Q: 0.9, level: 0.1 }); },
+    /** The two notes that a grocer's door gives, and heard from outside, `far` metres off on one `side`. */
+    chime({ far = 0, side = 0 } = {}) { const much = far ? 1.3 * open(far) : 1, into = far ? towards(side, far) : undefined; for (const [at, from] of [[0, 988], [0.42, 784]]) { note({ at, long: 1.1, from, wave: "sine", level: 0.1 * much, into }); note({ at, long: 0.5, from: from * 3, wave: "sine", level: 0.02 * much, into }); } puff({ long: 0.14, from: 480, to: 250, level: 0.12 * much, into }); },
+    /** The till reading the lines on a packet. */
+    beep() { note({ long: 0.09, from: 2350, wave: "square", level: 0.03 }); },
     /** The bell over a shop door. */
     bell() { for (const [at, from] of [[0, 2093], [0.09, 1661], [0.34, 2093]]) note({ at, long: 0.9, from, wave: "triangle", level: at > 0.2 ? 0.035 : 0.07 }); puff({ long: 0.12, from: 500, to: 260, level: 0.1 }); },
     /** Something put down on a counter. */
@@ -188,7 +196,7 @@ step({ soft = 0, brisk = false, wet = 0, snow = 0 } = {}) {
     toss() { puff({ long: 0.16, attack: 0.05, from: 700, to: 2100, level: 0.06 }); },
     /** Something that has been thrown: `k` is what, and `hard` how fast it met whatever it met, in metres a second. */
     lob({ k, what, hard = 3, far = 3, side = 0 }) {
-      const into = towards(side, far), much = nigh(far) * Math.min(1, hard / 6) * 2, metal = k === "can" || k === "tin", soft = k === "butt" ? 0.16 : k === "peel" || k === "wrapper" ? 0.5 : 1;
+      const into = towards(side, far), much = nigh(far) * Math.min(1, hard / 6) * 2, metal = k === "can" || k === "tin", soft = k === "butt" || k === "stick" ? 0.16 : ["peel", "wrapper", "packet"].includes(k) ? 0.5 : 1;
       const ring = (at, tones, long, level) => { for (const f of tones) note({ at, long: long * rnd(0.8, 1.2), from: f, wave: "triangle", level: level * much, into }); }, knock = (at, from, level, long = 0.05) => puff({ at, long, from, to: from * 0.55, Q: 1.3, level: level * much * soft, into });
       if (what === "rim") { knock(0, metal ? 3200 : 1500, 0.3, 0.03); if (metal) ring(0, [1870, 2790, 4130], 0.34, 0.07); else ring(0, [410], 0.09, 0.05); }
       if (what === "side") { knock(0, 900, 0.34, 0.07); ring(0, metal ? [230, 1240] : [210], 0.16, 0.08 * soft); }

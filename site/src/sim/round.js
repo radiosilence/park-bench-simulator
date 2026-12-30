@@ -1,12 +1,12 @@
 import { SUN, lightAt } from "./shade.js";
-import { ALL, FARES, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, WARMS, HOLD, HELD, CLOUD, RAIN, DARK, LAMP, PEACE, STORY, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
+import { ALL, FARES, STAPLES, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, WARMS, HOLD, HELD, CLOUD, RAIN, DARK, LAMP, PEACE, STORY, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
 import { twoWay, sideOf } from "./sides.js";
 import { EMPTIES, nook } from "./lob.js";
 import { planDay, catOn, dice, goodFrom, keeps } from "./plan.js";
 import { OTHERS, SITTERS, about, regularOf } from "./regulars.js";
 
 const EPS = 1e-9, MOST = 80; // things lying about, at most
-const LEAVES = { orange: "peel", coffee: "cup", wings: "box", burger: "wrapper", pop: "tin" }; // what is left of a thing when it is finished
+const LEAVES = { orange: "peel", coffee: "cup", wings: "box", burger: "wrapper", pop: "tin", crisps: "packet", choc: "wrapper", lolly: "stick", cuppa: "cup" }; // what is left of a thing when it is finished
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
 const APART = 12; // minutes between one caller and the next, however late the next is
 
@@ -91,7 +91,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   /** The same, with what the night does. */
   const harm = (is = feel()) => weathers(is) + (warmth() ? 0 : afternoon.nip(state.t));
   /** What there is against the cold of the night: `company`, a `dog`, a hot `cup`, `music`, or a lit `window`; nothing by day. */
-  const warmth = () => (!afternoon.dark(state.t) ? null : state.company ? "company" : state.dog ? "dog" : state.out?.kind === "tea" || state.out?.kind === "coffee" ? "cup" : music ? "music" : afternoon.front(state.seat, state.end, state.t, state.side) ? "window" : null);
+  const warmth = () => (!afternoon.dark(state.t) ? null : state.company ? "company" : state.dog ? "dog" : ["tea", "coffee", "cuppa"].includes(state.out?.kind) ? "cup" : music ? "music" : afternoon.front(state.seat, state.end, state.t, state.side) ? "window" : null);
   /** Harm the bench itself does, while it is wet and there is nothing between it and the sitter. */
   const chills = (water = state.water) => (water > DAMP.felt && !state.paper ? DAMP.chills * water : 0);
   /** Minutes until the shade, the rain or the bench is felt, if it goes on as it is; a bench dries in the meantime. */
@@ -259,7 +259,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     has: (kind) => !FARES.includes(kind) || state.got.includes(kind),
     /** Something handed over a counter, which goes in the bag. It can be asked for as often as wanted. */
     fetch(kind) {
-      if (state.phase !== "sitting" || !state.afoot || !FARES.includes(kind)) return false;
+      if (state.phase !== "sitting" || !state.afoot || ![...FARES, ...STAPLES].includes(kind)) return false;
       if (!round.has(kind)) state.got.push(kind);
       note("fetched", { kind });
       return true;

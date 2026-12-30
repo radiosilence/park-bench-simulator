@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
-import { bedsOf, between, birdsAt, carry, coverOf, fryerBy, lampBy, often, railwayBy, rainOn, rollingBy, walled, whereFrom } from "../site/src/sim/heard.js";
+import { bedsOf, between, birdsAt, carry, coverOf, lampBy, motorBy, often, railwayBy, rainOn, rollingBy, walled, whereFrom } from "../site/src/sim/heard.js";
 import { closed } from "../site/src/sim/hours.js";
 import { sunDay } from "../site/src/sim/sun.js";
 
@@ -63,9 +63,12 @@ test("the birds are at their loudest before sunrise in spring, fuss at dusk, and
   assert.ok(at(THREE, winter, { lamp: true }).robin > 0 && at(THREE, winter, { lamp: true }).robin < 0.2 && at(780, winter).robin === 1 && at(780, winter, { sky: { rain: 4 } }).robin === 0);
 });
 test("a lamp, a fryer and a shutter are heard when they are going and close", () => {
-  const door = town.doors[0], lamps = town.seats.map((s) => lampBy(town, s.x, s.y, true));
+  const door = town.doors.find((d) => d.does === "chicken"), late = town.shops.find((s) => s.hours?.always), all = town.doors.find((d) => Math.hypot(d.x - late.door.x, d.y - late.door.y) < 1), lamps = town.seats.map((s) => lampBy(town, s.x, s.y, true));
   assert.ok(lamps.some(Boolean) && lamps.every((l) => !l || l.far < 9) && town.seats.every((s) => !lampBy(town, s.x, s.y, false)));
-  assert.ok(fryerBy(town, door.x, door.y, 1080).far < 1 && !fryerBy(town, door.x, door.y, 1440 + 330) && !fryerBy(town, door.x + 40, door.y, 1080) && !fryerBy(park, 800, 800, 1080));
+  assert.ok(motorBy(town, door.x, door.y, 1080).far < 1 && !motorBy(town, door.x, door.y, 1080).cool && !motorBy(town, door.x, door.y, 1440 + 330) && !motorBy(town, door.x + 40, door.y, 1080) && !motorBy(park, 800, 800, 1080));
+  // In the middle of the night the shop that never shuts is heard from the benches on the green, and by day only from before it.
+  const near = town.seats.filter((s) => Math.hypot(s.x - all.x, s.y - all.y) < 34);
+  assert.ok(near.length > 1 && near.every((s) => motorBy(town, s.x, s.y, THREE)?.cool && !motorBy(town, s.x, s.y, 780)) && motorBy(town, all.x, all.y, 780).cool);
   const shop = town.shops.find(({ hours }) => hours?.roller && hours.shuts < 1430), [ax, ay, bx, by] = shop.wall, x = (ax + bx) / 2, y = (ay + by) / 2, down = (t) => rollingBy(town, x, y, t, 1);
   assert.ok(down(shop.hours.shuts - 1).length === 1 && down(shop.hours.shuts + 1).length === 0 && down(shop.hours.shuts - 60).length === 0);
   assert.equal(down(shop.hours.shuts - 1)[0].down, closed(shop, shop.hours.shuts - 1));

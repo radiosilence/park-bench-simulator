@@ -4,7 +4,7 @@ import { CAN, HOLD, unitsIn } from "./sim/things.js";
 
 const plain = (n) => String(+n.toFixed(2));
 
-export const NAMES = { orange: "Orange", tea: "Tea", coffee: "Coffee", lager: "Lager", knitting: "Knitting", crossword: "Crossword", radio: "Football", chapter: "Chapter", doze: "Doze", wings: "Wings", burger: "Burger", pop: "Pop" };
+export const NAMES = { orange: "Orange", tea: "Tea", coffee: "Coffee", lager: "Lager", knitting: "Knitting", crossword: "Crossword", radio: "Football", chapter: "Chapter", doze: "Doze", wings: "Wings", burger: "Burger", pop: "Pop", crisps: "Crisps", choc: "Chocolate", lolly: "Ice lolly", cuppa: "Cup of tea" };
 
 export const OUT = {
   orange: "You start the peel and try to keep it in one piece.",
@@ -18,6 +18,10 @@ export const OUT = {
   wings: "You open the box, and the warmth comes up to meet you.",
   burger: "You unwrap it halfway, so there's something to hold.",
   pop: "Pomp, the cherry one. It fizzes up, and you get there just in time.",
+  crisps: "Rustle. It says so on the bag, and they're not wrong.",
+  choc: "You run a thumbnail down the foil. Six squares.",
+  lolly: "Orange at the bottom, red at the top. You start at the top, like everybody.",
+  cuppa: "Paper cup, two hands. It's come all the way from the shop without a lid.",
 };
 export const DONE = {
   orange: "Orange finished. Your hands will smell of it till Friday.",
@@ -31,9 +35,13 @@ export const DONE = {
   wings: "Wings finished. You fold the box shut on the bones.",
   burger: "Burger finished. There's sauce on your cuff, and it can stay there.",
   pop: "Pop finished. You're pink from the lip down.",
+  crisps: "Crisps finished. You tip the bag up for the last bits, and get most of them in.",
+  choc: "Chocolate finished. You fold the foil small, then smaller.",
+  lolly: "Lolly finished. You have a look at the stick, in case there's a joke on it.",
+  cuppa: "Tea finished. There's a leaf at the bottom, and it says you'll be sat on a bench.",
 };
 /** The same, where it was finished in the shade with cold hands. */
-export const DONE_COLD = { orange: "Orange finished. It was like eating a snowball.", tea: "You finish the tea cold. It's still tea.", coffee: "You finish the coffee cold. People pay extra for that.", wings: "You finish the wings cold. They're nearly better.", burger: "You finish the burger cold. It was still a burger.", pop: "You finish the pop with your teeth aching.", doze: "You wake up stiff as a plank, and every bit as warm." };
+export const DONE_COLD = { orange: "Orange finished. It was like eating a snowball.", tea: "You finish the tea cold. It's still tea.", coffee: "You finish the coffee cold. People pay extra for that.", wings: "You finish the wings cold. They're nearly better.", burger: "You finish the burger cold. It was still a burger.", pop: "You finish the pop with your teeth aching.", crisps: "You finish the crisps by feel.", choc: "You finish the chocolate. It snapped like a slate.", lolly: "You finish the lolly, and can't tell which of you is colder.", cuppa: "You finish the tea cold. It was hot in the shop.", doze: "You wake up stiff as a plank, and every bit as warm." };
 /** Said as the cold gets to somebody, by what they have out. */
 export const COLD = {
   orange: "The sun's gone round. Nobody wants a cold orange.",
@@ -47,6 +55,10 @@ export const COLD = {
   wings: "The sun's gone round. Your fingers are cold, and greasy with it.",
   burger: "The sun's gone round. The burger was the last warm thing you had.",
   pop: "The sun's gone round, and you're holding a cold can in it.",
+  crisps: "The sun's gone round. The bag's making more noise than it was, and that's your hands.",
+  choc: "The sun's gone round. The chocolate's gone hard, and you're not far behind it.",
+  lolly: "The sun's gone round, and you're holding a lolly.",
+  cuppa: "The sun's gone round. The tea's given you all it had.",
   none: "The sun's gone round. You've stopped being able to feel the bench.",
 };
 export const PACKED = {
@@ -61,9 +73,13 @@ export const PACKED = {
   wings: "You shut the lid on the rest. You'll be back.",
   burger: "You wrap up what's left. It looks like a present from somebody hungry.",
   pop: "You stand it upright in the bag, and tell it to behave.",
+  crisps: "You roll the top of the bag down twice. It unrolls once.",
+  choc: "You fold the foil back over, and tell yourself that's it for today.",
+  lolly: "You put the lolly back in its paper. You're a hopeful person.",
+  cuppa: "You put your hand over the top and lower it into the bag, like a bomb.",
 };
 /** Said when a thing that was put away half done comes out again. */
-export const GO_ON = { orange: "The other half. It's held up.", tea: "Still hot. Good flask, this.", coffee: "Still upright, and most of it's still in the cup.", knitting: "You count the stitches. You count them again.", crossword: "You look at it fresh. It looks back.", radio: "Still nil-nil. You haven't missed a thing.", chapter: "You find your corner of the page.", wings: "There were more left than you thought.", burger: "The other half. It's gone a bit flat, like anybody would.", pop: "It's kept most of its fizz.", doze: "Where were you. Oh, yes." };
+export const GO_ON = { orange: "The other half. It's held up.", tea: "Still hot. Good flask, this.", coffee: "Still upright, and most of it's still in the cup.", knitting: "You count the stitches. You count them again.", crossword: "You look at it fresh. It looks back.", radio: "Still nil-nil. You haven't missed a thing.", chapter: "You find your corner of the page.", wings: "There were more left than you thought.", burger: "The other half. It's gone a bit flat, like anybody would.", pop: "It's kept most of its fizz.", crisps: "Still crisp. More or less.", choc: "Still there. You'd half thought somebody might've.", lolly: "It's kept its shape. You don't ask how.", cuppa: "It's still in the cup, and the rest of the bag's still dry.", doze: "Where were you. Oh, yes." };
 /** What the bag says of the can: that it is good against the shade, or that the sun has been at it. */
 export const BAG = { shade: "shade-proof", soup: "gone warm", left: (name, n) => `${name}, ${n} minutes left` };
 /** What the rest of the bag is for. */
@@ -98,7 +114,10 @@ export const FIRST_COVER = (day) => `Your first bench is in the sun, on ${day}. 
 /** An afternoon broken off, as the cover tells it. */
 export const LEFT = {
   none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", coffee: "Nobody's touched your coffee.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",
-  crossword: "Nobody's filled any of it in for you.", radio: "They've held the match.", chapter: "Your thumb's still in the page.", wings: "Nobody's touched your wings. Not even a chip.", burger: "Nobody's touched your burger.", pop: "Nobody's touched your pop.", doze: "You're still asleep on it.",
+  crossword: "Nobody's filled any of it in for you.", radio: "They've held the match.", chapter: "Your thumb's still in the page.", wings: "Nobody's touched your wings. Not even a chip.", burger: "Nobody's touched your burger.", pop: "Nobody's touched your pop.",   crisps: "Nobody's touched your crisps, and you'd have heard.",
+  choc: "Nobody's touched your chocolate.",
+  lolly: "Nobody's touched your lolly. It's waited.",
+  cuppa: "Nobody's touched your tea from the shop.", doze: "You're still asleep on it.",
 };
 /** The same, for one begun under rules that have changed since. */
 export const LEFT_BEFORE = (date, place) => `You were half way through ${date}, in ${place}. The bench has different rules now, so it'll start from the top.`;
@@ -110,7 +129,7 @@ export const GIVES_UP = (time) => `This ends the one you left at ${time}.`;
 export const BACK_AGAIN = (place) => `${place}, just as you left it.`;
 export const MOVED = "They've moved the benches about since you were last here. You start again.";
 /** What the hand can do with a thing that is out, and what comes of it. */
-export const HANDS = { lager: "Swig", tea: "Sip", coffee: "Sip", orange: "Have a bit", wings: "Have one", burger: "Bite", pop: "Sip" };
+export const HANDS = { lager: "Swig", tea: "Sip", coffee: "Sip", orange: "Have a bit", wings: "Have one", burger: "Bite", pop: "Sip", crisps: "Have one", choc: "Have a square", lolly: "Have a lick", cuppa: "Sip" };
 export const SWIGS = {
   cold: ["Cold enough to hurt a tooth.", "That's the stuff. Bread, but quicker.", "You say “ahh” and mean it.", "A burp comes up like a lift. Nobody saw.", "Crisp. You nod at the can, and the can knows."],
   cool: ["Not as cold as it was.", "The sun's had a bit of that.", "You hold it up to the light, for no reason."],
@@ -137,6 +156,10 @@ export const EATS = {
   wings: ["Hot. You do the thing with your mouth open.", "Three chips at once, since nobody's counting.", "That one was all crunch.", "You lick a finger, and then the rest of them, to be fair."],
   burger: ["A bit of lettuce makes a run for it.", "You turn it round to find the good side. It's all the good side.", "That's a proper mouthful."],
   pop: ["Cherry, more or less.", "The bubbles go up your nose.", "Cold and sweet. You're nine again."],
+  crisps: ["That one was folded over. They're the best ones.", "You try to do it quietly. There's no doing it quietly.", "Salt on your lip. You'll find that later.", "Two stuck together. You count it as one."],
+  choc: ["You let it melt. That lasts about a second.", "It says six squares on it. You'd call that a start.", "Lull. It does what it says."],
+  lolly: ["Your teeth would like a word.", "It's dripping down the stick, so you go round the other side.", "You've gone orange. You can tell without looking."],
+  cuppa: ["Strong. They leave the bag in for you.", "Hot. That's got down as far as your knees.", "Somebody's made that for you, and you can taste it."],
 };
 export const ROLLUP = {
   names: { roll: "Roll one", toke: "Toke", relight: "Relight" },
@@ -265,9 +288,27 @@ export const SHOPS = {
     soon: ["“Coming up.”", "“No problem.”"],
     bye: ["“See you later.”", "“Take care.”"],
   },
+  grocer: {
+    go: "Go in the shop", sells: { lager: "Cold lager", pop: "Can of pop", crisps: "Crisps", choc: "Chocolate", tobacco: "Tobacco and papers", lighter: "Lighter", cuppa: "Cup of tea", lolly: "Ice lolly" },
+    hello: ["“You all right? Have a look round.”", "“Hello, you. Mind the crate.”", "“Come in, come in. Shut the weather out.”"],
+    /** At the hours when hardly anybody comes. */
+    late: ["“Oh, good, a person. Come in.”", "“You're up, then. So am I. Come in out of that.”", "“I heard the door and thought it was the wind. This is better.”", "“Stop as long as you like. There's only me and the fridges.”"],
+    /** To somebody who has been before, by what they had. */
+    usual: { lager: "“Back again. They're cold, I checked. Same door, down the end.”", pop: "“Ah, the cherry one. I've got them in for you.”", crisps: "“It's crisps. The good ones are at your end, I kept the box open.”", choc: "“Here's the chocolate. I've filled it up at the front.”", tobacco: "“The usual? I nearly had it out on the counter for you.”", lighter: "“How's that lighter? I've got all the colours, if it's lonely.”", cuppa: "“I'll put the kettle on, shall I?”", lolly: "“Lolly weather. They're where you left them.”" },
+    here: { lager: "“That one's from the back, so it's cold.”", pop: "“Just the pop? There you are.”", crisps: "“Crisps. There you are.”", choc: "“Chocolate. There you are. I didn't see a thing.”", tobacco: "“Tobacco, and papers. The gum side's the shiny one.”", lighter: "“There. That one's got a good spark on it.”", cuppa: "“Two hands. I fill them right up.”", lolly: "“You'll want to get on with that.”" },
+    more: { lager: "“Another? There you are.”", pop: "“Same again. There you are.”", crisps: "“More crisps. I like you.”", choc: "“Another bar. There you are.”", tobacco: "“More papers. They do go.”", lighter: "“A different colour. There you are.”", cuppa: "“There's always more in the pot.”", lolly: "“Another one? Go on, then.”" },
+    lot: "“That's the lot? There you are.”",
+    soon: ["“Coming up.”", "“Got that here.”"],
+    /** What whoever is behind the counter says when nothing is wanted, about those that everybody knows by sight, and in the small hours. */
+    chat: ["“Mags had a wooden spoon off me. I said, cooking? She said, the buses.”", "“Tony buys one dog biscuit at a time. I ask after Duke. He says Duke's keeping well.”", "“The Phils have a tea between them. The armchair waits outside.”", "“Dennis comes in for plasters. I've never seen a mark on him.”", "“Colette has a packet of mints, and she backs out with them.”", "“Doreen's on her third notebook this year. I'd love to know what I'm down for.”", "“Perry's had all my ribbon. The fridge has been open since Tuesday, officially.”"],
+    small: ["“It's nice, this time of night. You can hear the fridges.”", "“I do the crossword till four. Nine letters, not asleep.”", "“Everybody who comes in now has got a reason, or a bench.”", "“You're the first since two. The one before you wanted change.”", "“There's somebody comes in at five for the papers. It's all people after that.”"],
+    bye: ["“See you later.”", "“Mind how you go.”", "“You know where I am.”"],
+  },
 };
 export const COUNTER = {
+  aisle: { mouse: "Pick whatever you like, or walk up the shop with W and S. It goes in your bag, and any bench will do to have it on.", finger: "Pick whatever you like, or walk up the shop with your left thumb. It goes in your bag, and any bench will do to have it on." },
   how: "Pick whatever you like. It goes in your bag, and any bench will do to have it on.",
+  lot: "It's all in your bag now, for whichever bench you like.",
   bagged: (again) => (again ? "That's in the bag with the rest." : "It's in your bag now, for whichever bench you like."),
   shut: (time) => `Shut. Opens again at ${time}`,
   warm: (all) => ` The ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0]} from the shop ${all.length > 1 || /s$/.test(all[0]) ? "are" : "is"} in your bag.`,

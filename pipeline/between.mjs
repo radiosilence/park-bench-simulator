@@ -2,6 +2,8 @@
 // stands next to them. All of it is a guess and is marked as one in the data. It is laid down after everything else, and
 // gives way to whatever is there.
 
+import { doors } from "./shops.mjs";
+
 const round = (v) => Math.round(v * 100) / 100;
 /** A number from 0 to 1 that belongs to a place, so that the same data comes out every time. */
 const chance = (a, b = 0, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -57,7 +59,7 @@ const BOARDS = [RED, NAVY, GREEN, BLACK, "#5a3a8a", "#2f6f8f", "#7a4a30"];
  * `blinds`, and one that has closed has its shutter down.
  */
 const TRADES = [
-  { says: ["NEWS & BOOZE", "CORNER NEWS", "THE DAILY PINT", "PAPER ROUND", "SIX TILL TEN", "LAST ORDERS WINES"], sub: "PAPERS  SWEETS  OFF LICENCE", on: RED, goods: ["#c94c3c", "#e6d9b0", "#3f6fa8", "#d9a441"], shelves: 2 },
+  { says: ["NEWS & BOOZE", "CORNER NEWS", "THE DAILY PINT", "PAPER ROUND", "SIX TILL TEN", "LAST ORDERS WINES"], sub: "PAPERS  SWEETS  OFF LICENCE", trade: "convenience", on: RED, goods: ["#c94c3c", "#e6d9b0", "#3f6fa8", "#d9a441"], shelves: 2 },
   { says: ["SUDS LAW", "SOAP OPERA", "ROUND AND ROUND", "THE CLEAN SWEEP", "WARM SOCKS", "TUMBLE TOWN"], sub: "LAUNDERETTE  SERVICE WASHES", on: "#2f78b8", goods: ["#dfe5e8", "#cfd8dc", "#f1ede2"] },
   { says: ["KUTZ BY DESIGN", "SHORT BACK AND SIDES", "FADE AWAY", "THE CLOSE SHAVE", "A CUT ABOVE", "NUMBER ONE BARBERS"], sub: "BARBERS", on: BLACK, goods: ["#e9e4d6", "#33373b", "#c94c3c"] },
   { says: ["HEEL BAR", "SOLE TRADER", "WELL HEELED", "THE COBBLERS", "LAST AND AWL", "COUNTER HEELS"], sub: "SHOE REPAIRS  KEYS CUT", on: "#5a3f2c", ink: GOLD, goods: ["#6a4a34", "#2b2622", "#a8763e"] },
@@ -100,6 +102,7 @@ function fronts({ scene }) {
       scene.shops.push({ wall: [...p, ...q], z: house.z, guess: 1, sign: { on: own, says: [[says, words]], sub: [[sub, words]] }, front: chance(p[1], p[0]) < 0.5 ? "#e6e3da" : own, ...(shut ? { open: "shutter", metal: "#8f9a94" } : { open: "glass", panes: Math.max(2, Math.round(wide / 1.5)), door: chance(p[0], n) < 0.5 ? 0 : 1, sill: 0.45, ...inside }) });
     }
   }
+  doors(scene);
   return scene.shops.length - before;
 }
 

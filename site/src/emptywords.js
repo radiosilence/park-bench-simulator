@@ -1,8 +1,8 @@
 /** What a thing is called once it is finished with, and what picking it up to throw it is. */
-export const NAMES = { can: "can", cup: "cup", butt: "end of the rollup", peel: "peel", box: "box", wrapper: "wrapper", tin: "can" };
-export const TAKE = { can: "Throw the can", cup: "Throw the cup", butt: "Throw the end", peel: "Throw the peel", box: "Throw the box", wrapper: "Throw the wrapper", tin: "Throw the can" };
+export const NAMES = { can: "can", cup: "cup", butt: "end of the rollup", peel: "peel", box: "box", wrapper: "wrapper", packet: "crisp packet", stick: "lolly stick", tin: "can" };
+export const TAKE = { can: "Throw the can", cup: "Throw the cup", butt: "Throw the end", peel: "Throw the peel", box: "Throw the box", wrapper: "Throw the wrapper", packet: "Throw the packet", stick: "Throw the stick", tin: "Throw the can" };
 /** The same for somebody on foot. */
-export const PICK = { can: "Pick up the can", cup: "Pick up the cup", butt: "Pick up the end", peel: "Pick up the peel", box: "Pick up the box", wrapper: "Pick up the wrapper", tin: "Pick up the can" };
+export const PICK = { can: "Pick up the can", cup: "Pick up the cup", butt: "Pick up the end", peel: "Pick up the peel", box: "Pick up the box", wrapper: "Pick up the wrapper", packet: "Pick up the packet", stick: "Pick up the stick", tin: "Pick up the can" };
 const where = (aside) => (Math.abs(aside) < 25 ? "in front of you" : aside < 0 ? "on your left" : "on your right");
 export const ASK = {
   first: (aside) => `There's a bin ${where(aside)}. Look at it, hold, and let go. The longer you hold, the harder it goes.`,

@@ -54,6 +54,10 @@ export const WET = {
   wings: "You're soaked. The chips have given up being chips.",
   burger: "You're soaked. The bun has taken on water.",
   pop: "You're soaked. There's rain in the pop, and it's not improved it.",
+  crisps: "You're soaked. The crisps have gone quiet.",
+  choc: "You're soaked. The foil's keeping the chocolate drier than you.",
+  lolly: "You're soaked. The lolly's had worse.",
+  cuppa: "You're soaked. The tea's getting deeper, and it isn't getting any stronger.",
   none: "You're soaked. It's found the way in at the collar.",
 };
 export const WET_FIRST = "Nothing counts till you've dried off, or stopped minding.";
@@ -76,6 +80,10 @@ export const DAMP_COLD = {
   wings: "The wet's got through your trousers. The wings are the only dry thing here.",
   burger: "The wet's got through your trousers. You hold the burger a bit higher.",
   pop: "The wet's got through your trousers. The pop's cold, too, so nobody's helping.",
+  crisps: "The wet's got through your trousers. The crisps are drier than you are.",
+  choc: "The wet's got through your trousers. Chocolate only helps the top half.",
+  lolly: "The wet's got through your trousers. You're having a lolly on a wet bench, and nobody made you.",
+  cuppa: "The wet's got through your trousers. The tea's doing what it can from the other end.",
   none: "The wet's got through your trousers. You've been to beaches that were drier.",
 };
 export const SPENT_DAMP = "That's all a can can do about the bench. They're only for drinking now.";
@@ -92,7 +100,7 @@ export const WARM = {
 /** Settling in, where there is something to be said for it. */
 export const SETTLED = { dry: "Settled, and dry. You can hear it not landing on you.", rain: "Settled, in the wet.", damp: "Settled, on a damp bench.", still: "Settled. There's no sun to lose, so nothing's going to move you but you." };
 /** What was finished out in the rain with it running down their neck, and a doze with no sun to wake up to. */
-export const DONE_WET = { orange: "Orange finished. Most of the juice was rain.", tea: "Tea finished. It took a while to get to the bottom of, with the rain topping it up.", coffee: "Coffee finished. The cup went soft before you did.", wings: "Wings finished. You drink the last of the chips.", burger: "Burger finished. The bun went first.", pop: "Pop finished. It lasted longer than you'd think, with the rain helping.", doze: "You wake up wet through. It turns out you can sleep in anything." };
+export const DONE_WET = { orange: "Orange finished. Most of the juice was rain.", tea: "Tea finished. It took a while to get to the bottom of, with the rain topping it up.", coffee: "Coffee finished. The cup went soft before you did.", wings: "Wings finished. You drink the last of the chips.", burger: "Burger finished. The bun went first.", pop: "Pop finished. It lasted longer than you'd think, with the rain helping.", crisps: "Crisps finished. The last few were more of a soup.", choc: "Chocolate finished. The rain couldn't get at it, and you could.", lolly: "Lolly finished. You couldn't say how much of that was rain.", cuppa: "Tea finished. It rained in it the whole way down, and it was still tea.", doze: "You wake up wet through. It turns out you can sleep in anything." };
 export const DOZED = "You wake up with the brim of your hat printed on your nose, and nothing's changed. Lovely.";
 
 export const SHUFFLED = {

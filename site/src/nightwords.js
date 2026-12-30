@@ -28,6 +28,10 @@ export const COLD = {
   wings: "The wings went cold first, and you've gone the same way.",
   burger: "You're colder than the burger, and that's been out of the shop a while.",
   pop: "You're holding a cold can, in the dark, in the cold. Nobody made you.",
+  crisps: "It's too cold to feel which are crisps and which are fingers.",
+  choc: "You've warmed the chocolate up in your hand. It didn't work the other way.",
+  lolly: "You're having a lolly in the dark, and you're cold. You can't say it was a surprise.",
+  cuppa: "You're cold right through, and the tea's only got as far as the middle.",
   doze: "You wake up cold, and it's still night.",
   none: "The cold's got in. It started at the feet.",
 };

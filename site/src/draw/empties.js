@@ -3,7 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { createCan } from "./lager.js";
 import { paperCup } from "./coffee.js";
-import { crumpled, popCan, wingsBox } from "./fare.js";
+import { crumpled, emptyPacket, lolly, popCan, wingsBox } from "./fare.js";
 import { footing } from "../sim/sides.js";
 import { heightAt } from "../sim/world.js";
 
@@ -16,6 +16,8 @@ const MAKES = {
   peel: { stands: 0.008, lies: 0.008, over: 0 },
   box: { stands: 0.027, lies: 0.027, over: 0 },
   wrapper: { stands: 0.026, lies: 0.026, over: 0 },
+  packet: { stands: 0.018, lies: 0.018, over: 0 },
+  stick: { stands: 0.002, lies: 0.002, over: 0 },
   tin: { stands: 0.058, lies: 0.034, over: Math.PI / 2 },
 };
 
@@ -30,6 +32,8 @@ export function createEmpties(world, plate, near) {
     if (k === "peel") for (let i = 0; i < 5; i++) b.add(new THREE.CylinderGeometry(0.018, 0.021, 0.004, 7), c(i % 2 ? "#f6dba8" : "#f08a24"), new THREE.Matrix4().makeTranslation(0.018 * Math.cos(i * 2.2), i * 0.0025 - 0.005, 0.018 * Math.sin(i * 2.2)));
     if (k === "box") wingsBox({ shut: true, into: b });
     if (k === "wrapper") crumpled(b);
+    if (k === "packet") emptyPacket(b);
+    if (k === "stick") lolly(b, new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(new THREE.Matrix4().makeTranslation(0, -0.041, 0)), { left: 0 });
     if (k === "tin") popCan(b, new THREE.Matrix4().makeTranslation(0, -MAKES.tin.stands, 0));
     const mesh = new THREE.Mesh(b.geometry(), material);
     if (k === "box") mesh.geometry.translate(0, -MAKES.box.stands, 0);

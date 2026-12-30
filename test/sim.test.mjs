@@ -6,7 +6,7 @@ import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, sitterAt, SUN, SHADE } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
-import { KINDS, THINGS, ALL, FARES, COUNTERS, RULES, SETTLE, CHILL, WARMS, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
+import { KINDS, THINGS, ALL, FARES, COUNTERS, STAPLES, stockOf, RULES, SETTLE, CHILL, WARMS, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { tallyWords } from "../site/src/words.js";
 import { message } from "../site/src/cards.js";
@@ -148,7 +148,8 @@ test("anything can be done on any bench, at any time, as often as anybody likes,
 });
 
 test("what a counter has is fetched on foot, goes along to any bench, and there is always more of it", () => {
-  assert.deepEqual([...new Set(Object.values(COUNTERS).flat())].sort(), [...FARES].sort(), "all of it is sold somewhere");
+  assert.deepEqual([...new Set(Object.values(COUNTERS).flat())].sort(), [...FARES, ...STAPLES].sort(), "all of it is to be had somewhere");
+  for (let m = 1; m <= 12; m++) assert.equal(stockOf("grocer", m).includes("lolly"), !stockOf("grocer", m).includes("cuppa"), "one or the other by the month");
   const round = sit(13), { state } = round;
   for (const kind of FARES) assert.ok(!round.takeOut(kind) && !round.fetch(kind), `${kind} is in a shop, and this is a bench`);
   round.getUp({ x: 0, y: 0 });
@@ -163,11 +164,11 @@ test("what a counter has is fetched on foot, goes along to any bench, and there 
     assert.deepEqual([state.out.kind, state.out.done], [kind, 4]);
   }
   const kept = checkedRound(JSON.parse(JSON.stringify(round.keep())));
-  assert.deepEqual([kept.got, kept.out.kind, kept.bag.wings.done], [FARES, "pop", 4]);
+  assert.deepEqual([kept.got, kept.out.kind, kept.bag.wings.done], [FARES, FARES.at(-1), 4]);
   assert.deepEqual(checkedRound({ ...JSON.parse(JSON.stringify(round.keep())), got: ["wings", "gold", 4] }).got.sort(), [...FARES].sort(), "what has been begun was fetched");
   assert.deepEqual(checkedRound({ ...round.tomorrow(october.sunrise) }).got, FARES, "through the night as well");
-  wait(round, ALL.pop.minutes);
-  assert.ok(state.finished.some((f) => f.kind === "pop") && round.takeOut("pop"), "and there is always another");
+  wait(round, ALL[FARES.at(-1)].minutes);
+  assert.ok(state.finished.some((f) => f.kind === FARES.at(-1)) && round.takeOut(FARES.at(-1)), "and there is always another");
 });
 
 test("a dozer wakes up cold, may lie down in it again, and does not shuffle", () => {

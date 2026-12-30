@@ -72,31 +72,31 @@ export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noi
     one.air.connect(one.g).connect(one.pan).connect(near);
     return { ...one, stop };
   });
-  /** Hot fat, a fan over it and the motor of the drinks fridge, which rests now and then. */
+  /** Hot fat, a fan over it and the motor of the drinks fridge, which rests now and then; or in a `cool` shop only the fridges, of which there is always one going. */
   const frying = (into) => steady(() => {
     const one = running(), t = now(), stop = [], hz = ctx.sampleRate, spit = new AudioBuffer({ length: hz * 5, sampleRate: hz }), d = spit.getChannelData(0);
     for (let i = 0; i < 2600; i++) { const at = Math.floor(Math.random() * (d.length - 700)), level = 0.12 + 0.88 * Math.random() ** 5, fall = Math.exp(-1 / (rnd(0.0006, 0.003) * hz)); for (let k = 0, a = level; a > 0.004 && k < 700; k++, a *= fall) d[at + k] += a * (Math.random() * 2 - 1); }
     const run = (buffer, type, frequency, Q, level) => { const s = node(AudioBufferSourceNode, { buffer, loop: true }), g = node(GainNode, { gain: level }); s.connect(node(BiquadFilterNode, { type, frequency, Q })).connect(g).connect(one.air); s.start(t, rnd(0, 4)); stop.push(s); return g; };
-    const fat = run(spit, "highpass", 1500, 0.4, 0.5); run(noise(), "bandpass", 330, 0.7, 0.3); run(noise(), "highpass", 3800, 0.3, 0.018);
+    const fat = run(spit, "highpass", 1500, 0.4, 0), fan = run(noise(), "bandpass", 330, 0.7, 0.3), air = run(noise(), "highpass", 3800, 0.3, 0.018);
     const motor = node(GainNode, { gain: 0.16 });
     for (const [f, level] of [[49.6, 1], [99.1, 0.7], [148.9, 0.25], [247, 0.1]]) { const o = node(OscillatorNode, { frequency: f }); o.connect(node(GainNode, { gain: level })).connect(motor); o.start(t); stop.push(o); }
     motor.connect(one.air);
     one.air.connect(one.g).connect(one.pan).connect(into);
-    let turn = t + rnd(12, 30), on = true;
-    return { ...one, stop, set(more) { one.set(more); glide(fat.gain, more.hot ? 1.1 : 0.5, 0.5); if (now() > turn) { on = !on; turn = now() + rnd(14, 45); glide(motor.gain, on ? 0.16 : 0, 0.12); if (!on) puff({ long: 0.12, from: 190, to: 80, Q: 1, level: 0.12, into: one.air }); } } };
+    let turn = t + rnd(12, 30), on = true, last = 0.16;
+    return { ...one, stop, set(more) { one.set(more); glide(fat.gain, more.cool ? 0 : more.hot ? 1.1 : 0.5, 0.5); glide(fan.gain, more.cool ? 0.1 : 0.3, 0.5); glide(air.gain, more.cool ? 0.006 : 0.018, 0.5); if (now() > turn) { on = !on; turn = now() + rnd(14, 45); } const full = more.cool ? (on ? 0.5 : 0.3) : on ? 0.16 : 0; if (full !== last) { glide(motor.gain, full, 0.12); if (full < last) puff({ long: 0.12, from: 190, to: 80, Q: 1, level: 0.12, into: one.air }); last = full; } } };
   });
   // The one by the counter is in the room with them, and the one behind a door is out in the street.
   room = frying(mine); fry = frying(near);
 
   return {
-    /** Everything near enough, as sim/heard.js has it: `cars`, `lamp`, `fryer`, `inside` a shop with one, `rolling` shutters and `feet`. */
-    scene({ cars = [], wet = 0, lamp = null, fryer = null, inside = false, hot = false, rolling = [], feet = [], calm = 1 } = {}) {
+    /** Everything near enough, as sim/heard.js has it: `cars`, `lamp`, `motor` behind the door of a shop, `inside` one, `rolling` shutters and `feet`. */
+    scene({ cars = [], wet = 0, lamp = null, motor = null, inside = false, cool = false, hot = false, rolling = [], feet = [], calm = 1 } = {}) {
       const kept = cars.filter(({ far, id }) => far < (voices.has(id) ? HEARD + 8 : HEARD)).sort((a, b) => a.far - b.far).slice(0, VOICES), ids = new Set(kept.map(({ id }) => id));
       for (const [id, one] of voices) if (!ids.has(id)) { one.end(); voices.delete(id); }
       for (const v of kept) { if (!voices.has(v.id)) voices.set(v.id, voice(v.id, v.bus)); voices.get(v.id).follow(v, wet); }
       hum(lamp ? (lamp.cold ? 0.017 : 0.013) * carry(lamp.far, 3.2) * calm : 0, lamp ?? undefined);
-      room(inside ? 0.075 : 0, { hot });
-      fry(fryer && !inside ? 0.075 * carry(fryer.far, 3) : 0, { ...fryer, shut: 0.72, hot });
+      room(inside ? 0.075 : 0, { hot, cool });
+      fry(motor && !inside ? 0.075 * carry(motor.far, motor.cool ? 9 : 3) : 0, { ...motor, shut: motor?.cool ? 0.5 : 0.72, hot });
       // Slats running over a roller, in fits and starts, and a bang when one is down.
       for (const { id, far, side, shut, down } of rolling) {
         const last = rolled.get(id) ?? { next: 0, down };

@@ -1,6 +1,6 @@
 import { crossingsOf } from "./sim/traffic.js";
 import { isLeafy } from "./sim/world.js";
-import { birdsAt, coverOf, fryerBy, lampBy, often, railwayBy, rainOn, rollingBy, walled, whereFrom } from "./sim/heard.js";
+import { birdsAt, coverOf, comings, lampBy, motorBy, often, railwayBy, rainOn, rollingBy, walled, whereFrom } from "./sim/heard.js";
 
 const EVERY = 0.1, MOVED = 2.5; // seconds between looks at what is about, and metres after which the place is a new one
 const SOON = ["train", "plane", "siren", "car", "owl", "vixen", "robin", "pigeon", "blackbird", "wren", "tit", "chink", "crossing"];
@@ -11,7 +11,7 @@ const SOON = ["train", "plane", "siren", "car", "owl", "vixen", "robin", "pigeon
  */
 export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
   const { traffic } = stage.town ?? {}, crossings = traffic ? crossingsOf(world).map(({ a, b }) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })) : [], asked = soon.filter((name) => SOON.includes(name));
-  let since = 0, place = null, last = {}, told = 0;
+  let since = 0, door = 20, place = null, last = {}, told = 0;
   /** What does not change while they stay where they are. */
   function settle(me) {
     if (place && Math.hypot(place.x - me.x, place.y - me.y) < MOVED) return place;
@@ -39,12 +39,14 @@ export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
       if (!sound?.on || (since += dt) < EVERY) return;
       since = 0;
       if (above) return sound.near({});
-      const from = (x, y) => whereFrom(world, me, x, y), cars = [], lamp = lampBy(world, me.x, me.y, afternoon.dark(t)), fryer = inside ? null : fryerBy(world, me.x, me.y, t);
+      const from = (x, y) => whereFrom(world, me, x, y), cars = [], lamp = lampBy(world, me.x, me.y, afternoon.dark(t)), motor = inside ? null : motorBy(world, me.x, me.y, t);
+      // Somebody going in or out of a grocer's sets off its door.
+      if (motor?.cool && (door -= EVERY) < 0) { door = comings(t) * (0.5 + Math.random()); const { far, side } = from(motor.x, motor.y); sound.play("chime", { far: Math.max(3, far), side }); }
       traffic?.lanes.forEach((lane, i) => lane.traffic.forEach((v) => { const p = v.shown; if (p && Math.abs(p.x - me.x) < 72 && Math.abs(p.y - me.y) < 72) cars.push({ id: v.bus ? 1000 + v.id : i * 100 + v.id, bus: v.bus, speed: v.speed, pull: v.pull, kneels: v.kneels, opens: v.opens, ...from(p.x, p.y) }); }));
       const feet = inside ? [] : (stage.town?.folk ?? []).map(({ x, y }) => ({ x, y, soft: false, ...(Math.hypot(x - me.x, y - me.y) < 14 ? from(x, y) : { far: 99, side: 0 }) }));
       sound.near({
-        cars, feet, inside: !!inside, hot: !!inside?.busy, wet: sky?.wet ?? 0,
-        lamp: lamp && { ...lamp, ...from(lamp.x, lamp.y), far: Math.hypot(lamp.far, 1.5) }, fryer: fryer && { ...fryer, ...from(fryer.x, fryer.y) },
+        cars, feet, inside: !!inside, cool: !!inside?.aisle, hot: !!inside?.busy, wet: sky?.wet ?? 0,
+        lamp: lamp && { ...lamp, ...from(lamp.x, lamp.y), far: Math.hypot(lamp.far, 1.5) }, motor: motor && { ...motor, ...from(motor.x, motor.y) },
         rolling: rollingBy(world, me.x, me.y, t).map(({ shop, x, y, down }) => ({ id: shop.wall.join(), down, ...from(x, y) })),
       });
     },

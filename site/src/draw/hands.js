@@ -2,18 +2,23 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { createCan, LID } from "./lager.js";
 import { paperCup, RIM } from "./coffee.js";
-import { burger, POP_LIP, popCan, wing } from "./fare.js";
+import { burger, chocolate, crisp, CUPPA, cuppa, lolly, POP_LIP, popCan, wing } from "./fare.js";
 import { HAND, handAt } from "../sim/lob.js";
 
+/** What is bitten and not drunk. */
+export const EATEN = ["orange", "wings", "burger", "crisps", "choc", "lolly"];
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
-const SKIN = c("#d0956f"), NAIL = c("#eec0a0"), WOOL = c("#3f7580"), CUFF = c("#e9dcb8"), PAPER = c("#f8f1df"), ASH = c("#a9a7a0");
+export const SKIN = c("#d0956f"), WOOL = c("#3f7580"), CUFF = c("#e9dcb8");
+const NAIL = c("#eec0a0"), PAPER = c("#f8f1df"), ASH = c("#a9a7a0");
+/** The colours that a lighter comes in, the first of them the one that has always been in the bag. */
+export const LIGHTERS = ["#d6a03a", "#c8302a", "#2f7fa8", "#4f8a45", "#8a4a8a"];
 const COAL = -3; // in place of the ground's height: paint this as something burning
 export const ROLL = 0.074; // metres of rollup, when it is new
 
 // Both hands are built as a right hand and mirrored for a left one. Things held have their own origin.
 
 /** A hand round a can or a cup standing on the origin: the palm to the right of it, the fingers across the far side. */
-function gripHand(b, radius, height) {
+export function gripHand(b, radius, height) {
   const around = (deg, out, y) => [Math.sin(deg * Math.PI / 180) * (radius + out), y, -Math.cos(deg * Math.PI / 180) * (radius + out)];
   b.add(new THREE.SphereGeometry(1, 16, 12), SKIN, new THREE.Matrix4().compose(v3(radius + 0.018, height, 0.02), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, 0.05)), v3(0.022, 0.044, 0.042)));
   for (let i = 0; i < 4; i++) {
@@ -106,12 +111,13 @@ export function createHands(material, plate, things) {
   const bite = shape((b) => wing(b, new THREE.Matrix4().makeTranslation(0, 0.052, 0).multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)))), bun = shape((b) => burger(b, new THREE.Matrix4().makeTranslation(0, 0.004, -0.008).multiply(new THREE.Matrix4().makeRotationX(0.5)))), pop = shape((b) => popCan(b));
   const bunHand = shape((b) => gripHand(b, 0.051, 0.03)), popHand = shape((b) => gripHand(b, 0.033, 0.055));
   bunHand.wrist = v3(0.085, 0.018, 0.055); popHand.wrist = v3(0.067, 0.043, 0.055);
-  held.add(bite, bun, pop, bunHand, popHand);
+  const flake = shape((b) => crisp(b, new THREE.Matrix4().makeTranslation(0, 0.05, 0))), bar = shape((b) => chocolate(b, new THREE.Matrix4().makeTranslation(0, 0.05, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)))), ice = shape((b) => lolly(b)), brew = shape((b) => cuppa(b));
+  held.add(bite, bun, pop, flake, bar, ice, brew, bunHand, popHand);
   // Both of them open, to be rubbed together.
   const palms = [1, -1].map((s) => Object.assign(shape(openHand), { s })), CHAFE = 3.4, FORE = v3(0, 0, 1); // seconds of it, and the way the fingers lie
   for (const p of palms) p.scale.x = p.s;
   held.add(can, cup, paperOne, slice, canHand, cupHand, paperHand, sliceHand);
-  const drinks = { lager: [can, canHand], tea: [cup, cupHand], coffee: [paperOne, paperHand], orange: [slice, sliceHand], wings: [bite, sliceHand], burger: [bun, bunHand], pop: [pop, popHand] }, EATEN = ["orange", "wings", "burger"];
+  const drinks = { lager: [can, canHand], tea: [cup, cupHand], coffee: [paperOne, paperHand], orange: [slice, sliceHand], wings: [bite, sliceHand], burger: [bun, bunHand], pop: [pop, popHand], crisps: [flake, sliceHand], choc: [bar, sliceHand], lolly: [ice, sliceHand], cuppa: [brew, paperHand] };
   let drink = null, throwing = null, empty = null, chafing = null, rail = null;
 
   // --- smoking
@@ -121,15 +127,17 @@ export function createHands(material, plate, things) {
   const ash = shape((b) => b.tube([[0, 0, 0, 0.0038], [0, 0, -0.006, 0.0036], [0, 0, -0.0075, 0.0022]], ASH, { sides: 8 })), coal = shape((b) => b.add(new THREE.SphereGeometry(0.0041, 10, 8), c("#e8562a"), new THREE.Matrix4(), COAL));
   roll.add(paper, ash, coal);
   pinch.add(fingers, roll);
-  const lighter = shape((b) => { b.box(0, 0, 0, 0.02, 0.05, 0.011, c("#d6a03a")); b.box(0, 0.03, 0, 0.018, 0.012, 0.01, c("#aeb4b0")); }), flame = shape((b) => { b.add(new THREE.SphereGeometry(1, 10, 10), c("#ffc65a"), new THREE.Matrix4().makeScale(0.005, 0.014, 0.005), COAL - 1); });
-  lighter.add(flame);
+  const lighter = shape((b) => b.box(0, 0.03, 0, 0.018, 0.012, 0.01, c("#aeb4b0"))), bodies = LIGHTERS.map((colour) => shape((b) => b.box(0, 0, 0, 0.02, 0.05, 0.011, c(colour)))), flame = shape((b) => { b.add(new THREE.SphereGeometry(1, 10, 10), c("#ffc65a"), new THREE.Matrix4().makeScale(0.005, 0.014, 0.005), COAL - 1); });
+  lighter.add(flame, ...bodies);
+  const lights = (n) => bodies.forEach((m, i) => { m.visible = i === n % LIGHTERS.length; });
+  lights(0);
   flame.position.set(0, 0.05, 0);
   group.add(drinkArm, held, warmArm, warmHand, ...palms, smokeArm, pinch, lighter);
   for (const o of [drinkArm, held, warmArm, warmHand, ...palms, smokeArm, pinch, lighter]) o.visible = false;
 
   const position = v3(), rotation = new THREE.Euler(), wrist = v3(), tip = v3(), mouth = v3();
   const api = {
-    group,
+    group, lights,
     /** The side of the bench the drinks stand on: 1 is the sitter's right. The rollup is in the other hand. */
     side: 1,
     /** How far the head is tipped back, 0 to 1. */
@@ -174,7 +182,7 @@ export function createHands(material, plate, things) {
     toke(then) { if (!api.smoking || api.smoking.act) return false; Object.assign(api.smoking, { act: "toke", t: 0, then, puffed: false }); return true; },
     putOut() { api.smoking = null; },
     /** Where the drink in the hand steams from, in the sitter's frame, or nothing if it does not. */
-    get steams() { return drink?.kind === "coffee" ? v3(...RIM.lip).applyEuler(held.rotation).add(held.position) : drink?.kind === "tea" ? v3(0, 0.06, 0).applyEuler(held.rotation).add(held.position) : null; },
+    get steams() { return drink?.kind === "coffee" ? v3(...RIM.lip).applyEuler(held.rotation).add(held.position) : drink?.kind === "tea" || drink?.kind === "cuppa" ? v3(0, drink.kind === "tea" ? 0.06 : 0.09, 0).applyEuler(held.rotation).add(held.position) : null; },
     /** Where the burning end is, in the world. */
     tip(out) { return coal.getWorldPosition(out); },
     mouth(out) { return group.localToWorld(out.copy(mouth.set(0, 1.13, 0.05))); },
@@ -182,18 +190,18 @@ export function createHands(material, plate, things) {
       const { side } = api, flip = v3(side, 1, 1);
       if (chafing !== null && (drink || empty || throwing || api.smoking || (chafing += dt / CHAFE) >= 1)) { chafing = null; for (const o of [...palms, drinkArm, warmArm]) o.visible = false; drinkArm.position.set(0, 0, 0); }
       if (drink) {
-        const swift = drink.cosy ? 5.4 : drink.last ? 3.6 : 2.7, rest = drink.loose ? v3(side * 0.36, 0.3, 0.2) : things.anchor(drink.kind), deep = drink.kind === "lager" || drink.kind === "pop" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : drink.kind === "coffee" ? 0.4 + 0.8 * (1 - drink.left) : 0.3;
+        const swift = drink.cosy ? 5.4 : drink.last ? 3.6 : 2.7, rest = drink.loose ? v3(side * 0.36, 0.3, 0.2) : things.anchor(drink.kind), deep = drink.kind === "lager" || drink.kind === "pop" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : drink.kind === "coffee" || drink.kind === "cuppa" ? 0.4 + 0.8 * (1 - drink.left) : 0.3;
         drink.t += dt / swift;
         // One held for its warmth stops on the way down, and goes on as it would have.
         const real = drink.t, t = !drink.cosy ? real : real < 0.42 ? (real / 0.42) * 0.82 : real < 0.86 ? 0.82 : 0.82 + ((real - 0.86) / 0.14) * 0.18, up = v3(side * 0.075, 0.98, -0.06), low = drink.cosy ? v3(side * 0.03, 0.83, -0.16) : up;
-        const drained = deep + 0.12, lip = drink.kind === "lager" ? LID.lip : drink.kind === "pop" ? POP_LIP : drink.kind === "coffee" ? RIM.lip : null, can = !!lip, at = (tip) => (can ? tipped(side * 0.03, tip, lip) : v3(side * 0.03, 1.07, 0.04));
+        const drained = deep + 0.12, lip = drink.kind === "lager" ? LID.lip : drink.kind === "pop" ? POP_LIP : drink.kind === "coffee" ? RIM.lip : drink.kind === "cuppa" ? CUPPA.lip : null, can = !!lip, at = (tip) => (can ? tipped(side * 0.03, tip, lip) : v3(side * 0.03, 1.07, 0.04));
         // The can is picked up and put down as it stands, and comes up square to the mouth, so that the hole is never anywhere but lowest.
         const lean = can ? 0 : 1, stands = [0, drink.kind === "lager" && !drink.loose ? things.turned : 0, 0];
         along([[0, rest, stands], [0.1, rest, stands], [0.32, up, [0.15, 0, -side * 0.08 * lean]], [0.46, at(deep), [deep, 0, -side * 0.05 * lean]], [drink.last ? 0.76 : 0.68, at(drained), [drained, 0, -side * 0.05 * lean]], [0.82, low, [0.1, 0, 0]], [0.97, rest, stands], [1, rest, stands]], t, position, rotation);
         held.position.copy(position);
         held.rotation.copy(rotation);
         for (const [k, [thing, hand]] of Object.entries(drinks)) { thing.visible = k === drink.kind; if (k !== drink.kind) { if (hand !== drinks[drink.kind][1]) hand.visible = false; continue; } hand.visible = t > 0.06 && t < 0.98; hand.scale.copy(flip); }
-        if ((drink.kind === "orange" || drink.kind === "wings") && t > 0.6) drinks[drink.kind][0].visible = false;
+        if (["orange", "wings", "crisps"].includes(drink.kind) && t > 0.6) drinks[drink.kind][0].visible = false;
         const [, hand] = drinks[drink.kind];
         wrist.copy(hand.wrist).multiply(flip).applyEuler(rotation).add(position);
         // The empty hand comes in for the drink and leaves without it.
@@ -227,7 +235,7 @@ export function createHands(material, plate, things) {
         rotation.set(t ? -0.7 * Math.min(1, t) : 0.35 * empty.pull, -empty.yaw * (Math.PI / 180), 0, "YXZ");
         held.position.copy(position);
         held.rotation.copy(rotation);
-        const grip = { can: cupHand, cup: paperHand, tin: popHand, box: bunHand, wrapper: cupHand }[empty.kind] ?? sliceHand;
+        const grip = { can: cupHand, cup: paperHand, tin: popHand, box: bunHand, wrapper: cupHand, packet: cupHand }[empty.kind] ?? sliceHand;
         for (const [thing, hand] of Object.values(drinks)) { thing.visible = false; hand.visible = hand === grip; hand.scale.copy(flip); hand.position.set(0, 0, 0); }
         wrist.copy(grip.wrist).multiply(flip).applyEuler(rotation).add(position);
         drinkArm.position.set(0, 0, 0);

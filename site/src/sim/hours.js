@@ -40,7 +40,7 @@ const eased = (t, from, to) => { const k = Math.min(1, Math.max(0, (t - from) / 
 /** How many people are in and up, for the windows over the shops: half of them in the afternoon, the most from half past seven until ten, and a few all night until the first are up at five. */
 export const awake = (t) => { const m = t < 300 ? t + 1440 : t >= 1740 ? t - 1440 : t; return 0.14 + 0.36 * eased(m, 300, 450) + 0.6 * eased(m, 930, 1170) - 0.96 * eased(m, 1320, 1520); };
 
-const DEEP = 6.2; // metres a shop front's light reaches over the pavement
+const DEEP = 6.2, LATE = 11; // metres a shop front's light reaches over the pavement, and that of one which is lit all night
 const known = new WeakMap();
 /**
  * Every lamp that stands still in a town: { x, y, out: [east, north], half, deep, kind }, with `round` for one measured from
@@ -55,7 +55,7 @@ export function lightsOf(world) {
       const e = Math.sin(yaw), n = Math.cos(yaw);
       list.push({ x: x + e * out, y: y + n * out, out: [e, n], half, deep, kind: "lamp", round: 1 });
     }
-    for (const { x, y, out, wide, shop } of frontsOf(world)) list.push({ x, y, out, half: wide / 2, deep: DEEP, spread: 0.3, kind: "front", shop });
+    for (const { x, y, out, wide, shop } of frontsOf(world)) list.push({ x, y, out, half: wide / 2, deep: shop.hours?.always ? LATE : DEEP, spread: shop.hours?.always ? 0.45 : 0.3, kind: "front", shop });
     // Bus shelters, telephone boxes and the roof of the petrol station have a colder light.
     const cold = (x, y, half, deep = half, f = 0) => list.push({ x, y, out: [Math.sin((f * Math.PI) / 180), Math.cos((f * Math.PI) / 180)], half, deep, kind: "cold", round: 1 });
     for (const { x, y, f } of north?.shelters ?? []) cold(x, y, 3.6, 2.6, f);

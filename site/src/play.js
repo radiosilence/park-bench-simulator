@@ -8,7 +8,8 @@ import { createRound } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
 import { bestRoute } from "./sim/route.js";
 import { lightAt } from "./sim/shade.js";
-import { THINGS, KINDS, FARES, ALL, COUNTERS, RULES, SETTLE, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { THINGS, KINDS, FARES, ALL, stockOf, COUNTERS, RULES, SETTLE, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { EATEN } from "./draw/hands.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
 import { present, sameDay } from "./afternoons.js";
@@ -215,15 +216,15 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   const temp = () => stage.skylight.now?.temp ?? 12, chilly = () => temp() < 11;
   /** How much a hot drink steams: more the colder it is, and less as the coffee cools. A flask keeps tea as it was. */
-  const steaming = () => clamp((17 - temp()) / 14, 0, 1) * (state.out?.kind === "tea" ? 1 : round.heat(temp()) ?? 0);
+  const steaming = () => clamp((17 - temp()) / 14, 0, 1) * (state.out?.kind === "tea" || state.out?.kind === "cuppa" ? 1 : round.heat(temp()) ?? 0);
   /** A sip or a bite, from the bench beside you or straight out of the bag. */
   function nip(kind) {
     if (!handsFree() || hands.drinking) return;
     const { out } = state, mine = out?.kind === kind;
     const cup = kind === "coffee" ? (mine ? out : state.bag.coffee) : null, left = cup ? 1 - cup.done / cup.minutes : mine ? 1 - out.done / out.minutes : kind === "coffee" ? 1 : 0.8;
-    hands.swig(kind, { left, loose: !mine, cosy: kind === "coffee" && chilly() }, (what) => {
+    hands.swig(kind, { left, loose: !mine, cosy: (kind === "coffee" || kind === "cuppa") && chilly() }, (what) => {
       if (what !== "drunk") return;
-      sound?.play(["orange", "wings", "burger"].includes(kind) ? "bite" : "swig");
+      sound?.play(EATEN.includes(kind) ? "bite" : "swig");
       if (kind !== "coffee") return say(any(W.EATS[kind] ?? (kind === "tea" ? W.SIPS : W.BITS)));
       const hot = round.heat(temp()) ?? 1;
       // The last of it has its own words, which come with the end of anything.
@@ -571,7 +572,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       mode = "seat";
       settleBirds({ waiting, from: march?.ends });
       march = null;
-      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}${there ? W.JOINED(there) : ""}${waiting ? ` ${byId[waiting].name} was here first.` : ""}${bought.size ? W.COUNTER.warm([...bought].map((k) => W.NAMES[k].toLowerCase())) : ""}`, 3000);
+      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}${there ? W.JOINED(there) : ""}${waiting ? ` ${byId[waiting].name} was here first.` : ""}${bought.size ? W.COUNTER.warm([...bought].map((k) => (W.NAMES[k] ?? k).toLowerCase())) : ""}`, 3000);
       bought.clear();
       react();
       drawBag();
@@ -629,10 +630,13 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   // --- on foot
   const solids = solidsOf(world), STRIDE = 0.72, AWAY = 14; // metres to a step, and how far somebody goes before those about them hear of it
   const counters = stage.town?.counters ?? [];
+  const stock = (counter) => stockOf(counter.shop.room, afternoon.date.m), small = () => { const m = state.t % 1440; return m < 300; };
   /** What there is to do at each of the scene's `doors`: { words, act }. */
   const DOINGS = new Map((world.doors ?? []).map((door) => [door, counters.find(({ shop }) => shop.room === door.does && Math.hypot(shop.door.x - door.x, shop.door.y - door.y) < 1)]).filter(([, c]) => c).map(([door, c]) => [door, { words: W.SHOPS[c.shop.room].go, act: () => goIn(c), open: () => isLit(c.shop, state.t) && closed(c.shop, state.t) < 0.3, shut: () => W.COUNTER.shut(W.spokenTime(c.shop.hours.opens)) }]));
+  const gossip = new Set(); // what whoever is behind a counter has said already
+  hands.lights(recall("lighter", 0));
   const bought = new Set(); // what has been had over a counter since somebody last sat down
-  $("goods").innerHTML = counters.length ? [...Array(Math.max(...counters.map((c) => COUNTERS[c.shop.room].length)))].map((_, i) => `<button class="tag" type="button" hidden><b></b><kbd>${i + 1}</kbd></button>`).join("") : "";
+  $("goods").innerHTML = counters.length ? [...Array(Math.max(...counters.map((c) => stock(c).length)))].map((_, i) => `<button class="tag" type="button" hidden><b></b><kbd>${i + 1}</kbd></button>`).join("") : "";
   const goods = [...$("goods").children];
   /** The way between the pavement and the counter, which is by the door. */
   function through(from, to, { shop: { door }, eye }, inwards) {
@@ -649,16 +653,22 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     pressed.clear();
     print.classList.remove("handy");
     foot.place(door.x, door.y);
+    foot.chat = 16;
     Object.assign(foot, { in: counter, does: null, by: null, yaw: counter.faces, pitch: -8, turn: 0, bob: 0, sway: 0, hint: 0 });
     $("note").hidden = true;
     counter.show(true);
-    sound?.play("bell");
+    sound?.play(counter.aisle ? "chime" : "bell");
     mode = "moving";
     say("");
     const to = footed();
-    fly(from, to, seconds, () => { mode = "foot"; say(recall("served") ? any(words.hello) : `${words.hello[0]} ${W.COUNTER.how}`, READ); drawBag(); });
+    fly(from, to, seconds, () => { mode = "foot"; say(greeting(counter, words), READ); drawBag(); });
     Object.assign(flight, { path: through(from, to, counter, true), level: true });
     drawBag();
+  }
+  /** What is said to somebody who has come in: how it goes to whoever has never been in one, and to anybody else what they usually have, or that it is good to see somebody. */
+  function greeting({ aisle }, words) {
+    const first = !recall(aisle ? "helped" : "served"), hello = words.late && small() ? any(words.late) : words.usual?.[recall("usual")] && Math.random() < 0.7 ? words.usual[recall("usual")] : first ? words.hello[0] : any(words.hello);
+    return first ? `${hello} ${aisle ? W.COUNTER.aisle[phone ? "finger" : "mouse"] : W.COUNTER.how}` : hello;
   }
   /** Back out of the door, facing the street. */
   function goOut() {
@@ -671,9 +681,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     Object.assign(foot, { in: null, yaw: counter.faces + 180, pitch: -4, turn: 0 });
     mode = "moving";
     say(any(W.SHOPS[counter.shop.room].bye));
-    sound?.play("bell");
+    sound?.play(counter.aisle ? "chime" : "bell");
     const to = footed();
-    fly(from, to, 1.5, () => { counter.show(false); mode = "foot"; drawBag(); });
+    fly(from, to, 1.5 + 0.2 * from.position.distanceTo(to.position), () => { counter.show(false); mode = "foot"; drawBag(); });
     Object.assign(flight, { path: through(from, to, counter, false), level: true });
     drawBag();
   }
@@ -683,29 +693,31 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function askFor(kind) {
     const counter = foot?.in;
     if (mode !== "foot" || flight || !counter || !kind) return;
-    const words = W.SHOPS[counter.shop.room], again = round.has(kind);
+    const words = W.SHOPS[counter.shop.room], again = bought.has(kind) || (FARES.includes(kind) && round.has(kind)), colour = kind === "lighter" ? recall("lighter", 0) + 1 : 0;
     if (!round.fetch(kind)) return;
     heard = state.log.length;
     bought.add(kind);
-    remember("served", 1);
+    if (counter.aisle) { remember("helped", 1); remember("usual", kind); } else remember("served", 1);
+    if (colour) { remember("lighter", colour); hands.lights(colour); }
     sound?.play("button");
-    if (!counter.busy) say(any(words.soon));
-    counter.ask(kind, () => { sound?.play("served"); if (foot?.in === counter && mode === "foot") say(`${(again ? words.more : words.here)[kind]} ${W.COUNTER.bagged(again)}`); });
+    foot.chat = 11;
+    if (!counter.busy && !counter.helps(kind)) say(any(words.soon));
+    counter.ask(kind, ({ last, many }) => { sound?.play("served"); if (counter.aisle) sound?.play("beep"); if (last && foot?.in === counter && mode === "foot") say(many > 1 ? `${words.lot} ${W.COUNTER.lot}` : `${(again ? words.more : words.here)[kind]} ${W.COUNTER.bagged(again)}`); }, colour);
     store();
   }
   /** What is on offer at a place on the picture, in pixels: taking hold of the thing itself is as good as its label. */
   function goodAt({ x, y }) {
     const near = (kind) => { spot.copy(foot.in.at(kind)).project(stage.camera); return spot.z < 1 ? Math.hypot(((spot.x + 1) / 2) * print.clientWidth - x, ((1 - spot.y) / 2) * print.clientHeight - y) : Infinity; };
-    return COUNTERS[foot.in.shop.room].map((kind) => [near(kind), kind]).filter(([far]) => far < print.clientHeight * 0.12).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
+    return stock(foot.in).map((kind) => [near(kind), kind]).filter(([far]) => far < print.clientHeight * 0.12).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
   }
   /** The labels over what there is at the counter. */
   function hangGoods(hang) {
-    const counter = mode === "foot" && !flight && !still && !setting ? foot.in : null, kinds = counter ? COUNTERS[counter.shop.room] : [];
+    const counter = mode === "foot" && !flight && !still && !setting ? foot.in : null, kinds = counter ? stock(counter) : [];
     const aside = { left: 0, right: 0 };
     goods.forEach((tag, i) => {
       const kind = kinds[i];
       if (kind) { put(tag.firstChild, W.SHOPS[counter.shop.room].sells[kind]); tag.dataset.kind = kind; }
-      hang(tag, !!kind, () => spot.copy(counter.at(kind)));
+      hang(tag, !!kind && (counter.helps(kind) || counter.near), () => spot.copy(counter.at(kind)));
       if (!kind) return;
       // Those that are off to the same side stand one over the other, and none calls from behind.
       const side = ["left", "right"].find((s) => tag.classList.contains(s)), behind = !!side && apart.z > -0.05;
@@ -741,9 +753,10 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** Moves whoever is on foot, and lets the afternoon go on as it does on a bench. */
   function walkOn(dt) {
     // At a counter there is nowhere to walk to but back out.
-    if (foot.in && pushed("s", "ArrowDown")) return goOut();
+    if (foot.in && !foot.in.aisle && pushed("s", "ArrowDown")) return goOut();
     const t = thumb(), stands = foot.in ? 0 : 1, ahead = stands * clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = stands * clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = foot.in ? [] : movers();
     drawStick(t);
+    if (foot.in?.aisle && upAisle(dt, clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1))) return goOut();
     foot.turn += ((pushed("ArrowRight") - pushed("ArrowLeft")) * 95 - foot.turn) * Math.min(1, dt * 9);
     gaze(foot.turn * dt, (pushed("PageUp") - pushed("PageDown")) * 45 * dt);
     if (foot.over) goOver(dt);
@@ -777,6 +790,14 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (left !== counted) { counted = left; drawBag(); }
     unbidden = false;
     if (performance.now() - storedAt > 2000) { storedAt = performance.now(); store(); }
+  }
+  /** Walks up and down a shop that has an aisle, and listens to whoever works there. Says so when somebody walks back out of the door. */
+  function upAisle(dt, ahead) {
+    const shop = foot.in, words = W.SHOPS[shop.shop.room], facing = Math.cos((foot.yaw - shop.faces) * rad) < -0.2 ? -1 : 1, trod = Math.floor(shop.far / STRIDE);
+    if (trod !== foot.trod) { foot.trod = trod; sound?.play("step"); }
+    if (!drag && !thumbs.size) shop.turn(dt, foot);
+    if (!shop.busy && (foot.chat -= dt) < 0) { foot.chat = 17 + Math.random() * 12; const lines = small() ? [...words.small, ...words.chat] : words.chat, fresh = lines.filter((l) => !gossip.has(l)); if (!fresh.length) gossip.clear(); const line = any(fresh.length ? fresh : lines); gossip.add(line); say(line, READ); }
+    return shop.stroll(dt, ahead * facing);
   }
   /** Goes over a fence that is low enough, from sim/over.js. As far as the walk that is kept knows, they are already on the other side. */
   function climb(way) {
@@ -1124,7 +1145,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (music1?.loud > 0 && party.metres < NOD) once("ours", N.FRIENDS.ours);
     } else if (party.is && party.told.has("there")) once("goodbyes", N.FRIENDS.goodbyes);
   }
-  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5 && t < afternoon.dawn - 25, lamp: dark(t) && lamplit(), speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
+  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: ["tea", "coffee", "cuppa"].includes(state.out?.kind), busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5 && t < afternoon.dawn - 25, lamp: dark(t) && lamplit(), speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
   /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
   function airNow() {
     const { now, gust: most } = stage.skylight, gust = calm ? 0 : most;
@@ -1447,7 +1468,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function drawBag() {
     const asleep = state.out?.kind === "doze", ready = mode === "seat" && !aiming, mood = round.mood(), up = mode === "up", proof = afternoon.kind === "wet" || afternoon.rains(state.t) ? S.RAIN_PROOF : mood.damp || (round.damp && !afternoon.sunny) ? S.DAMP_PROOF : dark() ? (afternoon.nip(state.t) ? N.PROOF : "") : afternoon.sunny ? W.BAG.shade : "";
     for (const kind of FARES) bagButtons[kind].hidden = !round.has(kind);
-    $("bag").style.setProperty("--things", KINDS.length + 3 + state.got.length);
+    const count = KINDS.length + 3 + state.got.length;
+    $("bag").style.setProperty("--things", count > 14 ? Math.ceil(count / 2) : count);
     for (const kind of [...FARES, ...KINDS]) {
       const b = bagButtons[kind], can = kind === "lager" && state.can?.left ? state.can : null, thing = state.out?.kind === kind ? state.out : (state.bag[kind] ?? null), isOut = !!can || (!!thing && thing === state.out), warm = can && !round.fresh();
       b.className = isOut ? `out${warm ? " wrong" : ""}` : thing ? "begun" : "";
@@ -1868,7 +1890,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode === "foot" && ev.pointerType === "touch") {
       if (ev.target.closest("button, #dial")) return;
       const { x, y } = where(ev);
-      thumbs.set(ev.pointerId, { walks: !foot.in && x < print.clientWidth / 2 && ![...thumbs.values()].some((t) => t.walks), x0: x, y0: y, x, y, since: ev.timeStamp, far: 0 });
+      thumbs.set(ev.pointerId, { walks: (!foot.in || foot.in.aisle) && x < print.clientWidth / 2 && ![...thumbs.values()].some((t) => t.walks), x0: x, y0: y, x, y, since: ev.timeStamp, far: 0 });
       return print.setPointerCapture(ev.pointerId);
     }
     // A bench's sign may be the start of a drag, but the pointer is only taken from it once it has moved, or it would never be clicked.
@@ -1985,7 +2007,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode === "foot") {
       if (WALKS.includes(key)) { ev.preventDefault(); if (setting) letGo(); pressed.add(key); return; }
       if (ev.repeat) return;
-      if (foot.in && key >= "1" && key <= "9") { askFor(COUNTERS[foot.in.shop.room][key - 1]); return ev.preventDefault(); }
+      if (foot.in && key >= "1" && key <= "9") { askFor(stock(foot.in)[key - 1]); return ev.preventDefault(); }
       const act = { h: goUp, e: grip, u: () => (foot.in ? goOut() : foot.does?.act()), c: () => clock(), j: () => listen1(), k: skip, v: louder }[key];
       if (act) act(); else if (key === "Enter" && !onButton) foot.does?.act(); else if (key === " " && !onButton) { if (foot.fence) climb(foot.fence); } else if (key === "Escape" && setting) letGo(true); else if (key === "Escape" && foot.in) goOut(); else if (key === "Escape" && empty) { empty.since = null; letFly(ev.timeStamp); } else return;
       return ev.preventDefault();
@@ -2244,7 +2266,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     fall(still ? 0 : dt);
     stage.fidget(still ? 0 : dt, steaming());
     if (foot && mode !== "up") stage.follow(foot.x, foot.y);
-    for (const c of counters) c.move(still ? 0 : dt, stage.camera.position);
+    for (const c of counters) c.move(still ? 0 : dt, stage.camera.position, foot);
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
     if (wanted !== null && mode === "seat" && !flight && !setting && lids < 0.02 && !hands.drinking) {
@@ -2330,14 +2352,14 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (pretend) flock.events.length = 0;
       // One moment of the arms and the smoke, for a photograph.
       if (has("lit")) { round.roll(); hands.smoking = { burnt: number("lit", 0.2), lit: true, act: null }; stage.seats.sit(seat(), slide); aim(seated()); for (let i = 0; i < 160; i++) { if (i === 90 && has("puff")) stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(seat().f * rad), 0.05, -Math.cos(seat().f * rad))); stage.fidget(0.033); } }
-      if (has("swig") && (state.can?.left || W.HANDS[state.out?.kind])) { stage.seats.sit(seat(), slide); const cosy = state.out?.kind === "coffee" && chilly(); hands.swig(state.out?.kind ?? "lager", { left: 1 - number("done", 0), cosy }); for (let k = 0; k < number("swig", 0.5) * (cosy ? 5.4 : 2.7); k += 0.05) stage.fidget(0.05, steaming()); }
+      if (has("swig") && (state.can?.left || W.HANDS[state.out?.kind])) { stage.seats.sit(seat(), slide); const cosy = ["coffee", "cuppa"].includes(state.out?.kind) && chilly(); hands.swig(state.out?.kind ?? "lager", { left: 1 - number("done", 0), cosy }); for (let k = 0; k < number("swig", 0.5) * (cosy ? 5.4 : 2.7); k += 0.05) stage.fidget(0.05, steaming()); }
       for (const { type, who } of companyIn(params, "with", { dog: W.DOGS.length, stranger: W.STRANGERS.length })) { stage.company.called({ type, who }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who }; if (!has("asking")) stage.company.answered({ type }, true); }
       if (has("with")) for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
       if (has("speaker")) { box.out = box.on = true; showDeck(); box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
       if (has("back")) { look1("back", true); back = 1; }
       if (params.get("view") === "up") goUp();
       if (params.get("view") === "foot") { getUp(); if (has("x") && has("y")) foot.place(number("x", foot.x, 1, world.w - 1), number("y", foot.y, 1, world.h - 1)); Object.assign(foot, { yaw: number("yaw", foot.yaw, -360, 360), pitch: number("pitch", -6, -75, 60), hint: 0 }); $("note").hidden = true; flight.seconds = 0.01; flight.to = footed(); comesTo(); }
-      const [counter] = params.get("view") === "counter" ? counters : [];
+      const at = number("shop", -1, -1, world.shops?.length ?? 0), counter = params.get("view") === "counter" ? counters.find(({ shop }) => world.shops.indexOf(shop) === at) ?? counters.find(({ shop }) => shop.room === "chicken") ?? counters[0] : null;
       if (counter) {
         getUp();
         flight = null;
@@ -2347,7 +2369,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         flight.path = null;
         flight.to = footed();
         comesTo();
-        if (has("ask")) { counter.ask(oneOf(params, "ask", COUNTERS[counter.shop.room]) ?? COUNTERS[counter.shop.room][0], () => {}); for (let t = 0; t < number("asked", 4.5, 0, 60); t += 1 / 30) counter.move(1 / 30, counter.eye); }
+        if (has("ask")) { counter.ask(oneOf(params, "ask", COUNTERS[counter.shop.room]) ?? stock(counter)[0], () => {}); for (let t = 0; t < number("asked", 4.5, 0, 60); t += 1 / 30) { counter.turn(1 / 30, foot); counter.move(1 / 30, counter.eye, foot); } }
       }
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },

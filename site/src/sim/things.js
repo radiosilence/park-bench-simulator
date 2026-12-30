@@ -19,12 +19,20 @@ export const FARE = {
   wings: { minutes: 16, endless: true },
   burger: { minutes: 10, endless: true },
   pop: { minutes: 18, endless: true },
+  crisps: { minutes: 9, endless: true },
+  choc: { minutes: 7, endless: true },
+  lolly: { minutes: 8, endless: true },
+  cuppa: { minutes: 18, endless: true },
 };
 export const FARES = Object.keys(FARE);
 /** Everything a hand can have out on a bench. */
 export const ALL = { ...THINGS, ...FARE };
+/** What there is always more of in the bag, and can be asked for over a counter all the same. */
+export const STAPLES = ["lager", "tobacco", "lighter"];
 /** What each counter has, by the name its door has in the scene's list `doors`. */
-export const COUNTERS = { chicken: ["wings", "burger", "pop"] };
+export const COUNTERS = { chicken: ["wings", "burger", "pop"], grocer: ["lager", "pop", "crisps", "choc", "tobacco", "lighter", "cuppa", "lolly"] };
+/** The same in month `m`: from May to September there is an ice lolly, and for the rest of the year a cup of tea. */
+export const stockOf = (room, m) => COUNTERS[room].filter((kind) => kind !== (m >= 5 && m <= 9 ? "cuppa" : "lolly"));
 export const RULES = 2; // goes up when an afternoon begun under the last rules cannot be gone on with
 export const SETTLE = 5; // minutes on a bench before sitting there counts
 export const CHILL = 3; // minutes of full shade before a sitter is cold

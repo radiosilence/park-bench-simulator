@@ -565,7 +565,7 @@ test("a low fence is got over by key and by finger, with what is in hand, and a 
 });
 
 test("a shop is gone into at its door, and what is asked for there by key, mouse or finger is had on a bench", { skip, timeout: 90000 }, async () => {
-  const [one, ...others] = loadPlace("catford").doors.map(({ x, y, f }) => `http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&view=foot&x=${x + Math.sin((f * Math.PI) / 180) * 1.5}&y=${y + Math.cos((f * Math.PI) / 180) * 1.5}&yaw=${(f + 180) % 360}`);
+  const [one, ...others] = loadPlace("catford").doors.filter((d) => d.does === "chicken").map(({ x, y, f }) => `http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&view=foot&x=${x + Math.sin((f * Math.PI) / 180) * 1.5}&y=${y + Math.cos((f * Math.PI) / 180) * 1.5}&yaw=${(f + 180) % 360}`);
   const at = (id) => h.read(`(() => { const r = document.querySelector(${JSON.stringify(id)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; })()`), inside = "game.mode === 'foot' && !!game.foot.in";
   const got = (kind) => h.until(`game.round.state.got.includes("${kind}")`, 2000);
   await chrome.go(one, "window.game?.frames > 5 && game.mode === 'foot'");
@@ -608,8 +608,37 @@ test("a shop is gone into at its door, and what is asked for there by key, mouse
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
 });
 
+test("in the shop that never shuts, things are taken off the shelves on the way to the counter, and the thumb that walks goes up it", { skip, timeout: 90000 }, async () => {
+  const world = loadPlace("catford"), shop = world.shops.find((s) => s.hours?.always), url = `http://127.0.0.1:${PORT}/?place=catford&d=2026-12-30&t=27:00&sky=clear&view=counter&shop=${world.shops.indexOf(shop)}`, ready = "window.game?.frames > 5 && !!game.foot?.in", got = (kind) => h.until(`game.round.state.got.includes("${kind}")`, 2000);
+  await chrome.go(url, ready);
+  const start = await h.read("game.foot.in.far");
+  await h.press("#goods [data-kind=lager]");
+  await h.press("#goods [data-kind=crisps]");
+  await got("crisps");
+  await h.until("!game.foot.in.busy", 15000);
+  assert.ok(await h.read("game.foot.in.far") - start > 2, "walked there and to the counter");
+  await h.press("#goods [data-kind=cuppa]");
+  await got("cuppa");
+  assert.equal(await h.read(`!!document.querySelector("#goods [data-kind=lolly]:not([hidden])")`), false, "no ices in the winter");
+  await h.until("!game.foot.in.busy", 12000);
+  assert.equal(await h.read("game.round.state.units"), 0);
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  try {
+    await chrome.size(390, 844, 2, true);
+    await chrome.go(url, ready);
+    await wait(300);
+    const was = await h.read("game.foot.in.far"), touch = (type, ...points) => chrome.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+    await touch("touchStart", [80, 620]);
+    for (const y of [600, 580, 560, 550]) { await touch("touchMove", [80, y]); await wait(40); }
+    await wait(900);
+    await touch("touchEnd");
+    assert.ok(await h.read("game.foot.in.far") - was > 0.5, "up the aisle by thumb");
+    assert.deepEqual(chrome.messages, []);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
+});
+
 test("a shop that shuts serves whoever is in it, and its door then says when it opens and does nothing", { skip, timeout: 60000 }, async () => {
-  const world = loadPlace("catford"), door = world.doors.at(-1), { hours } = world.shops.findLast((s) => s.room), a = (door.f * Math.PI) / 180, t = hours.shuts - 4, inside = "game.mode === 'foot' && !!game.foot.in";
+  const world = loadPlace("catford"), door = world.doors.findLast((d) => d.does === "chicken"), { hours } = world.shops.findLast((s) => s.room === "chicken"), a = (door.f * Math.PI) / 180, t = hours.shuts - 4, inside = "game.mode === 'foot' && !!game.foot.in";
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=${Math.floor(t / 60)}:${t % 60}&sky=clear&calm&view=foot&x=${door.x + Math.sin(a) * 1.5}&y=${door.y + Math.cos(a) * 1.5}&yaw=${(door.f + 180) % 360}`, "window.game?.frames > 5 && game.mode === 'foot'");
   await h.until("document.getElementById('tag-foot').textContent.startsWith('Go in')", 2000);
   await hold("Enter");
@@ -649,7 +678,7 @@ test("the street, a shelter in the rain, a shop and the park at night are each h
   await wait(500);
   assert.ok(near && await h.read(`${told}.near === null`) && calls > 0, "nothing is looked for while it is off");
   await listen("place=catford&d=2026-12-30&t=18:00&sky=clear&view=counter");
-  assert.ok(await h.read(`${told}.near.inside && ${told}.scene.near.inside && !${told}.near.fryer`));
+  assert.ok(await h.read(`${told}.near.inside && ${told}.scene.near.inside && !${told}.near.motor`));
   await listen("d=2026-12-30&t=26:30&sky=clear&seat=26&hear=vixen,owl,nonsense");
   assert.deepEqual(await h.read(`[${told}.scene.often.train, ${told}.scene.birds.robin, ${told}.scene.soon, ${told}.near.cars.length]`), [0, 0, ["vixen", "owl"], 0]);
   await wait(1500);

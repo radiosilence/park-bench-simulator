@@ -221,6 +221,7 @@ test("there is something to say for every kind of day and everybody's story", ()
 
 test("whatever a counter has can be asked for, had on a bench and left there in so many words", () => {
   for (const kind of FARES) for (const said of [W.NAMES, W.OUT, W.DONE, W.DONE_COLD, W.COLD, W.PACKED, W.GO_ON, W.LEFT, W.HANDS, W.EATS, S.WET, S.DAMP_COLD, S.DONE_WET, N.COLD, ICONS]) assert.ok(said[kind]?.length, kind);
+  for (const kind of COUNTERS.grocer) assert.ok(W.SHOPS.grocer.usual[kind], kind);
   for (const [room, kinds] of Object.entries(COUNTERS)) {
     const { go, sells, hello, soon, here, more, bye } = W.SHOPS[room];
     assert.ok(go && hello.length && soon.length && bye.length, room);

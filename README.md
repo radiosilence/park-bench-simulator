@@ -37,7 +37,7 @@ is broken into comes back afterwards, and what only a newcomer needs is said onc
 | W A S D, arrows | the left thumb, on a phone | on foot, walk. The left and right arrows turn, and Page Up and Page Down look up and down. Shift goes quicker, and so does pushing the thumb further |
 | the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
 | U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
-| Enter | the label on the door | on foot, go in at a shop with a counter. There 1 to 3, a label or the thing itself asks for something, a drag looks round, and U, Escape or Back outside goes out again |
+| Enter | the label on the door | on foot, go in at a shop with a counter. There 1 to 9, a label or the thing itself asks for something, a drag looks round, and U, Escape or Back outside goes out again. In a shop with an aisle, W and S or the left thumb walk up and down it, and walking back past the door goes out |
 | Space, Enter | the label on the fence | on foot, get over a low fence, wall, hedge or gate that you are facing |
 | H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. Sit is there while another bench is marked. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
@@ -60,7 +60,7 @@ is broken into comes back afterwards, and what only a newcomer needs is said onc
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to the next one, fractions of a minute allowed; after midnight it goes on past 24, so that `25:05` is five past one), `seat`, `end` (0 left, 1
-right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up`, `view=end`, `view=foot` (with `x` and `y` in metres of the scan, beside the bench if left out) or `view=counter` (in the first shop that has one, with `ask` for a thing it has and `asked` for how many seconds ago), `still` (the clock stops),
+right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up`, `view=end`, `view=foot` (with `x` and `y` in metres of the scan, beside the bench if left out) or `view=counter` (in the first chicken shop, or in the one whose place in the scene's list is `shop`, with `ask` for a thing it has and `asked` for how many seconds ago), `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen`, `damp` or `gale`: made up in place of the
 day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
@@ -147,7 +147,7 @@ place (`sim/fox.js`): it stops to look, eats what is thrown to it or carries it 
 walks at it. It is never one of the friends that are made. Everything that is said after dark is in `nightwords.js`.
 
 What a shop has over the counter goes into the bag, stays there, through the night as well, and can be had on any bench. Nobody pays, nothing runs
-out, and none of it counts towards anything.
+out, and none of it counts towards anything. A lager from a shop is one more in the bag, and is counted when it is opened like any other.
 
 Four friends bring a big speaker to a cafe in Catford on most evenings when it neither pours nor freezes, until half past
 eleven or so, and one in the morning at the end of a week. `sim/friends.js` has when they are out, where they stand and how far
@@ -302,9 +302,11 @@ Rain is made by what it falls on: slabs, grass, leaves, the roof of a bus shelte
 finds what is overhead. Trains come from where the map has the railway, and rest at night. A vixen screams in the small hours of
 midwinter, and at other times of year a fox barks. Birds sing by the month and by how long it is until sunrise.
 
-A bus, a car, a shutter, a crossing, a fryer and the feet of whoever walks by are heard from where they are, duller behind a building.
+A bus, a car, a shutter, a crossing, a shop and the feet of whoever walks by are heard from where they are, duller behind a building.
 The street answers by how much of it has houses on both sides, a shop has tiles, and from inside one the street is only what comes through
-the door. The friends' speaker is heard round a corner as bass, and as music once it is in sight.
+the door. A chicken shop is heard by its fryers, from thirteen metres at most. The
+fridges and the door chime of a shop with an aisle carry nine metres by day, and as far as the benches opposite when the cars have stopped.
+The friends' speaker is heard round a corner as bass, and as music once it is in sight.
 
 Nothing is told by sound alone: a horn, a fox and the thunder each have words or something to be seen as well.
 
@@ -442,9 +444,12 @@ building, and what is to be done there. `DOINGS` in `play.js` says what each `do
 the label that appears to whoever walks up to the door. A shop whose table entry says `enter: "chicken"` gets such a door from
 `pipeline/shops.mjs`, and with it a counter to be served at. `COUNTERS` in `sim/things.js` has what each counter sells, `FARE` how
 long that lasts on a bench, `SHOPS` in `words.js` what is said, and `draw/counter.js` the room and whoever works there. The front of
-that shop is drawn open while somebody is inside, so the street behind them is the street itself. All the chicken shops share the one
-room: it takes its width, windows, door and name from each shop's front, its colours from `counter` and `trim` (or `front`), and
-`LOOKS` has somebody else at work in each. A room is made the first time that somebody goes in, so that more of them cost no loading time.
+that shop is drawn open while somebody is inside, so the street behind them is the street itself. There are two rooms,
+`draw/chicken.js` and `draw/grocer.js`, and all shops of a kind share one: it takes its width, windows, door and name from each
+shop's front, its colours from `counter` and `trim` (or `front`), and `LOOKS` has somebody else at work in each.
+A grocer's has an `aisle`, a line that the eyes follow from the door to the counter. What is `kept` there with a `stop` is fetched from the
+shelf by whoever wants it, who can ask for more on the way, and the rest is handed over by the person at the counter. `stockOf` leaves
+the ices out from October to April and the tea out from May to September. The person at the counter remembers what was last bought. A room is made the first time that somebody goes in, so that more of them cost no loading time.
 The door is offered while the front has its lights on (`isLit` in `sim/hours.js`). After that its label says when the shop opens
 again, and does nothing. Whoever is at the counter at closing time is served until they leave, and the shutter, if the shop has one, waits for them.
 
@@ -600,7 +605,7 @@ the like are pressed flat on to it away from each lamp, one lamp a frame, and ag
 frame, for the two nearest lamps. Railings throw none, since their bars are thinner than what the map can hold, and nothing but the ground is shaded, so a shadow does not climb a wall.
 
 Each front opens and shuts at its own hour, and its panes, sign and light on the pavement go with it. Nobody has looked those hours up: `pipeline/hours.mjs` has usual ones
-for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts. `isLit()` is the one question to ask of a front.
+for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts, and lights more of the pavement than the rest. `isLit()` is the one question to ask of a front.
 No two within forty metres of each other shut in the same five minutes, so that a row of them can be watched going out from a bench. Those marked `roller` have a shutter,
 which comes down in the last three minutes that the lights are on (`closed()`, and `draw/shutters.js`). Windows upstairs come on until half past seven and go out from ten (`awake()`).
 Minutes go on past midnight, so that 1500 is one in the morning. The signals show green or red with the traffic, and the red or green figure with them.
@@ -624,7 +629,8 @@ by Bill Boaden and [7456130](https://www.geograph.org.uk/photo/7456130) by Jim O
 A front in the style `fitted` was measured from a photograph, and has nothing on it but what its entry lists in metres from its
 left and over the pavement: `wins`, `bows`, `panels`, `piers`, `parapets`, and `brow` for a roof over the front rooms.
 
-The four chicken shops with their lights on can be gone into, and the food centre and the market are marked `enter: 1`, for a player who may one day walk up to them. In the
+The four chicken shops with their lights on can be gone into. So can every shop with an open front whose sign says that it is an off licence or open all night, which
+`doors()` in `pipeline/shops.mjs` reads off the sign. The market is marked `enter: 1`, for a player who may one day walk up to it. In the
 scene each has a `door` with the point to stand on and the bearing to face. `draw/takeaway.js` has what such shops put out: boards
 of food, menus over the counter, flags, a stall, a moped, and the light on the pavement after dark for any shop with a `glow`.
 

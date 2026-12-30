@@ -93,8 +93,10 @@ export function shops(scene, list = SHOPS) {
   return scene.shops.length;
 }
 
-/** Where to stand before the doors of the places somebody may want to go into. */
+const LATE = /OPEN ALL NIGHT|OFF LICENCE|WINE/;
+/** Where to stand before the doors of the places somebody may want to go into. A shop that says on its front that it is an off licence, or open all night, is one of those too, if it has a window. */
 export function doors(scene) {
+  for (const shop of scene.shops) if (shop.open === "glass" && !shop.room && [shop.sign, shop.strip].some((s) => [...(s?.says ?? []), ...(s?.sub ?? [])].some(([words]) => LATE.test(words)))) shop.enter = "grocer";
   for (const shop of scene.shops) if (shop.enter) {
     const { wall: [ax, ay, bx, by], entry, panes, door } = shop, l = Math.hypot(bx - ax, by - ay), [dx, dy] = [(bx - ax) / l, (by - ay) / l], from = 0.2 + (entry?.wide ?? 0), s = from + ((door + 0.5) / panes) * (l - 0.2 - from), out = 0.6;
     shop.door = { pane: door, x: Math.round((ax + dx * s + dy * out) * 100) / 100, y: Math.round((ay + dy * s - dx * out) * 100) / 100, f: (Math.round((Math.atan2(-dy, dx) * 180) / Math.PI) + 360) % 360 };

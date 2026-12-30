@@ -143,9 +143,13 @@ export function rollingBy(world, x, y, t, reach = 45) {
   return wallsOf.get(world).filter((s) => Math.hypot(s.x - x, s.y - y) < reach).map((s) => ({ ...s, down: closed(s.shop, t) })).filter(({ down }) => down > 0 && down < 1);
 }
 
-/** The shop with a fryer that is nearest, if it is open and close enough to be heard at its door. */
-export function fryerBy(world, x, y, t, reach = 13) {
-  let best = null, near = reach;
-  for (const door of world.doors ?? []) { const d = Math.hypot(door.x - x, door.y - y); if (d < near && isLit(world.shops.find((s) => s.room && Math.hypot((s.wall[0] + s.wall[2]) / 2 - door.x, (s.wall[1] + s.wall[3]) / 2 - door.y) < 6) ?? {}, t)) { near = d; best = { x: door.x, y: door.y, far: d }; } }
+const FRIDGES = 44; // metres off that the fridges of a grocer's are heard in the middle of the night
+/** The shop that is loudest at its door, if it is open and close enough: a fryer within thirteen metres, or `cool` fridges, which carry further the fewer cars there are. */
+export function motorBy(world, x, y, t) {
+  let best = null, near = 1;
+  for (const door of world.doors ?? []) { const cool = door.does === "grocer", d = Math.hypot(door.x - x, door.y - y) / (cool ? 9 + (FRIDGES - 9) * (1 - Math.min(1, 1.6 * bustle(t).cars)) : 13); if (d < near && isLit(world.shops.find((s) => s.room && Math.hypot(s.door.x - door.x, s.door.y - door.y) < 1) ?? {}, t)) { near = d; best = { x: door.x, y: door.y, far: Math.hypot(door.x - x, door.y - y), cool }; } }
   return best;
 }
+
+/** The seconds between one person and the next at the door of a grocer's: a minute or so in the afternoon, and seven of them at three in the morning. */
+export const comings = (t) => 55 + 380 * (1 - Math.min(1, bustle(t).cars * 1.3));
