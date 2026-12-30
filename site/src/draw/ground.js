@@ -123,9 +123,9 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
           vec4 f = texture(uField, vec2(p.x, -p.z) / uWorld);
           if (f.b - f.a > 0.5 && p.y < f.b) {
             float lit = step(p.y - f.r, shadeHeights(vec2(p.x, -p.z)).a);
-            return plate(mix(uLawnDark, uLeafA, 0.25 * hash21(floor(p.xz * 0.2))), 0.55 + 0.4 * lit, hazeStep(t) * 0.8);
+            return plate(mix(mix(uLawnDark, uLeafA, 0.25 * hash21(floor(p.xz * 0.2))), SNOW, uGround.z * 0.6), 0.55 + 0.4 * lit, hazeStep(t) * 0.8);
           }
-          if (p.y < max(f.g, f.r)) return plate(uLawn, 0.35, hazeStep(t));
+          if (p.y < max(f.g, f.r)) return plate(mix(uLawn, SNOW, uGround.z * 0.85), 0.35, hazeStep(t));
           t *= 1.17;
         }
         return c;
@@ -189,6 +189,11 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (${world.town ? "0.015" : "0.12"} + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
         paper = mix(paper, lr > 0.5 ? uLeafA : uLeafB, leaf);
 
+        // A gust goes over the grass as a paler wave, combed the way it blows.
+        if (uBlow.w > 0.12 && d < 120.0) {
+          float comb = noise2(vec2(dot(at, vec2(uBlow.x, -uBlow.y)) * 0.55 - uTime * 2.2, dot(at, vec2(uBlow.y, uBlow.x)) * 1.7)), g = gustAt(vWorld.xz) * min(1.0, uBlow.w * 1.6);
+          paper = mix(paper, uLawn * 1.12, (1.0 - hard) * 0.42 * smoothstep(0.62, 0.66, comb * 0.55 + g * 0.45) * (1.0 - smoothstep(60.0, 120.0, d)));
+        }
         // Wet, it is darker, and it dries in patches.
         float damp = 0.0, pool = 0.0, white = 0.0;
         if (uGround.x > 0.0) {
@@ -296,7 +301,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         float a = root.w * 40.0, s = 0.55 + fract(root.w * 7.0) * 0.6;
         vec3 p = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a)) * s;
         // Snow buries it, and the wind lays it over.
-        p.y *= (1.0 - 0.6 * uGround.w * uGround.z) * step(uGround.z * min(0.92, 0.35 + uGround.w * 0.8), fract(root.w * 29.0)); p += bent(root.xyz, 1.0, fract(root.w * 13.0)) * (p.y / 0.2) * vec3(0.55, 0.3, 0.55);
+        p.y *= (1.0 - 0.6 * uGround.w * uGround.z) * step(uGround.z * min(0.92, 0.35 + uGround.w * 0.8), fract(root.w * 29.0)); p += bent(root.xyz, 2.0, fract(root.w * 13.0)) * (p.y / 0.2) * vec3(0.55, 0.3, 0.55);
         vRoot = root.xyz; vTip = position.y; vKind = root.w;
         gl_Position = projectionMatrix * viewMatrix * vec4(root.xyz + p, 1.0);
       }`,

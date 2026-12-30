@@ -6,7 +6,7 @@ import { heightAt, CROWN, UNDER } from "../sim/world.js";
 
 const { clamp } = THREE.MathUtils, smooth = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const BOX = [26, 15, 26]; // metres of falling rain or snow kept round the viewer
-const PRINTS = 420, STRIDE = 0.37, BLOWN = 54, DRIPS = 90, SPLASHES = 340;
+const PRINTS = 420, STRIDE = 0.37, BLOWN = 170, DRIPS = 90, SPLASHES = 340;
 
 const FLAT = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
 function copies(count, attributes) {
@@ -80,7 +80,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       p.xz += 0.35 * vec2(sin(uTime * (0.7 + seed.w) + seed.x * 30.0), cos(uTime * (0.9 + 0.6 * seed.y) + seed.z * 30.0));
       p = mod(p - cameraPosition, box) - box * vec3(0.5, 0.4, 0.5) + cameraPosition;
       float d = distance(p, cameraPosition), size = max((0.015 + 0.024 * seed.w * seed.w) * mix(1.0, 2.2, away), d * uPixel * 1.3);
-      vAt = position.xy; vA = smoothstep(0.35, 1.0, d) * mix(smoothstep(8.0, 5.5, d), smoothstep(4.0, 8.0, d) * smoothstep(26.0, 17.0, d), away);
+      vAt = position.xy; vA = smoothstep(1.0, 2.2, d) * mix(smoothstep(8.0, 5.5, d), smoothstep(4.0, 8.0, d) * smoothstep(26.0, 17.0, d), away);
       vTone = mix(vec3(1.0), uGrey, 0.1 * seed.y);
       vec4 eye = viewMatrix * vec4(p, 1.0);
       eye.xy += position.xy * size;
@@ -137,8 +137,8 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
 
   // --- leaves that a gust picks up, and which lie where it drops them
   const day = (date.m - 1) * 30.4 + date.d, litter = smooth(day, 265, 300) + smooth(day, 75, 40), scrap = builder();
-  scrap.quad([-0.032, 0, 0], [0, 0.006, -0.052], [0.032, 0, 0], [0, 0.006, 0.052], new THREE.Color("#ffffff"));
-  const blown = new THREE.InstancedMesh(scrap.geometry(), solidMaterial(plate, { near: true }), BLOWN), bits = Array.from({ length: BLOWN }, (_, i) => ({ p: null, v: new THREE.Vector3(), spin: i * 2.4, up: false, light: 0.7 + Math.random() * 0.6 }));
+  scrap.quad([-0.042, 0, 0], [0, 0.008, -0.07], [0.042, 0, 0], [0, 0.008, 0.07], new THREE.Color("#ffffff"));
+  const blown = new THREE.InstancedMesh(scrap.geometry(), solidMaterial(plate, { near: true, marks: "ink *= 0.3; // the light comes through a leaf\n" }), BLOWN), bits = Array.from({ length: BLOWN }, (_, i) => ({ p: null, v: new THREE.Vector3(), spin: i * 2.4, up: false, light: 0.7 + Math.random() * 0.6 }));
   blown.frustumCulled = false;
   bits.forEach((_, i) => blown.setColorAt(i, palette.leaves[[3, 5, 1, 5, 0][i % 5]]));
   group.add(blown);
@@ -150,22 +150,23 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     blown.visible = many > 0;
     for (let i = 0; i < many; i++) {
       const b = bits[i];
-      if (!b.p || Math.hypot(b.p.x - seat.x, b.p.z + seat.y) > 17) {
-        const a = Math.random() * 6.283, r = b.p ? 14 + Math.random() * 2 : 2 + Math.random() * 13, x = seat.x + Math.cos(a) * r - (b.p ? now.east * 8 : 0), y = seat.y + Math.sin(a) * r - (b.p ? now.north * 8 : 0);
-        b.p = new THREE.Vector3(x, at(x, y) + 0.015, -y); b.v.set(0, 0, 0); b.up = false;
+      if (!b.p || Math.hypot(b.p.x - seat.x, b.p.z + seat.y) > 14) {
+        const a = Math.random() * 6.283, r = 1.5 + 11.5 * Math.sqrt(Math.random()), back = b.p ? 3 : 0, x = seat.x + Math.cos(a) * r - now.east * back, y = seat.y + Math.sin(a) * r - now.north * back;
+        b.up = !!b.p && Math.random() < 0.6;
+        b.p = new THREE.Vector3(x, at(x, y) + (b.up ? 0.2 + Math.random() * 2.6 : 0.015), -y); b.v.set(0, 0, 0); b.age = 0;
       }
       const g = gustNow(seconds, b.p.x * now.east - b.p.z * now.north), speed = (now.wind + hard * g) * 0.3, low = at(b.p.x, -b.p.z) + 0.015;
-      if (!b.up && speed * b.light > 2.1 && Math.random() < dt * 5) { b.up = true; b.v.y = 0.5 + speed * 0.32 * Math.random(); }
+      if (!b.up && speed * b.light > 2.1 && Math.random() < dt * 5) { b.up = true; b.v.y = 0.8 + speed * 0.55 * Math.random(); }
       if (b.up) {
         const pull = Math.min(1, dt * 3.2), eddy = Math.sin(seconds * 3 + i) * 0.8;
         b.v.x += (now.east * speed * 1.3 - now.north * eddy - b.v.x) * pull;
         b.v.z += (-now.north * speed * 1.3 - now.east * eddy - b.v.z) * pull;
-        b.v.y += ((speed > 1.9 ? 0.5 * Math.sin(seconds * 2.1 + i * 1.7) + 0.22 : -0.9) - b.v.y) * Math.min(1, dt * 1.8);
+        b.v.y += ((speed > 1.9 ? 0.9 * Math.sin(seconds * 2.1 + i * 1.7) + 0.3 : -0.9) - b.v.y) * Math.min(1, dt * 1.8);
         b.p.addScaledVector(b.v, dt);
         b.spin += dt * (3 + speed * 2);
         if (b.p.y < low) { b.p.y = low; if (speed * b.light < 1.9) b.up = false; else b.v.y = 0.25 + Math.random() * 0.7; }
       } else b.p.y = low;
-      blown.setMatrixAt(i, M.compose(b.p, Q.setFromEuler(b.up ? E.set(Math.sin(b.spin) * 1.3, b.spin * 0.7, Math.cos(b.spin * 1.3) * 1.2) : E.set(0.06, b.spin, 0.05)), ONE));
+      blown.setMatrixAt(i, M.compose(b.p, Q.setFromEuler(b.up ? E.set(Math.sin(b.spin) * 1.3, b.spin * 0.7, Math.cos(b.spin * 1.3) * 1.2) : E.set(0.06, b.spin, 0.05)), ONE.setScalar(Math.min(1, (b.age += dt) * 3))));
     }
     if (many) blown.instanceMatrix.needsUpdate = true;
   }

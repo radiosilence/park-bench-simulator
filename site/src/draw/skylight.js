@@ -160,7 +160,7 @@ export function createSkylight(palette, holder, { calm = false, still = false } 
   const texture = new THREE.DataTexture(new Uint16Array(1), 1, 1, THREE.RedFormat, THREE.HalfFloatType);
   Object.assign(texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
   const colour = (from) => ({ value: from.clone() }), uniforms = {
-    uClouds: { value: texture }, uGone: { value: new THREE.Vector2() }, uCover: { value: new THREE.Vector4(0, 0, 0, 1) }, uStrong: { value: 1 }, uBlow: { value: new THREE.Vector4(1, 0, 0, 0) }, uTime: { value: 0 },
+    uClouds: { value: texture }, uGone: { value: new THREE.Vector2() }, uCover: { value: new THREE.Vector4(0, 0, 0, 1) }, uStrong: { value: 1 }, uBlow: { value: new THREE.Vector4(1, 0, 0, 0) }, uTime: { value: 40 },
     uGrey: colour(GREY.light), uGreyInk: colour(GREY.ink), uCloudShade: colour(FAIR.shade), uEmber: colour(FAIR.ember), uFog: colour(FAIR.fog), uMist: { value: 0 }, uLow: { value: 0 }, uGloom: { value: 0 }, uFlash: { value: 0 }, uGround: { value: new THREE.Vector4() },
     uZenith: colour(palette.zenith), uHorizon: colour(palette.horizon), uCloud: colour(palette.cloud), uHaze: colour(palette.haze),
   };
@@ -216,11 +216,11 @@ export function createSkylight(palette, holder, { calm = false, still = false } 
       put(u.uFog, FAIR.fog, [palette.sun, 0.35], [FAIR.fogGrey, Math.max(closed, 1 - sun)], [u.uHorizon.value, 0.25], [STORM.haze, dark * 0.8], [FAIR.ember, sinks * sun * 0.22]);
       if (still) { u.uCover.value.w = 1; settled = true; }
     },
-    /** Moves on by `dt` real seconds to `clock`. The faster the afternoon goes, the less each cloud is told from the next. */
-    pass(clock, dt) {
+    /** Moves on by `dt` real seconds. The faster the afternoon goes, the less each cloud is told from the next. */
+    pass(dt) {
       if (turned) turned.k = Math.min(1, turned.k + dt / 3);
       settled = true;
-      u.uTime.value = clock;
+      u.uTime.value = (u.uTime.value + dt) % 3600;
       if (!before || still) return;
       const pace = dt > 0 ? Math.min(20, Math.abs(before.t - before.was) / dt) : 0;
       rush += (pace - rush) * Math.min(1, dt * 3);
@@ -231,4 +231,4 @@ export function createSkylight(palette, holder, { calm = false, still = false } 
   };
 }
 /** How far the top of a tree goes over in a wind, in metres. */
-const lean = (wind) => 0.035 * Math.min(34, wind) + 0.0009 * Math.min(34, wind) ** 2;
+const lean = (wind) => 0.04 * Math.min(34, wind) + 0.0014 * Math.min(34, wind) ** 2;
