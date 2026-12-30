@@ -136,6 +136,26 @@ test("getting up is standing by the bench, and any bench that is walked up to ca
   assert.deepEqual(chrome.messages, []);
 });
 
+test("what is drawn closely goes along with somebody on foot, and is the same as if they had been put there", { skip, timeout: 60000 }, async () => {
+  for (const place of ["catford", "park"]) {
+    await chrome.go(`http://127.0.0.1:${PORT}/?place=${place}&d=2026-10-01&t=15:00&sky=rain&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+    const [walked, put, worst] = await h.read(`(() => {
+      const { stage, world } = game, s = world.seats[game.round.state.seat], a = s.f * Math.PI / 180, [x, y] = [s.x + Math.sin(a) * 24, s.y + Math.cos(a) * 24], took = [];
+      stage.renderer.setAnimationLoop(null);
+      const go = (x, y) => { const t = performance.now(); stage.follow(x, y); stage.follow(x, y); stage.draw(9, 1 / 60); took.push(performance.now() - t); };
+      const seen = () => [stage.leaves.counts()[0], stage.trunks.tips.length, ...(stage.railings?.group.children ?? []).map((o) => o.count), ...[[0, 0], [9, 3], [-7, 12]].map(([u, v]) => stage.ground.kind(x + u, y + v))];
+      for (let k = 0; k <= 600; k++) go(s.x + (x - s.x) * Math.min(1, k / 480), s.y + (y - s.y) * Math.min(1, k / 480));
+      const walked = seen();
+      took.length = 0;
+      go(x + (x > 500 ? -200 : 200), y);
+      go(x, y);
+      return [walked, seen(), Math.max(...took)];
+    })()`);
+    assert.deepEqual(walked, put, `${place}, put there in ${Math.round(worst)} ms`);
+  }
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("the view from above can be called up on foot, says where you are, and goes back there or to a bench", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&view=foot`, "window.game?.frames > 5 && game.mode === 'foot'");
   await h.read(openTo("catford", await h.seat()).look);

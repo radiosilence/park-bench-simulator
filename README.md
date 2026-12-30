@@ -273,12 +273,31 @@ Everything is drawn in the metres of the scan, which run to 1,700 each way, so a
 and the projection second. Taking the two together puts depth ten centimetres out at 60 m, and the windows of a bus flicker.
 
 Things that move or were never scanned (people, the bench, buses, lamp posts) cast their shadows from two small depth maps
-drawn from the sun: a sharp one around the seat and a wide one for the street. A new minute of shade is worked out over ten frames,
+drawn from the sun: a sharp one around the bench that is sat on or nearest, and a wide one for the street round about. A new minute of shade is worked out over ten frames,
 because one frame cannot afford it.
 
 The ground costs the most to print, so it goes last, where nothing stands in front of it (`renderOrder`). When more than
 a sixth of the frames come late, `pace.js` has the world printed on a slightly smaller share of the sheet, down to 55% of
 its width and height, and lets it grow back once they are on time. The canvas and the grain of the paper keep their size.
+
+### What is drawn, and how finely
+
+Nothing is left out because a bench cannot see it, since the eye gets up and walks. What is drawn follows from where the
+camera is in that frame:
+
+- Whatever stands still is one mesh from `builder` (`draw/solids.js`) in the metres of the world. `draw/cells.js` cuts the
+  large ones into squares, passes over those behind the eye, and in the rest leaves out pieces too narrow to make a third
+  of a pixel. A piece is one call to `builder`, so a wall and its smallest letter should not be one call.
+- Many copies of one thing go through `crowd` in `draw/cells.js`, which sorts them by distance and draws only shadows for
+  those out of sight. Nothing that stands still needs `frustumCulled = false`.
+- What is only wanted close by (blades of grass, sprays of leaves, whole twigs, solid railings, the fine plan of the ground,
+  the fine shade, the two shadow maps) is laid out round one place. `stage.settle(seat)` does so all at once for a bench.
+  `stage.follow(x, y)` takes it along with somebody on foot, a little in each frame. A tile, a tree or a blade is the same
+  whichever way it was come to, and thins out before its edge, so that nothing appears.
+
+New work should keep to that: no list of things near a seat, and nothing measured from one except the sitter's own.
+The first picture draws everything once, seen or not (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
+ready when it is first used, and that would otherwise hold up a later frame.
 
 The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
 (`ROUTES` in `draw/vehicles.js`). The 75 and 185 turn off along Catford Road and are left out.

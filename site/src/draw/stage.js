@@ -242,6 +242,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       cells.watch(camera, press.height, weather.water);
       trunks.watch(camera.position);
       bins.watch(camera.position);
+      pigeons?.watch();
       if (town) { town.drive(dt, camera); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       if (near) casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
