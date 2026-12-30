@@ -1964,12 +1964,13 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     else if (mode === "opening" && hover) {
       // Waiting to be chosen: the whole afternoon goes over, again and again.
       if (hover.held === null) {
-        hover.t += dt * ((closes - afternoon.start) / 16);
+        // The hands go round to show what there is of an afternoon, but tonight is from this minute.
+        if (options.now === undefined) hover.t += dt * ((closes - afternoon.start) / 16);
         if (hover.t > closes + 14) hover.t = afternoon.start;
         if (!calm) over.yaw += dt * 1.6;
       }
       aim(above());
-      t = hover.held ?? (calm ? Math.min(closes - 1, afternoon.start + 60) : Math.min(closes - 1, hover.t));
+      t = hover.held ?? (calm && options.now === undefined ? Math.min(closes - 1, afternoon.start + 60) : Math.min(closes - 1, hover.t));
       dial.at(t);
     } else if (mode === "opening") aim(seated());
     else if (mode === "end" && !replay.done) {
