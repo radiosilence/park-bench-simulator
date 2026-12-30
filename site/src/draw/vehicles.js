@@ -3,6 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 import { Spring, TAU, clamp, smooth } from "./motion.js";
+import { PACKED } from "../sim/hours.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
 const GLASS = c("#56697a"), RED = c("#d2402f"), DARK = c("#33424e"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff"), TYRE = c("#3b434a"), AMBER = c("#ffc65a");
@@ -13,11 +14,13 @@ export const PRINT = -6; // and something with a light behind it, which keeps it
 export const INDOORS = -7; // and what is seen in a shop with its lights on, by day as well, where no sun falls on the glass
 export const SHOWN = -8; // and something with a lamp over it, which has them after dark
 export const HALTS = -9, GOES = -10; // and what is lit on a signal while the traffic is held, and while it is not
-const NEVER = 0.02, NOON = 720; // what is added to any of these for a shop: how far into the night its lights are on
-/** The number to add to the light of something that is put out at `minute`. */
-export const until = (minute) => 0.05 + (0.37 * Math.min(1440, Math.max(0, minute - NOON))) / 1440;
+const NEVER = 0.02; // less than `packed` in sim/hours.js adds to any of these for a shop, whose lights are on by its hours
 export const LAMPS = /* glsl */ `
-  float put = vBase - floor(vBase + 0.5), on = put < ${NEVER} ? 1.0 : step(uHour, put);
+  float put = vBase - floor(vBase + 0.5), on = 1.0;
+  if (put > ${NEVER}) {
+    float hours = floor((put - 0.05) / 0.37 * ${PACKED.steps}.0 + 0.5), shuts = floor(hours / 32.0) * 5.0 + ${PACKED.shuts}.0, opens = mod(hours, 32.0) * 15.0 + ${PACKED.opens}.0;
+    on = (uHour >= opens && uHour < shuts) || uHour - 1440.0 >= opens || uHour + 1440.0 < shuts ? 1.0 : 0.0;
+  }
   if (vBase < -0.5 && vBase > -2.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim) * on);
   if (vBase < -6.5 && vBase > -7.5) lamp = vec4(vTint, mix(0.5, 0.94, smoothstep(0.1, 0.4, uDusk)) * mix(0.08, 1.0, dim) * on);
   if (vBase < -5.5 && vBase > -6.5) lamp = vec4(vTint * 1.06, smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.92, dim) * on);
