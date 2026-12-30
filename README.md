@@ -4,8 +4,8 @@ The last three hours of sun in a London park, spent on its benches. There are fi
 number of minutes and wants the sun, apart from the lager, which the sun ruins. The shadows are the real ones: a laser
 scan of the place, and the sun where it would be.
 
-Play it at <https://radiosilence.github.io/park-bench-simulator/>. Catford, the second place, is at
-[`?place=catford`](https://radiosilence.github.io/park-bench-simulator/?place=catford).
+Play it at <https://radiosilence.github.io/park-bench-simulator/>. There are two places, Beckenham Place Park and Catford.
+Each has the afternoon of today's date, the same for everybody, and a few picked by hand for one thing the shade does.
 
 ## Run it
 
@@ -25,17 +25,21 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | T | the rollup | light it, smoke it, light it again |
 | P | Pack up | stop early and keep half the minutes |
 | U | Get up | see the place from above and choose the next bench; walking costs daylight |
+| M | Sound | off until asked for |
 | hold Space, or press and hold the picture | | let time go quickly |
 
-An address can name one exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
+`?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
+exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, fractions of a minute allowed), `seat`, `end` (0 left, 1
 right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
-`bare` (the picture alone) and `calm` (as for reduced motion).
+`bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
+far through the lift), `with` (`dog-0,stranger-2`: who is beside you) and `title` (how far the title's sun has gone).
 
 ## How it is put together
 
 `site/src/sim` holds the rules and knows nothing about drawing, so a simulated player can play hundreds of afternoons in
-Node. `site/src/draw` draws a moment and never changes one. `site/src/play.js` joins them to the hands and the clock.
+Node. `site/src/draw` draws a moment and never changes one. `site/src/play.js` joins them to the hands and the clock, and
+`site/src/main.js` moves between the title, the list, an afternoon and its replay.
 
 The scan becomes four heights per square metre: ground, solid top, crown top, crown underside. From these a shader marches
 towards the sun once per square of a texture and records **how high the shade stands** there, instead of whether the
@@ -48,6 +52,15 @@ The palette follows the date, and trees that lose their leaves do so in the pict
 as well as in the calculation. Trees are not modelled. Sprays of leaves sit on the scanned canopy, so what stands between a sitter and the sun in the
 picture is what the shade was calculated from.
 
+Things that move or were never scanned (people, the bench, buses, lamp posts) cast their shadows from two small depth maps
+drawn from the sun: a sharp one around the seat and a wide one for the street. People walking past are flat drawings that
+turn to the viewer in the picture and to the sun in the shadow map. A new minute of shade is worked out over ten frames,
+because one frame cannot afford it.
+
+The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
+Every sound and the tune are made in `site/src/sound.js` out of noise and plain waves; there are no recordings. Postcards
+are kept in the browser's own storage and go nowhere unless they are saved or sent.
+
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat
 is cleared, because the scan includes the bench itself.
@@ -55,14 +68,14 @@ is cleared, because the scan includes the bench itself.
 ## Checking it
 
     mise run test       # the rules, the data and the opening
-    mise run players    # simulated players, good and bad judges of shade: [games] [date]
-    mise run check      # the drawing against the calculation, at every seat through the afternoon
+    mise run players    # simulated players, good and bad judges of shade: [afternoons per date] [place]
+    mise run check      # the drawing against the calculation, at every seat through the afternoon: [place] [date]
     mise run frames     # frame times in a visible window; HEADLESS=1 if the screen is locked
     mise run shots      # reference pictures into shots/
 
 `check` looks from each seat straight at the sun in the drawn scene and compares what is there with the calculated light.
-Leaves that would hide a sun the calculation says is out are trimmed. Seat 6 still disagrees early in the afternoon,
-because the leaves over it touch the sitter's face, and should not be used as an opening.
+Leaves that would hide a sun the calculation says is out are trimmed. A seat that contradicts the calculation more than a
+fifth of the time is dropped from the data (`DOUBTED` in `pipeline/catford.mjs`) or never used as an opening (`avoid`).
 
 ## Publishing
 

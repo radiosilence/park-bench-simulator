@@ -18,6 +18,8 @@ const params = new URLSearchParams(location.search);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("calm"), phone = matchMedia("(pointer: coarse)").matches;
 document.body.classList.toggle("bare", params.has("bare"));
 
+const at = params.get("d")?.split("-").map(Number), [y, m, d] = at ?? [2026, 10, 1], place = PLACES[params.get("place")] ? params.get("place") : "park";
+
 const print = $("print"), renderer = createRenderer(print), sound = createSound(), worlds = new Map(), loading = new Map();
 let scene = null, frames = 0, before = 0, screen = "", turn = 0;
 
@@ -62,6 +64,7 @@ function show(name) {
 function use(next) {
   scene?.dispose();
   scene = next;
+  slow = counted = 0;
   resize();
 }
 
@@ -69,7 +72,7 @@ function title() {
   turn++;
   show("cover");
   $("panel").innerHTML = "";
-  use(createHeading(renderer, { date: today(), phone, calm, at: params.get("title") ? +params.get("title") : null }));
+  use(createHeading(renderer, { date: at ? { y, m, d } : today(), phone, calm, at: params.get("title") ? +params.get("title") : null }));
   $("sit").firstChild.textContent = recall("played", 0) ? "Sit down" : "Sit down for the first time";
   $("cover").querySelector("p").textContent = "Three hours till sunset. Five things in the bag, and the shade coming round.";
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
@@ -138,10 +141,19 @@ async function hear(want) { await sound.toggle(want); $("sound").textContent = s
 $("sound").addEventListener("click", () => hear());
 addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "m" && !ev.metaKey && !ev.ctrlKey && !ev.repeat && ev.target.tagName !== "INPUT") hear(); });
 
+const LYING = "(max-height: 480px) and (orientation: landscape)"; // a phone on its side has the picture beside the margin
+let fine = 1, slow = 0, counted = 0;
+/** Draws fewer pixels on a machine that cannot keep up, judged over two seconds at a time. */
+function pace(dt) {
+  slow += dt > 0.024 ? 1 : 0;
+  if (++counted < 110) return;
+  if (slow > 45 && fine > 0.35 && document.visibilityState === "visible") { fine *= 0.72; resize(); }
+  slow = counted = 0;
+}
 function resize() {
-  const sheet = $("sheet"), box = print.getBoundingClientRect(), wide = document.body.classList.contains("bare") ? box.width : Math.min(sheet.clientWidth - (phone ? 20 : 52), box.height * 1.62);
+  const sheet = $("sheet"), box = print.getBoundingClientRect(), wide = document.body.classList.contains("bare") ? box.width : Math.min(sheet.clientWidth - (phone ? 20 : 52) - (matchMedia(LYING).matches ? 330 : 0), box.height * 1.62);
   sheet.style.setProperty("--wide", `${Math.round(wide)}px`);
-  const w = Math.max(200, Math.round(wide)), h = Math.max(200, Math.round(print.clientHeight)), limit = phone ? 1.0e6 : 4.2e6;
+  const w = Math.max(200, Math.round(wide)), h = Math.max(200, Math.round(print.clientHeight)), limit = (phone ? 1.0e6 : 4.2e6) * fine;
   scene?.resize(w, h, Math.min(devicePixelRatio, 2, Math.sqrt(limit / (w * h))));
 }
 for (const el of [document.body, $("margin"), $("ending"), $("choose"), $("cover")]) new ResizeObserver(resize).observe(el);
@@ -151,6 +163,7 @@ renderer.setAnimationLoop((now) => {
   before = now;
   if (!scene) return;
   scene.frame(now, dt);
+  pace(dt);
   if (screen === "cover") sound.scene({});
   game.frames = ++frames;
 });
@@ -161,15 +174,15 @@ const game = (window.game = {
   get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get mode() { return scene?.mode; }, get screen() { return screen; },
 });
 
-const at = params.get("d")?.split("-").map(Number), [y, m, d] = at ?? [2026, 10, 1], place = PLACES[params.get("place")] ? params.get("place") : "park";
 const moment = ["seat", "t", "view", "thing"].some((k) => params.has(k));
 if (moment) {
   // A fixed moment starts there, with nothing in the way.
   await lay({ place, date: { y, m, d } });
   show("margin");
   scene.start();
-} else if (params.has("choose")) await choose(place);
-else if (at || (params.has("place") && !params.has("title"))) {
+} else if (params.has("title")) title();
+else if (params.has("choose")) await choose(place);
+else if (at || params.has("place")) {
   // Somebody sent this: the same afternoon they had, waiting to be begun.
   picked = at && { id: "sent", name: "Sent to you", place, date: { y, m, d }, words: "Somebody else sat through this one. Same sun, same bag, same cats.", options: {} };
   await choose(place, picked);

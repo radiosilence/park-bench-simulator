@@ -157,3 +157,20 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   .sides { grid-template-columns: 1fr; }
   dialog { padding: 16px; }
 }
+
+/* A phone on its side: the picture on the left, everything else beside it. */
+@media (max-height: 480px) and (orientation: landscape) {
+  #sheet { padding: 8px 10px 0; gap: 0 14px; grid-template: minmax(0, 1fr) / var(--wide, 60%) 316px; }
+  #sheet > section { max-height: 100%; overflow-y: auto; align-content: start; min-height: 0; }
+  #margin { grid-template-columns: 1fr; grid-template-areas: "moment" "talk" "bag" "moves"; }
+  #moment { display: flex; gap: 10px; align-items: baseline; }
+  #clock { font-size: 24px; }
+  #says, #about, #cover p { font-size: 15px; }
+  #bag { flex-wrap: wrap; justify-content: flex-start; }
+  #bag button { width: 32%; font-size: 12px; }
+  #bag button svg { width: 30px; height: 30px; }
+  #moves { justify-content: flex-start; }
+  #list { grid-template-columns: 1fr; }
+  #ending { grid-template-columns: 1fr; }
+  footer { flex-direction: row; padding: 2px 10px 4px; }
+}

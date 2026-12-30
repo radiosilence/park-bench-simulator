@@ -8,6 +8,7 @@ import { createRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
 import { KINDS, THINGS, CHILL } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
+import { PICKED } from "../site/src/afternoons.js";
 import { sunDay } from "../site/src/sim/sun.js";
 import { lightAt } from "../site/src/sim/shade.js";
 
@@ -198,4 +199,15 @@ test("the shader marches the way the simulation does", () => {
   assert.match(glsl, /FIRST/);
   assert.match(glsl, /LEAF_LIMIT/);
   assert.match(glsl, /HEART/);
+});
+
+test("every hand-picked afternoon starts in the sun, is worth two hours, and does what its words say", () => {
+  for (const { id, place, date, options } of PICKED) {
+    const a = createAfternoon(loadPlace(place), date), plan = planDay(a, { name: place, avoid: a.world.avoid, ...options });
+    assert.equal(a.at(plan.seat, plan.end, a.start), SUN, id);
+    assert.ok(bestRoute(a, plan.seat, { bag: plan.bag }).warm >= 120, id);
+    const light = Array.from({ length: a.minutes }, (_, m) => a.at(plan.seat, plan.end, a.start + m) === SUN), returns = light.filter((on, m) => m && on && !light[m - 1]).length;
+    if (id === "gaps" || id === "street") assert.ok(returns > 0, `${id}: the sun comes back`);
+    if (id === "short") assert.ok(a.sunset < 15 * 60 + 50);
+  }
 });
