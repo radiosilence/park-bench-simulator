@@ -63,7 +63,8 @@ function show(name) {
   $("leave").textContent = name === "margin" ? "Go home" : "Back to the start";
   if (name !== "ending") for (const id of ["yours", "best"]) $(id).setAttribute("d", "");
 }
-function use(next) {
+/** One scene at a time: the last lets go of the page before `make` builds the next. */
+function use(make) {
   scene?.dispose();
   scene = next;
   slow = counted = 0;
@@ -74,7 +75,7 @@ function title() {
   turn++;
   show("cover");
   $("panel").innerHTML = "";
-  use(createHeading(renderer, { date: at ? { y, m, d } : today(), phone, calm, at: params.get("title") ? +params.get("title") : null }));
+  use(() => createHeading(renderer, { date: at ? { y, m, d } : today(), phone, calm, at: params.get("title") ? +params.get("title") : null }));
   $("sit").firstChild.textContent = recall("played", 0) ? "Sit down" : "Sit down for the first time";
   $("cover").querySelector("p").textContent = "Three hours till sunset. Five things in the bag, and the shade coming round.";
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
@@ -85,7 +86,7 @@ async function lay({ place, date, options = {} }, { hover = false, plain = false
   const mine = ++turn, world = await openPlace(place);
   if (mine !== turn) return null;
   const again = () => begin({ place, date, options });
-  use(createPlay({
+  use(() => createPlay({
     renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound, hear,
     onOver(result) {
       const key = scoreKey(place, date, options.seat), scores = recall("best", {}), last = scores[key] ?? 0, { warm } = result.round.state;

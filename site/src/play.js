@@ -155,6 +155,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (on && !sound.on) await hear(true);
     box.on = on;
     sound.play("button");
+    if (stop.signal.aborted) return;
     if (on) { stand(); tunes.play(box.loud); box.title = tunes.title; if (!hush) begins(); } else { tunes.pause(box.loud); say(L.STOPPED); }
   }
   /** Lets the place answer it: every bench has an echo of its own. */
@@ -167,6 +168,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!sound.on) await hear(true);
     sound.play("wake");
     say(recall("speaker") ? L.TAKEN_OUT.again : L.TAKEN_OUT.first);
+    if (stop.signal.aborted) return;
     remember("speaker", 1);
     // It stands lower than anybody looks, so the first thing is a glance at it and back.
     glance = calm ? null : { left: 2.6, yaw: look.yaw, pitch: look.pitch };
@@ -380,7 +382,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     feeding.last = now;
     const { x, y } = spot;
     hands.toss(() => { const from = stage.seats.sitter.localToWorld(new THREE.Vector3(hands.side * 0.15, 1, -0.45)); flock.toss(kind, x, y, { x: from.x, y: -from.z, z: from.y }); sound?.play("toss"); });
-    if (!recall("fed")) { remember("fed", 1); setTimeout(() => { if (feeding) $("note").hidden = true; }, 6000); }
+    if (!recall("fed")) { remember("fed", 1); setTimeout(() => { if (feeding && !stop.signal.aborted) $("note").hidden = true; }, 6000); }
   }
   function pickUp() {
     const g = flock.gifts[0];
@@ -468,8 +470,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   /** About where somebody asking to sit down is standing. */
   const standsAt = () => { const f = seat().f * rad, side = -Math.sign(slide) || 1; return { x: seat().x + Math.cos(f) * side * 1.05 + Math.sin(f) * 2.35, y: seat().y - Math.sin(f) * side * 1.05 + Math.cos(f) * 2.35 }; };
-  $("yes").onclick = () => answer(true);
-  $("no").onclick = () => answer(false);
+  listen($("yes"), "click", () => answer(true));
+  listen($("no"), "click", () => answer(false));
 
   // --- looking back, and ahead
   function look1(way, on) {
@@ -742,6 +744,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     feed(false);
     if (box.out) { box.out = box.on = false; tunes.pause(box.loud); stage.seats.box.show(false, true); drawDeck(); }
     aiming = solving = march = null;
+    $("near").textContent = told = "";
     const best = bestRoute(afternoon, plan.seat, { bag: plan.bag }), sits = state.log.filter((e) => e.type === "sit").map((e) => e.seat), places = [plan.seat, ...sits, ...best.steps.map((s) => s.seat)].map((s) => world.seats[s]);
     const mid = (key) => (Math.min(...places.map((p) => p[key])) + Math.max(...places.map((p) => p[key]))) / 2, from = seated();
     over = { x: mid("x"), y: mid("y"), yaw: 0, high: 130, tilt: 62 };
@@ -1041,6 +1044,6 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },
     resize: (w, h, dpr) => stage.resize(w, h, dpr),
-    dispose() { stop.abort(); tunes?.pause(); $("deck").hidden = true; print.classList.remove("handy"); for (const id of ["note", "steady", "tag-can", "tag-roll", "tag-gift", "tag-bird"]) $(id).hidden = true; $("yes").onclick = $("no").onclick = null; stage.dispose(); onLeave(); },
+    dispose() { stop.abort(); tunes?.pause(); $("deck").hidden = true; print.classList.remove("handy"); for (const id of ["note", "steady", "tag-can", "tag-roll", "tag-gift", "tag-bird"]) $(id).hidden = true; $("near").textContent = ""; stage.dispose(); onLeave(); },
   };
 }
