@@ -215,6 +215,8 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
           float shake = (noise2(at * 2.2 + uClock * 0.6 * uBlow.xy) - 0.5) * (0.010 + 0.012 * uBlow.z);
           if (pool > 0.0) {
             vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0) : mirror(vWorld + vec3(0.0, 0.05, 0.0), normalize(reflect(v, vec3(0.0, 1.0, 0.0)) + vec3(drops.x * 0.22 + shake, abs(shake), drops.y * 0.22)));
+            // Without the street to show, the sky comes through the leaves overhead in pieces.
+            if (uPuddleAt.y < 0.5) { float gap = noise2(at * vec2(1.7, 2.6) + drops.xy + shake * 14.0) * 0.7 + noise2(at * 6.1) * 0.3; seen = mix(seen * 0.8, mix(uHorizon, uCloud, 0.5) * mix(0.86, 1.0, sunned), 0.25 + 0.6 * smoothstep(0.45, 0.48, gap)); }
             seen = mix(seen * 0.94, vec3(1.0), 0.45 * drops.z);
             // Deeper and cooler than what it shows, with a bright line where the water ends.
             seen *= mix(vec3(0.80, 0.86, 0.94), vec3(1.0), graze);

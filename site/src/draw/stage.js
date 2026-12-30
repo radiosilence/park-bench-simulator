@@ -40,15 +40,15 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf });
   const trunks = createTrunks(world, plate, palette);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
-  const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts) : null;
+  const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts, { calm }) : null;
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group);
   if (town) scene.add(town.group);
-  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, leaf: afternoon.leaf, date: afternoon.date });
+  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, sky: () => skylight.now, calm });
   scene.add(life.group);
   const greens = town && createGreens(world, plate, palette, ground, casts, life.near, { month: afternoon.date.m });
   if (greens) scene.add(greens.group);
-  const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera });
+  const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
     vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }",
@@ -115,7 +115,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     },
-    /** Moves the sitter's arms and the smoke, which are smooth where everything else moves on twos. */
+    /** Moves the sitter's arms and the smoke, in every frame. */
     fidget(dt) {
       const { hands } = seats;
       hands.update(dt);
@@ -129,18 +129,19 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       plate.uClock.value = clock;
       ground.centre(camera.position.x, -camera.position.z);
       camera.updateMatrixWorld();
-      if (town) { town.drive(dt); town.watch(camera, world.seats[afternoon.last.seat]); }
+      if (town) { town.drive(dt, camera); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);
       seats.drawSmall(renderer, plate.uSunDir.value, life.near);
       skylight.pass(performance.now() / 1000 % 3600, dt);
-      weather.draw(camera, clock, dt, { walkers: life.walkers, hidden: [twig.group, smoke.group] });
+      weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group] });
       press.print(scene, camera);
     },
     dispose() {
       scene.traverse((o) => {
         o.geometry?.dispose();
         if (o.isInstancedMesh) o.dispose();
+        o.skeleton?.dispose();
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
       weather.dispose();

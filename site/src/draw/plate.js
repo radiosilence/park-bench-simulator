@@ -105,11 +105,16 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
       attribute vec3 tint;
       ${wall ? "attribute vec4 wall; varying vec4 vWall;" : ""}
       attribute float base; // height of the ground the thing stands on
+      #include <skinning_pars_vertex>
       varying vec3 vWorld, vNormal, vTint, vLocal;
       varying float vBase;
       void main() {
         vec4 p = vec4(position, 1.0);
         vec3 n = normal;
+        #ifdef USE_SKINNING
+          mat4 bones = skinWeight.x * getBoneMatrix(skinIndex.x) + skinWeight.y * getBoneMatrix(skinIndex.y) + skinWeight.z * getBoneMatrix(skinIndex.z);
+          p = bones * p; n = mat3(bones) * n;
+        #endif
         #ifdef USE_INSTANCING
           p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
         #endif

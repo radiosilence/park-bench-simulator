@@ -5,7 +5,7 @@ import { openChrome, BINARY } from "../tools/chrome.mjs";
 import { serve } from "../tools/serve.mjs";
 import { hands, wait } from "./hands.mjs";
 
-const PORT = 9341, skip = !fs.existsSync(BINARY) && "no Chrome here";
+const PORT = 9100 + (process.pid % 900), skip = !fs.existsSync(BINARY) && "no Chrome here";
 let server, chrome, h;
 before(async () => { if (skip) return; server = await serve(PORT); chrome = await openChrome({ width: 1300, height: 820 }); h = hands(chrome); });
 after(async () => { await chrome?.close(); server?.close(); });

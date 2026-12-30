@@ -125,7 +125,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       }`,
   }), 1);
   tracks.geometry.instanceCount = PRINTS;
-  let next = 0, seen = [];
+  let next = 0, seen = new Map();
   const foot = prints.attributes.foot, fresh = prints.attributes.fresh, at = (x, y) => heightAt(world, clamp(x, 1, world.w - 2), clamp(y, 1, world.h - 2));
   /** `yaw` is clockwise from north. */
   function press(x, y, yaw, side, paw = 0, how = 1) {
@@ -222,7 +222,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       for (let i = 0; i < DRIPS && spots.length; i++) { const [x, y, high] = spots[Math.floor(Math.random() * spots.length)], one = [x + Math.random(), high + 0.3, -(y + Math.random()), Math.random()]; both.set(one, i * 4); both.set(one, (i + DRIPS) * 4); }
       if (list.array.length === both.length) list.array.set(both), (list.needsUpdate = true); else drip.geometry.setAttribute("seed", new THREE.InstancedBufferAttribute(both, 4));
       for (const b of bits) b.p = null;
-      seen = [];
+      seen.clear();
       fresh.array.fill(0);
       trail = lane;
       // Somebody has been by already, and so has a dog.
@@ -235,8 +235,8 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
         }
       }
     },
-    /** Draws the weather `dt` seconds on. `walkers` are the places of whoever is going by. */
-    draw(camera, clock, dt, { walkers = [], hidden = [] } = {}) {
+    /** Draws the weather `dt` seconds on. `walkers` tells of whoever is going by. */
+    draw(camera, clock, dt, { walkers = () => [], hidden = [] } = {}) {
       const { now } = sky;
       seconds = plate.uTime.value;
       const lift = seat ? camera.position.y - at(camera.position.x, -camera.position.z) : 99, here = seat && lift < 14, slow = calm ? 0.22 : 1;
@@ -259,17 +259,16 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       // Whoever goes by leaves a print at each step, and falling snow fills them in.
       tracks.visible = !!seat && plate.uGround.value.z > 0.25;
       if (tracks.visible) {
-        walkers.forEach((w, i) => {
-          if (!w) return void (seen[i] = null);
-          const [x, y] = w, last = seen[i], dx = x - (last?.x ?? x), dy = y - (last?.y ?? y), l = Math.hypot(dx, dy);
-          if (!last || l > 3) { seen[i] = { x, y, side: 1 }; return; }
-          if (l < STRIDE) return;
-          press(x, y, Math.atan2(dx, dy), last.side);
-          seen[i] = { x, y, side: -last.side };
-        });
+        const feet = new Map();
+        for (const { who, paws } of walkers()) {
+          const [x, , z] = who.at, y = -z, last = seen.get(who), dx = x - (last?.x ?? x), dy = y - (last?.y ?? y), l = Math.hypot(dx, dy);
+          if (!last || l > 3 || l >= (paws ? 0.19 : STRIDE)) feet.set(who, { x, y, side: -(last?.side ?? 1) }); else feet.set(who, last);
+          if (last && l <= 3 && l >= (paws ? 0.19 : STRIDE)) press(x, y, Math.atan2(dx, dy), last.side * (paws ? 0.6 : 1), paws ? 1 : 0);
+        }
+        seen = feet;
         const fills = now.snow * sky.rush * dt / 60 / 1.4;
         if (fills > 0) { for (let i = 0; i < PRINTS; i++) fresh.array[i * 2] = Math.max(0, fresh.array[i * 2] - fills); fresh.needsUpdate = true; }
-      } else seen = [];
+      } else seen.clear();
 
       // Lightning is a glow behind the clouds that comes up and dies away. It never flickers.
       if (sky.sky && sky.t !== undefined) {

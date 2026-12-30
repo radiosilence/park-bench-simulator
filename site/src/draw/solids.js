@@ -6,6 +6,7 @@ import { heightAt } from "../sim/world.js";
 export function builder() {
   const position = [], normal = [], tint = [], base = [];
   const api = {
+    get corners() { return base.length; },
     tri(a, b, c, colour, ground = 0, na, nb, nc) {
       if (!na) {
         const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];

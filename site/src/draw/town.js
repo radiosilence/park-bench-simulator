@@ -1,90 +1,13 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
-import { boards } from "./letters.js";
+import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
+import { createStops } from "./stops.js";
 import { heightAt } from "../sim/world.js";
 import { createTraffic } from "../sim/traffic.js";
 
 const c = (hex) => new THREE.Color(hex);
-const GLASS = c("#56697a"), RED = c("#d2402f"), DARK = c("#33424e"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff"), TYRE = c("#3b434a"), POST = c("#5d6b6c"), AMBER = c("#ffc65a");
-const LIT = -1; // in place of the ground's height: a pane that glows as the light goes
-
-export const LAMPS = /* glsl */ `
-  if (vBase < -0.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim));`;
-
-// The buses that run the whole of the drawn road by day, with where each goes northbound and southbound, from TfL in
-// December 2026. The 75 and the 185 also stop here, but turn off along Catford Road, which carries no buses in the game.
-export const ROUTES = [
-  { number: "54", ends: ["WOOLWICH", "ELMERS END"] },
-  { number: "136", ends: ["ELEPHANT|& CASTLE", "GROVE PARK"] },
-  { number: "199", ends: ["CANADA|WATER", "CATFORD|GARAGE"] },
-  { number: "208", ends: ["LEWISHAM", "ORPINGTON"] },
-  { number: "47", ends: ["SHOREDITCH", "CATFORD|GARAGE"] },
-];
-
-/** Letters standing just off a flat face: `at(u, v)` places a point `u` along and `v` up. */
-function letter(b, text, size, at, colour, base = 0) {
-  const { boards: list, width } = boards(text, size);
-  for (const four of list) b.quad(...four.map(([u, v]) => at(u - width / 2, v)), colour, base);
-}
-const pane = (b, x, y, z, sx, sy, sz, colour = GLASS, base = LIT) => b.box(x, y, z, sx, sy, sz, colour, base);
-
-// Vehicles are built driving towards -z with their middles over the origin.
-export function busParts(b) {
-  const L = 10.4, W = 2.5;
-  b.box(0, 1.32, 0, W, 1.96, L, RED);
-  b.box(0, 3.27, 0.04, W, 1.94, L - 0.08, RED);
-  b.box(0, 4.26, 0.1, W - 0.3, 0.1, L - 0.6, CREAM);
-  b.box(0, 2.32, 0, W + 0.03, 0.09, L + 0.03, CREAM);
-  b.box(0, 0.36, 0, W + 0.02, 0.12, L - 0.4, DARK);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 6; i++) {
-      const z = -3.85 + i * 1.52;
-      pane(b, s * W / 2, 3.38, z, 0.03, 0.88, 1.36);
-      if (!(s < 0 && (i === 0 || i === 3))) pane(b, s * W / 2, 1.72, z, 0.03, 0.9, 1.36);
-      // Somebody at every other window, looking at their phone.
-      if ((i * 7 + (s > 0 ? 1 : 0)) % 3 !== 1) for (const [y, r] of [[3.22, 0.13], [3.0, 0.2]]) b.add(new THREE.CylinderGeometry(r, r, 0.02, 12).rotateZ(Math.PI / 2), DARK, new THREE.Matrix4().makeTranslation(s * (W / 2 + 0.018), y, z + 0.25));
-    }
-    if (s < 0) for (const z of [-3.95, 0.72]) { pane(b, -W / 2, 1.42, z - 0.32, 0.035, 1.85, 0.56); pane(b, -W / 2, 1.42, z + 0.32, 0.035, 1.85, 0.56); }
-    for (const z of [-2.75, 2.9]) { b.add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20).rotateZ(Math.PI / 2), TYRE, new THREE.Matrix4().makeTranslation(s * (W / 2 + 0.005), 0.5, z)); b.add(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 14).rotateZ(Math.PI / 2), CREAM, new THREE.Matrix4().makeTranslation(s * (W / 2 + 0.01), 0.5, z)); }
-  }
-  for (const s of [-1, 1]) {
-    pane(b, 0, 3.42, s * L / 2, 2.2, 0.95, 0.03);
-    if (s < 0) pane(b, 0, 1.6, s * L / 2, 2.25, 1.15, 0.03);
-    for (const x of [-0.95, 0.95]) b.box(x, 0.78, s * (L / 2 + 0.03), 0.3, 0.2, 0.05, s < 0 ? CREAM : c("#8a2f2f"), s < 0 ? -2 : 0);
-  }
-}
-/** What a bus says: its number and where it is going at the front and on both sides, and its number again behind. */
-export function blindParts(b, { number, to }, { side = 0.26 } = {}) {
-  const L = 10.4, W = 2.5, BOARD = c("#26323b"), lines = to.split("|");
-  const say = (size, wide, at) => {
-    const digits = boards(number, size).width, room = wide - digits - size * 0.55, small = Math.min(size * (lines.length > 1 ? 0.46 : 0.8), ...lines.map((l) => (size * room) / boards(l, size).width));
-    lines.forEach((l, i) => letter(b, l, small, (u, v) => at(u - (digits + size * 0.55) / 2, v + size / 2 - small / 2 + ((lines.length - 1) / 2 - i) * small * 1.25), AMBER, -2));
-    letter(b, number, size, (u, v) => at(u + (wide - digits) / 2, v), AMBER, -2);
-  };
-  b.box(0, 2.6, -L / 2 - 0.005, 2.1, 0.46, 0.03, BOARD);
-  say(0.32, 1.96, (u, v) => [-u, 2.44 + v, -L / 2 - 0.06]);
-  b.box(0.55, 2.6, L / 2 + 0.005, 0.9, 0.42, 0.03, BOARD);
-  letter(b, number, 0.3, (u, v) => [0.55 + u, 2.45 + v, L / 2 + 0.06], AMBER, -2);
-  const wide = side * 10.5;
-  for (const s of [-1, 1]) {
-    b.box(s * (W / 2 + 0.02), 2.5 + side / 2, -1.0, 0.03, side * 1.5, wide + side * 0.8, BOARD);
-    say(side, wide, (u, v) => [s * (W / 2 + 0.065), 2.5 + v, -1.0 - s * u]);
-  }
-}
-function carParts(b) {
-  const side = [[-2.05, 0.35], [-2.08, 0.72], [-1.2, 0.86], [-0.62, 1.38], [0.85, 1.42], [1.62, 0.95], [2.05, 0.88], [2.08, 0.35]], W = 0.86;
-  const at = (x, [z, y]) => [x * (y > 1 ? 0.84 : 1), y, z];
-  for (let i = 0; i < side.length; i++) { const p = side[i], q = side[(i + 1) % side.length]; b.quad(at(-W, p), at(W, p), at(W, q), at(-W, q), i === 2 || i === 4 ? GLASS : WHITE); }
-  for (const s of [-1, 1]) {
-    for (const [i, j, k] of [[0, 1, 7], [1, 6, 7], [1, 2, 6], [2, 5, 6], [2, 3, 5], [3, 4, 5]]) b.tri(at(s * W, side[i]), at(s * W, side[j]), at(s * W, side[k]), WHITE);
-    const o = 1.012;
-    for (const [z0, z1] of [[-0.98, 0.14], [0.2, 1.42]]) { const slope = (z) => Math.min(1.31, z < -0.6 ? 0.92 + (z + 1.15) * 0.75 : z > 0.85 ? 1.33 - (z - 0.85) * 0.55 : 1.31); const w = (y) => W * o * (y > 1 ? 1 - 0.16 * Math.min(1, (y - 0.9) / 0.48) : 1); b.quad([s * w(0.92), 0.92, z0], [s * w(0.92), 0.92, z1], [s * w(slope(z1)), slope(z1), z1], [s * w(slope(z0)), slope(z0), z0], GLASS); }
-    for (const z of [-1.3, 1.28]) { b.add(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 16).rotateZ(Math.PI / 2), TYRE, new THREE.Matrix4().makeTranslation(s * W, 0.32, z)); b.add(new THREE.CylinderGeometry(0.18, 0.18, 0.07, 10).rotateZ(Math.PI / 2), CREAM, new THREE.Matrix4().makeTranslation(s * W, 0.32, z)); }
-    b.box(s * 0.62, 0.66, -2.07, 0.28, 0.12, 0.05, CREAM);
-    b.box(s * 0.64, 0.74, 2.07, 0.26, 0.12, 0.05, c("#a63a34"));
-  }
-}
+const POST = c("#5d6b6c"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff");
 
 /** The big cat over the way into the shops, lying along its sign. The head is separate, because it keeps an eye out. */
 function catParts(body, head) {
@@ -124,7 +47,7 @@ function catParts(body, head) {
   ball(head, 0, -0.03, -0.96, 0.11, 0.075, 0.07, PINK);
 }
 
-export function createTown(world, plate, palette, casts) {
+export function createTown(world, plate, palette, casts, { calm = false } = {}) {
   const group = new THREE.Group(), material = solidMaterial(plate, { marks: LAMPS }), ground = (x, y) => heightAt(world, Math.max(1, Math.min(world.w - 2, x)), Math.max(1, Math.min(world.h - 2, y)));
   const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   const place = (x, y, yaw) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), new THREE.Vector3(1, 1, 1));
@@ -170,40 +93,14 @@ export function createTown(world, plate, palette, casts) {
   post.box(0, 7.045, -1.2, 0.18, 0.03, 0.56, CREAM, -2);
   stand(post, posts);
 
-  const car = builder(), PAINTS = ["#8fa7a8", "#e9e2cf", "#5f7f94", "#b8503f", "#4d5a62", "#d7b26a", "#a9b0aa", "#6f8f6a"].map(c);
+  const car = builder();
   carParts(car);
   const carShape = car.geometry(), rank = new THREE.InstancedMesh(carShape, material, parked.length);
   parked.forEach(([m, r], i) => { rank.setMatrixAt(i, m); rank.setColorAt(i, PAINTS[Math.floor(r * 7.99)]); });
   show(rank);
 
   const traffic = createTraffic(world.routes, ground), { lanes } = traffic;
-  const bus = builder();
-  busParts(bus);
-  const buses = new THREE.InstancedMesh(bus.geometry(), material, Math.max(1, lanes.reduce((n, l) => n + l.traffic.filter((v) => v.bus).length, 0)));
-  show(buses);
-  // Each lane runs one way, so its buses go to that end of their routes.
-  const blinds = ROUTES.map(({ number, ends }) => ends.map((to) => { const b = builder(); blindParts(b, { number, to }); return b.geometry(); }));
-  lanes.forEach((lane, way) => lane.traffic.filter((v) => v.bus).forEach((v, k) => {
-    v.blind = new THREE.Mesh(blinds[(k * 2 + way) % ROUTES.length][way], material);
-    v.blind.matrixAutoUpdate = false;
-    group.add(v.blind);
-  }));
-  const moving = new THREE.InstancedMesh(carShape, material, lanes.reduce((n, l) => n + l.traffic.filter((v) => !v.bus).length, 0) || 1);
-  { let i = 0; for (const lane of lanes) for (const v of lane.traffic) if (!v.bus) moving.setColorAt(i++, PAINTS[Math.floor(v.paint * 7.99)]); }
-  show(moving);
-  const spin = new THREE.Quaternion(), tip = new THREE.Euler(), spot = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), M = new THREE.Matrix4();
-  function drive(dt) {
-    traffic.advance(dt);
-    let cars = 0, bus = 0;
-    for (const lane of lanes) for (const v of lane.traffic) {
-      const p = traffic.place(lane, v);
-      M.compose(spot.set(p.x, p.z, -p.y), spin.setFromEuler(tip.set(p.slope, -p.yaw, 0, "YXZ")), one);
-      if (v.bus) { buses.setMatrixAt(bus++, M); v.blind.matrix.copy(M); } else moving.setMatrixAt(cars++, M);
-    }
-    buses.instanceMatrix.needsUpdate = true;
-    moving.instanceMatrix.needsUpdate = true;
-  }
-  drive(0);
+  const { drive: roll } = createVehicles(traffic, { plate, show, group, calm }), stops = createStops({ world, traffic, material, casts, group, ground, calm });
 
   // The cat, and which way it is looking.
   const body = builder(), skull = builder(), statue = new THREE.Group();
@@ -226,8 +123,10 @@ export function createTown(world, plate, palette, casts) {
         for (let s = 40; s < lane.length - 40; s += 2) { const [x, y] = traffic.on(lane, s), d = Math.hypot(x - seat.x, y - seat.y); if (d < best) { best = d; at = s; } }
         lane.stop = at;
       });
+      stops.settle(seat);
     },
-    drive,
+    /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere. */
+    drive(dt, camera) { roll(dt); stops.move(dt, camera); },
     /** The cat turns to the bench that will have the last of the sun, though nobody ever sees it move. */
     watch(camera, seat) {
       if (watched === seat) return;

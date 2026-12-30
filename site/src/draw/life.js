@@ -1,81 +1,17 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
-import { solidMaterial, PLATE_GLSL } from "./plate.js";
-import { legs, END } from "./sitter.js";
+import { solidMaterial } from "./plate.js";
+import { END } from "./sitter.js";
 import { heightAt, fenced, SOLID } from "../sim/world.js";
 import { passing, WANTS, NEIGHBOURS as TASTES } from "../sim/taste.js";
-import { FIGURES, PASSERS, CALLERS, CELL, drawStride } from "./figures.js";
+import { createPerson, FIGURES, PASSERS, CALLERS } from "./people.js";
+import { createCarriers, HAULIERS } from "./carriers.js";
+import { createDog, DOGS } from "./dogs.js";
+import { createUmbrellas } from "./umbrellas.js";
+import { clamp } from "./motion.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p), rad = Math.PI / 180;
 const ball = (b, x, y, z, sx, sy, sz, colour) => b.add(new THREE.SphereGeometry(1, 16, 12), colour, new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion(), v3(sx, sy, sz)));
-
-// --- somebody sitting beside you. Built like the sitter: facing -z, the seat's height known.
-const NEIGHBOURS = [
-  { coat: "#b2455e", trouser: "#4d5d6c", hair: "#c27a3c", skin: "#d9a077", long: true },
-  { coat: "#cf4a38", trouser: "#4a5560", hair: "#8a5a34", skin: "#d9a077", cap: "#33485c" },
-  { coat: "#4f7f8a", trouser: "#6a5640", hair: "#3b322e", skin: "#d9a077", plant: true },
-  { coat: "#e0863a", trouser: "#2f4b63", hair: "#2f2622", skin: "#a8714e", band: "#e6b04a" },
-  { coat: "#c2553f", trouser: "#3e4c58", hair: "#3b322e", skin: "#d9a077", scarf: "#e6b04a" },
-  { coat: "#7d5a78", trouser: "#4a4f63", hair: "#d8d2c4", skin: "#d9a077", hat: "#5f7360" },
-];
-function neighbour(who) {
-  const p = NEIGHBOURS[who], body = builder(), head = builder(), coat = c(p.coat), skin = c(p.skin), hair = c(p.hair);
-  legs(body, { trouser: c(p.trouser), sock: c("#e9dcb8"), boot: c("#6b4a3a"), sole: c("#efe2c4"), lace: c("#e9dcb8") });
-  body.tube([[0, 0.5, 0.13, 0.165], [0, 0.68, 0.15, 0.158], [0, 0.88, 0.14, 0.165], [0, 1.02, 0.13, 0.125], [0, 1.09, 0.11, 0.06]], coat, { sides: 18 });
-  for (const s of [-1, 1]) body.tube([[s * 0.15, 1.0, 0.13, 0.062], [s * 0.21, 0.82, 0.08, 0.058], [s * 0.2, 0.68, -0.02, 0.054], [s * 0.1, 0.65, -0.2, 0.045]], coat, { sides: 12 }), ball(body, s * 0.07, 0.65, -0.235, 0.036, 0.03, 0.045, skin);
-  body.tube([[0, 1.04, 0.11, 0.05], [0, 1.17, 0.09, 0.046]], skin, { sides: 10 });
-  if (p.scarf) body.tube([[0, 1.06, 0.105, 0.085], [0, 1.12, 0.095, 0.08]], c(p.scarf), { sides: 14 }), body.tube([[0.05, 1.07, 0.02, 0.035], [0.07, 0.86, -0.03, 0.04]], c(p.scarf), { sides: 8 });
-  if (p.plant) {
-    body.tube([[0, 0.6, -0.27, 0.07], [0, 0.76, -0.27, 0.1]], c("#b8653f"), { sides: 14 });
-    for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.2 + 0.05 * (i % 3), up = 0.3 + 0.06 * (i % 4), t = [Math.cos(a) * r, 0.76 + up, -0.27 + Math.sin(a) * r], side = [Math.sin(a) * 0.035, 0, -Math.cos(a) * 0.035], m = [Math.cos(a) * r * 0.45, 0.76 + up * 0.62, -0.27 + Math.sin(a) * r * 0.45]; body.tri([0, 0.75, -0.27], [m[0] + side[0], m[1], m[2] + side[2]], t, c(i % 2 ? "#4f8a45" : "#6fa04c")); body.tri([0, 0.75, -0.27], t, [m[0] - side[0], m[1], m[2] - side[2]], c(i % 2 ? "#4f8a45" : "#6fa04c")); }
-  }
-  ball(head, 0, 0.09, 0, 0.083, 0.108, 0.095, skin);
-  ball(head, 0, 0.078, -0.094, 0.016, 0.026, 0.024, skin);
-  ball(head, 0, 0.12, 0.022, 0.093, 0.1, 0.092, hair);
-  if (p.long) ball(head, 0, 0.03, 0.05, 0.085, 0.13, 0.06, hair);
-  for (const s of [-1, 1]) ball(head, s * 0.033, 0.103, -0.086, 0.007, 0.009, 0.005, c("#2f3b44")), ball(head, s * 0.086, 0.078, 0.0, 0.014, 0.026, 0.02, skin);
-  if (p.cap || p.hat) { ball(head, 0, 0.17, 0.005, 0.1, 0.055, 0.105, c(p.cap ?? p.hat)); ball(head, 0, 0.158, -0.085, 0.07, 0.012, 0.055, c(p.cap ?? p.hat)); }
-  if (p.band) head.tube([[0, 0.133, 0.008, 0.096], [0, 0.158, 0.008, 0.095]], c(p.band), { sides: 18 });
-  return { body, head, neck: v3(0, 1.16, 0.09) };
-}
-
-// --- dogs, facing +z, towards whoever has the sandwich.
-const DOGS = [
-  { coat: "#a8713f", ear: "#7a4f2e", s: 1.12, low: 1, snout: 1 },
-  { coat: "#f3ead6", ear: "#e2d2b0", s: 0.74, low: 0.9, snout: 0.7, fluff: true },
-  { coat: "#8f5a3a", ear: "#5f3a26", s: 0.95, low: 0.55, snout: 1.2, long: 1.35 },
-];
-function dogParts(pose, d) {
-  const b = builder(), tail = builder(), COAT = c(d.coat), EAR = c(d.ear), INK = c("#2f3b44"), s = d.s, L = d.long ?? 1, tube = (points, colour, sides = 12) => b.tube(points.map(([x, y, z, r]) => [x * s, y * s, z * s, r * s]), colour, { sides }), blob = (x, y, z, rx, ry, rz, colour) => ball(b, x * s, y * s, z * s, rx * s, ry * s, rz * s, colour);
-  const face = (x, y, z, drop = 0) => {
-    blob(x, y, z, 0.082, 0.08, 0.085, COAT);
-    tube([[x, y - 0.015, z + 0.05, 0.05], [x, y - 0.025 - drop, z + 0.12 * d.snout + 0.02, 0.036]], COAT);
-    blob(x, y - 0.018 - drop, z + 0.12 * d.snout + 0.052, 0.018, 0.015, 0.013, INK);
-    for (const k of [-1, 1]) { blob(x + k * 0.036, y + 0.028, z + 0.07, 0.0125, 0.014, 0.008, INK); blob(x + k * 0.033, y + 0.033, z + 0.078, 0.004, 0.004, 0.003, c("#ffffff")); blob(x + k * 0.08, y + (d.fluff ? 0.03 : -0.005), z - 0.01, 0.022, d.fluff ? 0.045 : 0.066, 0.038, EAR); }
-    if (d.fluff) for (let i = 0; i < 7; i++) blob(x + 0.05 * Math.cos(i * 0.9), y + 0.06, z + 0.03 * Math.sin(i * 0.9), 0.035, 0.035, 0.035, COAT);
-  };
-  let root;
-  if (pose === "sit") {
-    blob(0, 0.13, -0.14 * L, 0.125, 0.13, 0.15, COAT);
-    tube([[0, 0.16, -0.12 * L, 0.115], [0, 0.29 * (0.6 + 0.4 * d.low), 0, 0.105], [0, 0.42 * (0.7 + 0.3 * d.low), 0.07, 0.075], [0, 0.5 * (0.75 + 0.25 * d.low), 0.09, 0.06]], COAT, 14);
-    for (const k of [-1, 1]) { tube([[k * 0.065, 0.3 * d.low + 0.03, 0.07, 0.04], [k * 0.07, 0.03, 0.1, 0.027]], COAT, 9); blob(k * 0.07, 0.022, 0.125, 0.032, 0.022, 0.045, COAT); blob(k * 0.12, 0.025, 0.02, 0.032, 0.025, 0.075, COAT); }
-    face(0, 0.55 * (0.75 + 0.25 * d.low), 0.11);
-    root = v3(0, 0.05, -0.27 * L);
-  } else if (pose === "lie") {
-    tube([[-0.24 * L, 0.11, 0, 0.09], [-0.1 * L, 0.12, 0, 0.12], [0.12 * L, 0.115, 0, 0.11], [0.24 * L, 0.12, 0.02, 0.075]], COAT, 14);
-    for (const x of [-0.2, 0.2]) tube([[x * L, 0.07, 0.05, 0.04], [x * L + 0.06, 0.035, 0.15, 0.027], [x * L + 0.13, 0.03, 0.17, 0.027]], COAT, 9);
-    face(0.33 * L, 0.115, 0.07, 0.03);
-    root = v3(-0.3 * L, 0.1, 0);
-  } else {
-    const legsAt = 0.3 * d.low, stride = pose === "a" ? 0.09 : -0.09;
-    tube([[0, legsAt + 0.05, -0.24 * L, 0.095], [0, legsAt + 0.06, 0.02, 0.105], [0, legsAt + 0.07, 0.2 * L, 0.105], [0, legsAt + 0.2, 0.32 * L, 0.06]], COAT, 14);
-    for (const [k, z, w] of [[-1, 0.2, 1], [1, 0.2, -1], [-1, -0.22, -1], [1, -0.22, 1]]) tube([[k * 0.065, legsAt + 0.02, z * L, 0.042], [k * 0.065, 0.025, z * L + stride * w, 0.026]], COAT, 9);
-    face(0, legsAt + 0.26, 0.37 * L);
-    root = v3(0, legsAt + 0.09, -0.32 * L);
-  }
-  tail.tube([[0, 0, 0, 0.026 * s], pose === "lie" ? [-0.1 * s, 0.01, 0.06 * s, 0.022 * s] : [0, 0.05 * s, -0.09 * s, 0.022 * s], pose === "lie" ? [-0.17 * s, 0.02, 0.14 * s, 0.011 * s] : [0, 0.17 * s, -0.13 * s, 0.011 * s]], COAT, { sides: 8 });
-  return { body: b, tail, root: root.multiplyScalar(s) };
-}
 
 // --- a cat, asleep in a ring.
 const CATS = [["#d98c3f", "#b86a2b", "#f3e3c4"], ["#59646b", "#434d54", "#f3ead6"], ["#3b434a", "#2f373d", "#3b434a"], ["#cfc4ad", "#a89a80", "#f3ead6"]];
@@ -92,49 +28,17 @@ function catParts([coat, stripe, bib]) {
   return b;
 }
 
-/** One walking card: a plane that turns to the viewer, and in the shadow map to the sun. */
-function createCard(plate, casts) {
-  const canvas = Object.assign(document.createElement("canvas"), { width: 1920, height: 1012 }), map = new THREE.CanvasTexture(canvas);
-  map.anisotropy = 4;
-  const uniforms = { ...plate, uMap: { value: map }, uCell: { value: new THREE.Vector2() }, uFlip: { value: 1 }, uFoot: { value: v3() } };
-  const common = /* glsl */ `
-    uniform sampler2D uMap; uniform vec2 uCell; uniform float uFlip;
-    varying vec2 vUv2; varying vec3 vWorld;
-    vec4 figure() { vec4 q = texture2D(uMap, vec2((uCell.x + 0.5 + (vUv2.x - 0.5) * uFlip) / 4.0, 1.0 - (uCell.y + 1.0 - vUv2.y) / 3.0)); return q; }`;
-  const vertex = (right) => `uniform vec3 uFoot; ${common} void main() { vUv2 = uv; vec3 r = ${right}; vWorld = uFoot + r * position.x + vec3(0.0, position.y, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(CELL.wide, CELL.tall).translate(0, CELL.tall / 2 - 0.05, 0), new THREE.ShaderMaterial({
-    uniforms, side: THREE.DoubleSide, alphaToCoverage: true,
-    vertexShader: vertex("normalize(vec3(cameraPosition.z - uFoot.z, 0.0, uFoot.x - cameraPosition.x))"),
-    fragmentShader: `${PLATE_GLSL} ${common} void main() {
-      vec4 q = figure();
-      float a = clamp((q.a - 0.5) / max(fwidth(q.a), 0.02) + 0.5, 0.0, 1.0);
-      if (a < 0.06) discard;
-      float ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
-      gl_FragColor = vec4(plate(q.rgb / max(q.a, 0.2), shadeInk(vWorld, max(0.0, vWorld.y - ground)), hazeSmooth(distance(vWorld, cameraPosition))), a);
-    }`,
-  }));
-  mesh.frustumCulled = mesh.visible = false;
-  casts.add(mesh, new THREE.ShaderMaterial({
-    uniforms: { ...uniforms }, side: THREE.DoubleSide, colorWrite: false,
-    vertexShader: `uniform vec3 uSunDir; ${vertex("normalize(vec3(uSunDir.z, 0.0, -uSunDir.x))")}`, fragmentShader: `${common} void main() { if (figure().a < 0.5) discard; gl_FragColor = vec4(1.0); }`,
-  }));
-  return {
-    mesh, uniforms, kind: null,
-    dress(kind) { if (this.kind !== kind) { drawStride(canvas, kind); map.needsUpdate = true; this.kind = kind; } },
-    /** Stands the card at a spot, at a point of its stride, or still. `towards` is 1 when it faces the viewer's right. */
-    pose(x, y, z, towards, stride, dance = null) { mesh.visible = true; uniforms.uFoot.value.set(x, z, -y); uniforms.uFlip.value = towards; const i = dance !== null ? 9 + dance : stride === null ? 8 : Math.floor(stride * 8) % 8; uniforms.uCell.value.set(i % 4, Math.floor(i / 4)); },
-    hide() { mesh.visible = false; },
-  };
-}
+/** A hand held out towards a place, as far as is polite. */
+function reachTo(b, spot) { const s = b.chestAt(0, 0.34, 0.05), d = [spot[0] - s[0], spot[1] - s[1], spot[2] - s[2]], k = 0.46 / Math.hypot(...d); return { at: [s[0] + d[0] * k, s[1] + d[1] * k, s[2] + d[2] * k], pole: [0, -1, -0.2] }; }
 
 /** Everybody but the sitter: who walks by, who sits down, the dog, the cats, and the leaves coming off the trees. */
-export function createLife({ world, plate, casts, ground, seats, wind, camera, palette, leaf, date }) {
+export function createLife({ world, plate, casts, ground, seats, wind, camera, palette, date, sky, calm = false }) {
   const group = new THREE.Group(), near = new THREE.Group(), material = solidMaterial(plate, { near: true }), at = (x, y) => heightAt(world, Math.min(world.w - 2, Math.max(1, x)), Math.min(world.h - 2, Math.max(1, y)));
   const mesh = (b) => { const m = new THREE.Mesh(b.geometry(), material); m.frustumCulled = false; return m; };
   const free = (x, y) => x > 2 && y > 2 && x < world.w - 2 && y < world.h - 2 && heightAt(world, x, y, SOLID) - at(x, y) < 0.45 && !fenced(world, x, y, 0.45);
-  const cards = [createCard(plate, casts), createCard(plate, casts)], visitor = createCard(plate, casts), walks = [null, null];
-  for (const k of [...cards, visitor]) group.add(k.mesh);
-  let seat = null, lane = null, due = 4, beat = 0, call = null, guest = null, hound = null, turn = Math.floor(Math.random() * PASSERS.length);
+  const umbrellas = createUmbrellas({ material, casts, sky });
+  let walks = [];
+  let seat = null, lane = null, due = 4, beat = 0, seed = 1, call = null, guest = null, hound = null, turn = Math.floor(Math.random() * PASSERS.length);
 
   const local = (x, z) => { const a = seat.f * rad; return [seat.x + Math.cos(a) * x - Math.sin(a) * z, seat.y - Math.sin(a) * x - Math.cos(a) * z]; };
   /** The line people take past a seat: along the path in front of it, as far as it is clear each way. */
@@ -157,24 +61,48 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   const watched = (x, y) => { look.set(x, at(x, y) + 1, -y).project(camera); return look.z < 1 && Math.abs(look.x) < 0.5 && look.y > -1 && look.y < 0.55; };
   const seen = (x, y) => { look.set(x, at(x, y) + 1, -y).project(camera); return look.z < 1 && Math.abs(look.x) < 1.15 && Math.abs(look.y) < 1.3; };
 
-  // --- the neighbour
-  const people = new Map();
-  function seatGuest(who) {
-    if (!people.has(who)) { const n = neighbour(who), g = new THREE.Group(), head = mesh(n.head); head.position.copy(n.neck); g.add(mesh(n.body), head); g.matrixAutoUpdate = false; near.add(g); people.set(who, { g, head }); }
-    return people.get(who);
-  }
-  // --- the dog
-  const kennel = new Map();
-  function dogOf(who) {
-    if (!kennel.has(who)) {
-      const g = new THREE.Group(), poses = {};
-      for (const pose of ["sit", "lie", "a", "b"]) { const d = dogParts(pose, DOGS[who]), tail = mesh(d.tail), one = new THREE.Group(); tail.position.copy(d.root); one.add(mesh(d.body), tail); one.visible = false; g.add(one); poses[pose] = { one, tail }; }
-      near.add(g);
-      kennel.set(who, { g, poses });
+  // --- everybody there is, made the first time they are wanted and kept
+  const folk = new Map(), kit = () => ({ material, casts, ground: (x, z) => at(x, -z), seed: (seed += 7), calm });
+  function person(kind) {
+    if (!folk.has(kind)) {
+      const p = kind === "sofa" ? createCarriers("sofa", HAULIERS, kit()) : createPerson(FIGURES[kind], kit());
+      if (kind === "dogwalker") { p.things.dog = createDog(0, kit()); p.mesh.add(p.things.dog.mesh); p.things.dog.show(); p.things.nose = { left: 5, on: false }; }
+      group.add(p.mesh);
+      folk.set(kind, p);
     }
-    return kennel.get(who);
+    return folk.get(kind);
   }
-  const pose = (d, name) => { for (const [k, { one }] of Object.entries(d.poses)) one.visible = k === name; };
+  const kennel = new Map(), dogOf = (who) => { if (!kennel.has(who)) { const d = createDog(who, kit()); near.add(d.mesh); kennel.set(who, d); } return kennel.get(who); };
+  /** The dog on the lead goes along by its walker, stops for a smell and catches up. */
+  function heel(p, dt) {
+    const { dog, nose } = p.things, { yaw, at: [x, , z], speed } = p.body, a = yaw.x, [s, k] = [Math.sin(a), Math.cos(a)], on = 0.85 + speed * 0.5;
+    if ((nose.left -= dt) < 0) { nose.on = !nose.on; nose.left = nose.on ? 0.9 + Math.random() * 0.8 : 5 + Math.random() * 8; }
+    const gone = Math.hypot(dog.at[0] - x, dog.at[2] - z) > 4;
+    if (gone) dog.place(x + s * 0.9 + k * 0.3, z - k * 0.9 + s * 0.3, a);
+    dog.move(dt, speed < 0.15 ? { sit: true, keen: 0.6 } : nose.on ? { sniff: true, keen: 0.9 } : { to: [x + s * on + k * 0.3, z - k * on + s * 0.3], speed: 2.1, keen: 0.7 });
+  }
+  // The big things are lit from the map of the whole surroundings; whoever is by the bench is in the small one as well.
+  function go(p, dt, want) {
+    p.move(dt, umbrellas.want(p, want));
+    umbrellas.follow(p, dt);
+    if (p.things?.dog) heel(p, dt);
+    const home = Math.hypot(p.at[0] - seat.x, p.at[2] + seat.y) < 4.5 ? near : group;
+    if (p.mesh.parent !== home) home.add(p.mesh);
+  }
+  const flat = ([x, y]) => [x, -y], ALONG = () => seat.f * rad + Math.PI / 2;
+  /** How far along the lane somebody is, and how far beyond it. */
+  const placeOf = (p) => { const dx = p.at[0] - seat.x, dy = -p.at[2] - seat.y, a = seat.f * rad, u = dx * Math.cos(a) - dy * Math.sin(a), far = dx * Math.sin(a) + dy * Math.cos(a); return { u, far, back: lane ? far - lane.d - u * lane.tilt : 0 }; };
+  function stand(p, x, y, yaw) { const facing = p.stage && seat.f * rad + Math.PI; p.place(x, -y, yaw, facing || undefined); if (p.things?.dog) p.things.dog.place(x + Math.sin(yaw) * 0.9, -y - Math.cos(yaw) * 0.9, yaw); p.show(); return p; }
+  const sets = (kind, dir, u) => walks.push({ kind, dir, u, back: 0, p: stand(person(kind), ...onLane(u, 0.28 * dir), ALONG() + (dir > 0 ? 0 : Math.PI)), looks: Math.random() < 0.55 });
+  /** The nearest place along the lane, or beside the seat, that is out of the picture. */
+  function hidden(side, from, depth) { let u = from; for (; u < 12; u += 0.8) { const [x, y] = local(side * u, -depth); if (!seen(x, y) || !free(x, y)) break; } return u; }
+  /** Where the sitter's face is, for whoever looks at it. */
+  const face = (slide) => { const [x, y] = local(slide * END, 0.05); return [x, at(seat.x, seat.y) + 1.2, -y]; };
+  /** The free half of the seat: the hips go there, and before that the feet. Nobody can stand where a table is. */
+  function placeBeside(side) {
+    const hips = local(side * END * 1.08, 0.1), table = seat.kind === "table";
+    return { at: [hips[0], at(seat.x, seat.y) + 0.535, -hips[1]], yaw: seat.f * rad, stand: flat(table ? local(side * 1.3, -0.25) : local(side * END * 1.08, -0.42)) };
+  }
 
   // --- the cats
   const cats = [0, 1].map((i) => { const m = mesh(catParts(CATS[(date.d + i * 2 + date.m) % CATS.length])); m.matrixAutoUpdate = false; m.visible = false; near.add(m); return m; });
@@ -189,33 +117,45 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   group.add(leaves);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = v3(1, 1, 1);
 
+  const plainOf = (w) => { const m = w.p.look.manner, haste = w.haste ?? 1; return { speed: (m.speed ?? 1.25) * haste, cycle: (m.cycle ?? 1.05) * haste ** -0.45 }; };
   /**
-   * What the music does to somebody going by: their steps fall in with it, and some of them stop. Gives how fast they
-   * move, which frame of dancing they are in if any, and whether they are standing.
+   * What the music does to somebody going by: their steps fall in with it, and some of them stop. Gives how fast they go,
+   * the stride they keep and the point of it they should be at, and whether they are standing or dancing.
    */
   function listens(w, music, dt) {
-    const f = FIGURES[w.kind], plain = { speed: f.speed * (w.haste ?? 1), cycle: f.cycle / (w.haste ?? 1) };
-    if (!music) { if (w.act) w.act = null; return plain; }
+    const plain = plainOf(w);
+    if (!music) { w.act = null; return { speed: plain.speed }; }
     if (w.act) {
       const { act } = w;
       act.left -= dt;
       if (act.what === "asks" && music.mood === WANTS[w.kind]) { Object.assign(act, { what: "dances", left: 9 }); events.push({ kind: w.kind, what: "thanks" }); }
       if (act.left <= 0) w.act = null;
-      else return { speed: 0, still: true, dance: act.what === "dances" || act.what === "sits" ? (music.calm ? 2 : [0, 1, 2, 1][Math.floor(music.steps) & 3]) : null };
-    } else if (!w.heard && !(w.done ??= {})[music.title] && Math.abs(w.u) < 6 && watched(...onLane(w.u)) && !walks.some((o) => o?.act && Math.abs(o.u - w.u) < 2.4)) {
+      else return { still: true, rest: act.what === "sits", beat: (act.what === "dances" || act.what === "sits") && !music.calm ? { steps: music.steps, much: act.what === "sits" ? 0.6 : 0.75 + 0.15 * music.loud } : null };
+    } else if (!w.heard && !(w.done ??= {})[music.title] && Math.abs(w.u) < 6 && watched(...onLane(w.u)) && !walks.some((o) => o.act && Math.abs(o.u - w.u) < 2.4)) {
       w.done[music.title] = true;
       const what = Math.random() < 0.8 ? passing(w.kind, music) : null;
       if (what) {
         events.push({ kind: w.kind, what });
         if (what === "leaves") Object.assign(w, { dir: -w.dir, haste: 1.35, heard: true });
-        else w.act = { what, left: { dances: 10, sits: 14, waits: 8, asks: 12 }[what] };
+        else w.act = { what, left: { dances: 10, sits: 16, waits: 8, asks: 12 }[what] };
       }
     }
-    if (!music.beat) return plain;
+    if (!music.beat) return { speed: plain.speed };
     // Two feet to a stride, so a stride is some doubling of the beat, whichever is nearest their own.
-    const cycle = music.beat * 2 ** Math.round(Math.log2(plain.cycle / music.beat)), want = ((music.steps * music.beat) / cycle) % 1;
-    w.f += ((((want - w.f) % 1) + 1.5) % 1 - 0.5) * Math.min(1, dt * 2);
-    return { speed: (plain.speed * plain.cycle) / cycle, cycle };
+    const cycle = music.beat * 2 ** Math.round(Math.log2(plain.cycle / music.beat));
+    return { speed: (plain.speed * plain.cycle) / cycle, cycle, keep: ((music.steps * music.beat) / cycle) % 1 };
+  }
+  /** How far off the line somebody steps, to be clear of everybody else: over to one side, and more so for whoever is standing. */
+  function berth(w, still) {
+    let back = still && free(...onLane(w.u, 0.75)) && ground.kind(...onLane(w.u, 0.75)) !== "water" ? 0.75 : 0.28 * w.dir;
+    const others = walks.filter((o) => o !== w).map((o) => ({ u: o.u, back: o.back, wide: o.kind === "sofa" ? 1.9 : 0.6 }));
+    if (call?.p) { const o = placeOf(call.p); others.push({ ...o, wide: 0.6 }); }
+    for (const o of others) {
+      const on = (o.u - w.u) * w.dir;
+      if (still || on < -1 - o.wide || on > 2.6 + o.wide || Math.abs(o.back - back) > 0.75) continue;
+      back = o.back + (back >= o.back ? 0.8 : -0.8);
+    }
+    return back < 0 && lane.d + back < 2 ? Math.max(back, 2 - lane.d) : back;
   }
   const events = [];
 
@@ -226,37 +166,39 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     events,
     /** Where people go by: metres in front of the seat, and how far to either side. */
     get lane() { return lane; },
-    /** Where whoever is going by has got to, by the place they have in the line, [east, north]. */
-    get walkers() { return walks.map((w) => (w ? onLane(w.u, w.back) : null)); },
     /** Points along that line, from one end to the other. */
     get path() { return lane && Array.from({ length: 41 }, (_, i) => onLane(lane.left + ((lane.right - lane.left) * i) / 40)); },
+    /** Whoever is about on foot, or on paws. */
+    get walkers() { return [...walks, call].flatMap((w) => (w?.p?.body ? [{ who: w.p }, ...(w.p.things?.dog ? [{ who: w.p.things.dog, paws: true }] : [])] : [])).concat(hound ? [{ who: hound.d, paws: true }] : []); },
+    /** Sends somebody by from one side or the other, now. */
+    send(kind, dir = 1) { if (lane && ![...walks, call, guest].some((o) => o?.kind === kind)) sets(kind, dir, dir > 0 ? lane.left : lane.right); },
     settle(to) {
       seat = to;
       lane = findLane();
-      walks.fill(null);
-      cards.forEach((k) => k.hide());
-      visitor.hide();
-      call = null;
+      for (const p of folk.values()) p.show(false);
+      for (const d of kennel.values()) d.show(false);
+      walks = [];
+      call = guest = hound = null;
       for (const f of flakes) f.p = null;
     },
     /** Somebody has come up and is waiting for an answer. */
     called(caller) {
-      if (caller.type === "dog") { hound = { who: caller.who % DOGS.length, d: dogOf(caller.who % DOGS.length), state: "comes", x: 4.5 }; return; }
-      visitor.dress(CALLERS[caller.who % CALLERS.length]);
-      call = { state: "comes", side: null, u: 5.5, who: caller.who % NEIGHBOURS.length, speed: 2.1 };
+      if (caller.type === "dog") { const who = caller.who % DOGS.length; if (hound) hound.d.show(false); hound = { who, d: dogOf(who), state: "comes", new: true, sings: 0 }; return; }
+      if (call?.p) { if (lane) walks.push({ kind: call.kind, p: call.p, dir: call.side, leaving: true, heard: true, u: 0, back: 0 }); else call.p.show(false); }
+      call = { state: "comes", kind: CALLERS[caller.who % CALLERS.length], who: caller.who % CALLERS.length, new: true, since: 0 };
     },
     /** The dog here puts its head back, if it is the kind that does. */
     sing() { if (hound) hound.sings = 2.2; },
     get dog() { return hound && hound.state !== "goes" ? hound.who : null; },
     answered(caller, yes) {
       if (caller.type === "dog") { if (hound) hound.state = yes ? "lies" : "goes"; return; }
-      if (call) call.state = yes ? "sits" : "goes";
+      if (call) { call.state = yes ? "sits" : "goes"; call.since = 0; }
     },
     /** The neighbour has got up. */
-    left() { if (guest) { guest.g.visible = false; visitor.dress(CALLERS[guest.who]); call = { state: "goes", side: guest.side, u: 1, who: guest.who, speed: 1.4 }; guest = null; } },
-    /** Moves everybody on to the time of `now`, in seconds. Strides change on twos; the places change in every frame. */
+    left() { if (guest) { call = { ...guest, state: "goes", since: 0 }; guest = null; } },
+    /** Moves everybody on to the time of `now`, in seconds. */
     move(now, { t, seat: where, round, slide, from, music = null }) {
-      const dt = Math.min(0.25, now - beat);
+      const dt = clamp(now - beat, 0, 0.25);
       beat = now;
       const about = from === "seat" && !!where;
       group.visible = from !== "opening" || !!where;
@@ -267,81 +209,88 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
         const s = world.seats[nap.seat], big = from === "up" || from === "moving" ? 3 : 1;
         m.matrix.copy(seats.place(s)).multiply(M.makeScale(big, big, big)).multiply(new THREE.Matrix4().compose(v3((nap.end ? 1 : -1) * 0.46, 0.45, s.kind === "table" ? 0 : -0.02), Q.setFromEuler(E.set(0, nap.end ? 2.6 : 0.6, 0)), v3(1.25, 1.25 * (1 + 0.025 * Math.sin(now * 1.7)), 1.25)));
       });
-      if (!about) { cards.forEach((k) => k.hide()); if (from !== "seat") { visitor.hide(); if (guest) guest.g.visible = false; if (hound) hound.d.g.visible = false; } }
-      if (from === "up" || from === "end") { guest = hound = call = null; }
+      if (from === "up" || from === "end") { for (const one of [guest, call]) one?.p?.show(false); hound?.d.show(false); guest = hound = call = null; }
+      for (const w of walks) w.p.show(about);
+      for (const one of [guest, call]) one?.p?.show(about);
+      if (!about) hound?.d.show(false);
       if (!about || dt <= 0) return;
 
-      const { state } = round, base = seats.place(where);
+      const { state } = round, you = face(slide), side0 = -Math.sign(slide) || 1;
       // Passers-by.
       due -= dt;
       if (lane && due <= 0) {
-        const slot = walks.findIndex((w) => !w);
-        if (slot >= 0) {
+        if (walks.filter((w) => !w.leaving).length < 2) {
           let dir = Math.random() > 0.5 ? 1 : -1;
           if (seen(...onLane(dir > 0 ? lane.left : lane.right)) && lane[dir > 0 ? "left" : "right"] ** 2 < 500) dir = -dir;
-          const start = dir > 0 ? lane.left : lane.right;
-          if (!seen(...onLane(start)) || start ** 2 > 500) {
-            const kind = PASSERS[(turn += 1 + Math.floor(Math.random() * 3)) % PASSERS.length];
-            if (!walks.some((w) => w?.kind === kind)) { cards[slot].dress(kind); walks[slot] = { kind, dir, u: start, f: Math.random() }; }
-          }
+          const start = dir > 0 ? lane.left : lane.right, kind = PASSERS[(turn += 1 + Math.floor(Math.random() * 3)) % PASSERS.length];
+          if ((!seen(...onLane(start)) || start ** 2 > 500) && ![...walks, call, guest].some((o) => o?.kind === kind)) sets(kind, dir, start);
         }
         due = (7 + Math.random() * 15) * (music?.loud > 1 ? 0.6 : 1); // word gets about
       }
-      walks.forEach((w, i) => {
-        if (!w) return;
-        const { speed, cycle, still, dance = null } = listens(w, music, dt);
-        w.u += w.dir * speed * dt;
-        if (!still) w.f = (w.f + dt / cycle + 1) % 1;
-        // Whoever stops steps back off the path, so that others can get by.
-        const aside = still && free(...onLane(w.u, 0.7)) && ground.kind(...onLane(w.u, 0.7)) !== "water" ? 0.7 : 0;
-        w.back = (w.back ?? 0) + Math.max(-dt, Math.min(dt, aside - (w.back ?? 0)));
-        const [x, y] = onLane(w.u, w.back);
-        if (w.u < lane.left || w.u > lane.right) { if (!seen(x, y) || w.u ** 2 > 500) { walks[i] = null; cards[i].hide(); return; } w.dir = -w.dir; } // forgot something
-        cards[i].pose(x, y, at(x, y), w.dir, still ? null : w.f, dance);
+      walks = walks.filter((w) => {
+        Object.assign(w, placeOf(w.p));
+        const { still, rest, beat: dance, ...pace } = listens(w, music, dt), out = w.u * w.dir > (w.dir > 0 ? lane.right : -lane.left);
+        if (out) { if (!seen(...onLane(w.u)) || w.u ** 2 > 500) { w.p.show(false); return false; } w.dir = -w.dir; } // forgot something
+        // Whoever stops steps back off the path, so that others can get by, and turns to where the music is.
+        const goal = still || w.p.resting ? flat(onLane((w.at ??= w.u + w.dir * 0.5), berth(w, true))) : flat(onLane(w.u + w.dir * 1.6, berth(w)));
+        if (!still && !w.p.resting) w.at = null;
+        const near = Math.hypot(w.p.at[0] - goal[0], w.p.at[2] - goal[1]) < 0.3, glad = w.looks && w.u * w.dir < 0.6 && Math.abs(w.u) < 4.5 && w.far < 6;
+        go(w.p, dt, { to: goal, through: !still, face: still && near && !w.p.stage ? Math.atan2(seat.x - w.p.at[0], seat.y + w.p.at[2]) : null, look: still || glad ? you : null, rest, beat: dance, ...pace });
+        return true;
       });
 
       // Somebody asking.
       if (call) {
-        call.side ??= -Math.sign(slide) || 1;
-        const goal = call.state === "goes" ? 9 : call.state === "sits" ? 0.62 : 1.05, depth = call.state === "sits" ? 1.1 : 2.35;
-        call.z = (call.z ?? 2.35) + Math.max(-dt * 2, Math.min(dt * 2, depth - (call.z ?? 2.35)));
-        const pace = Math.min(call.speed, 0.15 + Math.abs(goal - call.u) * 2.2, (call.pace ?? 0.2) + dt * 3) * dt, step = Math.max(-pace, Math.min(pace, goal - call.u));
-        call.pace = pace / dt;
-        call.u += step;
-        call.f = ((call.f ?? 0) + dt / 1.0) % 1;
-        const [x, y] = local(call.side * call.u, -call.z), going = Math.abs(step) > 0.01 || Math.abs(depth - call.z) > 0.05;
-        visitor.pose(x, y, at(x, y), call.state === "goes" ? call.side : -call.side, going ? call.f : null);
-        if (call.state === "sits" && !going) { const n = seatGuest(call.who); guest = { ...n, who: call.who, side: call.side }; n.g.visible = true; visitor.hide(); call = null; }
-        else if (call.state === "goes" && call.u >= 9) { visitor.hide(); call = null; }
+        const { state: what } = call, side = (call.side ??= side0);
+        call.since += dt;
+        if (call.new) {
+          call.new = false;
+          const met = walks.find((w) => w.kind === call.kind), answered = what === "sits";
+          walks = walks.filter((w) => w !== met);
+          call.p = person(call.kind);
+          if (answered) { call.p.sitDown(placeBeside(side)); call.p.show(); } else if (!met || !watched(met.p.at[0], -met.p.at[2])) { const u = hidden(side, 4.6, 2.35); stand(call.p, ...local(side * u, -2.35), ALONG() + (side > 0 ? Math.PI : 0)); }
+        }
+        const { p } = call, spot = flat(local(side * 1.05, -2.2)), there = Math.hypot(p.at[0] - spot[0], p.at[2] - spot[1]) < 0.35, quick = Math.max(1.7, p.look.manner.speed), about = placeOf(p);
+        if (what === "goes" && !p.body.seated) {
+          // Off along the lane like anybody else, if there is one.
+          const u = side * Math.min(3, Math.abs(about.u) + 1.2);
+          if (lane && about.far > 1.7 && about.far > lane.d - 1.2) { walks.push({ kind: call.kind, p, dir: side, u: about.u, back: about.back, leaving: true, heard: true }); call = null; }
+          else if (!lane && Math.abs(about.u) > 9) { p.show(false); call = null; }
+          else go(p, dt, { to: flat(local(lane ? u : side * 10, -(lane ? Math.max(2.2, lane.d + u * lane.tilt) : 2.4))), through: true });
+        } else if (what === "sits") {
+          const sit = placeBeside(side), close = Math.hypot(p.at[0] - sit.stand[0], p.at[2] - sit.stand[1]) < 0.55;
+          go(p, dt, { to: sit.stand, face: close ? sit.yaw : null, sit, look: close || p.body.seated ? null : [sit.at[0], sit.at[1], sit.at[2]], speed: 1.15, nod: call.since < 0.5 ? 0.25 : 0 });
+          if (p.body.seated > 2.2) { guest = { p, who: call.who, kind: call.kind, side, nod: 0, turn: 0 }; call = null; }
+        } else {
+          // A hand towards the empty half of the seat says most of it.
+          const asks = there && what === "comes" ? clamp((call.asked = (call.asked ?? 0) + dt) - 0.5, 0, 1) * clamp(2.6 - call.asked, 0, 1) : 0, hand = side > 0 ? 0 : 1, empty = placeBeside(side).at, points = asks > 0 && !["bags", "plant"].includes(call.kind) ? { hands: hand ? [null, () => reachTo(p.body, empty)] : [() => reachTo(p.body, empty), null] } : null;
+          go(p, dt, { to: what === "goes" ? undefined : spot, face: there ? Math.atan2(you[0] - p.at[0], p.at[2] - you[2]) : null, look: asks > 0.5 ? empty : you, speed: quick, tilt: there ? 0.12 * side : 0, ...points });
+        }
       }
       if (guest) {
         if (!state.company) this.left();
-        else { guest.g.matrix.copy(base).multiply(M.makeTranslation(guest.side * END * 1.08, 0, 0)); guest.g.visible = true;
+        else {
           // Whoever likes it nods, and whoever does not looks at where it is coming from.
-          const likes = music && (!music.mood || TASTES[guest.who].likes.includes(music.mood)), cross = music && !likes && music.loud > 0;
-          guest.nod = (guest.nod ?? 0) + ((likes ? 1 : 0) - (guest.nod ?? 0)) * Math.min(1, dt * 1.5);
-          guest.turn = (guest.turn ?? 0) + ((cross ? 0.9 * guest.side : 0.5 * Math.sin(now * 0.23) ** 3 * (1 - 0.6 * guest.nod)) - (guest.turn ?? 0)) * Math.min(1, dt * 3);
-          guest.head.rotation.set(0.06 * Math.sin(now * 0.5) - 0.2 * guest.nod * (music?.nod ?? 0), guest.turn, 0);
-          if (likes && music.loud > 1) guest.g.matrix.multiply(M.makeRotationZ(0.022 * guest.nod * Math.sin(music.steps * Math.PI)));
+          const { p, side } = guest, likes = music && (!music.mood || TASTES[guest.who].likes.includes(music.mood)), cross = music && !likes && music.loud > 0;
+          guest.nod += ((likes ? 1 : 0) - guest.nod) * Math.min(1, dt * 1.5);
+          const chat = ((guest.time = (guest.time ?? 0) + dt) % 19) < 2.4;
+          go(p, dt, { sit: p.body.seat, to: p.body.seat.stand, look: cross ? [...flat(local(slide * END, -0.3)).toSpliced(1, 0, you[1] - 0.6)] : chat ? you : null, nod: 0.2 * guest.nod * (music?.nod ?? 0), beat: likes && music.loud > 1 && !music.calm ? { steps: music.steps, much: 0.3 * guest.nod } : null, list: cross ? -0.05 * side : 0 });
         }
       }
       if (hound) {
-        const { d } = hound, side = 1;
-        let name = "sit", x = 0.12, z = -1.62, yaw = 0, y = 0;
-        if (hound.state === "comes") { hound.x = Math.max(0.12, hound.x - dt * Math.min(2.4, 0.2 + (hound.x - 0.12) * 3)); x = hound.x; if (x > 0.13) { name = Math.floor(now * 7) % 2 ? "a" : "b"; yaw = -Math.PI / 2; } }
-        if (hound.state === "goes") { hound.x += dt * (hound.pace = Math.min(1.7, (hound.pace ?? 0) + dt * 2.5)); x = hound.x; name = Math.floor(now * 6) % 2 ? "a" : "b"; yaw = Math.PI / 2; if (x > 9) { d.g.visible = false; hound = null; return; } }
-        if (hound.state === "lies") { if (!state.dog) { hound.state = "goes"; hound.x = 0.2; } name = "lie"; x = slide * END; z = -1.03; y = 0.07; }
-        else x += slide * END * 0.8;
-        pose(d, name);
-        const [gx, gy] = local(x, z);
-        d.g.visible = true;
-        d.g.position.set(gx, at(gx, gy) + y, -gy);
-        d.g.rotation.y = -(where.f * rad) + yaw;
-        // A tail keeps time whether or not the dog does. One of them sings.
-        const inTime = music && (name === "sit" || name === "lie") && hound.who !== 2;
-        d.poses[name].tail.rotation.set(0, inTime ? 0.55 * Math.sin(music.steps * Math.PI) : (name === "lie" ? 0.12 : 0.5) * Math.sin(now * (name === "lie" ? 2 : 14)), 0);
-        hound.sings = Math.max(0, (hound.sings ?? 0) - dt);
-        d.g.rotation.x = hound.sings && name === "sit" ? -0.3 * Math.min(1, hound.sings * 3) : 0;
+        const { d } = hound, a = seat.f * rad, front = local(0.12 + slide * END * 0.8, -1.62), lap = local(slide * END, -1.05), beatOf = music && hound.who !== 2 ? music : null;
+        hound.sings = Math.max(0, hound.sings - dt);
+        if (hound.new) {
+          hound.new = false;
+          if (hound.state === "lies") { d.place(...flat(lap), a + Math.PI / 2); for (let i = 0; i < 40; i++) d.move(0.1, { lie: true, face: a + Math.PI / 2, over: 0.07 }); } else { const u = hidden(1, 4.5, 1.9); d.place(...flat(local(u, -1.9)), a - Math.PI / 2); }
+          d.show();
+        }
+        d.show();
+        if (hound.state === "lies" && !state.dog) hound.state = "goes";
+        const there = Math.hypot(d.at[0] - front[0], d.at[2] + front[1]) < 0.25;
+        if (hound.state === "comes") d.move(dt, { to: flat(front), speed: 2.4, face: there ? a + Math.PI : null, look: you, sit: there, keen: 1, sing: hound.sings > 0, beat: there ? beatOf : null });
+        else if (hound.state === "lies") d.move(dt, { to: flat(lap), speed: 0.8, face: Math.hypot(d.at[0] - lap[0], d.at[2] + lap[1]) < 0.2 ? a + Math.PI / 2 : null, lie: Math.hypot(d.at[0] - lap[0], d.at[2] + lap[1]) < 0.2, over: 0.07, keen: 0.15, sing: hound.sings > 0, beat: beatOf });
+        else { const u = placeOf(d); d.move(dt, { to: flat(local(Math.max(u.u, 0) + 2, -Math.min(2.4, u.far + 0.8))), through: true, speed: 1.7, keen: 0.4 }); if (u.u > 9 || (u.u > 5 && !seen(d.at[0], -d.at[2]))) { d.show(false); hound = null; } }
       }
 
       // Leaves, one at a time, going where the smoke goes.

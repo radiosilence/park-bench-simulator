@@ -117,16 +117,31 @@ as well as in the calculation. Trees are not modelled. Sprays of leaves sit on t
 picture is what the shade was calculated from.
 
 Things that move or were never scanned (people, the bench, buses, lamp posts) cast their shadows from two small depth maps
-drawn from the sun: a sharp one around the seat and a wide one for the street. People walking past are flat drawings that
-turn to the viewer in the picture and to the sun in the shadow map. A new minute of shade is worked out over ten frames,
+drawn from the sun: a sharp one around the seat and a wide one for the street. A new minute of shade is worked out over ten frames,
 because one frame cannot afford it.
 
 The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
-(`ROUTES` in `draw/town.js`). The 75 and 185 turn off along Catford Road and are left out.
+(`ROUTES` in `draw/vehicles.js`). The 75 and 185 turn off along Catford Road and are left out.
 
 Traffic, people and birds live in real seconds, so hurrying the afternoon does not hurry them. The rules of the street
-and the birds run twelve times a second and are drawn between their last two places in every frame. Strides, leaves and
-grass change twelve times a second on purpose, as a drawn film does.
+and the birds run twelve times a second, and whatever travels is moved between them in every frame. Leaves and grass
+change twelve times a second on purpose, as a drawn film does.
+
+### What moves
+
+There are no recorded movements. `draw/motion.js` has the springs, the two-boned limbs and the feet; `draw/body.js` makes
+a person of them, `draw/birdbody.js` a bird and `draw/dogs.js` a dog. A foot that is down stays exactly where it was put,
+and the hips, back, arms and head follow from the feet through springs, so walking, stopping, turning and sitting down
+run into one another with no change of pose to hide. Each person in `FIGURES` (`draw/people.js`) is a build, a manner of
+walking and what they carry; `draw/carriers.js` is two people with something between them. These sums know nothing of
+three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted feet and no jumps at any frame rate.
+
+A body is one skinned mesh whose bones are written in the place's own coordinates. People are made the first time they
+are wanted and then kept, because their shadows are twins that cannot be taken away one at a time.
+
+The flock decides what a bird does and counts its hops and pecks; the bird's body decides how that looks. Vehicles lean on
+springs from their own braking and turning. `draw/stops.js` stands a bus stop on clear pavement near the seat, where a bus
+pulls in, kneels, opens its doors and waits up to five seconds longer for whoever is getting on.
 
 Railings are thin panels whose shader works out how much of each pixel the bars cover, so they neither shimmer far off nor
 need a model per bar. Their shadows are the same panels sheared along the ground by the sun, softer the further they fall.
@@ -151,6 +166,7 @@ is cleared, because the scan includes the bench itself. The cats keep to the las
     mise run check      # the drawing against the calculation, at every seat through the afternoon, or through HOURS=6-15: [place] [date]
     mise run frames     # frame times in a visible window; HEADLESS=1 if the screen is locked
     mise run shots      # reference pictures into shots/
+    mise run strips     # successive frames of whatever moves, side by side, into shots/strips/: [folder] [name ...]
 
 The Chrome that these start is always muted. Nothing here drives Safari or Firefox, so try those by hand after a change to the
 layout or the sound.
