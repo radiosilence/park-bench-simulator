@@ -145,6 +145,8 @@ export function createTrunks(world, plate, palette) {
     group,
     /** The ends of the limbs round the seat, [east, north, height], where something could perch. */
     tips,
+    /** Every trunk that is drawn, as [east, north, how thick it is at the height of a knee]. */
+    stems: trees.map(([x, y, height, , , kind]) => [x + 0.5, y + 0.5, kind === 7 || kind === 10 ? 0.67 : kind === 3 ? 0.36 : kind === 5 ? 0.2 : Math.max(0.13, Math.min(0.55, height / 40)) * (kind === 9 ? 1.6 : 1.3)]),
     settle(sx, sy) {
       const b = builder();
       tips.length = 0;

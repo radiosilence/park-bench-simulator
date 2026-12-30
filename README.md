@@ -43,6 +43,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | | Go home | ends the afternoon there; it takes two presses |
 | hold Space, or press and hold the picture | | let time go quickly; the first long sit mentions it |
 | click a bird | | who it is and what it likes |
+| click your bicycle | | one line about it |
 
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
@@ -291,6 +292,12 @@ picture so far is put aside as the afternoon goes on, with its front already pri
 with the afternoon, so that a page that goes before the end still leaves one (`putAside` and `post` in `site/src/cards.js`).
 Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
 `checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
+
+The player comes on a bicycle, which is near whichever bench they are on: `sim/bike.js` chooses the place and
+`draw/bike.js` draws it, with its stickers and its rear guard from `draw/bikeart.js`. It is locked to a railing if there
+is one within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. It
+is never in a gate, a flowerbed or the road, nor between a sitter and the shade. It changes no walking time and no rule,
+and nobody takes it. A crow or a robin may sit on the saddle.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat

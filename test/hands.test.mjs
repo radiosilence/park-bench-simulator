@@ -110,6 +110,25 @@ test("the roads have their names on the picture from above, and not from the ben
   assert.equal(await h.read(lettered), false, "the names stay on the ground from the bench");
 });
 
+test("the bicycle is there to be pointed at, and comes along to the next bench", { skip, timeout: 60000 }, async () => {
+  const at = "(({ x, y, on }) => [x, y, on])(game.stage.bike.parked)", seat = "(({ x, y }) => [x, y])(game.world.seats[game.round.state.seat])", far = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  const [x, y, on] = await h.read(at), from = await h.read(seat);
+  assert.ok(far([x, y], from) < 9);
+  // Turned to it, as far round as a sitter can look.
+  const yaw = await h.read(`(() => { const b = game.stage.bike.parked, s = game.world.seats[game.round.state.seat], a = (Math.atan2(b.x - s.x, b.y - s.y) * 180) / Math.PI - s.f; return ((((a + 180) % 360) + 360) % 360) - 180; })()`);
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&yaw=${yaw}&pitch=-20`, "window.game?.frames > 5 && game.mode === 'seat'");
+  const b = await h.box(), [u, v] = await h.read("(() => { const p = game.stage.bike.places()[1].project(game.stage.camera); return [p.x, p.y]; })()");
+  await h.click(b.x + ((u + 1) / 2) * b.w, b.y + ((1 - v) / 2) * b.h);
+  await h.until("document.getElementById('says').textContent.startsWith('Your bicycle')", 3000);
+  await h.getUp();
+  const places = await h.read("game.world.seats.map((s) => [s.x, s.y])"), next = (await h.signs()).find((one) => one.clear && far(places[one.seat], from) > 25);
+  await h.click(next.x, next.y);
+  await h.until(`game.mode === 'seat' && game.round.state.seat === ${next.seat} && !game.stage.settling`, 20000);
+  const there = await h.read(at);
+  assert.ok(on && far(there, await h.read(seat)) < 9 && far(there, [x, y]) > 10);
+});
+
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=lager&still`, "window.game?.frames > 5 && game.mode === 'seat'");
   const lifts = JSON.parse(await chrome.evaluate(`import("./src/draw/lager.js").then(({ LID }) => {

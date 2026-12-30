@@ -494,7 +494,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
 
   // --- the birds
-  const seatAt = () => ({ x: seat().x, y: seat().y, z: footing(world, seat()), yaw: seat().f * rad, end: handOf(), back: !!seat().back && seat().kind !== "table", arms: armed(seat()), table: seat().kind === "table" });
+  const seatAt = () => ({ x: seat().x, y: seat().y, z: footing(world, seat()), yaw: seat().f * rad, end: handOf(), back: !!seat().back && seat().kind !== "table", arms: armed(seat()), table: seat().kind === "table", bike: () => stage.bike.perch });
   const settleBirds = (how) => flock.settle(seatAt(), stage.flock.land(seat()), how);
   /** Minutes on foot, less what an escort saves. */
   const saved = (i) => (flock.army && afternoon.walk(state.seat, i) >= LONG_WALK ? ESCORT : 0), walkTo = (i) => afternoon.walk(state.seat, i) - saved(i);
@@ -1337,6 +1337,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (asks("stranger") && ((stage.company.asking && [0.5, 1, 1.5].some((high) => near(askerAt(new THREE.Vector3(), high)))) || near(endAt()))) return { act: () => answer() };
     if (slides() && near(endAt())) return { act: shuffle, end: true };
     if (twigs() && near(twigAt(new THREE.Vector3()))) return { act: () => reckon(true), twig: true };
+    if (stage.bike.places().some(near)) return { act: () => say(W.BIKE[stage.bike.parked.on], READ) };
     return id && { act: () => { named = { id, until: performance.now() + 5000 }; say(B.about(id, birds.known), READ); } };
   }
   listen(print, "contextmenu", (ev) => { if (mode === "up") ev.preventDefault(); });
