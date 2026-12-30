@@ -5,7 +5,7 @@ import { openChrome, BINARY } from "../tools/chrome.mjs";
 import { serve } from "../tools/serve.mjs";
 import { hands, wait } from "./hands.mjs";
 
-const PORT = 9341, skip = !fs.existsSync(BINARY) && "no Chrome here";
+const PORT = 9100 + (process.pid % 900), skip = !fs.existsSync(BINARY) && "no Chrome here";
 let server, chrome, h;
 before(async () => { if (skip) return; server = await serve(PORT); chrome = await openChrome({ width: 1300, height: 820 }); h = hands(chrome); });
 after(async () => { await chrome?.close(); server?.close(); });
@@ -55,7 +55,9 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   assert.ok(await h.drag() > 5, "a lost release leaves nothing stuck");
 
   // A can is opened and drunk from with one button, whatever else is out, and with a click on the can itself.
-  await h.press("#swig");
+  await h.press("[data-kind=lager]");
+  await h.until("game.round.state.can?.left === 500 && document.querySelector('[data-kind=lager] b').textContent === 'Swig'");
+  await h.press("[data-kind=lager]");
   await h.until("game.round.state.units === 0.25 && document.getElementById('units').textContent === '0.25 units'");
   await h.until("!game.stage.seats.hands.drinking");
   const can = await h.read(`(() => { const { seats: s, camera } = game.stage, v = s.sitter.localToWorld(s.things.anchor("lager")); v.y += 0.08; v.project(camera); const r = document.getElementById("print").getBoundingClientRect(); return [r.x + ((v.x + 1) / 2) * r.width, r.y + ((1 - v.y) / 2) * r.height]; })()`);
@@ -199,7 +201,7 @@ test("an afternoon chosen after another has everything the first had, and leaves
   await chrome.evaluate("localStorage.clear()");
   const from = async (id) => { await h.press(`#list [data-id="${id}"]`); await h.until(`game.mode === "opening" && document.querySelector('#list [data-id="${id}"]').ariaPressed === "true"`); await wait(200); await h.press("#begin"); await h.until("game.mode === 'seat'", 8000); };
   const asked = async (button) => {
-    await chrome.evaluate(`(() => { const { state, plan } = game.round; state.used.clear(); state.out = null; state.bag.tea = 1; game.round.takeOut("tea"); plan.callers.forEach((c, i) => { c.t = i ? 1e9 : 0; }); })()`);
+    await chrome.evaluate(`(() => { const { state, plan } = game.round; state.settled = 5; plan.callers.forEach((c, i) => { c.t = i ? 1e9 : 0; }); })()`);
     await h.until(`game.round.state.caller && !document.getElementById("ask").hidden`, 8000);
     await h.press(button);
     await h.until("!game.round.state.caller && document.getElementById('ask').hidden", 2000);
@@ -230,12 +232,13 @@ test("an afternoon is gone on with after the page is opened again, and one can d
   assert.ok(await hidden("go-on"), "there is nothing to go back to at first");
   await h.press("#sit");
   await h.until("game.mode === 'seat' && game.round.state.out?.kind === 'tea'");
-  assert.ok(await hidden("swig"));
   await h.until("!document.querySelector('[data-kind=lager]').disabled");
+  await h.press("[data-kind=lager]");
+  await h.until("document.querySelector('[data-kind=lager] b').textContent === 'Swig'");
   await h.press("[data-kind=lager]");
   await h.until("game.round.state.units === 0.25 && document.querySelector('[data-kind=lager] b').textContent === 'Swig'");
   assert.equal(await h.read("game.round.state.out.kind"), "tea", "the tea stays out");
-  await chrome.evaluate("game.round.state.dog = true, game.round.state.company = { who: 2, until: 1200 }, game.round.pass(3), 1");
+  await chrome.evaluate("game.round.state.dog = true, game.round.state.company = { who: 2, until: 1200 }, game.round.pass(3), game.round.state.well = 40, 1");
   const left = await h.read("(({ t, seat, end, out }) => ({ t, seat, end, done: out.done }))(game.round.state)");
   await open();
   assert.ok(!await hidden("go-on"));
@@ -257,13 +260,31 @@ test("an afternoon is gone on with after the page is opened again, and one can d
     held.push((await chrome.send("Runtime.getHeapUsage")).backingStorageSize / 1e6);
   }
   assert.ok(held[1] - held[0] < 5, `coming and going leaves ${held} MB behind`);
-  await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); s.sitting.round.seats = 9; s.sitting.round.used = []; localStorage[k] = JSON.stringify(s); return 1; })()`);
+  await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); s.sitting.round.seats = 9; localStorage[k] = JSON.stringify(s); return 1; })()`);
   await open();
   await h.press("#go-on");
   await h.until("game.mode === 'seat'");
   assert.match(await says(), /^They've moved the benches/, "a place that has changed is begun afresh");
-  await chrome.evaluate("game.round.goHome(), 1");
+  await h.press("#leave");
+  await h.until("game.screen === 'cover'");
+  // One begun when finishing things was what counted, as that version wrote it down, beside its best score.
+  await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]), { t, seat, end, seats } = s.sitting.round; localStorage[k] = JSON.stringify({ ...s, best: { "park 2026-10-1 8": 70 }, sitting: { ...s.sitting, options: { ...s.sitting.options, bag: ["tea", "lager", "crossword", "chapter", "doze"] }, round: { t, seat, end, seats, out: { kind: "chapter", minutes: 50, done: 12, chill: 1, solved: 0, earns: true }, bag: { tea: 0, chapter: 0, doze: 1 }, used: [8], finished: [], packed: [], spoiled: [], sits: [], strip: [2], tips: [], waiting: 4 } } }); return 1; })()`);
+  await open();
+  assert.match(await h.read("document.querySelector('#cover p').textContent"), /^You were half way through 1 October, in .+ from the top\.$/);
+  await h.press("#go-on");
+  await h.until("game.mode === 'seat'");
+  assert.match(await says(), /^Same afternoon, same bench, from the top/);
+  assert.deepEqual(await h.read("[game.round.state.seat, game.round.state.warm, game.round.state.t < 1000]"), [8, 0, true]);
+  await chrome.evaluate("game.round.state.well = 33, game.round.goHome(), 1");
   await h.until("game.mode === 'end'");
+  assert.deepEqual(await h.read("(({ best, well }) => [best, Object.values(well)])(JSON.parse(localStorage['park-bench-simulator']))"), [{ "park 2026-10-1 8": 70 }, [33]], "the old best stays where it was and is not beaten");
+  assert.doesNotMatch(await h.read("document.getElementById('ending').textContent"), /70/);
+  // How it might have gone better is only told to somebody who asks.
+  assert.equal(await h.read("document.getElementById('best').getAttribute('d')"), "");
+  assert.ok(await hidden("bettered"));
+  await h.press("#better");
+  assert.match(await h.read("document.getElementById('bettered').textContent"), /The best found from there: 1\d\d minutes/);
+  await h.until("document.getElementById('best').getAttribute('d') !== ''", 20000);
   await open();
   assert.ok(await hidden("go-on"), "one that is over is over");
   await forget();
@@ -292,7 +313,7 @@ test("a result stays to be read, and birds say who they are", { skip, timeout: 6
   await h.until(`/ Likes .+\\./.test(document.getElementById("says").textContent)`, 3000);
 });
 
-test("a bench that has had its thing says so, and somebody dozing hears that time can be hurried", { skip, timeout: 60000 }, async () => {
+test("a thing put away is there again as it was, and somebody dozing hears that time can be hurried", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?title`, "window.game?.frames > 3");
   await forget();
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=14:40&thing=doze&calm`, "window.game?.frames > 3 && game.mode === 'seat'");
@@ -303,11 +324,14 @@ test("a bench that has had its thing says so, and somebody dozing hears that tim
   await space("keyup");
   await h.press("#pack");
   await h.until("!game.round.state.out");
-  assert.deepEqual(await h.read(`[...document.querySelectorAll("#bag button:not(.packed) span")].map((s) => s.textContent).filter((w) => w !== "next bench" && w !== "0 min here")`), []);
+  assert.match(await says(), /^You sit up/);
+  const left = await h.read("document.querySelector('[data-kind=doze] span').textContent");
+  assert.match(left, /^\d\d min left$/);
   await h.getUp();
-  await chrome.evaluate(`document.querySelector("#benches [data-seat='8']").click(), 1`);
+  await chrome.evaluate(`document.querySelector("#benches [data-seat='13']").click(), 1`);
   await h.seated();
-  await h.until(`document.getElementById("says").textContent.includes("You've had your go on this one")`, 3000);
+  assert.equal(await h.read("document.querySelector('[data-kind=doze] span').textContent"), left, "on the next bench as well");
+  assert.deepEqual(await h.read(`[...document.querySelectorAll("#bag button")].filter((b) => b.disabled).length`), 0);
   await forget();
   assert.deepEqual(chrome.messages, []);
 });
@@ -368,7 +392,7 @@ test("the clock is a button, and its hands move the sun while they are held", { 
   assert.deepEqual(await h.read("[game.afternoon.date.y, Math.abs(Math.floor(game.round.state.t) - " + left + ") < 2, game.round.state.byHand, game.round.state.out?.kind]"), [1987, true, true, "tea"]);
   await chrome.evaluate("game.round.goHome(), 1");
   await h.until("game.mode === 'end' && game.screen === 'ending'");
-  assert.deepEqual(await h.read("[JSON.parse(localStorage['park-bench-simulator']).best ?? {}, JSON.parse(localStorage['park-bench-simulator']).played]"), [{}, 1], "it is no best score");
+  assert.deepEqual(await h.read("[JSON.parse(localStorage['park-bench-simulator']).well ?? {}, JSON.parse(localStorage['park-bench-simulator']).played]"), [{}, 1], "it is no best score");
   await forget();
   assert.deepEqual(chrome.messages, []);
 });
@@ -393,49 +417,53 @@ test("an afternoon can be begun at any time of any day", { skip, timeout: 60000 
   assert.deepEqual(chrome.messages, []);
 });
 
-test("the football is turned off by pressing it twice, and one click too many does nothing", { skip, timeout: 60000 }, async () => {
-  const open = async () => { await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=13&t=15:40&thing=radio&done=0.3&calm`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate("game.round.plan.callers.length = 0, 1"); }, label = (q) => h.read(`document.querySelector("#bag .out ${q}").textContent`);
-  await open();
-  assert.equal(await label("b"), "Turn it off");
-  const p = await h.read(`(() => { const r = document.querySelector("#bag .out").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
-  for (let i = 0; i < 3; i++) { await chrome.mouse.down(...p); await chrome.mouse.up(...p); }
-  await wait(200);
-  assert.equal(await h.read("game.round.state.out?.kind"), "radio", "a nervous finger");
-  assert.equal(await label("span"), "keep 6 min");
-  assert.match(await says(), /^Turn it off\? You'd keep 6 of its 45 minutes/);
-  await h.until("document.querySelector('#bag .out span').textContent.endsWith('to go')", 7000);
-  // The radio itself does as well as its picture in the bag.
+test("the football is turned off by its button or by the radio itself, and turned on again where it was", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=13&t=15:40&thing=radio&done=0.3&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await chrome.evaluate("game.round.plan.callers.length = 0, 1");
+  const label = (q) => h.read(`document.querySelector("#bag [data-kind=radio] ${q}").textContent`), done = () => h.read("(({ out, bag }) => (out ?? bag.radio).done)(game.round.state)");
+  assert.equal(await label("b"), "Turn off");
+  const before = await done();
+  await h.press("#bag [data-kind=radio]");
+  await h.until("!game.round.state.out");
+  assert.match(await says(), /^You switch off/);
+  assert.match(await label("span"), /^3\d min left$/);
+  await h.press("#bag [data-kind=radio]");
+  await h.until("game.round.state.out?.kind === 'radio'");
+  assert.match(await says(), /^Still nil-nil/);
+  assert.ok(await done() >= before);
   const radio = await h.read(`(() => { const { seats: s, camera } = game.stage, v = s.sitter.localToWorld(s.things.anchor("radio")).project(camera), r = document.getElementById("print").getBoundingClientRect(); return [r.x + ((v.x + 1) / 2) * r.width, Math.min(r.bottom - 6, r.y + ((1 - v.y) / 2) * r.height)]; })()`);
   await chrome.mouse.move(...radio);
-  await h.until("!document.getElementById('tag-thing').hidden && document.getElementById('tag-thing').textContent === 'Turn it off'", 2000);
-  await h.click(...radio);
-  await wait(500);
-  const kept = /^keep (\d+) min$/.exec(await label("span"))?.[1];
-  assert.ok(kept, "the first press only asks");
+  await h.until("!document.getElementById('tag-thing').hidden && document.getElementById('tag-thing').textContent === 'Turn off'", 2000);
   await h.click(...radio);
   await h.until("!game.round.state.out");
-  assert.deepEqual(await h.read(`[game.round.state.warm, document.querySelector("#tally b").textContent, document.querySelector("#bag [data-kind=radio] span").textContent]`), [+kept, kept, `+${kept} min`]);
+  // Food goes with whatever is out, and anything else takes its place.
+  await h.press("#bag [data-kind=chapter]");
+  await h.press("#bag [data-kind=orange]");
+  await h.until("game.stage.seats.hands.drinking && game.round.state.out.kind === 'chapter'");
+  await h.press("#bag [data-kind=knitting]");
+  await h.until("game.round.state.out.kind === 'knitting' && game.round.state.bag.chapter");
   assert.deepEqual(chrome.messages, []);
 });
 
-test("the bag says what a thing wants, when the light is wrong for it and what it came to", { skip, timeout: 60000 }, async () => {
+test("the margin says how it is to sit there, and when the minutes count", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?title`, "window.game?.frames > 3");
   await forget();
-  const open = async (query) => { await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&${query}&calm`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate("game.round.plan.callers.length = 0, 1"); };
-  await open("seat=8&t=15:46");
-  const bag = await h.read(`[...document.querySelectorAll("#bag button")].map((b) => [b.dataset.kind, b.querySelector("span").textContent])`);
-  for (const [kind, wants] of bag) assert.match(wants, kind === "lager" ? /^25 min shade$/ : /^\d+ min sun$/);
-  await open("seat=8&t=15:46&thing=chapter&done=0.5");
+  const open = async (query) => { await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&${query}&calm`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate("game.round.plan.callers.length = 0, 1"); }, mood = () => h.read("document.getElementById('mood').textContent");
+  await open("seat=8&t=15:38");
+  assert.deepEqual(await h.read(`[...document.querySelectorAll("#bag button span")].map((s) => s.textContent)`), ["12 min", "20 min", "25 min shade", "28 min", "35 min", "45 min", "50 min", "75 min"]);
+  assert.match(await mood(), /^settled in \d min$/);
   await wait(5600);
-  await chrome.evaluate("game.round.pass(1), 1");
-  await h.until("/^spoils in \\d min$/.test(document.querySelector('#bag .out.wrong span')?.textContent)", 15000);
-  await words("says", "You're in the shade");
-  await h.press("#shuffle");
-  await h.until("!document.querySelector('#bag .wrong')");
-  await open("seat=13&t=15:40&thing=tea&done=0.97");
-  await h.until("!game.round.state.out", 8000);
-  assert.match(await says(), /20 minutes well spent. A bench is good for one thing/);
-  assert.deepEqual(await h.read(`[document.querySelector("#tally").textContent, document.querySelector("#bag .done span").textContent]`), ["20 min well spent", "+20 min"]);
+  await chrome.evaluate("game.round.pass(5), 1");
+  await words("says", "That's you settled");
+  await h.until("document.getElementById('mood').textContent === 'comfortable' && +document.querySelector('#tally b').textContent > 0", 9000);
+  await open("seat=8&t=15:46");
+  await chrome.evaluate("game.round.state.settled = 5, game.round.pass(1), 1");
+  await h.until("/^cold in \\d min$/.test(document.getElementById('mood').textContent)", 15000);
+  await h.until("game.round.state.cold && document.getElementById('mood').textContent === 'too cold to count'", 20000);
+  assert.match(await says(), /Nothing counts till you've warmed up/);
+  await h.press("[data-kind=lager]");
+  await h.until("document.getElementById('mood').textContent === \"can's good for 25 min\"");
+  await h.until("!game.round.state.cold", 4000);
   await forget();
   assert.deepEqual(chrome.messages, []);
 });
@@ -457,8 +485,8 @@ test("the picture keeps its size whatever buttons turn up", { skip, timeout: 600
     await chrome.evaluate(`(() => { ${key("Escape")}; const { round } = game; round.state.ahead = 2; round.takeOut("tea"); round.open(); round.state.can.left = 0; round.state.units = 12.25; ${key("l")}; ${key("f")}; })()`);
     await words("speaker", "Speaker away");
     assert.deepEqual(await measured(), bare, "with everything out");
-    await chrome.evaluate(`(() => { const { round } = game; round.state.out = null; round.takeOut("crossword"); round.state.warm = 125; ${key("f")}; document.querySelector("#bag .out")?.click(); })()`);
-    assert.deepEqual(await measured(), bare, "about to put a long thing away");
+    await chrome.evaluate(`(() => { const { round } = game; round.state.out = null; round.takeOut("crossword"); round.state.well = 125; round.state.chill = 1; ${key("f")}; })()`);
+    assert.deepEqual(await measured(), bare, "with a long thing out");
     await chrome.evaluate(`document.getElementById("when").click()`);
     assert.deepEqual(await measured(), bare, "with the clock open");
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
@@ -470,7 +498,7 @@ test("damaged saves and nonsense in the address still open the game", { skip, ti
   const cards = [card, { ...card, id: 6, warm: markup, tally: { units: markup, cans: 2 }, back: null }, { ...card, id: 7, place: markup }, { id: 8 }, { ...card, id: 9, date: "yesterday" }];
   await chrome.go(`${at}?title`, "window.game?.frames > 3");
   await chrome.evaluate(`new Promise((done, fail) => { const r = indexedDB.open("park-bench-shoebox", 1); r.onupgradeneeded = () => r.result.createObjectStore("cards", { keyPath: "id" }); r.onerror = fail; r.onsuccess = async () => { const c = document.createElement("canvas"); c.width = c.height = 4; const front = await new Promise((b) => c.toBlob(b)), t = r.result.transaction("cards", "readwrite"); for (const card of ${JSON.stringify(cards)}) t.objectStore("cards").put({ ...card, ...(card.id === 8 ? {} : { front }) }); t.oncomplete = () => { r.result.close(); done(1); }; }; })`);
-  const saves = [() => "123", () => `{"place":"nowhere","played":1}`, (ids) => JSON.stringify({ played: 1, place: "park", birds: { known: { keith: { t: 0.6, n: 3 } }, tin: [{ k: "button", by: "nobody" }] }, book: -2, clues: "many", best: { "park 2026-10-1 8": markup }, notes: { park: Object.fromEntries(ids.map((id) => [id, markup])) } })];
+  const saves = [() => "123", () => `{"place":"nowhere","played":1}`, (ids) => JSON.stringify({ played: 1, place: "park", birds: { known: { keith: { t: 0.6, n: 3 } }, tin: [{ k: "button", by: "nobody" }] }, book: -2, clues: "many", best: { "park 2026-10-1 8": markup }, well: { "park 2026-10-1 8": markup }, notes: { park: Object.fromEntries(ids.map((id) => [id, markup])) } })];
   for (const save of saves) {
     await chrome.evaluate(`localStorage.setItem("park-bench-simulator", ${JSON.stringify(save(seats.map((s) => s.id)))})`);
     await chrome.go(`${at}?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
