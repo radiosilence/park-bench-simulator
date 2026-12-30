@@ -5,7 +5,7 @@ import * as THREE from "three";
 
 const MOST = 4096, LEAST = 40; // triangles in a cell that is cut again, and metres across one that is not
 const FINE = 0.36; // of a pixel: how wide a piece has to look to be drawn
-const CAST = 100; // metres from the eye within which a thing is kept, seen or not, because its shadow may be
+const CAST = 100; // metres from the eye within which a thing nobody can see still has a shadow that they may
 const hash = (n) => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
 /** Each piece of a geometry from `builder`: where it starts, where its middle is, and how wide it is across its longest line. */
@@ -68,8 +68,8 @@ const uneven = (wide) => { for (let i = 0; i < wide.length; i++) wide[i] *= 0.8 
 /** Once it is on the graphics card nothing here needs a copy. */
 const letGo = (g) => { for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = new this.array.constructor(0); }); return g; };
 
-/** One thing that stands in many places and never moves: `geometry` is from `builder`, and each place is a matrix. Those far off leave out what is too fine to see there. */
-export function crowd(geometry, material, places, colours = null, plain = 60) {
+/** One thing that stands in many places and never moves: `geometry` is from `builder`, and each place is a matrix. Those far off leave out what is too fine to see there, and those out of sight are only drawn into `casts`. */
+export function crowd(geometry, material, places, { colours = null, casts = null, plain = 60 } = {}) {
   const { wide } = measure(geometry), packs = Object.fromEntries(Object.entries(geometry.attributes).map(([k, a]) => [k, packing(k, a.array)])), whole = gather(geometry, wide.map((_, i) => i), uneven(wide), packs);
   // The far ones share its corners, and draw fewer of them.
   const less = new THREE.BufferGeometry();
@@ -80,21 +80,28 @@ export function crowd(geometry, material, places, colours = null, plain = 60) {
   const group = new THREE.Group(), from = new Float32Array(places.length * 16), tint = colours && new Float32Array(places.length * 3), { center, radius } = whole.geometry.boundingSphere, mid = new THREE.Vector3(), balls = [];
   places.forEach((m, i) => { m.toArray(from, i * 16); colours?.[i].toArray(tint, i * 3); mid.copy(center).applyMatrix4(m); balls.push(mid.x, mid.y, mid.z, radius * m.getMaxScaleOnAxis()); });
   const meshes = [whole.geometry, less].map((shape) => { const m = new THREE.InstancedMesh(shape, material, places.length); m.frustumCulled = false; m.boundingSphere = shape.boundingSphere; m.count = 0; if (tint) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(places.length * 3), 3); group.add(m); return m; });
+  if (casts) for (const m of meshes) casts.add(m);
   group.userData.crowd = {
     meshes,
     look(sees, eye, pixel) {
-      const count = [0, 0];
+      const count = [0, 0], behind = [];
       let near = Infinity;
-      for (let i = 0; i < places.length; i++) {
-        const x = balls[i * 4], y = balls[i * 4 + 1], z = balls[i * 4 + 2], r = balls[i * 4 + 3], d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
-        if (r * 2 < d * pixel * FINE || (d > CAST + r && !sees(x, y, z, r + 1 + d * 0.04))) continue;
-        const k = d > plain + r ? 1 : 0, m = meshes[k], to = count[k]++;
+      const put = (i, d) => {
+        const r = balls[i * 4 + 3], k = d > plain + r ? 1 : 0, m = meshes[k], to = count[k]++;
         if (k) near = Math.min(near, d - r);
         for (let q = 0; q < 16; q++) m.instanceMatrix.array[to * 16 + q] = from[i * 16 + q];
         if (tint) for (let q = 0; q < 3; q++) m.instanceColor.array[to * 3 + q] = tint[i * 3 + q];
+      };
+      for (let i = 0; i < places.length; i++) {
+        const x = balls[i * 4], y = balls[i * 4 + 1], z = balls[i * 4 + 2], r = balls[i * 4 + 3], d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+        if (r * 2 < d * pixel * FINE) continue;
+        if (sees(x, y, z, r + 1 + d * 0.04)) put(i, d); else if (casts && d < CAST + r) behind.push(i, d);
       }
+      meshes.forEach((m, k) => { m.count = count[k]; });
+      for (let i = 0; i < behind.length; i += 2) put(behind[i], behind[i + 1]);
       meshes.forEach((m, k) => {
-        m.count = count[k]; m.visible = count[k] > 0;
+        if (casts) m.userData.casts = count[k]; // those that are seen come first, and the others have only a shadow
+        m.visible = count[k] > 0;
         for (const a of [m.instanceMatrix, m.instanceColor]) if (a && count[k]) { a.clearUpdateRanges(); a.addUpdateRange(0, count[k] * a.itemSize); a.needsUpdate = true; }
       });
       if (count[1]) less.setDrawRange(0, down(whole, near * pixel * FINE));

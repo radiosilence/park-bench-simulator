@@ -60,7 +60,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   const clearOfSeats = (x, y, room) => world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > room), open = (x, y) => heightAt(world, x, y, 1) - heightAt(world, x, y) < 0.5;
   const inTown = (x, y) => x > 4 && y > 4 && x < world.w - 4 && y < world.h - 4;
   const show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return casts.add(mesh); };
-  const stand = (parts, spots, colours) => { if (!spots.length) return; const many = crowd(parts.geometry(), material, spots, colours); for (const mesh of many.children) casts.add(mesh); group.add(many); };
+  const stand = (parts, spots, colours) => { if (spots.length) group.add(crowd(parts.geometry(), material, spots, { colours, casts })); };
 
   // Lamp posts down both sides of the main roads, and cars wherever people have found a space.
   const posts = [], lit = [], parked = [];

@@ -46,12 +46,12 @@ export function createCasts(plate, { size = 2048 } = {}) {
       eye.updateMatrixWorld();
       plate.uMidMatrix.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
       for (const [mesh, twin] of twins) {
-        let seen = !only || only === mesh;
-        for (let o = mesh; o; o = o.parent) seen &&= o.visible;
-        twin.visible = seen;
+        let seen = true, of = !only;
+        for (let o = mesh; o; o = o.parent) { seen &&= o.visible; of ||= o === only; }
+        twin.visible = seen && of;
         mesh.updateWorldMatrix(true, false);
         twin.matrixWorld.copy(mesh.matrixWorld);
-        if (mesh.isInstancedMesh) twin.count = mesh.count;
+        if (mesh.isInstancedMesh) twin.count = mesh.userData.casts ?? mesh.count;
       }
       const before = renderer.getRenderTarget();
       renderer.setRenderTarget(target);
