@@ -16,6 +16,7 @@ export const KINDS = Object.keys(THINGS);
 export const RULES = 2; // goes up when an afternoon begun under the last rules cannot be gone on with
 export const SETTLE = 5; // minutes on a bench before sitting there counts
 export const CHILL = 3; // minutes of full shade before a sitter is cold, or of full sun before a can is warm
+export const WAITS = 6; // minutes somebody stands there before taking it for a no
 export const DOG = 2; // times as long, with a dog lying on your feet
 export const HOLD = THINGS.lager.minutes; // minutes of an afternoon, in shade or under leaves, that a sitter with a cold can does not mind
 export const HELD = 3; // how a minute of those goes down among the light sat in

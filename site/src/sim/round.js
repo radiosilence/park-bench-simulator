@@ -1,5 +1,5 @@
 import { SUN, lightAt } from "./shade.js";
-import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, HOLD, HELD, CLUE, CLUES, CAN, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
+import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, WAITS, HOLD, HELD, CLUE, CLUES, CAN, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
 import { twoWay, sideOf } from "./sides.js";
 import { EMPTIES, nook, REACH } from "./lob.js";
 import { planDay, catOn, dice } from "./plan.js";
@@ -154,7 +154,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
 
     /** Takes something out of the bag, and puts away whatever was out. It goes on from where it was left; a can is stood beside you. */
     takeOut(kind) {
-      if (state.phase !== "sitting" || state.caller || state.out?.kind === kind) return false;
+      if (state.phase !== "sitting" || state.out?.kind === kind) return false;
       if (kind === "lager") return round.open();
       if (state.out) putAway("swapped");
       state.out = state.bag[kind] ?? { kind, minutes: THINGS[kind].minutes, done: 0, solved: 0 };
@@ -210,10 +210,10 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     setClock(to) {
       if (state.phase !== "sitting" || !Number.isFinite(to)) return false;
       const t = Math.min(afternoon.sunset - 1, Math.max(afternoon.sunrise, Math.floor(to)));
-      if (state.company) state.company.until += t - state.t;
+      for (const one of [state.company, state.caller]) if (one) one.until += t - state.t;
       Object.assign(state, { t, byHand: true, twig: null });
       // A cat that is there at that hour has the bench as it has it at any other.
-      if (cat()) state.company = null;
+      if (cat()) state.company = state.caller = null;
       makeRoom();
       note("clock");
       return true;
@@ -306,12 +306,12 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       return true;
     },
 
-    /** Yes or no to whoever is standing there. */
+    /** Room made for whoever is standing there, or something for the dog. Nothing done in time is a no. */
     answer(yes) {
       const { caller } = state;
       if (!caller) return null;
       state.caller = null;
-      note("answer", { who: caller.type, yes });
+      note("answer", { who: caller.type, yes, caller });
       if (!yes) { state.refused++; return { caller }; }
       state.met.push({ type: caller.type, who: caller.who ?? 0 });
       if (caller.type === "dog") { state.dog = true; state.fed++; return { caller }; }
@@ -328,7 +328,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
      */
     pass(minutes, { peeking = false } = {}) {
       let left = minutes;
-      while (left > EPS && state.phase === "sitting" && !state.caller) {
+      while (left > EPS && state.phase === "sitting") {
         const step = Math.min(left, Math.floor(state.t * 2 + 1 + 1e-6) / 2 - state.t), now = light(), rate = afternoon.chill(now), can = held(now);
         if (Math.floor(state.gone + 1e-6) >= state.strip.length) state.strip.push(can ? HELD : now);
         state.t += step;
@@ -336,6 +336,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         left -= step;
         const before = state.log.length, comfortable = can || !state.cold;
         watch();
+        if (state.caller?.type === "stranger" && state.smoking) { note("putoff", { caller: state.caller }); state.caller = null; } else if (state.t >= state.caller?.until) round.answer(false);
         if (state.company && state.t >= state.company.until) { note("alone", { company: state.company.who }); state.company = null; }
         if (state.settled < SETTLE - EPS) { if ((state.settled = Math.min(SETTLE, state.settled + step)) >= SETTLE - EPS) { note("settled"); if (cat()) state.met.push({ type: "cat", who: 0 }); } }
         else if (comfortable) { state.well += step; if ((state.here += step) > state.longest) { state.longest = state.here; state.longestAt = state.seat; } }
@@ -354,11 +355,11 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
           if (out.kind === "orange") leave("peel");
           note("finished", { kind: out.kind });
           state.out = null;
-        } else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !cat()) {
+        } else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !state.caller && !cat()) {
           const caller = callers.shift();
           state.called = state.gone;
           if (caller.type === "stranger" && state.smoking) note("putoff", { who: caller.who });
-          else if (caller.type !== "dog" || !state.dog) { state.caller = caller; note("caller", { who: caller.type }); }
+          else if (caller.type !== "dog" || !state.dog) { state.caller = { ...caller, until: state.t + WAITS }; note("caller", { who: caller.type }); }
         }
         if (state.t >= afternoon.sunset - EPS) finish("sunset");
         if (state.log.length > before) break;

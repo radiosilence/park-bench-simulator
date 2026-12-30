@@ -249,6 +249,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     /** Where every dog about is. */
     get dogs() { return [...walks.map((w) => [w.kind, w.p.things?.dog]), ["caller", hound?.d]].filter(([, d]) => d).map(([id, d]) => ({ id, x: d.at[0], y: -d.at[2] })); },
     get dog() { return hound && hound.state !== "goes" ? hound.who : null; },
+    /** Where whoever is waiting for an answer has got to, or nothing. */
+    get asking() { return hound?.state === "comes" ? hound.d.at : call?.state === "comes" ? call.p?.at : null; },
     answered(caller, yes) {
       if (caller.type === "dog") { if (hound) hound.state = yes ? "lies" : "goes"; return; }
       if (call) { call.state = yes ? "sits" : "goes"; call.since = 0; }
