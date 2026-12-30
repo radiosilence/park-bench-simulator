@@ -179,7 +179,15 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     for (let r = Math.floor(y - NEAR); r <= y + NEAR; r++) for (let c = Math.floor(x - NEAR); c <= x + NEAR; c++) {
       if (c < 0 || r < 0 || c >= w || r >= h || Math.hypot(c + 0.5 - x, r + 0.5 - y) > NEAR) continue;
       const bush = scrub(c, r);
-      if (bush > 0.3) for (let z = Math.min(0.25, bush / 2), k = 0; z < bush; z += Math.max(0.4, bush / 9), k++) for (let j = 0; j < 3; j++)
+      if (bush > 1.7 && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dc, dr]) => scrub(c + dc, r + dr) < bush * 0.5).length > 1) {
+        // The scan has a sapling as a post a metre wide. It gets a thin foot, a middle that reaches out, and a loose tip.
+        const lean = (hash(c, r, 70) - 0.5) * 0.5;
+        for (let z = bush * 0.12, k = 0; z < bush * 1.08; z += 0.17, k++) {
+          const up = z / bush, body = Math.sin(Math.PI * Math.min(1, up / 1.12) ** 0.75), a = k * 2.4 + hash(c, r, 71) * 6, reach = body * (0.25 + 0.95 * hash(c, r, k + 40)) * Math.min(1, bush / 3.2);
+          if (hash(r, c, k + 60) < 0.18) continue;
+          out.push([c + 0.5 + lean * up + Math.cos(a) * reach, r + 0.5 + lean * up + Math.sin(a) * reach, at(c, r, GROUND) + z + reach * 0.3, (0.42 + 0.62 * body) * (0.6 + 0.65 * hash(c, r, k + 90)), -1 - c * 7 - r, hash(c, k + r, k)]);
+        }
+      } else if (bush > 0.3) for (let z = Math.min(0.25, bush / 2), k = 0; z < bush; z += Math.max(0.4, bush / 9), k++) for (let j = 0; j < 3; j++)
         out.push([c + 0.5 + (1.1 - 0.7 * z / bush) * (hash(c, r, k * 9 + j) - 0.5), r + 0.5 + (1.1 - 0.7 * z / bush) * (hash(r, c, k * 9 + j) - 0.5), at(c, r, GROUND) + z, (0.95 - 0.35 * z / bush) * (0.8 + 0.4 * hash(c, r, j)), -1 - c * 7 - r, hash(c, k + r, j)]);
       if (thick(c, r) < 0.6) continue;
       const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = treeAt(c + 0.5, r + 0.5);
