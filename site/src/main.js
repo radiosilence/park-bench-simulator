@@ -117,7 +117,7 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       const other = !own && latest("sitting");
       own = true;
       if (other) giveUp(other);
-      remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, start: options.start }, ...sitting });
+      remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, side: options.side, start: options.start }, ...sitting });
     } : undefined,
     onPicture: (moment) => putAside({ place, date, ...moment }, plain),
     onDay: async (day, kept, options) => {

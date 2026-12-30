@@ -4,13 +4,13 @@ const EPS = 1e-6;
 
 /**
  * A very good afternoon, worked out backwards from sunset: for every bench and minute, the most that can still be had by
- * sitting down there then. A sitter may shuffle freely, so each minute counts at the kinder end, and the can is opened
+ * sitting down there then. A sitter may shuffle and turn round freely, so each minute counts at the kinder end, and the can is opened
  * once, on one bench, as the shade first bites. A can carried on to the next bench is left out, so this is a strong answer
  * and not a proof of the best one.
  */
 export function bestRoute(afternoon, from) {
-  const { start, minutes: span, seats, at } = afternoon, all = Array.from({ length: seats }, (_, s) => s);
-  const kinder = (harm) => all.map((s) => Float64Array.from({ length: span }, (_, m) => Math.min(harm(at(s, 0, start + m)), harm(at(s, 1, start + m)))));
+  const { start, minutes: span, seats } = afternoon, all = Array.from({ length: seats }, (_, s) => s);
+  const kinder = (harm) => all.map((s) => Float64Array.from({ length: span }, (_, m) => afternoon.kinder(harm, s, start + m)));
   const chill = kinder(afternoon.chill), warming = kinder(afternoon.warming), walks = all.map((s) => all.map((to) => afternoon.walk(s, to)));
   /** Sits down at a minute and calls `each` with the half minutes counted by the end of every one after it. */
   function sit(s, begin, can, each) {

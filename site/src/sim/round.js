@@ -1,5 +1,6 @@
 import { SUN, lightAt } from "./shade.js";
 import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, HOLD, HELD, CLUE, CLUES, CAN, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
+import { twoWay } from "./sides.js";
 import { planDay, catOn, dice } from "./plan.js";
 
 const EPS = 1e-9;
@@ -14,11 +15,12 @@ const num = (v, most = 24 * 60, least = 0) => Number.isFinite(v) && v >= least &
 export function checkedRound(kept) {
   const bench = (s) => whole(s, kept.seats - 1), end = (e) => e === 0 || e === 1, had = (f) => Object.hasOwn(THINGS, f?.kind) && bench(f.seat) && num(f.t);
   if (!kept || !whole(kept.seats) || !num(kept.t) || !bench(kept.seat) || !end(kept.end)) return undefined;
+  const side = kept.side === 0 || kept.side === 1 ? { side: kept.side } : {}; // older ones do not say
   const { t, seat, seats, out, can, twig, company } = kept, rules = whole(kept.rules) ? kept.rules : 1;
-  if (rules !== RULES) return { rules, t, seat, seats, end: kept.end, out: null };
+  if (rules !== RULES) return { rules, t, seat, seats, end: kept.end, ...side, out: null };
   const begun = (v, kind = v?.kind) => (Object.hasOwn(THINGS, kind) && kind !== "lager" && num(v?.minutes, THINGS[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: v.minutes, done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0 } : null);
   return {
-    rules, t, seat, seats, end: kept.end,
+    rules, t, seat, seats, end: kept.end, ...side,
     out: begun(out), bag: Object.fromEntries(KINDS.map((k) => [k, begun(kept.bag?.[k], k)]).filter(([, v]) => v)),
     finished: list(kept.finished).filter(had).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t })).slice(-200),
     ...Object.fromEntries(["well", "here", "longest"].map((k) => [k, num(kept[k], 1e5) ? kept[k] : 0])),
@@ -48,7 +50,7 @@ export function checkedRound(kept) {
 export function createRound(afternoon, plan = planDay(afternoon), kept = null, { byHand = false } = {}) {
   const { world, day } = afternoon, rnd = dice(`round ${plan.seed}`);
   const state = {
-    t: afternoon.start, gone: 0, byHand, seat: plan.seat, end: plan.end, phase: "sitting", out: null, over: null,
+    t: afternoon.start, gone: 0, byHand, seat: plan.seat, end: plan.end, side: plan.side, phase: "sitting", out: null, over: null,
     bag: {}, finished: [], log: [], strip: [], stayed: false, // `bag` has whatever is half done, as far as it has got
     // Minutes counted: altogether, on this bench, and on the bench that has had the most.
     well: 0, here: 0, longest: 0, longestAt: null,
@@ -63,13 +65,13 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   };
   const callers = plan.callers.slice();
   const note = (type, more = {}) => state.log.push({ type, t: state.t, seat: state.seat, end: state.end, ...more });
-  const light = (t = state.t) => afternoon.at(state.seat, state.end, t);
+  const light = (t = state.t) => afternoon.at(state.seat, state.end, t, state.side);
   const cat = (seat = state.seat, t = state.t) => catOn(plan, seat, t);
   const lit = (x, y, t) => lightAt(world, x, y, day.at(t), 0.05) === SUN;
   const resumed = !!kept && kept.rules === RULES && kept.seats === afternoon.seats && kept.t >= afternoon.sunrise && kept.t < afternoon.sunset;
   if (resumed) {
     const { rules, seats, sits, waiting, ...rest } = kept;
-    Object.assign(state, structuredClone(rest), { log: sits.map((s) => ({ type: "sit", ...s })) });
+    Object.assign(state, { side: afternoon.sides[kept.seat] }, structuredClone(rest), { log: sits.map((s) => ({ type: "sit", ...s })) });
     callers.splice(0, callers.length - waiting);
     state.gone ??= Math.max(0, state.t - afternoon.start);
     state.byHand ||= byHand;
@@ -167,15 +169,23 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       return true;
     },
 
-    /** Walks to another seat, packing up whatever is out. An `escort` saves that many minutes of it. */
-    walkTo(next, { escort = 0 } = {}) {
+    /** Turns to face the other way, where there is no back in the way. The end of the bench stays the same. */
+    turn() {
+      if (state.phase !== "sitting" || !twoWay(world.seats[state.seat])) return false;
+      state.side = 1 - state.side;
+      note("turned");
+      return true;
+    },
+
+    /** Walks to another seat, packing up whatever is out, and sits down on the side given or on the one with the view. An `escort` saves that many minutes of it. */
+    walkTo(next, { escort = 0, side = afternoon.sides[next] } = {}) {
       if (state.phase !== "sitting" || next === state.seat) return false;
       if (state.out) putAway("left");
       if (!state.can?.left) state.can = null;
       const minutes = Math.max(1, afternoon.walk(state.seat, next) - escort);
       note("leave", { to: next });
       for (let i = 0; i < minutes; i++) state.strip.push("walk");
-      Object.assign(state, { t: state.t + minutes, gone: state.gone + minutes, seat: next, settled: 0, here: 0, chill: 0, cold: false, twig: null, caller: null, company: null, dog: false });
+      Object.assign(state, { t: state.t + minutes, gone: state.gone + minutes, seat: next, side: twoWay(world.seats[next]) && side ? 1 : 0, settled: 0, here: 0, chill: 0, cold: false, twig: null, caller: null, company: null, dog: false });
       makeRoom();
       note("sit");
       if (state.t >= afternoon.sunset) finish("sunset");

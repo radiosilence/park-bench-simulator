@@ -102,7 +102,7 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #sweep::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; background: var(--glow); border: 3px solid var(--ink); }
 #sweep::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; background: var(--glow); border: 3px solid var(--ink); }
 #day { font: inherit; color: inherit; background: none; border: 1.5px solid var(--ink); border-radius: 0; padding: 6px 9px; min-width: 0; }
-#print:has(:is(#dial, #bag):not([hidden])) :is(#scrap, #deck, #note) { display: none; }
+#print:has(:is(#dial, #bag):not([hidden])) :is(#scrap, #deck, #note, .corner) { display: none; }
 #sheet:has(#margin:not([hidden])) #hour, #sheet:has(#choose:not([hidden])) #let-go { display: none; }
 
 #deck { position: absolute; right: 18px; top: 18px; background: var(--paper); padding: 8px 10px 10px 12px; }
@@ -146,6 +146,29 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #benches button em svg { width: 27px; height: 23px; }
 #benches .scouted em { display: block; }
 #benches .scouted b { bottom: calc(100% + 24px); }
+#benches button.either b { bottom: calc(100% + 5px + var(--ways)); }
+#benches button.either.low b { bottom: auto; top: calc(100% + 5px + var(--ways)); }
+#benches button.either.scouted b { bottom: calc(100% + 24px + var(--ways)); }
+/* The two ways to face on a bench without a back, between its sign and its name. */
+#print { --ways: 40px; }
+#ways { position: absolute; left: 0; top: 0; z-index: 2; display: flex; gap: 4px; padding: 4px; background: var(--paper); box-shadow: var(--rim); cursor: default; }
+#ways[hidden] { display: none; }
+#ways button { display: flex; gap: 5px; align-items: center; padding: 4px 9px 5px 7px; font-size: 15px; white-space: nowrap; border: 1.5px solid var(--ink); }
+#ways button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+@media (hover: hover) { #ways button:hover { background: var(--red); border-color: var(--red); color: var(--paper); } }
+#ways svg { width: 15px; height: 15px; }
+/* What can be done with the picture itself stands in its corner. */
+.corner { position: absolute; right: 18px; bottom: 18px; z-index: 1; background: var(--paper); box-shadow: var(--rim); }
+#round { padding: 7px 12px; }
+#round b { font-weight: inherit; }
+#compass { display: flex; }
+#compass[hidden] { display: none; }
+#compass button { width: 40px; height: 44px; display: grid; place-items: center; }
+#compass svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+#north svg { width: 40px; height: 40px; stroke: none; }
+#north text { font-size: 11px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
+@media (hover: hover) { #compass button:hover { background: #f0ead9; } #compass button:not(#north):hover { background: var(--ink); color: var(--paper); } }
+@media (hover: hover) { #round:hover { background: var(--ink); color: var(--paper); } }
 #benches button small { display: block; font-weight: 500; font-size: 13px; color: var(--soft); }
 #benches button.chosen { z-index: 9999 !important; }
 #benches button.chosen svg circle { fill: var(--ink); }
@@ -242,6 +265,7 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #scrap { left: 10px; bottom: 10px; max-width: calc(100% - 20px); }
   #note { left: 10px; top: 10px; max-width: calc(100% - 20px); font-size: 16px; }
   #deck { right: 10px; top: 10px; padding: 6px 8px 8px 9px; }
+  .corner { right: 10px; bottom: 10px; }
   #deck p { margin-bottom: 5px; font-size: 15px; }
   #panel { padding: 14px; }
   #panel h1 { font-size: 32px; }
@@ -277,6 +301,10 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   footer nav { justify-content: space-between; }
   footer p { text-align: left; line-height: 1.25; }
 }
+
+/* The crossword makes way for the corner's button, or the button for the crossword where there is not the height for both. */
+@media (max-width: 600px) and (min-height: 761px) { #print:has(#round:not([hidden])) #scrap { bottom: 62px; } }
+@media (max-width: 600px) and (max-height: 760px) { #print:has(#scrap:not([hidden])) #round { display: none; } }
 
 /* On a short one the list scrolls, and leaves room for the picture and the clock's hands. */
 @media (max-width: 600px) and (max-height: 760px) { #list { max-height: 29vh; overflow-y: auto; } }
@@ -323,6 +351,8 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   button, #letters, #day, #bag button { min-height: 44px; }
   #sweep { height: 44px; }
   #benches button { min-height: 0; }
+  #print { --ways: 56px; }
+  #compass button { width: 46px; height: 46px; }
   #benches button:not(.chosen)::after { content: ""; position: absolute; inset: -8px; }
   #deck button, #moves button, footer nav button { min-width: 44px; }
 }
