@@ -70,7 +70,7 @@ const TOWN = "#1d2751", FIELD = "#24407f";
 const FRONTS = [
   { at: [920, 1079], line: [914.6, 1075.35, 923.9, 1074.6], trade: "accountants", known: "photo", sign: { on: TOWN, says: [["OPT", WHITE, 1.35], ["CHARTERED ACCOUNTANTS", "#d3b49c", 0.8]], tall: 0.95 }, strip: { on: FIELD, says: [["ACCOUNTS   PAYROLL   TAXATION   BOOK KEEPING", WHITE]] }, front: "#a9b1b5", piers: "#b3babd", open: "glass", panes: 4, door: 9, sill: 0.45, goods: ["#e9e4d6", "#4f9fc8", "#6f7f86"], boards: [{ u: 0.5, up: 0.24, wide: 8.8, high: 0.44, out: 0.1, on: "#24305f" }, { u: 0.5, up: 1.62, wide: 8.7, high: 0.1, out: 0.13, on: "#4f9fc8" }] },
   { at: [920, 1079], line: [923.9, 1074.6, 925.7, 1076.1], trade: "accountants", known: "photo", sign: { on: TOWN, says: [["SELF EMPLOYED", WHITE]], sub: [["LANDLORDS  CONTRACTORS", WHITE]], tall: 0.95 }, strip: { on: FIELD, says: [] }, front: "#a9b1b5", piers: "#b3babd", open: "glass", panes: 1, door: 9, sill: 0.45, blinds: "#2b3262",
-    boards: ["ACCOUNTS", "PAYROLL", "TAX ADVICE", "BOOK KEEPING", "START-UPS"].map((word, i) => ({ u: 0.5, up: 2.1 - i * 0.27, wide: 1.5, high: 0.22, says: [[word, "#dfe3ee", 0.8]] })) },
+    boards: ["ACCOUNTS", "PAYROLL", "TAX ADVICE", "BOOK KEEPING", "START UPS"].map((word, i) => ({ u: 0.5, up: 2.1 - i * 0.27, wide: 1.5, high: 0.22, says: [[word, "#dfe3ee", 0.8]] })) },
   { at: [920, 1079], line: [925.7, 1076.1, 926.4, 1082.1], trade: "accountants", known: "photo", sign: { on: TOWN, says: [["OPT", WHITE, 1.35], ["CHARTERED ACCOUNTANTS", WHITE, 0.8]], tall: 0.95 }, strip: { on: FIELD, says: [["ACCOUNTS   PAYROLL   TAXATION", WHITE]] }, front: "#a9b1b5", piers: "#b3babd", open: "glass", panes: 4, door: 1, sill: 0.45, goods: ["#e9e4d6", "#4f9fc8", "#6f7f86"],
     boards: [{ u: 0.4, up: 0.24, wide: 4.6, high: 0.44, out: 0.1, on: "#24305f" }, { u: 0.14, up: 1.62, wide: 1.3, high: 0.1, out: 0.13, on: "#4f9fc8" }, { u: 0.9, up: 1.2, wide: 0.92, high: 2.3, on: "#e6e8e8" }, { u: 0.9, up: 1.75, wide: 0.6, high: 0.7, out: 0.2, on: "#cfd6da" }] },
   { at: [920, 1085], line: [926.4, 1082.1, 926.9, 1088.5], trade: "gold and loans", known: "photo", sign: { on: "#eceae6" }, front: "#cf2430", piers: "#e9e7e2", open: "glass", panes: 4, door: 2, sill: 0.5, blinds: "#f1eee8",
@@ -90,8 +90,8 @@ const HOSPITAL = {
   front: { line: [930.5, 1106.8, 938.8, 1163.4], h: 11.9, gate: 28.3, rail: [[-1.2, 18.8], [37.8, 57]], pier: [933.2, 1104.4], stacks: [[2.2, 1.3, 3], [13.5, 1.2, 2], [22.6, 1.3, 3], [24.8, 1, 2], [31, 1.2, 2], [37, 1.2, 3], [39.2, 0.9, 2], [48, 1.3, 2], [55.6, 1.5, 3]] },
   timber: { road: [941.5, 1169, 945.4, 1186.9], side: [945.4, 1186.9, 918.9, 1192.7], back: [915, 1174.7, 941.5, 1169], deep: 26, hoops: [[947.4, 1172.7, 12], [947.9, 1174.7, 12], [948.8, 1179.2, 12], [949.3, 1181.2, 12]], map: [946.05, 1181.5, 946.35, 1182.9] },
   wing: {
-    line: [945.9, 1201.7, 955.7, 1241.3], wide: 11, eave: 11, ridge: 14.2, annex: [[935.2, 1204.3], [934.2, 1200.4], [942, 1198.5], [943, 1202.4]], lodge: [[909.5, 1186], [914.5, 1185.2], [917, 1204.6], [912, 1205.4]], link: [[932.5, 1219.5], [938.9, 1217.9], [943.6, 1237], [936.9, 1240]], west: [[919.8, 1221], [931.5, 1218], [938.2, 1246.6], [926.5, 1249.5]],
-    clad: [[940.2, 1246], [949.6, 1243.6], [951.2, 1255.8], [942.2, 1257.9]], pale: [[941.6, 1258.5], [948, 1290.2], [915.1, 1298.6], [907.5, 1268.9]], scaffold: [28, 40.6],
+    line: [945.9, 1201.7, 955.7, 1241.3], wide: 11, eave: 11, ridge: 14.2, annex: [[935.2, 1204.3], [934.2, 1200.4], [942, 1198.5], [943, 1202.4]], lodge: [[909.5, 1186], [914.5, 1185.2], [917, 1204.6], [912, 1205.4]], link: [[932.5, 1219.5], [938.9, 1217.9], [944.6, 1241.3], [937.4, 1243.1]], west: [[919.8, 1221], [931.5, 1218], [938.2, 1246.6], [926.5, 1249.5]],
+    clad: [[940.2, 1246], [949.6, 1243.6], [951.2, 1255.8], [942.2, 1257.9]], pale: [[941.8, 1257.9], [948, 1290.2], [915.1, 1298.6], [907.5, 1268.9], [921, 1265], [921, 1250.8], [926.5, 1249.5], [938.2, 1246.6], [939.8, 1246.2]], scaffold: [28, 40.6],
     fence: { d: 5.2, rails: [[1, 11.2], [12, 21.6], [24.2, 32], [32.8, 41]], piers: [0.5, 11.6, 22.1, 23.8, 32.4, 41.5], hedge: [960.6, 1246, 969, 1284] },
   },
   guards: [[[936, 1197.4], [944, 1195.6], [951.6, 1193.9]], [[948.4, 1185.8], [949.8, 1188], [946.4, 1189.2]]],
@@ -102,7 +102,7 @@ const HOSPITAL = {
   posts: [[938.6, 1105.8], [936.4, 1106], [940, 1127.6], [941.4, 1139.4], [948.6, 1184.4], [951.2, 1184.9], [935.6, 1101.6]],
 };
 /** The obelisk, looking at the road, with the wall behind the footway and the blocks of stone that stand about it. */
-const MEMORIAL = {
+const OBELISK = {
   x: 998.9, y: 1250.3, f: 280, size: 0.84, pillars: [[990.7, 1253.5], [990.3, 1250.1]], wall: [[[984, 1214.5], [990, 1249.4]], [[990.9, 1254.3], [998, 1295.6]]],
   paving: { slabs: [{ p: [994.4, 1255.2, 996.6, 1255.9], h: 0.55 }, { p: [993.8, 1244.8, 996.8, 1245.6], h: 0.5 }, { p: [997.4, 1244, 999.4, 1244.6], h: 0.65 }] },
 };
@@ -186,7 +186,7 @@ export function landmarks(cut) {
   {
     const long = at([925, 1120]), low = at([930, 1180]), old = at([945, 1230]), { wing } = HOSPITAL, [ax, ay, bx, by] = wing.line, l = Math.hypot(bx - ax, by - ay), [u, v] = [(bx - ax) / l, (by - ay) / l], deep = wing.wide;
     const body = [[ax, ay], [bx, by], [bx - v * deep, by + u * deep], [ax - v * deep, ay + u * deep]].map((p) => p.map(round));
-    Object.assign(out, { hospital: { ...HOSPITAL, front: { ...HOSPITAL.front, p: long.p } }, memorial: MEMORIAL, kerb: KERB });
+    Object.assign(out, { hospital: { ...HOSPITAL, front: { ...HOSPITAL.front, p: long.p } }, obelisk: OBELISK, kerb: KERB });
     scene.street.push(...LAMPS);
     // The way in under the building is kept open to its yard.
     for (const line of scene.lines) if (line.k === "service" && line.p.length === 3 && Math.hypot(line.p[0][0] - 938.9, line.p[0][1] - 1132.6) < 1) line.p = [[922.1, 1136.9], [938.9, 1134.4], [942.5, 1133.7], [949, 1131.1], line.p[2]];
@@ -197,8 +197,8 @@ export function landmarks(cut) {
     old.p = [...rest, [921, 1265], [921, 1212]]; for (const [p, h] of parts) scene.buildings.push({ ...old, p, h, own: 1 });
     long.own = low.own = 1;
     each([926, 1189, 951, 1200], (q, top) => (top && !parts.some(([p]) => inside(q, p)) && !inside(q, low.p) ? [0] : null));
-    each([993, 1244, 1005, 1257], (q) => { const d = Math.hypot(q[0] - MEMORIAL.x, q[1] - MEMORIAL.y); return [d < 0.8 ? 7.9 : d < 1.4 ? 2.6 : 0]; });
-    { const { x, y } = MEMORIAL; scene.buildings.push({ t: "shed", p: [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]].map(([u, w]) => [round(x + u), round(y + w)]), h: 7.9, z: 12.2, own: 1 }); }
+    each([993, 1244, 1005, 1257], (q) => { const d = Math.hypot(q[0] - OBELISK.x, q[1] - OBELISK.y); return [d < 1.01 ? 7.9 : d < 1.4 ? 2.6 : 0]; });
+    { const { x, y } = OBELISK; scene.buildings.push({ t: "shed", p: [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]].map(([u, w]) => [round(x + u), round(y + w)]), h: 7.9, z: 12.2, own: 1 }); }
     // The lawns across the road are mown, and what the scan has standing on them is people and litter bins.
     each([984, 1204, 1016, 1300], (q, top, leaf) => (top && top < 3 && !leaf ? [0] : null));
   }

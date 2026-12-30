@@ -9,7 +9,7 @@ import { boards } from "./letters.js";
 import { apart, BARS, BLACK, c, chance, DARKER, DIM, kit, MARKS, mass, mix, PALEST, PANE, SHADED, SPECKLE, STEEL, WHITE, WINDOW } from "./kit.js";
 import { parade } from "./parade.js";
 import { hospital } from "./hospital.js";
-import { memorial } from "./memorial.js";
+import { obelisk } from "./obelisk.js";
 import { kerb } from "./kerb.js";
 
 const RED = c("#bd4231"), BROWN = c("#855a3c"), BEIGE = c("#cdbf9c"), PLINTH = c("#4a4745");
@@ -233,7 +233,7 @@ export function createNorth(world, plate, casts, ground) {
   flats(far, low(block));
   { const { parade: row } = world.north; parade(far, { ...low(row), wing: low(row.wing) }, ground); }
   hospital(far, world.north.hospital, ground);
-  memorial(far, world.north.memorial, ground);
+  obelisk(far, world.north.obelisk, ground);
   kerb(far, world.north.kerb, ground);
   group.add(new THREE.Mesh(far.geometry(), material));
 

@@ -12,7 +12,7 @@ const block = (k, w0, w1, h0, h1, colour, x = 0, z = 0) => {
   k.quad(high[3], high[2], high[1], high[0], colour);
 };
 
-export function memorial(b, { x, y, f, size, pillars, wall, paving }, ground) {
+export function obelisk(b, { x, y, f, size, pillars, wall, paving }, ground) {
   const z = ground(x, y), k = kit(b, x, y, z, f, size);
   for (let i = 0; i < 3; i++) b.tube([[x, z - 0.3, -y, size * (3.05 - i * 0.42)], [x, z + size * 0.17 * (i + 1), -y, size * (3.05 - i * 0.42)], [x, z + size * 0.17 * (i + 1) + 0.001, -y, 0.01]], i % 2 ? STONE : LIGHT, { sides: 40 });
   block(k, 2.55, 2.5, 0.5, 0.82, LIGHT); block(k, 2.3, 2.26, 0.82, 2.75, STONE); block(k, 2.45, 2.62, 2.75, 2.88, LIGHT); block(k, 2.66, 2.66, 2.88, 3.02, LIGHT); block(k, 2.6, 2.3, 3.02, 3.16, STONE);
