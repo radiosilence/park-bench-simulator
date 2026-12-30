@@ -1,0 +1,129 @@
+import * as THREE from "three";
+import { builder } from "./solids.js";
+import { solidMaterial, PLATE_GLSL } from "./plate.js";
+import { END, railKind } from "./bars.js";
+import { heightAt } from "../sim/world.js";
+
+const BLACK = new THREE.Color("#36434d"), STEEL = new THREE.Color("#8d9797"), M = new THREE.Matrix4();
+const BAR = 0.11, SPAN = 2.4; // metres between bars, and between posts
+const CLOSE = 5.5, ABOUT = 9, MOST = 8; // how far from the seat bars are solid and railings shade what is by it, and how many
+
+/** Railings and the ways through them. Bars are sheets from a distance and solid beside the seat; either way their shadows are worked out by `bars.js`. */
+export function createRailings(world, plate) {
+  const group = new THREE.Group(), show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return mesh; };
+  // The scan's ground is in steps of five centimetres, which a rail smooths out.
+  const level = (x, y, dx, dy) => { let sum = 0; for (let k = -3; k <= 3; k++) sum += heightAt(world, x + dx * k * 0.7, y + dy * k * 0.7); return sum / 7; };
+  const at = { panel: [], shadow: [] }, posts = [], edges = [], gates = world.gates ?? [], way = ([x, y]) => gates.some((g) => g.p.some(([u, v]) => Math.hypot(u - x, v - y) < 0.2));
+  const post = (x, y, z, yaw, sort, guard) => { if (posts.some((q) => Math.hypot(q.x - x, q.y - y) < 0.3)) return END.none; posts.push({ x, y, z, yaw, sort, guard }); return sort; };
+
+  function run([ax, ay], [bx, by], h, { guard = false, leaf = false, last = false, first = false }) {
+    const l = Math.hypot(bx - ax, by - ay);
+    if (l < 0.05) return;
+    const dx = (bx - ax) / l, dy = (by - ay) / l, yaw = Math.atan2(dx, dy), spans = leaf ? 1 : Math.max(1, Math.round(l / SPAN)), span = l / spans, pitch = span / Math.max(1, Math.round(span / BAR)), steps = Math.ceil(l);
+    const base = leaf ? level(ax, ay, 0, 0) : 0, points = Array.from({ length: steps + 1 }, (_, n) => { const u = (n / steps) * l, x = ax + dx * u, y = ay + dy * u; return { u, x, y, z: leaf ? base + 0.04 : level(x, y, dx, dy) }; });
+    const high = (u) => { const n = Math.min(steps - 1, Math.max(0, Math.floor((u / l) * steps))); return points[n].z + (points[n + 1].z - points[n].z) * ((u / l) * steps - n); };
+    const ends = [first, last].map((gate, k) => (leaf ? END.stile : post(...(k ? [bx, by, points[steps].z] : [ax, ay, points[0].z]), yaw, gate ? END.gate : END.post, guard)));
+    for (let n = 1; n < spans; n++) post(ax + dx * span * n, ay + dy * span * n, high(span * n), yaw, END.post, guard);
+    const kind = railKind(guard, ...ends), top = Math.max(h + 0.12, ...ends.map((e) => (e === END.gate ? 1.47 : 0)));
+    edges.push({ ax, ay, dx, dy, yaw, l, h, pitch, span, guard, leaf, kind, high, points });
+    const put = (list, q, up) => list.push(q.x, q.z, -q.y, dx, -dy, q.u, up, h, pitch, span, l, kind), strip = (list, a, b, lo, hi) => { put(list, a, lo); put(list, b, lo); put(list, b, hi); put(list, a, lo); put(list, b, hi); put(list, a, hi); };
+    const past = (q, by) => ({ u: q.u + by, x: q.x + dx * by, y: q.y + dy * by, z: q.z }), shaded = [past(points[0], -0.2), ...points, past(points[steps], 0.2)];
+    for (let n = 0; n < steps; n++) {
+      const a = points[n], b = points[n + 1];
+      strip(at.panel, a, b, 0, h);
+      // The top rail lies flat, and is what a railing looks like from above. A height of -1 marks it as solid.
+      const flat = (q, s) => at.panel.push(q.x - dy * s * 0.02, q.z + h + 1 - (guard ? 0.02 : 0.17), -(q.y + dx * s * 0.02), dx, -dy, q.u, -1, h, pitch, span, l, kind);
+      flat(a, -1); flat(b, -1); flat(b, 1); flat(a, -1); flat(b, 1); flat(a, 1);
+    }
+    for (let n = 0; n + 1 < shaded.length; n++) for (let r = 0; r < 5; r++) strip(at.shadow, shaded[n], shaded[n + 1], (top * r) / 5, (top * (r + 1)) / 5);
+  }
+  for (const { k, h, p } of world.rails) for (let i = 0; i + 1 < p.length; i++) run(p[i], p[i + 1], h, { guard: k === "guard", first: i === 0 && way(p[i]), last: i + 2 === p.length && way(p[i + 1]) });
+  for (const g of gates) for (const [a, b] of g.leaves ?? []) run(a, b, g.h, { leaf: true });
+
+  const sheet = (list) => { const g = new THREE.BufferGeometry(), data = new THREE.InterleavedBuffer(new Float32Array(list), 12); [["position", 3, 0], ["along", 2, 3], ["at", 2, 5], ["make", 4, 7], ["kind", 1, 11]].forEach(([name, size, offset]) => g.setAttribute(name, new THREE.InterleavedBufferAttribute(data, size, offset))); return g; };
+  const pass = "vDir = along; vAt = at; vMake = make; vKind = kind;", carried = "varying vec3 vWorld; varying vec2 vDir, vAt; varying vec4 vMake; varying float vKind;", takes = `attribute vec2 along, at; attribute vec4 make; attribute float kind; ${carried}`;
+  show(new THREE.Mesh(sheet(at.panel), new THREE.ShaderMaterial({
+    uniforms: { ...plate, uBlack: { value: BLACK }, uSteel: { value: STEEL } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    vertexShader: `${takes} void main() { ${pass} vWorld = position + vec3(0.0, at.y, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
+    fragmentShader: /* glsl */ `${PLATE_GLSL} ${carried} uniform vec3 uBlack, uSteel;
+      void main() {
+        float d = distance(vWorld, cameraPosition), ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
+        // Seen along its length a railing closes up, but never so far that it could be taken for a wall.
+        vec2 v = normalize(vWorld.xz - cameraPosition.xz), wide = fwidth(vAt) * vec2(1.8, 1.0); // wider than a pixel, or bars a pixel apart would beat against it
+        float s = max(abs(v.x * vDir.y - v.y * vDir.x), 0.02);
+        float a = vAt.y < -0.5 ? 1.0 : railing(vAt, vMake, vKind, 1.0 / s, 0.0, 0.016, 0.72, mod(floor(vKind / 2.0), 4.0) > 2.5, wide);
+        if (a < 0.01) discard;
+        // The far side of a round bar is out of the sun, so a sheet of them is part one tone and part the other.
+        float ink = max(shadeInk(vWorld, max(0.0, vWorld.y - ground)), vAt.y < -0.5 ? 0.0 : 0.5 + 0.5 * dot(normalize(uSunDir.xz), v));
+        if (d < 60.0) ink = max(ink, midInk(vWorld));
+        gl_FragColor = vec4(plate(mix(uBlack, uSteel, mod(vKind, 2.0)), ink, hazeSmooth(d)), a);
+      }`,
+  })));
+  // The shadow on the ground: the same railing sheared by the sun, and softer the further it falls.
+  show(new THREE.Mesh(sheet(at.shadow), new THREE.ShaderMaterial({
+    uniforms: plate, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -30,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+    vertexShader: /* glsl */ `uniform vec3 uSunDir; uniform vec2 uWorld; uniform sampler2D uField; ${takes}
+      void main() {
+        ${pass}
+        float cot = length(uSunDir.xz) / max(uSunDir.y, 0.02);
+        vAt.y *= min(1.0, 16.0 / (make.x * cot));
+        vWorld = position - vec3(uSunDir.x, 0.0, uSunDir.z) / max(uSunDir.y, 0.02) * vAt.y;
+        vWorld.y = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r + 0.012;
+        gl_Position = distance(position, cameraPosition) > 130.0 || uSunDir.y < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `${PLATE_GLSL} ${carried}
+      void main() {
+        float low = length(uSunDir.xz), s = max(abs(uSunDir.x * vDir.y - uSunDir.z * vDir.x) / low, 0.03), lean = abs(dot(uSunDir.xz, vDir)) / low, blur = 0.0093 * vAt.y / uSunDir.y;
+        float a = railing(vAt, vMake, vKind, 1.0 / s, lean / s, 0.012 + 0.03 * uSunDir.y / low * s, 1.0, true, max(fwidth(vAt), vec2(blur / s, blur / low)));
+        if (a < 0.004) discard;
+        a *= (1.0 - max(shadeInk(vWorld, 0.0), max(midInk(vWorld), smallInk(vWorld)))) * (1.0 - hazeSmooth(distance(vWorld, cameraPosition)));
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(mix(vec3(1.0), uInk / uSunTint, a), 1.0);
+      }`,
+  }))).renderOrder = -1;
+
+  const paint = solidMaterial(plate), ball = (b, y, r) => b.add(new THREE.SphereGeometry(r, 12, 8), BLACK, new THREE.Matrix4().makeTranslation(0, y, 0));
+  const set = (list, make) => { if (!list.length) return; const b = builder(); make(b); const mesh = new THREE.InstancedMesh(b.geometry(), paint, list.length); list.forEach((q, i) => mesh.setMatrixAt(i, M.makeRotationY(-q.yaw).setPosition(q.x, q.z, -q.y))); show(mesh); };
+  set(posts.filter((q) => q.sort === END.gate), (b) => { b.box(0, 0.6, 0, 0.1, 1.4, 0.1, BLACK); b.box(0, 1.3, 0, 0.13, 0.04, 0.13, BLACK); ball(b, 1.38, 0.075); });
+  set(posts.filter((q) => q.sort === END.post && !q.guard), (b) => { b.box(0, 0.43, 0, 0.05, 1.06, 0.05, BLACK); b.box(0, 0.965, 0, 0.075, 0.03, 0.075, BLACK); ball(b, 1.02, 0.045); });
+  set(posts.filter((q) => q.guard), (b) => b.box(0, 0.48, 0, 0.06, 1.16, 0.06, STEEL));
+
+  const solid = show(new THREE.Mesh(new THREE.BufferGeometry(), solidMaterial(plate, { near: true })));
+  return {
+    group, edges,
+    settle(seat) {
+      const b = builder(), about = [], round = new THREE.CylinderGeometry(0.008, 0.008, 1, 6, 1, true), head = new THREE.ConeGeometry(0.017, 0.12, 4);
+      for (const e of edges) {
+        const { ax, ay, dx, dy, l, h, pitch, span, guard, leaf, high, points } = e, rail = guard ? h - 0.02 : h - 0.17, colour = guard ? STEEL : BLACK, near = (x, y) => Math.hypot(x - seat.x, y - seat.y);
+        const mid = (seat.x - ax) * dx + (seat.y - ay) * dy, off = near(ax + dx * Math.min(l, Math.max(0, mid)), ay + dy * Math.min(l, Math.max(0, mid)));
+        if (off < ABOUT) {
+          const reach = Math.sqrt(ABOUT ** 2 - (mid < 0 || mid > l ? 0 : off) ** 2), u0 = Math.max(-0.2, mid - reach), u1 = Math.min(l + 0.2, mid + reach), z = (u) => high(Math.min(l, Math.max(0, u)));
+          about.push({ off, m: new THREE.Matrix4().set(ax, u0, h, e.kind, -ay, u1, pitch, 0, dx, z(u0), span, 0, -dy, z(u1), l, 0) });
+        }
+        if (off > CLOSE) continue;
+        const stick = (g, x, y, z, turn, sy = 1) => b.add(g, colour, new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(1, sy, 1)).setPosition(x, z, -y));
+        for (let u = pitch / 2; u < l; u += pitch) {
+          const x = ax + dx * u, y = ay + dy * u, z = high(u), turn = Math.PI / 2 - e.yaw;
+          if (near(x, y) > CLOSE) continue;
+          stick(round, x, y, z + (rail + (guard ? 0 : 0.06)) / 2, turn, rail + (guard ? 0 : 0.06));
+          if (!guard) stick(head, x, y, z + h - 0.06, turn);
+        }
+        for (let n = 0; n + 1 < points.length; n++) {
+          const p = points[n], q = points[n + 1];
+          if (near((p.x + q.x) / 2, (p.y + q.y) / 2) > CLOSE) continue;
+          for (const up of [rail, 0.13]) {
+            const c = (k, s, t) => [k.x - dy * s * 0.02, k.z + up + t * 0.007, -(k.y + dx * s * 0.02)];
+            for (const [s, t, v, w] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) b.quad(c(p, s, t), c(q, s, t), c(q, v, w), c(p, v, w), colour);
+          }
+        }
+        if (leaf) for (const q of [points[0], points.at(-1)]) b.add(new THREE.BoxGeometry(0.034, rail, 0.034), colour, new THREE.Matrix4().makeRotationY(Math.PI / 2 - e.yaw).setPosition(q.x, q.z + rail / 2, -q.y));
+      }
+      solid.geometry.dispose();
+      solid.geometry = b.geometry();
+      about.sort((p, q) => p.off - q.off).length = Math.min(about.length, MOST);
+      about.forEach(({ m }, i) => plate.uRails.value[i].copy(m));
+      plate.uRailCount.value = about.length;
+    },
+  };
+}

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SHADE_GLSL } from "./shade.js";
+import { BARS_GLSL } from "./bars.js";
 
 THREE.ColorManagement.enabled = false; // Colours are mixed as inks on paper, in the numbers written here.
 const c = (hex) => new THREE.Color(hex);
@@ -45,7 +46,7 @@ export function createPlate(shade, palette) {
     ...shade.uniforms,
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow }, uHaze: { value: palette.haze },
     uZenith: { value: palette.zenith }, uHorizon: { value: palette.horizon }, uCloud: { value: palette.cloud },
-    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
+    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
     uAir: { value: 1 }, uDusk: { value: 0 }, uCoal: { value: 0 },
   };
 }
@@ -66,16 +67,20 @@ float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
   vec3 q = s.xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
-  vec2 texel = 1.0 / vec2(textureSize(uSmall, 0));
+  // A window four texels wide that slides, rather than steps, so that a shadow has a straight edge.
+  ivec2 size = textureSize(uSmall, 0);
+  vec2 p = q.xy * vec2(size) - 0.5, f = fract(p);
   float sum = 0.0;
-  for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) sum += step(texture(uSmall, q.xy + vec2(i, j) * texel * 1.3).r, q.z - 0.0008);
-  return smoothstep(0.3, 0.7, sum / 25.0);
+  for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+    float across = i == -2 ? 1.0 - f.x : i == 2 ? f.x : 1.0, down = j == -2 ? 1.0 - f.y : j == 2 ? f.y : 1.0;
+    sum += across * down * step(texelFetch(uSmall, clamp(ivec2(floor(p)) + ivec2(i, j), ivec2(0), size - 1), 0).r, q.z - 0.0008);
+  }
+  return smoothstep(0.25, 0.75, sum / 16.0);
 }
 
 float midInk(vec3 world) {
   vec3 q = (uMidMatrix * vec4(world, 1.0)).xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
-  // A window three texels wide that slides, rather than steps, so that a thin shadow has a straight edge.
   ivec2 size = textureSize(uMid, 0);
   vec2 p = q.xy * vec2(size) - 0.5, f = fract(p);
   vec4 across = vec4(1.0 - f.x, 1.0, 1.0, f.x), down = vec4(1.0 - f.y, 1.0, 1.0, f.y);
@@ -83,6 +88,8 @@ float midInk(vec3 world) {
   for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) sum += across[i] * down[j] * step(texelFetch(uMid, clamp(ivec2(floor(p)) + ivec2(i - 1, j - 1), ivec2(0), size - 1), 0).r, q.z - 0.0011);
   return smoothstep(0.25, 0.75, sum / 9.0);
 }
+
+${BARS_GLSL}
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.
 float hazeStep(float d) {
@@ -152,7 +159,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         float ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
         float ink = max(shadeInk(vWorld + n * 0.03, vWorld.y - ground), smoothstep(0.03, -0.03, facing));
         if (d < 90.0) ink = max(ink, midInk(vWorld + n * 0.05));
-        ${near ? "ink = max(ink, smallInk(vWorld + n * 0.006));" : ""}
+        ${near ? "float across = fineness(vWorld); if (ink < 1.0) ink = max(ink, max(smallInk(vWorld + n * 0.006), railInk(vWorld, across)));" : ""}
         vec3 paper = vTint;
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
         ${marks}

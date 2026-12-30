@@ -18,7 +18,7 @@ const inPage = async (from, hours) => {
   const { stage, world, afternoon } = window.game, { renderer, camera, shade } = stage, { day } = afternoon;
   renderer.setAnimationLoop(null);
   stage.seats.group.visible = false;
-  for (const unscanned of [stage.town, stage.greens]) if (unscanned) unscanned.group.visible = false;
+  for (const unscanned of [stage.town?.group, stage.greens, stage.railings?.group]) if (unscanned) unscanned.visible = false;
   const texture = { heart: [0, 0], ground: [0, 0] }, seats = [], size = 48, target = new THREE.WebGLRenderTarget(size, size), pixels = new Uint8Array(size * size * 4);
   const sky = stage.scene.children.find((c) => c.renderOrder === 10);
   const names = ["shade", "dapple", "sun"], times = [];
