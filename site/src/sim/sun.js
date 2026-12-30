@@ -1,0 +1,48 @@
+// Solar position after Meeus via the suncalc formulation, as in bpp-sun: good to a fraction of a degree, which is well
+// inside the error of a 1m surface model.
+const rad = Math.PI / 180;
+const OBLIQUITY = rad * 23.4397;
+
+/** Azimuth clockwise from true north and altitude, both radians. */
+export function sunPosition(ms, lat, lon) {
+  const d = ms / 864e5 - 0.5 + 2440588 - 2451545;
+  const M = rad * (357.5291 + 0.98560028 * d);
+  const C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+  const L = M + C + rad * 102.9372 + Math.PI;
+  const dec = Math.asin(Math.sin(OBLIQUITY) * Math.sin(L));
+  const ra = Math.atan2(Math.sin(L) * Math.cos(OBLIQUITY), Math.cos(L));
+  const phi = rad * lat, hour = rad * (280.16 + 360.9856235 * d) + rad * lon - ra;
+  return {
+    azimuth: Math.atan2(Math.sin(hour), Math.cos(hour) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)) + Math.PI,
+    altitude: Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hour)),
+  };
+}
+
+const parts = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
+});
+function london(ms) {
+  const f = Object.fromEntries(parts.formatToParts(ms).map((p) => [p.type, +p.value]));
+  return { y: f.year, m: f.month, d: f.day, minutes: f.hour * 60 + f.minute };
+}
+
+/** UTC ms of midnight London wall-clock minutes 0 on a date, from its offset at noon. */
+function dayStart({ y, m, d }) {
+  const noon = Date.UTC(y, m - 1, d, 12), f = london(noon);
+  return noon - f.minutes * 60000;
+}
+
+export const today = () => london(Date.now());
+
+/** The sun over a place on one date: `at(minutes)` takes London wall-clock minutes and may be fractional. */
+export function sunDay(place, date) {
+  const start = dayStart(date), turn = place.convergence * rad;
+  const at = (minutes) => {
+    const { azimuth, altitude } = sunPosition(start + minutes * 60000, place.lat, place.lon), a = azimuth + turn;
+    // Grid east and north, and metres of rise per metre along the ground.
+    return { x: Math.sin(a), y: Math.cos(a), rise: Math.tan(altitude), azimuth: a, altitude };
+  };
+  let sunset = 12 * 60;
+  while (at(sunset).altitude > 0) sunset++;
+  return { date, at, sunset };
+}
