@@ -172,7 +172,7 @@ function printed(b) {
   stick("toad", ...fork(1), 0.5, 0.05); stick("sun", ...fork(1), 0.98, 0.046); stick("crow", ...fork(-1), 0.5, 0.05, -Math.PI / 2); stick("pint", ...fork(-1), 0.98, 0.046, -Math.PI / 2);
 
   // The guard is a long leaf of plastic, folded down at both edges, widest over the tyre and thin as a feather at the tip.
-  const from = v3(0, 0.532, 0.17), to = v3(0, 0.884, 0.566), N = 26, wide = (k) => (k < 0.12 ? 0.016 + k * 0.16 : 0.0352 * Math.min(1, (1 - k) * 1.75 + 0.07) ** 0.8), bow = v3(0, 0.747, -0.665);
+  const from = v3(0, 0.494, 0.169), to = v3(0, 0.892, 0.56), N = 26, wide = (k) => (k < 0.12 ? 0.016 + k * 0.16 : 0.0352 * Math.min(1, (1 - k) * 1.75 + 0.07) ** 0.8), bow = v3(0, 0.747, -0.665);
   const row = (k) => { const m = from.clone().lerp(to, k).addScaledVector(bow, Math.sin(k * Math.PI) * 0.016 - k * k * 0.012), w = wide(k), drop = w * 0.95 * (1 - k * 0.45); return [[-w, -drop], [-w * 0.62, -drop * 0.12], [0, 0], [w * 0.62, -drop * 0.12], [w, -drop]].map(([x, d]) => m.clone().add(v3(x, 0, 0)).addScaledVector(bow, d).toArray()); };
   for (let i = 0; i < N; i++) { const [p, q] = [row(i / N), row((i + 1) / N)]; for (let j = 0; j < 4; j++) { const n = v3([-1, -0.25, 0.25, 1][j], 0, 0).addScaledVector(bow, [0.5, 1, 1, 0.5][j]).normalize().toArray(), u = (k) => 12 + k * (GUARD[2] - 24), v = (o) => 8 + (o / 4) * (GUARD[3] - 16); quad(p[j], p[j + 1], q[j + 1], q[j], [spot(u(i / N), v(j)), spot(u(i / N), v(j + 1)), spot(u((i + 1) / N), v(j + 1)), spot(u((i + 1) / N), v(j))], n); } }
   return corners;
@@ -231,7 +231,7 @@ export function createBike(world, plate, casts, ground, near) {
       const { x, y, f, lean, on } = parked, a = (f * Math.PI) / 180, flat = on === "grass", at = (u, v) => heightAt(world, x + Math.sin(a) * u + Math.cos(a) * v, y + Math.cos(a) * u - Math.sin(a) * v), rise = Math.atan2(at(0.49, 0) - at(-0.49, 0), 0.985), roll = flat ? Math.atan2(at(0, 0.1) - at(0, -0.8), 0.9) : 0;
       body.position.set(x, (at(0.49, 0) + at(-0.49, 0)) / 2 - (flat ? 0.012 : 0.002), -y);
       body.rotation.set(rise, -a, -lean + roll);
-      const s = Math.sign(lean), locked = on === "rail";
+      const s = Math.sign(lean), locked = on === "rail" || on === "stand";
       // Round the seat tube and whatever is beyond it, with the bar on the far side; or hung in its bracket.
       if (locked) { shackle.position.set(s * 0.18, 0.42, -LOCK); shackle.rotation.set(0, 0, s * (Math.PI / 2)); } else { shackle.position.set(0, 0.868, 0.386); shackle.rotation.set(Math.PI - 0.2, 0, 0); }
       const close = Math.hypot(x - seat.x, y - seat.y) < NEAR;

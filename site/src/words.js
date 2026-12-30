@@ -129,6 +129,7 @@ export const ROLLUP = {
 
 /** What there is to say about your own bicycle, by what it is against. */
 export const BIKE = {
+  stand: "Your bicycle, on an actual bicycle stand. It's not used to being catered for.",
   rail: "Your bicycle, locked to the railings. It's got one gear, and has never asked about another.",
   lamp: "Your bicycle, against a lamp post. It'd say it was waiting for somebody.",
   tree: "Your bicycle, leaning on a tree. The tree's been leant on by better.",

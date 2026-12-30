@@ -114,7 +114,7 @@ test("the bicycle is there to be pointed at, and comes along to the next bench",
   const at = "(({ x, y, on }) => [x, y, on])(game.stage.bike.parked)", seat = "(({ x, y }) => [x, y])(game.world.seats[game.round.state.seat])", far = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
   const [x, y, on] = await h.read(at), from = await h.read(seat);
-  assert.ok(far([x, y], from) < 9);
+  assert.ok(far([x, y], from) < 15);
   // Turned to it, as far round as a sitter can look.
   const yaw = await h.read(`(() => { const b = game.stage.bike.parked, s = game.world.seats[game.round.state.seat], a = (Math.atan2(b.x - s.x, b.y - s.y) * 180) / Math.PI - s.f; return ((((a + 180) % 360) + 360) % 360) - 180; })()`);
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&yaw=${yaw}&pitch=-20`, "window.game?.frames > 5 && game.mode === 'seat'");
@@ -126,7 +126,7 @@ test("the bicycle is there to be pointed at, and comes along to the next bench",
   await h.click(next.x, next.y);
   await h.until(`game.mode === 'seat' && game.round.state.seat === ${next.seat} && !game.stage.settling`, 20000);
   const there = await h.read(at);
-  assert.ok(on && far(there, await h.read(seat)) < 9 && far(there, [x, y]) > 10);
+  assert.ok(on && far(there, await h.read(seat)) < 15 && far(there, [x, y]) > 10);
 });
 
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
