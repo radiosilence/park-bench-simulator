@@ -94,6 +94,7 @@ const THINGS = [
   { k: "weeds", x: 919.42, y: 1034.6, f: 354, long: 4.4 }, { k: "pallet", x: 921.9, y: 1038.15, f: 6, long: 1.4 }, { k: "pallet", x: 923.4, y: 1038, f: 6, long: 1.4 },
   // Yellow at the mouth of the turning to the east, and the signs of the bus lane.
   { k: "keep", x: 955.4, y: 1032.1, f: 10 }, { k: "sign", x: 955, y: 1022.6, f: 0, high: 4.2, panels: [{ y: 3.7, wide: 0.8, high: 0.72, on: "#2c5aa0", says: [["BUS LANE", 0.62], ["AT ALL TIMES", 0.7]] }], disc: 3.1 },
+  { k: "sign", x: 940.6, y: 1020.8, f: 192, high: 4.6, panels: [{ y: 3.12, wide: 0.64, high: 0.44, on: "#1f5fae", fill: 0.78, says: [["H", 0.5]] }, { y: 2.81, wide: 0.64, high: 0.18, on: "#1f5fae", fill: 0.6, says: [["HOSPITAL", 0.74]] }, { y: 2.42, wide: 0.54, high: 0.48, on: "#eeeeea", ink: "#2b3238", fill: 0.62, says: [["RED ROUTE", 0.8], ["NO STOPPING", 0.84], ["7AM TO 7PM", 0.8]] }] },
   { k: "frames", x: 922.6, y: 1050.9, f: 96, many: 4 }, { k: "frames", x: 922.95, y: 1054.2, f: 96, many: 2 },
   { k: "hire", x: 921.8, y: 860.4, f: 0, off: 0.62 },
   ...[[905.2, 881.5, 84, 0.95], [905.4, 884.4, 88, 0.15], [904.8, 887.2, 92, 0.5], [912.9, 893.2, 92, 0.15], [913, 896, 88, 0.8], [912.8, 898.9, 91, 0.5], [900.2, 886.4, 90, 0.8], [915.6, 991, 100, 0.55], [916, 994.4, 100, 0.15], [916.6, 997.6, 100, 0.8], [922.3, 1021.6, 5, 0.8], [911.6, 957, 90, 0.55], [911.8, 962.6, 92, 0.15], [914.4, 984.4, 96, 0.8]].map(([x, y, f, paint]) => ({ k: "car", x, y, f, paint })),
