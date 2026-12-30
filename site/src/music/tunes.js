@@ -140,8 +140,8 @@ function sofaWaltz(b, bar) {
  * the same loudness.
  */
 export const TUNES = [
-  { id: "shade", title: "Half Shade", mood: "dub", bpm: 74, swing: 0.565, bars: 56, steps: 16, scale: [2, 4, 5, 7, 9, 10, 0], echo: 0.75, wet: 0.5, trim: 0.56, play: halfShade },
-  { id: "budge", title: "Everybody Budge Up", mood: "house", bpm: 121, swing: 0.53, bars: 80, steps: 16, scale: [0, 2, 4, 5, 7, 9, 11], echo: 0.75, wet: 0.35, trim: 0.48, play: budgeUp },
+  { id: "shade", title: "Half Shade", mood: "dub", bpm: 74, swing: 0.565, bars: 56, steps: 16, scale: [2, 4, 5, 7, 9, 10, 0], echo: 0.75, wet: 0.5, trim: 0.48, play: halfShade },
+  { id: "budge", title: "Everybody Budge Up", mood: "house", bpm: 121, swing: 0.53, bars: 80, steps: 16, scale: [0, 2, 4, 5, 7, 9, 11], echo: 0.75, wet: 0.35, trim: 0.54, play: budgeUp },
   { id: "low", title: "Twenty Minutes Left", mood: "low", bpm: 82, swing: 0.55, bars: 56, steps: 16, scale: [2, 4, 6, 7, 9, 11, 1], echo: 0.75, wet: 0.45, trim: 0.59, play: twentyMinutes },
   { id: "crows", title: "Thirteen Crows", mood: "jungle", bpm: 164, swing: 0.5, bars: 104, steps: 16, scale: [9, 11, 0, 2, 4, 5, 7], echo: 1.5, wet: 0.45, trim: 0.5, play: thirteenCrows },
   { id: "sofa", title: "Waltz for Two and a Sofa", mood: "daft", bpm: 168, swing: 0.5, bars: 104, steps: 12, scale: [0, 2, 4, 5, 7, 9, 11], echo: 1, wet: 0.3, trim: 0.95, play: sofaWaltz },

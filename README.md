@@ -26,6 +26,10 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | T | Roll one, or the rollup itself | roll it, smoke it, light it again |
 | F | Feed | the bag of nuts: point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs while it is open |
 | G | the label on it | pick up something a crow has brought |
+| L | Speaker | puts the little speaker on the bench and starts it, or puts it away |
+| J | Play, or the speaker itself | plays and stops |
+| K | Skip | the next tune |
+| V | Turn up | four levels, and round again |
 | P | Pack up | stop early and keep half the minutes |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
 | M | Sound | off until asked for |
@@ -37,7 +41,8 @@ the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date),
 right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
-(seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you) and `title` (how far the title's sun has gone).
+(seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you),
+`speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 
 ## What counts
 
@@ -59,6 +64,28 @@ Friends among the crows sit on benches that will have 45 minutes of sun at both 
 never wrong, so that a scout is information about the shade. Five friends are an army. They walk you to a bench three or
 more minutes away and save a minute of it. Someone who judges shade well gains nothing from this; someone who follows the
 crows does better than someone who sits anywhere, and worse than someone who judges.
+
+## The speaker
+
+Five tunes, all written for the game in `site/src/music/tunes.js` as what is played in each bar, and played by the drums,
+strings, organs and echo in `music/band.js`: a dub in D minor, a house tune with a piano, a slow one for a low sun, a
+jungle one and a waltz. `site/src/speaker.js` puts them through one small cone in a tin, louder and rougher as it is turned
+up, then through how far off it is and which way it faces.
+
+The echo comes from the scan. `sim/acoustics.js` walks away from the bench in 72 directions, notes the brick, hedge, leaves
+and water it meets, and makes from them what one clap there would sound like. Shopfronts pass a sound to and fro, leaves
+breathe it back, and open grass says next to nothing.
+
+`sim/taste.js` has what each neighbour and passer-by likes. Heads nod and some people dance, one neighbour tuts and moves
+to another bench, two people ask for something, and birds have favourites. None of it touches the score or what a bird
+thinks of anybody. The neighbour who moves leaves that end of the bench free, which is worth knowing.
+
+What plays is one small object, described at `createTape` in `music/tape.js`: `open`, `play`, `pause`, `next`, `playing`,
+`title`, `mood` and `beats`. `main.js` hands it to `createSound`, and any other player that offers the same can be handed
+over there instead. One that cannot give a mood or a beat may return null for them: then everybody nods, by how loud it is.
+
+Every sound goes through one gate, which the sound button shuts, and then a limit it cannot pass. Blasting is about -15 LUFS
+on the bench with peaks near half of full scale; the first setting is about -29.
 
 ## How it is put together
 
@@ -95,8 +122,8 @@ Within a few metres of the seat the bars are solid as well, so that their shadow
 railing is lower than a sitter's heart, so the rules ignore it; it does stop anybody walking through.
 
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
-Every sound and the tune are made in `site/src/sound.js` out of noise and plain waves; there are no recordings. Postcards
-are kept in the browser's own storage and go nowhere unless they are saved or sent.
+The park's own sounds and the title's tune are made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
+noise and plain waves; there are no recordings. Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat
