@@ -81,7 +81,7 @@ export class Body {
    * in with; `lean`, `list`, `crouch`, `nod` and `tilt` on top of their own.
    */
   move(dt, want = {}) {
-    const n = Math.max(1, Math.ceil(dt * 40));
+    const n = Math.ceil(Math.max(0, dt) * 40);
     for (let i = 0; i < n; i++) this.tick(dt / n, want);
     this.build(want);
   }

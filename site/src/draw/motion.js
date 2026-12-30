@@ -82,7 +82,7 @@ export class Steps {
   }
   home(f, at, yaw, out = 1) { const r = across(yaw), a = ahead(yaw); return [at[0] + r[0] * f.side * out + a[0] * f.fore, at[2] + r[2] * f.side * out + a[2] * f.fore]; }
   /** Stands still at a place, with every foot down. */
-  place(at, yaw) { for (const f of this.feet) { [f.x, f.z] = this.home(f, at, yaw); Object.assign(f, { yaw: yaw + (f.toe ?? 0), up: 0, down: true, k: 0, stand: 0.5 }); } this.phase = 0.05; }
+  place(at, yaw) { for (const f of this.feet) { [f.x, f.z] = this.home(f, at, yaw); Object.assign(f, { yaw: yaw + (f.toe ?? 0), up: 0, y: this.ground(f.x, f.z), down: true, k: 0, stand: 0.5 }); } this.phase = 0.05; }
   /**
    * `at`, `yaw` and `v` are where the body is, the way it faces and how it moves. A stride takes `cycle` seconds, of which
    * each foot is down for `duty`. Somebody who stands still takes only the steps that put their feet back under them.

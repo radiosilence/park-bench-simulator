@@ -1,3 +1,5 @@
+import { REGULARS } from "./regularwords.js";
+import { SITTERS } from "./sim/regulars.js";
 import { CAN, HOLD, unitsIn } from "./sim/things.js";
 
 const plain = (n) => String(+n.toFixed(2));
@@ -130,6 +132,7 @@ export const STRANGERS = [
   ["A jogger, no longer jogging, points at the space beside you and can't speak.", "Please."],
   ["Somebody in a good coat asks if this bench is taken.", "I've come out to be left alone, too."],
   ["Somebody with a tartan shopping trolley parks it on your side.", "Shift up, then."],
+  ...SITTERS.map((id) => [REGULARS[id].asks.new]),
 ];
 export const DOGS = ["A brown dog sits down in front of you and looks at your sandwich.", "A small white dog arrives and looks at your sandwich as if it were a sunrise.", "A long, low dog comes to a stop and looks through you, at your sandwich."];
 /** Who has shared the bench, as a postcard tells it. */

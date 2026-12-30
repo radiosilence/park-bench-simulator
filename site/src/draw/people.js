@@ -63,9 +63,9 @@ function clothe(s, look, p) {
 }
 
 // --- what goes on heads
-const flatCap = (colour) => ({ b }) => { b(0, 0.238, 0.004, 0.1, 0.04, 0.108, colour); b(0, 0.222, -0.088, 0.066, 0.011, 0.045, shade(colour, 0.85)); };
-const cap = (colour) => ({ b }) => { b(0, 0.222, 0.008, 0.094, 0.066, 0.098, colour); b(0, 0.212, -0.098, 0.062, 0.009, 0.058, shade(colour, 0.85)); };
-const bobble = (colour, pom) => ({ b, s, N, u, B }) => { s.tube(B, [[0, N + u(0.185), u(0.006), u(0.098)], [0, N + u(0.215), u(0.006), u(0.099)]], shade(colour, 0.84), { sides: 18 }); b(0, 0.222, 0.008, 0.094, 0.085, 0.096, colour); b(0, 0.315, 0.012, 0.034, 0.034, 0.034, pom); };
+export const flatCap = (colour) => ({ b }) => { b(0, 0.238, 0.004, 0.1, 0.04, 0.108, colour); b(0, 0.222, -0.088, 0.066, 0.011, 0.045, shade(colour, 0.85)); };
+export const cap = (colour) => ({ b }) => { b(0, 0.222, 0.008, 0.094, 0.066, 0.098, colour); b(0, 0.212, -0.098, 0.062, 0.009, 0.058, shade(colour, 0.85)); };
+export const bobble = (colour, pom) => ({ b, s, N, u, B }) => { s.tube(B, [[0, N + u(0.185), u(0.006), u(0.098)], [0, N + u(0.215), u(0.006), u(0.099)]], shade(colour, 0.84), { sides: 18 }); b(0, 0.222, 0.008, 0.094, 0.085, 0.096, colour); b(0, 0.315, 0.012, 0.034, 0.034, 0.034, pom); };
 const band = (colour) => ({ s, N, u, B }) => s.tube(B, [[0, N + u(0.198), u(0.004), u(0.0935)], [0, N + u(0.224), u(0.006), u(0.0915)]], colour, { sides: 18 });
 const felt = (colour, ribbon) => ({ b, s, N, u, B }) => { b(0, 0.225, 0.004, 0.142, 0.012, 0.15, colour); s.tube(B, [[0, N + u(0.226), u(0.006), u(0.099)], [0, N + u(0.3), u(0.012), u(0.082)], [0, N + u(0.318), u(0.012), u(0.05)]], colour, { sides: 18 }); s.tube(B, [[0, N + u(0.232), u(0.006), u(0.1)], [0, N + u(0.256), u(0.007), u(0.0965)]], ribbon, { sides: 18 }); };
 
@@ -99,7 +99,7 @@ export function createPerson(look, { material, casts, ground, seed = 1, calm = f
 
 // --- things that hang, roll and trail
 /** Something hung from a point, which it swings under. Gives its axes. */
-function hang(long, hz = 1.1, damping = 0.18) {
+export function hang(long, hz = 1.1, damping = 0.18) {
   const bob = new Springs(hz, damping);
   let was = null;
   return (top, yaw, dt, wind = [0, 0, 0]) => {
@@ -111,7 +111,7 @@ function hang(long, hz = 1.1, damping = 0.18) {
   };
 }
 /** Places the three bones of a cord. */
-function string(body, i, a, m, z) {
+export function string(body, i, a, m, z) {
   const way = unit(sub(z, a)), x = unit(cross(way, Math.abs(way[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0])), all = { x, y: cross(x, way), z: [0, 0, 0] };
   body.put(i, a, all); body.put(i + 1, m, all); body.put(i + 2, z, all);
 }
@@ -129,7 +129,7 @@ const spokes = (s, bone, x, r, wide, colour, rim = DARK) => { s.disc(bone, x, 0,
 /** How far round a wheel is after `far` metres. */
 const roll = (far, r) => axes(0, far / r);
 const turned = (yaw, far, r) => { const a = roll(far, r), b = axes(yaw), to = (v) => [b.x[0] * v[0] - b.front[0] * v[2], v[1], b.x[2] * v[0] - b.front[2] * v[2]]; return { x: to(a.x), y: to(a.y), z: to(a.z) }; };
-const both = (fn) => [fn(-1), fn(1)];
+export const both = (fn) => [fn(-1), fn(1)];
 
 const PLANT = (s, bone, leaves, y, z) => {
   s.tube(bone, [[0, y - 0.1, z, 0.085], [0, y + 0.1, z, 0.115], [0, y + 0.105, z, 0.1]], "#b8653f", { sides: 16 });
@@ -139,7 +139,7 @@ const PLANT = (s, bone, leaves, y, z) => {
   }
 };
 /** Puts something down beside the feet of whoever has sat down, and picks it up again. */
-const setDown = (body) => smooth(body.seated, 0.35, 1.1);
+export const setDown = (body) => smooth(body.seated, 0.35, 1.1);
 
 /** Who may go by. */
 export const FIGURES = {
@@ -260,7 +260,7 @@ function stickAt(b) {
 }
 const potAt = (b) => { const lap = smooth(b.seated, 0.5, 1.3), up = from(b.waist, b.trunk, 0, 0.1, 0.3); return lerp(up, from(b.hips, b.trunk, 0, 0.2, 0.3), lap); };
 const ahead1 = (b, t, r, u, f) => from(b.at, axes(t.yaw.x), r, u, 0.92 + f);
-const restBeside = (b, i, high) => { const f = ahead(b.yaw.x), r = across(b.yaw.x), s = i ? 0.42 : -0.42, x = b.at[0] + r[0] * s * 0.9 + f[0] * 0.02, z = b.at[2] + r[2] * s * 0.9 + f[2] * 0.02; return [x, b.ground(x, z) + high, z]; };
+export const restBeside = (b, i, high) => { const f = ahead(b.yaw.x), r = across(b.yaw.x), s = i ? 0.42 : -0.42, x = b.at[0] + r[0] * s * 0.9 + f[0] * 0.02, z = b.at[2] + r[2] * s * 0.9 + f[2] * 0.02; return [x, b.ground(x, z) + high, z]; };
 
 /** Who passes by. The sofa is in carriers.js, since it takes two. */
 export const PASSERS = [...Object.keys(FIGURES).slice(0, 9), "sofa", "bags", "post"];

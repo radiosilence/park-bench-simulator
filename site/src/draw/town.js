@@ -117,6 +117,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
 
   return {
     group, lanes,
+    /** Where every bus is. */
+    get buses() { return lanes.flatMap((lane) => lane.traffic.filter((v) => v.bus).map((v, i) => { const p = traffic.place(lane, v); return { id: `${lanes.indexOf(lane)}-${i}`, x: p.x, y: p.y }; })); },
     settle(seat) {
       lanes.forEach((lane) => {
         let best = 34, at = null;
