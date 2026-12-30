@@ -9,6 +9,7 @@ import { createTown } from "./town.js";
 import { createGreens } from "./greens.js";
 import { createRailings } from "./railings.js";
 import { createBins } from "./bins.js";
+import { createNames } from "./names.js";
 import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
@@ -53,6 +54,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const bins = createBins(world, plate, casts, life.near);
   if (town) scene.add(greens, railings.group);
   scene.add(bins.group);
+  const names = createNames(world);
+  scene.add(names.mesh);
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
@@ -84,7 +87,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0, chores = [], soaked = {};
   return {
-    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, ground, press, twig, names,
     get settling() { return chores.length > 0; },
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
     settle(seat, bit = false) {

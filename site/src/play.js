@@ -9,6 +9,7 @@ import { lightAt } from "./sim/shade.js";
 import { THINGS, KINDS, RULES, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
+import { layNames } from "./draw/lettering.js";
 import { ICONS } from "./icons.js";
 import { NOVEL, FOOTBALL, KNITTING, DOZE, CLUES, BOOK } from "./reading.js";
 import * as W from "./words.js";
@@ -1183,6 +1184,26 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     });
   }
 
+  let lettered = null, resting = 0; // the names on the ground, and the view that they were laid out for
+  /** Letters the roads from above. They stay where they are on the ground until the view has changed enough to matter, or has come to rest. */
+  function nameRoads(dt) {
+    const on = mode === "up" && !flight;
+    stage.names.mesh.visible = on;
+    if (!on) { lettered = null; return; }
+    const { x, y, yaw, high } = over, wide = print.clientWidth, tall = print.clientHeight, was = lettered, same = was && was.x === x && was.y === y && was.yaw === yaw && was.high === high && was.chosen === chosen && was.wide === wide && was.tall === tall && was.t === state.t;
+    if (same) return;
+    const far = !was || Math.abs(Math.atan2(Math.sin((yaw - was.yaw) * rad), Math.cos((yaw - was.yaw) * rad))) > 0.3 || Math.abs(Math.log(high / was.high)) > 0.14 || Math.hypot(x - was.x, y - was.y) > high * 0.3;
+    if (!was || was.seen !== `${x} ${y} ${yaw} ${high}`) { resting = 0; if (was) was.seen = `${x} ${y} ${yaw} ${high}`; }
+    if (!far && (resting += dt) < 0.18) return;
+    const { camera } = stage, at = (u, v) => project(u, v), sky = edges(), sun = afternoon.day.at(Math.min(shownAt(), afternoon.sunset - 1)), page = print.getBoundingClientRect();
+    // The benches come first, with their signs and the lines back to them, and so does whatever else is on the picture.
+    const taken = projected.filter((p) => p.shown).map((p) => [Math.min(p.at[0] - 14, p.x), Math.min(p.at[1] - 14, p.y), Math.max(p.at[0] + 14, p.x), Math.max(p.at[1] + 14, p.y)]);
+    for (const el of [chosen !== null && projected[chosen].shown && benchButtons[chosen].querySelector("b"), $("ways"), $("compass"), $("up")]) { const r = el && el.getClientRects()[0]; if (r) taken.push([r.left - page.left, r.top - page.top, r.right - page.left, r.bottom - page.top]); }
+    const laid = layNames(world, { at, yaw, eye: [camera.position.x, -camera.position.z, camera.position.y], wide, tall }, { taken, shaded: (u, v) => sky && lightAt(world, u, v, sun, 0.05) !== SUN, before: was?.laid ?? [], most: Math.min(24, Math.round((wide * tall) / 24000)) });
+    stage.names.write(laid);
+    lettered = { x, y, yaw, high, chosen, wide, tall, t: state.t, laid, seen: `${x} ${y} ${yaw} ${high}` };
+  }
+
   // --- the end of the afternoon
   /** Ends it early, asked twice. */
   function goHome() {
@@ -1560,6 +1581,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       onPicture(photograph());
     }
     if (mode === "up") { placeBenches(); placeWays(); }
+    nameRoads(dt);
     drawTwig();
     noteBirds();
     hangTags();

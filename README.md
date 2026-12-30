@@ -329,6 +329,12 @@ address in the page is therefore relative, except the preview picture in `index.
 `pipeline/catford.mjs`. Only listed fields are copied, and pubs and shops lose their names. Bench inscriptions are
 other people's memorials and are left out of the data as well as the page; a test holds that line.
 
+The names lettered on the view from above are in `names.json`, beside each scene. `pipeline/names.mjs` picks them out of the
+raw OpenStreetMap answers that the two sun projects keep, by class for roads and paths and from a list for public places, so
+that no shop, pub or house is named. `site/src/draw/lettering.js` lays them out for the view: along the road, never upside
+down, clear of the benches and their signs, in the sun where it can, and by rank, so that from high up only the main roads
+are left. Something without a name on the map, such as the lake in Beckenham Place Park, has none in the picture.
+
 ### The greens along Rushey Green
 
 `pipeline/greens.mjs` lists the small greens on the A21 from north to south with what stands round each and how that is

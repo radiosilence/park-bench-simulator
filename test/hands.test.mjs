@@ -99,6 +99,17 @@ test("a bench that somebody has named is in the picture on getting up, near or f
   await chrome.size(1300, 820);
 });
 
+test("the roads have their names on the picture from above, and not from the bench", { skip, timeout: 60000 }, async () => {
+  const lettered = "(({ mesh }) => mesh.visible && mesh.geometry.drawRange.count > 0)(game.stage.names)";
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  assert.equal(await h.read(lettered), false);
+  await h.getUp();
+  await h.until(lettered, 3000);
+  await h.press("#up");
+  await h.seated();
+  assert.equal(await h.read(lettered), false, "the names stay on the ground from the bench");
+});
+
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=lager&still`, "window.game?.frames > 5 && game.mode === 'seat'");
   const lifts = JSON.parse(await chrome.evaluate(`import("./src/draw/lager.js").then(({ LID }) => {
