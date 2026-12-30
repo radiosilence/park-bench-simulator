@@ -5,6 +5,7 @@
 export const THINGS = {
   orange: { minutes: 12, endless: true },
   tea: { minutes: 20, endless: true },
+  coffee: { minutes: 22, endless: true },
   lager: { minutes: 25, endless: true },
   knitting: { minutes: 28 },
   crossword: { minutes: 35 },
@@ -28,6 +29,9 @@ export const STORY = { parts: 4, every: 7 }; // how many parts whoever sits down
 export const CLUE = 4; // minutes a solved clue takes off the crossword
 export const CLUES = 3;
 export const CAN = { ml: 500, strength: 5, swig: 50 }; // strength in per cent by volume
+export const SIP = 2; // minutes' worth of a cup of coffee in a sip
+/** How hot a coffee is that was got so many minutes ago, from 1 down to 0, on a day of `temp` degrees. A paper cup keeps nothing in for long. */
+export const heatOf = (minutes, temp = 12) => 0.5 ** (minutes / Math.max(5, 7 + temp * 0.35));
 /** Units of alcohol: millilitres times strength in per cent, divided by a thousand. */
 export const unitsIn = (ml, strength = CAN.strength) => (ml * strength) / 1000;
 
@@ -42,4 +46,4 @@ export const BACK = { seat: 10, above: 30 }, AHEAD = 30; // minutes seen by look
 export const speakerSpot = ({ back, table }, end) => (table ? [end * 0.74, -0.62, 0.761] : back ? [end * -0.07, -0.13, 0.468] : [end * 0.76, -0.12, 0.468]);
 
 /** London minutes that pass in a second of play with each thing out, or a can beside you. Time goes quicker in a good book. */
-export const PACE = { idle: 0.3, orange: 0.32, tea: 0.4, lager: 0.42, knitting: 0.45, crossword: 0.45, radio: 0.6, chapter: 0.65, doze: 1.35, hurry: 5 };
+export const PACE = { idle: 0.3, orange: 0.32, tea: 0.4, coffee: 0.4, lager: 0.42, knitting: 0.45, crossword: 0.45, radio: 0.6, chapter: 0.65, doze: 1.35, hurry: 5 };

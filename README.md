@@ -23,7 +23,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | drag, arrows | | look around |
 | C | the clock | opens a slider for the time and a box for the date. Arrows move it a minute, Page Up and Page Down further; Escape puts it back |
 | O | Bag | everything there is to take out. It shuts once something is chosen, or when the picture is touched |
-| 1 to 8 | in the bag | take a thing out, or go on with it from where it was left. Tea and oranges are had alongside whatever is out, and again for a sip or a bite; anything else takes its place. Knitting, the crossword, the football, a book or a doze again puts it away |
+| 1 to 9 | in the bag | take a thing out, or go on with it from where it was left. Tea, coffee and oranges are had alongside whatever is out, and again for a sip or a bite; anything else takes its place. Knitting, the crossword, the football, a book or a doze again puts it away |
 | P | the thing itself | put away what is out, to go on with later |
 | W | Swig, or the can itself | opens a can, and then drinks from it. Once the sun has warmed it, the bag opens another |
 | T | Roll one in the bag, then Toke, or the rollup itself | roll it, smoke it, light it again |

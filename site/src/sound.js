@@ -92,6 +92,7 @@ export function createSound(source) {
 
   const SOUNDS = {
     tea() { for (let i = 0; i < 26; i++) note({ at: 0.1 + i * 0.055, long: 0.07, from: 420 + i * 24 + rnd(-60, 60), to: 560 + i * 26, level: 0.05 }); puff({ at: 0.05, long: 1.6, attack: 0.2, from: 900, to: 2200, Q: 2, level: 0.1 }); },
+    coffee() { puff({ long: 0.02, from: 1300, Q: 3, level: 0.4 }); note({ long: 0.05, from: 300, to: 180, level: 0.14 }); puff({ at: 0.32, long: 0.018, from: 2600, Q: 4, level: 0.3 }); },
     orange() { crackle(7, 0.7, (at) => puff({ at, long: 0.09, from: 1200, to: 2600, Q: 2.5, level: 0.14 })); },
     lager() { puff({ long: 0.03, from: 3800, Q: 3, level: 0.6 }); note({ at: 0.004, long: 0.05, from: 1900, to: 700, wave: "triangle", level: 0.2 }); puff({ at: 0.05, long: 0.7, type: "highpass", from: 5200, to: 7600, level: 0.3 }); crackle(16, 1.5, (at) => puff({ at: 0.4 + at, long: 0.012, type: "highpass", from: 6500, level: rnd(0.02, 0.07) })); },
     knitting() { for (const at of [0, 0.17, 0.42]) tick(at); },
