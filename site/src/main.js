@@ -153,7 +153,8 @@ function pace(dt) {
   slow = counted = 0;
 }
 function resize() {
-  const sheet = $("sheet"), box = print.getBoundingClientRect(), wide = document.body.classList.contains("bare") ? box.width : Math.min(sheet.clientWidth - (phone ? 20 : 52) - (matchMedia(LYING).matches ? 330 : 0), box.height * 1.62);
+  const sheet = $("sheet"), box = print.getBoundingClientRect(), { paddingLeft, paddingRight } = getComputedStyle(sheet);
+  const wide = document.body.classList.contains("bare") ? box.width : Math.min(sheet.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - (matchMedia(LYING).matches ? 344 : 0), box.height * 1.62);
   sheet.style.setProperty("--wide", `${Math.round(wide)}px`);
   const w = Math.max(200, Math.round(wide)), h = Math.max(200, Math.round(print.clientHeight)), limit = (phone ? 1.0e6 : 4.2e6) * fine;
   scene?.resize(w, h, Math.min(devicePixelRatio, 2, Math.sqrt(limit / (w * h))));

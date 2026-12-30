@@ -13,6 +13,8 @@ after(async () => { await chrome?.close(); server?.close(); });
 // three.js draws no more copies than the first buffers held, unless it is told that they have gone.
 const cut = `(() => { const out = []; game.stage.scene.traverse(({ geometry: g }) => { if (g?.isInstancedBufferGeometry && g._maxInstanceCount < g.instanceCount) out.push([g._maxInstanceCount, g.instanceCount]); }); return out; })()`;
 
+const words = (id, text) => h.until(`document.getElementById("${id}").textContent.startsWith("${text}")`, 3000);
+
 test("the title, the park and the high street all open without a complaint", { skip, timeout: 60000 }, async () => {
   for (const query of ["title", "d=2026-10-01&seat=8&t=15:40", "place=catford&d=2026-10-01&seat=91&t=15:40"]) await chrome.go(`http://127.0.0.1:${PORT}/?${query}`, "window.game?.frames > 5");
   assert.deepEqual(chrome.messages, []);
@@ -80,7 +82,6 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40`, "window.game?.frames > 5 && game.mode === 'seat'");
   await chrome.evaluate(`(() => { const { connect } = AudioNode.prototype; AudioNode.prototype.connect = function (to, ...rest) { if (to instanceof AudioDestinationNode) connect.call(this, window.tap = new AnalyserNode(to.context, { fftSize: 16384 })); return connect.call(this, to, ...rest); }; return 1; })()`);
   const loud = `(() => { const a = new Float32Array(16384); window.tap?.getFloatTimeDomainData(a); return Math.max(...a.map(Math.abs)); })()`, last = loud.replace("...a.map", "...a.slice(-1024).map"), tune = () => h.read(`document.getElementById("tune").textContent`);
-  const words = (id, text) => h.until(`document.getElementById("${id}").textContent.startsWith("${text}")`, 3000);
   assert.ok(await h.read(`document.getElementById("deck").hidden`));
   await h.press("#speaker");
   await words("play", "Stop");
@@ -108,4 +109,22 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
   await h.press("#speaker");
   await h.until(`document.getElementById("deck").hidden`);
   assert.deepEqual(chrome.messages, []);
+});
+
+test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button")) { if (!b.getClientRects().length || b.closest("#benches")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
+  try {
+    for (const [w, tall] of [[390, 844], [390, 664], [844, 390]]) {
+      await chrome.size(w, tall, 2, true);
+      await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=tea`, "window.game?.frames > 5 && game.mode === 'seat'");
+      assert.ok(await h.read(`matchMedia("(pointer: coarse)").matches`));
+      await chrome.evaluate(`document.getElementById("speaker").click()`);
+      await words("play", "Stop");
+      assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}`);
+      await chrome.evaluate(`document.getElementById("feed").click()`);
+      await wait(200);
+      assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}, with the food out`);
+    }
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
 });

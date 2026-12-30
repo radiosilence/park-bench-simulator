@@ -1,9 +1,10 @@
 @font-face { font-family: Cabin; src: url("fonts/cabin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-:root { --paper: #fbf7ec; --ink: #24384c; --soft: #6d7b86; --rule: #d9d3c2; --red: #c8452f; --lit: #ffe36e; color-scheme: light; }
+/* `--left` and `--right` are the margins of the page, never narrower than a phone's notch. */
+:root { --edge: 26px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --paper: #fbf7ec; --ink: #24384c; --soft: #6d7b86; --rule: #d9d3c2; --red: #c8452f; --lit: #ffe36e; color-scheme: light; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, sans-serif; display: grid; grid-template-rows: 1fr auto; overflow: hidden; }
-#sheet { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 14px; padding: 22px 26px 6px; min-height: 0; justify-content: center; grid-template-columns: minmax(0, var(--wide, 100%)); }
+#sheet { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 14px; padding: max(22px, env(safe-area-inset-top)) var(--right) 6px var(--left); min-height: 0; justify-content: center; grid-template-columns: minmax(0, var(--wide, 100%)); }
 #print { position: relative; isolation: isolate; overflow: hidden; touch-action: none; cursor: grab; min-height: 0; outline-offset: 4px; user-select: none; -webkit-user-select: none; }
 #print:active { cursor: grabbing; }
 #print.handy { cursor: pointer; }
@@ -12,8 +13,8 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #print:focus-visible { outline-width: 2px; }
 
 /* The print is only as wide as the height left over allows, so the words below keep a width of their own: at the print's they would grow taller and shrink it again. */
-#sheet > section { justify-self: center; width: max(100%, min(700px, 100vw - 52px)); }
-#sheet > #margin { width: max(100%, min(1100px, 100vw - 52px)); }
+#sheet > section { justify-self: center; width: max(100%, min(700px, 100vw - var(--left) - var(--right))); }
+#sheet > #margin { width: max(100%, min(1100px, 100vw - var(--left) - var(--right))); }
 #margin { display: grid; grid-template-columns: auto 1fr minmax(300px, 500px); grid-template-areas: "moment bag moves" "talk talk talk"; gap: 6px 16px; align-items: center; min-height: 116px; }
 #moment { grid-area: moment; }
 #clock { display: block; font-size: 34px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -27,16 +28,18 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #ask button { padding: 6px 13px; font-size: 16px; }
 #foods { display: flex; gap: 6px; margin-left: auto; }
 #foods button { border: 1.5px solid var(--ink); padding: 4px 10px 5px 6px; white-space: nowrap; }
-#foods button:hover, #foods button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+#foods button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+@media (hover: hover) { #foods button:hover { background: var(--ink); color: var(--paper); } }
 #foods svg { width: 26px; height: 22px; margin: -3px 5px -5px 0; }
 #bag { grid-area: bag; display: flex; gap: 6px; justify-content: center; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#back, #ahead { touch-action: none; }
 button:disabled { cursor: default; }
 #bag button { width: 80px; padding: 4px 0 2px; text-align: center; font-size: 14px; line-height: 1.15; position: relative; }
 #bag svg { width: 46px; height: 40px; display: block; margin: 0 auto 1px; }
 #bag b { display: block; font-weight: 600; }
 #bag span { display: block; color: var(--soft); font-size: 13px; }
-#bag button:not(:disabled):hover { background: #f0ead9; }
+@media (hover: hover) { #bag button:not(:disabled):hover { background: #f0ead9; } }
 #bag button.out { box-shadow: inset 0 -3px var(--ink); }
 #bag button.out:disabled { opacity: 1; }
 #bag button:disabled { opacity: 0.45; }
@@ -52,7 +55,8 @@ button:disabled { cursor: default; }
 #moves svg { height: 21px; width: 24px; margin: -4px 5px -5px -3px; vertical-align: baseline; }
 #moves button, .plain, .line { border: 1.5px solid var(--ink); padding: 7px 11px; white-space: nowrap; }
 #moves button { padding: 7px 9px; }
-#moves button:not(:disabled):hover, .plain:hover, .line:hover, #moves button.held { background: var(--ink); color: var(--paper); }
+#moves button.held { background: var(--ink); color: var(--paper); }
+@media (hover: hover) { #moves button:not(:disabled):hover, .plain:hover, .line:hover { background: var(--ink); color: var(--paper); } }
 #moves button:disabled { opacity: 0.35; }
 kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 @media (pointer: coarse) { kbd { display: none; } }
@@ -60,7 +64,7 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 /* A paper label on what the hand can pick up, until it has been picked up once. */
 .tag { position: absolute; left: 0; top: 0; z-index: 2; background: var(--paper); padding: 5px 13px 6px; font-weight: 700; font-size: 18px; white-space: nowrap; }
 .tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 22px; background: var(--paper); }
-button.tag:hover { background: var(--red); color: var(--paper); }
+@media (hover: hover) { button.tag:hover { background: var(--red); color: var(--paper); } }
 #tag-bird { margin: 0; padding: 4px 11px 5px; line-height: 1.15; text-align: center; pointer-events: none; }
 #tag-bird small { display: block; font-size: 14px; font-weight: 500; color: var(--soft); }
 #tag-gift { font-size: 16px; }
@@ -72,7 +76,7 @@ button.tag:hover { background: var(--red); color: var(--paper); }
 #deck p { margin: 0 0 7px; display: flex; gap: 14px; align-items: flex-end; justify-content: space-between; line-height: 1.2; }
 #deck button { border: 1.5px solid var(--ink); padding: 5px 9px; font-size: 15px; margin-right: 5px; }
 #deck button:last-child { margin-right: 0; }
-#deck button:not(:disabled):hover { background: var(--ink); color: var(--paper); }
+@media (hover: hover) { #deck button:not(:disabled):hover { background: var(--ink); color: var(--paper); } }
 #deck button:disabled { opacity: 0.35; }
 #level { display: flex; gap: 3px; align-items: flex-end; height: 16px; }
 #level i { width: 5px; background: var(--rule); }
@@ -88,7 +92,7 @@ button.tag:hover { background: var(--red); color: var(--paper); }
 #panel p { margin: 0 0 16px; }
 #loading { background: var(--paper); margin: 0 !important; padding: 8px 14px; }
 .plain { background: var(--ink); color: var(--paper); font-size: 18px; }
-.plain:hover { background: var(--red); border-color: var(--red); }
+@media (hover: hover) { .plain:hover { background: var(--red); border-color: var(--red); } }
 
 #scrap { position: absolute; left: 24px; bottom: 24px; background: #f5ecd6; padding: 12px 16px 14px; max-width: 330px; box-shadow: 3px 3px 0 rgb(36 56 76 / 0.35); transform: rotate(-0.8deg); }
 #clue { display: block; margin-bottom: 8px; line-height: 1.2; }
@@ -102,7 +106,7 @@ button.tag:hover { background: var(--red); color: var(--paper); }
 #benches svg { width: 28px; height: 28px; display: block; position: relative; }
 #benches .used svg { opacity: 0.45; }
 #benches .told svg circle { fill: var(--lit); }
-#benches button b { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(calc(-50% + var(--slip, 0px))); background: var(--paper); padding: 3px 9px; white-space: nowrap; font-weight: 600; display: none; pointer-events: none; }
+#benches button b { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(calc(-50% + var(--slip, 0px))); background: var(--paper); padding: 3px 9px; width: max-content; max-width: 260px; font-weight: 600; display: none; pointer-events: none; }
 #benches button.low b { bottom: auto; top: calc(100% + 5px); }
 #benches button em { display: none; position: absolute; left: 4px; bottom: 23px; pointer-events: none; }
 #benches button em svg { width: 27px; height: 23px; }
@@ -142,7 +146,7 @@ button.tag:hover { background: var(--red); color: var(--paper); }
 #list button b { font-weight: 600; }
 #list button span { grid-row: 2; font-size: 14px; color: var(--soft); }
 #list button em { grid-area: 1 / 2 / 3 / 3; align-self: center; font-style: normal; font-weight: 700; font-size: 20px; padding-left: 8px; }
-#list button:hover { background: #f0ead9; }
+@media (hover: hover) { #list button:hover { background: #f0ead9; } }
 #list button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 #list button[aria-pressed="true"] span { color: inherit; }
 #chosen { display: flex; gap: 20px; align-items: center; justify-content: space-between; }
@@ -156,7 +160,7 @@ dialog p { font-size: 18px; max-width: 34em; }
 .spread { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px 24px; padding: 6px; }
 .spread button { transform: rotate(var(--lean)); }
 .spread img, .sides > * { display: block; width: 100%; height: auto; box-shadow: 1px 2px 5px rgb(36 56 76 / 0.4); }
-.spread button:hover { transform: none; }
+@media (hover: hover) { .spread button:hover { transform: none; } }
 .spread small { display: block; margin-top: 7px; font-size: 15px; color: var(--ink); }
 .tin { display: grid; grid-template-columns: 3fr 2fr; gap: 10px 44px; margin-top: 26px; padding-top: 18px; border-top: 1.5px solid #cbbb95; }
 .tin h3 { margin: 0 0 8px; font-size: 20px; }
@@ -171,11 +175,11 @@ dialog p { font-size: 18px; max-width: 34em; }
 .quiet { border-color: transparent !important; margin-left: auto; }
 
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-footer { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 24px; padding: 2px 26px 10px; font-size: 12px; color: var(--soft); }
+footer { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 24px; padding: 2px var(--right) max(10px, env(safe-area-inset-bottom)) var(--left); font-size: 12px; color: var(--soft); }
 footer p { margin: 0; text-align: right; }
 footer nav { display: flex; gap: 16px; white-space: nowrap; }
 footer nav button { font-size: 14px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-footer nav button:hover { color: var(--red); }
+@media (hover: hover) { footer nav button:hover { color: var(--red); } }
 footer a { color: inherit; }
 body.bare { display: block; }
 body.bare #sheet { padding: 0; height: 100%; display: block; }
@@ -183,12 +187,12 @@ body.bare #print { width: 100%; height: 100%; }
 body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; }
 
 @media (max-width: 1151px) {
-  #sheet > #margin { width: max(100%, min(700px, 100vw - 52px)); }
+  #sheet > #margin { width: max(100%, min(700px, 100vw - var(--left) - var(--right))); }
   #margin { grid-template-columns: 1fr auto; grid-template-areas: "talk talk" "moment moves" "bag bag"; gap: 6px 8px; }
 }
 @media (max-width: 860px) {
-  #sheet { padding: 10px 10px 0; gap: 8px; }
-  #sheet > section, #sheet > #margin { width: max(100%, min(700px, 100vw - 20px)); }
+  :root { --edge: 10px; }
+  #sheet { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: 0; gap: 8px; }
   #clock { font-size: 26px; }
   #talk { min-height: 46px; }
   #says { font-size: 16px; }
@@ -201,12 +205,10 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #note { left: 10px; top: 10px; max-width: calc(100% - 20px); font-size: 16px; }
   #deck { right: 10px; top: 10px; padding: 6px 8px 8px 9px; }
   #deck p { margin-bottom: 5px; font-size: 15px; }
-  body:has(#note:not([hidden])) #deck { top: auto; bottom: 10px; }
   #panel { padding: 14px; }
   #panel h1 { font-size: 32px; }
   #ending { grid-template-columns: 1fr; }
-  footer { font-size: 10px; padding: 2px 10px 6px; flex-direction: column; gap: 3px; }
-  footer p { text-align: left; }
+  footer { font-size: 10px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   #cover p { font-size: 17px; }
   #cover .plain, #cover .line { font-size: 16px; padding: 8px 12px; }
   #list { grid-template-columns: 1fr; }
@@ -217,19 +219,57 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   dialog { padding: 16px; }
 }
 
+/* A phone held upright. */
+@media (max-width: 600px) {
+  #margin { grid-template-columns: 1fr; grid-template-areas: "talk" "moment" "moves" "bag"; }
+  #moment { display: flex; gap: 10px; align-items: baseline; }
+  #moves { justify-content: stretch; }
+  #moves button { flex: 1 1 auto; }
+  footer { align-items: center; gap: 12px; }
+  footer nav { gap: 12px; }
+}
+
 /* A phone on its side: the picture on the left, everything else beside it. */
 @media (max-height: 480px) and (orientation: landscape) {
-  #sheet { padding: 8px 10px 0; gap: 0 14px; grid-template: minmax(0, 1fr) / var(--wide, 60%) 316px; }
+  :root { --edge: 10px; }
+  #sheet { padding-top: 8px; padding-bottom: 0; gap: 0 14px; grid-template: minmax(0, 1fr) / var(--wide, 60%) 330px; }
   #sheet > section, #sheet > #margin { width: 100%; }
   #sheet > section { max-height: 100%; overflow-y: auto; align-content: start; min-height: 0; }
-  #margin { grid-template-columns: 1fr; grid-template-areas: "moment" "talk" "bag" "moves"; }
+  #margin { grid-template-columns: 1fr; grid-template-areas: "moment" "talk" "bag" "moves"; gap: 3px; }
   #moment { display: flex; gap: 10px; align-items: baseline; }
   #clock { font-size: 24px; }
+  #talk { min-height: 42px; }
   #says, #about, #cover p { font-size: 15px; }
+  #bag { justify-content: space-between; gap: 0; }
   #bag button { width: 19.5%; font-size: 11.5px; }
   #bag button svg { width: 28px; height: 28px; }
-  #moves { justify-content: flex-start; }
+  #bag span { font-size: 11px; white-space: nowrap; }
+  #moves { justify-content: stretch; gap: 4px 5px; }
+  #moves button { flex: 1 1 auto; font-size: 13px; padding: 6px; }
   #list { grid-template-columns: 1fr; }
+  #chosen { position: sticky; bottom: 0; background: var(--paper); padding-top: 6px; }
   #ending { grid-template-columns: 1fr; }
-  footer { flex-direction: row; padding: 2px 10px 4px; }
+  #ending .stack { grid-auto-flow: column; }
+  #ending .stack button { padding: 6px; }
+  footer { align-items: center; font-size: 10px; padding-top: 0; padding-bottom: max(0px, env(safe-area-inset-bottom) - 12px); }
+}
+
+/* On either, an answer or the food takes the place of the bag, which has to wait for it anyway. */
+@media (max-width: 600px), (max-height: 480px) and (orientation: landscape) {
+  #talk { flex-wrap: wrap; align-content: center; gap: 6px 8px; }
+  #says { flex: 1 1 100%; }
+  #ask, #foods { flex: 1 1 100%; margin: 0; }
+  #ask button, #foods button { flex: 1 1 auto; }
+  #margin:has(#ask:not([hidden])) #bag, #margin:has(#foods:not([hidden])) #bag { display: none; }
+}
+
+/* Where there is no room beside the speaker's buttons for a note, they go below it. */
+@media (max-width: 1151px) { body:has(#note:not([hidden])) #deck { top: auto; bottom: 10px; } }
+
+/* Whatever a finger has to press is as big as one. */
+@media (pointer: coarse) {
+  button, #letters { min-height: 44px; }
+  #benches button { min-height: 0; }
+  #benches button:not(.chosen)::after { content: ""; position: absolute; inset: -8px; }
+  #deck button, #moves button, footer nav button { min-width: 44px; }
 }
