@@ -115,7 +115,7 @@ async function regular({ stage, look, wait, game }, id, { there = true, rain = 0
   let from = f + Math.PI + turn;
   if (open) {
     // From wherever there is nothing in the way, and nearest to his side.
-    const { solidsOf, gap } = await import("/src/sim/solid.js"), solids = solidsOf(game.world), [x, y] = all.here.at(-1).place, facing = p.yaw.x;
+    const { solidsOf, gap } = await import("/src/sim/solid.js"), solids = solidsOf(game.world), [x, y] = all.here.at(-1).place, facing = p.body.yaw.x;
     const seen = (a) => Array.from({ length: 12 }, (_, i) => 0.7 + (i / 11) * far).every((d) => { const u = x + Math.sin(a) * d, v = y + Math.cos(a) * d; return solids.near(u, v).every((one) => gap(one, u, v)[0] > 0.35); });
     const off = (a) => Math.abs(Math.abs(Math.atan2(Math.sin(a - facing), Math.cos(a - facing))) - 1.1);
     from = Array.from({ length: 24 }, (_, i) => f + (i * Math.PI) / 12).filter(seen).sort((a, b) => off(a) - off(b))[0] ?? from;
