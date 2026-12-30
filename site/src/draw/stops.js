@@ -28,14 +28,14 @@ export const RIDERS = [
   { manner: { speed: 0.85, cycle: 1.2, stoop: 0.35, lean: 0.08 }, coat: "#4d5640", legs: "#6a6258", skin: "#7a4f38", hair: "#c9c4ba", skirt: 0.6 },
   { manner: { speed: 1.4, tall: 1.02, build: 0.96, bounce: 0.01 }, coat: "#35507a", legs: "#23282d", hair: "#2a2522", skirt: 0.45, dress: pack("#5a5148") },
 ];
-const MOST = 6; // people at both stops together
+export const MOST = 6; // people at both stops together
 
 /**
  * The stop on each side of the road nearest the seat, and whoever gets on and off there. It picks a place with room to
  * stand on the pavement, tells the lane how far in to pull, and keeps a bus from leaving while somebody is at the door.
  */
-export function createStops({ world, traffic, material, casts, group, ground, calm }) {
-  const { lanes } = traffic, eye = new THREE.Vector3(), free = [], people = [], looks = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look), solids = solidsOf(world);
+export function createStops({ world, traffic, material, casts, group, ground, looks, calm }) {
+  const { lanes } = traffic, eye = new THREE.Vector3(), free = [], people = [], solids = solidsOf(world);
   const sign = builder(), POST = shade("#5d6b6c", 1), RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1);
   sign.tube([[0, -0.2, 0, 0.045], [0, 2.75, 0, 0.04]], POST, { sides: 8 });
   sign.box(0.3, 2.42, 0, 0.52, 0.52, 0.04, RED);

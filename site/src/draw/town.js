@@ -3,7 +3,8 @@ import { builder, createBuildings } from "./solids.js";
 import { crowd } from "./cells.js";
 import { solidMaterial } from "./plate.js";
 import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
-import { createStops } from "./stops.js";
+import { createStops, MOST, RIDERS } from "./stops.js";
+import { createPassers } from "./passers.js";
 import { createStreet } from "./street.js";
 import { createShopfronts } from "./shopfronts.js";
 import { createSides } from "./sides.js";
@@ -83,7 +84,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   if (world.south) group.add(createSouth(world, material, casts, ground));
   if (world.north) group.add(createNorth(world, plate, casts, ground));
   const traffic = createTraffic(world.routes, ground, crossingsOf(world)), { lanes } = traffic;
-  const { drive: roll } = createVehicles(traffic, { plate, show, group, calm }), stops = createStops({ world, traffic, material, casts, group, ground, calm });
+  const { drive: roll } = createVehicles(traffic, { plate, show, group, calm }), folk = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
+  const stops = createStops({ world, traffic, material, casts, group, ground, looks: folk.slice(0, MOST), calm }), passers = createPassers({ world, material, casts, group, ground, looks: folk.slice(MOST), calm });
 
   // The cat, and which way it is looking.
   const body = builder(), skull = builder(), statue = new THREE.Group();
@@ -103,11 +105,12 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   return {
     group, lanes, traffic,
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
-    shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes],
+    shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes, ...passers.shapes],
     /** Where every bus is. */
     get buses() { return lanes.flatMap((lane) => lane.traffic.filter((v) => v.bus).map((v, i) => { const p = traffic.place(lane, v); return { id: `${lanes.indexOf(lane)}-${i}`, x: p.x, y: p.y }; })); },
     settle(seat) {
       if (seat.kind === "foot") { walked = true; return; }
+      passers.settle(seat);
       const stays = walked && lanes.some((lane) => { if (lane.stop === null) return false; const [x, y] = traffic.on(lane, lane.stop); return Math.hypot(x - seat.x, y - seat.y) < STAYS; });
       walked = false;
       if (stays) return;
@@ -118,8 +121,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
       });
       stops.settle(seat);
     },
-    /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere. */
-    drive(dt, camera) { roll(dt); stops.move(dt, camera); },
+    /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere, `others` gives everybody else on foot, and `air` is how dark and how wet it is. */
+    drive(dt, camera, others, air) { roll(dt); stops.move(dt, camera); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], air); },
     /** The cat turns to the bench that will have the last of the sun, though nobody ever sees it move. */
     watch(camera, seat) {
       if (watched === seat) return;
