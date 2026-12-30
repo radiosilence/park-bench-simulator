@@ -47,6 +47,25 @@ function read() {
 let memory = {};
 try { memory = read(); } catch { /* Private windows may refuse; the game plays on without a memory. */ }
 export const recall = (name, otherwise) => memory[name] ?? otherwise;
+/** What is on the device now, where another tab may have been since it was last read. */
+export function latest(name, otherwise) { try { return read()[name] ?? otherwise; } catch { return recall(name, otherwise); } }
+/** Changes `birds` to what is `now` kept of them with whatever has happened to them here since `before` added to it. */
+export function joinBirds(before, birds, now) {
+  const known = (birds.known ??= {}), id = JSON.stringify;
+  for (const who of new Set([...Object.keys(known), ...Object.keys(now.known ?? {})])) {
+    const mine = known[who], was = before.known?.[who], theirs = now.known?.[who];
+    if (!theirs) continue;
+    if (!mine) known[who] = { ...theirs };
+    else if (!was) Object.assign(mine, { t: Math.max(mine.t, theirs.t), n: mine.n + theirs.n, g: mine.g + theirs.g });
+    else Object.assign(mine, { t: Math.min(1, Math.max(0, theirs.t + mine.t - was.t)), n: theirs.n + mine.n - was.n, g: theirs.g + mine.g - was.g });
+  }
+  /** Those of one list that are not in another, one for one. */
+  const without = (all, some) => { const left = some.map(id); return all.filter((x) => { const i = left.indexOf(id(x)); if (i >= 0) left.splice(i, 1); return i < 0; }); };
+  for (const list of ["tin", "stolen"]) {
+    const mine = (birds[list] ??= []), was = before[list] ?? [];
+    mine.splice(0, mine.length, ...[...without(now[list] ?? [], without(was, mine)), ...without(mine, was)].slice(-60));
+  }
+}
 /** Changes one thing and leaves the rest as it is on the device, where another tab may have been since. */
 export function remember(name, value) {
   try {

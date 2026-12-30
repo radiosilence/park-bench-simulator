@@ -319,3 +319,19 @@ test("every hand-picked afternoon starts in the sun, is worth two hours, and doe
     if (id === "short") assert.ok(a.sunset < 15 * 60 + 50);
   }
 });
+
+test("callers who are all late come one at a time, and not straight after a reload either", () => {
+  const callers = [5, 20, 40, 60].map((m, who) => ({ type: "stranger", t: october.start + m, stays: 1, who })), round = sit(13, ["doze", "chapter"], { callers }), { state } = round, came = [];
+  for (let i = 0; i < 90; i++) round.pass(1);
+  round.takeOut("chapter");
+  state.out.chill = -1e6;
+  const kept = () => checkedRound(JSON.parse(JSON.stringify(round.keep())));
+  while (came.length < 2) { round.pass(1); if (state.caller) { came.push(state.gone); round.answer(false); } }
+  assert.ok(came[1] - came[0] >= 12, String(came));
+  const again = createRound(october, { ...round.plan, callers }, kept());
+  again.state.out.chill = -1e6;
+  for (let i = 0; i < 11; i++) again.pass(1);
+  assert.equal(again.state.caller, null);
+  for (let i = 0; i < 3 && !again.state.caller; i++) again.pass(1);
+  assert.equal(again.state.caller?.who, 2);
+});
