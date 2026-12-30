@@ -1,5 +1,5 @@
 import { heightAt, fenced, SOLID } from "./world.js";
-import { twoWay } from "./sides.js";
+import { footing, twoWay } from "./sides.js";
 
 const rad = Math.PI / 180;
 export const LONG = 0.84; // metres from the middle of the bicycle to the front of a tyre, or to the back of one
@@ -7,6 +7,53 @@ const BAR = 0.11, SPAN = 2.4; // of the railings, as draw/railings.js puts them 
 /** Where the lock goes, from the middle of the bicycle, along it. */
 export const LOCK = -0.1;
 const TOP = 0.8; // how high the part is that touches what the bicycle leans on
+
+/**
+ * Where it leans on the end of each make of bench: metres out from the middle of it and ahead, how many degrees its front wheel is
+ * turned away, and what there is of that end to lean on, as boxes: how far out they reach, and how high and how far forward they
+ * begin and end. test/bike.test.mjs holds the drawn shapes to these: they touch, and do not go through one another.
+ */
+export const LEANS = {
+  bench: { out: 1.09, ahead: -0.02, end: [[0.9, 0.395, 0.468, -0.253, 0.253], [0.9, 0.53, 0.63, -0.27, -0.24], [0.9, 0.665, 0.765, -0.3, -0.27], [0.9, 0.8, 0.9, -0.33, -0.3], [0.863, 0.655, 0.681, -0.29, 0.27], [0.848, 0, 0.43, 0.172, 0.228], [0.848, 0, 0.43, -0.248, -0.192], [0.846, 0.38, 0.43, -0.25, 0.25], [0.848, 0.4, 0.96, -0.313, -0.267]] },
+  stool: { out: 1.012, ahead: -0.1, end: [[0.9, 0.395, 0.468, -0.253, 0.253], [0.848, 0, 0.43, 0.172, 0.228], [0.848, 0, 0.43, -0.248, -0.192], [0.846, 0.38, 0.43, -0.25, 0.25]] },
+  table: { out: 1.075, ahead: 0.72, end: [[0.9, 0.72, 0.76, 0.352, 1.088], [0.9, 0.43, 0.47, -0.143, 0.143], [0.9, 0.43, 0.47, 1.297, 1.583]] },
+  plank: { out: 1.176, ahead: 0, end: [[1.05, 0.416, 0.468, -0.198, 0.268], [0.95, 0.688, 0.893, -0.27, -0.2]] },
+  title: { out: 1.252, ahead: -0.25, turn: 18, end: [[1.02, 0.396, 0.468, -0.155, 0.29], [1.02, 0.565, 0.837, -0.268, -0.25], [1.02, 0.85, 1.122, -0.313, -0.295], [0.995, 0.676, 0.704, -0.26, 0.3], [0.981, 0, 0.42, 0.19, 0.25], [0.981, 0, 0.42, -0.23, -0.17], [0.978, 0.375, 0.425, -0.25, 0.25], [0.978, 0.4, 1.15, -0.345, -0.17]] }, // so that no part of it is seen through the letters
+};
+const WHEELS = 0.4925; // metres from the middle of it to either axle
+/** What of it can touch a thing beside it: lines through its middle, as metres to the side, up and forward, and how thick it is there. */
+const SIDES = [
+  [[0, 0.778, -0.19, 0.021], [0, 0.797, 0.264, 0.021]], [[0, 0.282, -0.09, 0.02], [0, 0.785, -0.216, 0.017], [0, 0.944, -0.257, 0.017]], [[0, 0.734, 0.323, 0.018], [0, 0.282, -0.09, 0.018]], [[0, 0.698, 0.334, 0.021], [0, 0.828, 0.297, 0.021], [0, 0.89, 0.316, 0.014], [0, 0.926, 0.398, 0.018]], [[0.037, 0.69, 0.337, 0.012], [0.031, 0.646, 0.377, 0.012]],
+  [[0.034, 0.6, -0.334, 0.008], [0.013, 0.773, -0.224, 0.008]], [[0.034, 0.6, -0.334, 0.008], [0.057, 0.3375, -0.4925, 0.022]], [[0.057, 0.3375, -0.4925, 0.016], [0.02, 0.282, -0.09, 0.012]], [[0.03, 0.7, 0.338, 0.013], [0.05, 0.3375, 0.4925, 0.013]],
+  [[0.006, 0.955, -0.12, 0.01], [0.014, 0.956, -0.202, 0.013], [0.034, 0.952, -0.262, 0.017], [0.05, 0.952, -0.31, 0.018], [0.054, 0.953, -0.356, 0.017], [0.046, 0.958, -0.384, 0.016], [0, 0.958, -0.396, 0.014]], [[0, 0.94, -0.26, 0.01], [0.026, 0.94, -0.26, 0.01]], [[0.021, 0.94, -0.22, 0.005], [0.021, 0.94, -0.3, 0.005], [0.026, 0.95, -0.36, 0.013]], [[0, 0.925, 0.398, 0.02], [0.264, 0.931, 0.376, 0.019]],
+  [[0, 0.537, 0.064, 0.042], [0, 0.625, 0.144, 0.042]], [[0, 0.63, 0.15, 0.028], [0, 0.671, 0.187, 0.014]], [[0, 0.822, 0.232, 0.026], [0, 0.85, 0.232, 0.026]], [[0.018, 0.832, 0.25, 0.005, 1], [0.032, 0.829, 0.267, 0.006, 1]], [[0, 0.856, -0.258, 0.022], [0, 0.856, -0.288, 0.017]], [[0, 0.876, -0.258, 0.022], [0, 0.876, -0.288, 0.017]],
+].flatMap((line) => line.slice(1).flatMap((b, i) => { const a = line[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.015); return Array.from({ length: n + 1 }, (_, k) => a.map((v, j) => v + ((b[j] - v) * k) / n)); })).concat(
+  [WHEELS, -WHEELS].flatMap((hub) => Array.from({ length: 72 }, (_, i) => [0, 0.3375 + Math.sin(i * 5 * rad) * 0.323, hub + Math.cos(i * 5 * rad) * 0.323, 0.015])),
+  // The foot of the bottle.
+  Array.from({ length: 13 }, (_, i) => { const t = i * 15 * rad; return [0.0385 * Math.sin(t), 0.507 - 0.026 * Math.cos(t), 0.037 + 0.0284 * Math.cos(t), 0.006]; }),
+  // The chainwheel, on the right, and the pedals, the one on that side behind and low.
+  Array.from({ length: 36 }, (_, i) => [0.042, 0.282 + Math.sin(i * 10 * rad) * 0.086, -0.09 + Math.cos(i * 10 * rad) * 0.086, 0.01, 1]),
+  [-1, 1].flatMap((s) => { const a = -2.55 + (s < 0 ? Math.PI : 0), y = 0.282 + Math.sin(a) * 0.165, z = -0.09 + Math.cos(a) * 0.165; return [0.06, 0.08, 0.1, 0.12, 0.14, 0.158].flatMap((x) => [-0.036, 0, 0.036].map((d) => [s * x, y, z + d, 0.012, s])); }),
+);
+/** How far over it is, in radians, when it rests on something: `end` as in LEANS, `up` and `pitch` how high it stands and how it slopes. */
+function restsOn({ out, ahead, turn = 0, end }, side, up, pitch) {
+  const c = Math.cos(turn * rad), s = Math.sin(turn * rad), cp = Math.cos(pitch), sp = Math.sin(pitch), GAP = 0.004;
+  const touches = (over) => { const co = Math.cos(over), so = Math.sin(over); return SIDES.some(([w, h, l, r, one]) => {
+    // Towards the bench is what counts, so a point that is on both sides of the bicycle is taken on that one.
+    const v = one ? -side * w : w, u = v * co + h * so, high = h * co - v * so, y = high * cp + l * sp + up, on = l * cp - high * sp, x = out - u * c + on * s, z = ahead + on * c + u * s;
+    return end.some(([wide, y0, y1, z0, z1]) => { const dx = Math.max(0, x - wide), dy = Math.max(0, y0 - y, y - y1), dz = Math.max(0, z0 - z, z - z1); return dx * dx + dy * dy + dz * dz < (r + GAP) ** 2; });
+  }); };
+  // It may go in under one part of the bench to reach another, so of all the ways it can rest it is the one nearest to the usual slant, or null if there is none.
+  const SLANT = 11 * rad, STEP = 0.01;
+  let best = null;
+  for (let at = 0.05, free = !touches(at), found = Infinity; at < 0.36; at += STEP) {
+    const next = !touches(at + STEP);
+    if (free && !next && Math.abs(at - SLANT) < found) { found = Math.abs(at - SLANT); best = at; }
+    free = next;
+  }
+  if (best !== null) for (let i = 0, step = STEP / 2; i < 5; i++, step /= 2) if (!touches(best + step)) best += step;
+  return best;
+}
 
 const turnTo = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
 const within = ([...p], x, y) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
@@ -89,11 +136,19 @@ export function parkBike(world, from, { kind = () => "paving", trunks = [] } = {
   if (found && found.cost < 5) return found;
   found = null;
   // Against the end of the bench, pointing the way it does, so that the bars clear the back of it. The left has the chain
-  // towards whoever is sitting there, but not where the afternoon's sun would put its shadow on them. One without a back
-  // has only its slats to lean on, which are lower.
+  // towards whoever is sitting there, but not where the afternoon's sun would put its shadow on them.
+  const place = LEANS[seat.kind === "table" ? "table" : seat.make ?? (seat.back ? "bench" : "stool")] ?? LEANS.bench, leant = (side) => {
+    // Where the ground there puts a pedal level with the bar between the legs, it goes a little further along.
+    for (const along of [0, 0.3, -0.3]) {
+      const ahead = place.ahead + along, [x, y] = local(side * place.out, ahead), f = seat.f + side * (place.turn ?? 0), [front, back] = [WHEELS, -WHEELS].map((u) => heightAt(world, x + Math.sin(f * rad) * u, y + Math.cos(f * rad) * u));
+      const over = restsOn({ ...place, ahead }, side, (front + back) / 2 - footing(world, seat), Math.atan2(front - back, WHEELS * 2));
+      if (over !== null) return { x, y, f: (f + 360) % 360, lean: -side * over, on: "bench" };
+    }
+    return null;
+  };
   if (seat.kind !== "table" && seat.make !== "plank") for (const side of [-1, 1]) {
-    const [x, y] = local(side * (seat.back ? 1.09 : 1.12), seat.back ? -0.02 : 0.1);
-    if (fits(x, y, seat.f, { room: 0.05 })) consider(side * (right[0] * Math.sin(215 * rad) + right[1] * Math.cos(215 * rad)) + side * 0.35, { x, y, f: seat.f, lean: -side * Math.atan2(seat.back ? 0.16 : 0.19, seat.back ? TOP : 0.45), on: "bench" });
+    const spot = leant(side);
+    if (spot && fits(spot.x, spot.y, spot.f, { room: 0.05 })) consider(side * (right[0] * Math.sin(215 * rad) + right[1] * Math.cos(215 * rad)) + side * 0.35, spot);
   }
   if (found) return found;
   // On its side, chain up, with its wheels towards the bench or away from it.
@@ -101,8 +156,7 @@ export function parkBike(world, from, { kind = () => "paving", trunks = [] } = {
     const [x, y] = local(u, d), f = (seat.f + turn + 360) % 360, spot = { x, y, f, lean: -LYING, on: "grass" }, c = Math.cos(f * rad), s = Math.sin(f * rad);
     if (fits(x - c * 0.45, y + s * 0.45, f, { soft: true, wide: 0.5, room: 0.15 })) consider(score(x, y, 2.4) + Math.abs(turn - 20) / 200, spot);
   }
-  const low = seat.kind !== "table" && !seat.back;
-  return found ?? { x: local(-1.12, 0)[0], y: local(-1.12, 0)[1], f: seat.f, lean: Math.atan2(low ? 0.19 : 0.16, low ? 0.45 : TOP), on: "bench" };
+  return found ?? leant(-1) ?? leant(1);
 }
 /** How far over it is on the grass, where the pedal, the bars and both tyres hold it up. */
 export const LYING = 1.17;

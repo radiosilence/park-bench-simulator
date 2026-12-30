@@ -343,8 +343,9 @@ Postcards are kept in the browser's own storage and go nowhere unless they are s
 
 The player comes on a bicycle, which is near whichever bench they are on: `sim/bike.js` chooses the place and
 `draw/bike.js` draws it, with its stickers and its rear guard from `draw/bikeart.js`. It is locked to a bicycle stand, if there is one in sight or on
-the way, or to a railing within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. It
-is never in a gate, a flowerbed or the road, nor between a sitter and the shade. It changes no walking time and no rule,
+the way, or to a railing within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. Against
+a bench it goes over until some part of it touches, whatever the slope of the ground there, and `test/bike.test.mjs` holds the triangles of
+the two to that at every seat and on the title. It is never in a gate, a flowerbed or the road, nor between a sitter and the shade. It changes no walking time and no rule,
 and nobody takes it. A crow or a robin may sit on the saddle.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is

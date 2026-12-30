@@ -591,7 +591,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
 
   // --- on foot
-  const solids = solidsOf(world), STRIDE = 0.72, AWAY = 14; // metres to a step, and how far somebody goes before the place is made ready round them afresh
+  const solids = solidsOf(world), STRIDE = 0.72, AWAY = 14; // metres to a step, and how far somebody goes before those about them hear of it
   /** What there is to do at a door, by the name it has in the scene's list `doors`: { words, act }. */
   const DOINGS = {};
   const pushed = (...keys) => (keys.some((k) => pressed.has(k)) ? 1 : 0), WALKS = ["w", "a", "s", "d", "q", "e", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Shift"];
@@ -612,8 +612,13 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     $("stick").style.transform = `translate(${t.at.x0}px, ${t.at.y0}px)`;
     $("stick").firstChild.style.transform = `translate(${(t.at.x - t.at.x0) * k}px, ${(t.at.y - t.at.y0) * k}px)`;
   }
-  /** Has the place drawn closely round whoever is on foot. */
-  function comesTo(bit) { foot.near = { x: foot.x, y: foot.y, f: foot.yaw, kind: "foot", of: world.seats[state.seat] }; stage.settle(foot.near, bit); }
+  /** Tells passers-by, the buses and the weather where whoever is on foot has got to. What is drawn closely follows them in every frame. */
+  function comesTo() {
+    const { x, y, yaw: f } = foot, here = (foot.near = { x, y, f, kind: "foot", of: world.seats[state.seat] });
+    stage.company.settle(here);
+    stage.town?.settle(here);
+    stage.weather.settle(here, []);
+  }
   /** Moves whoever is on foot, and lets the afternoon go on as it does on a bench. */
   function walkOn(dt) {
     const t = thumb(), ahead = clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = movers(), was = foot.far;
@@ -627,7 +632,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     foot.sway += (pace - foot.sway) * Math.min(1, dt * 7);
     foot.bob = calm ? 0 : 0.026 * foot.sway * (Math.abs(Math.sin(steps * Math.PI)) - 0.5);
     if (Math.floor(steps) !== foot.trod) { foot.trod = Math.floor(steps); const on = stage.ground.kind(foot.x, foot.y); sound?.play("step", { soft: on === "grass" || on === "bed" ? 1 : on === "path" ? 0.5 : 0, brisk: pace > 1.1 }); }
-    if (Math.hypot(foot.x - foot.near.x, foot.y - foot.near.y) > AWAY) comesTo(!calm);
+    if (Math.hypot(foot.x - foot.near.x, foot.y - foot.near.y) > AWAY) comesTo();
     // A bench that can be sat on, or a door with something to be had at it.
     const door = doorBy(world, foot, foot.yaw), doing = door && DOINGS[door.does], by = doing ? null : seatBy(world, foot, foot.yaw, { sideOf, twoWay });
     if (doing) foot.does = { words: doing.words, at: () => spot.set(door.x, heightAt(world, door.x, door.y) + 1.5, -door.y), act: () => doing.act(door) };
@@ -1873,6 +1878,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     shiver(dt, clock);
     fall(still ? 0 : dt);
     stage.fidget(still ? 0 : dt, steaming());
+    if (foot && mode !== "up") stage.follow(foot.x, foot.y);
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
     if (wanted !== null && mode === "seat" && !flight && !setting && lids < 0.02 && !hands.drinking) {
@@ -1952,7 +1958,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (has("speaker")) { box.out = box.on = true; showDeck(); box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
       if (has("back")) { look1("back", true); back = 1; }
       if (params.get("view") === "up") goUp();
-      if (params.get("view") === "foot") { getUp(); if (has("x") && has("y")) foot.place(number("x", foot.x, 1, world.w - 1), number("y", foot.y, 1, world.h - 1)); Object.assign(foot, { yaw: number("yaw", foot.yaw, -360, 360), pitch: number("pitch", -6, -75, 60), hint: 0 }); $("note").hidden = true; flight.seconds = 0.01; flight.to = footed(); comesTo(false); }
+      if (params.get("view") === "foot") { getUp(); if (has("x") && has("y")) foot.place(number("x", foot.x, 1, world.w - 1), number("y", foot.y, 1, world.h - 1)); Object.assign(foot, { yaw: number("yaw", foot.yaw, -360, 360), pitch: number("pitch", -6, -75, 60), hint: 0 }); $("note").hidden = true; flight.seconds = 0.01; flight.to = footed(); comesTo(); }
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },
     resize: (w, h, dpr) => stage.resize(w, h, dpr),
