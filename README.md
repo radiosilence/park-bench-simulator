@@ -311,7 +311,7 @@ camera is in that frame:
   whichever way it was come to, and thins out before its edge, so that nothing appears.
 
 New work should keep to that: no list of things near a seat, and nothing measured from one except the sitter's own.
-The first picture draws everything once, seen or not (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
+Before the first picture everything is drawn once, seen or not, an eighth of it at a time (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
 ready when it is first used, and that would otherwise hold up a later frame.
 
 The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
