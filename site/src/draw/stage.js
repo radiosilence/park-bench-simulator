@@ -28,6 +28,7 @@ import { heightAt } from "../sim/world.js";
 import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
 import { createStir } from "./stir.js";
+import { createVapour } from "./vapour.js";
 
 /** One graphics context serves every scene. */
 export function createRenderer(container) {
@@ -97,6 +98,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   await step("weather");
   const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
   scene.add(weather.group);
+  const vapour = town && createVapour(world, plate, { calm, phone });
+  if (vapour) scene.add(vapour.mesh);
   const cells = createCells();
   await cells.sort(scene, casts, (n, of) => step("blocks", n, of));
   let from = afternoon.start;
@@ -123,7 +126,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     if (pigeons?.mesh.visible) pigeons.crowd.birds.forEach((b, i) => stir.spot(i, b.x, b.y, b.z));
     if (town) for (const lane of town.lanes) for (const v of lane.traffic) { const { x, y } = town.traffic.place(lane, v); stir.spot(`${v.way}-${v.id}`, x, y, camera.position.y, v.bus ? 5 : 2); }
     stir.least(skylight.sways);
-    if (weather.falls || life.falls || smoke.any || steam.any) stir.least(DRIFTS);
+    if (weather.falls || vapour?.any || life.falls || smoke.any || steam.any) stir.least(DRIFTS);
   }
 
   const amber = new THREE.Color("#ffc98f"), NOON = new THREE.Vector3(0.3, 0.9, 0.3), LOTS = 8;
@@ -313,8 +316,10 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
       skylight.pass(dt);
+      const driving = town?.driving(camera.position.x, -camera.position.z, 70) ?? [];
+      vapour?.move(dt, camera.position, skylight.now, up < 14 ? driving : [], plate.uHour.value);
       night.draw(near ? plate.uSeat.value : camera.position, life.glows, near ? up : Infinity);
-      weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
+      weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [twig.group, ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
       notice(dt);
     },

@@ -46,9 +46,14 @@ float snowOn(vec2 at, float trodden, float wood) {
   return smoothstep(line - w, line + w, n);
 }
 /** Water stands where the ground dips, more on what is hard. */
-float poolOn(vec2 at, float hard) {
+float poolOn(vec2 at, float hard, float lower) {
   if (uGround.y <= 0.0) return 0.0;
-  float n = noise2(at * 0.42 + 3.0) * 0.6 + noise2(at * 1.5) * 0.28 + noise2(at * 4.6) * 0.12, w = max(fwidth(n), 0.004), line = mix(0.12, mix(0.25, 0.39, hard), sqrt(uGround.y)) - 0.08 * (1.0 - hard);
+  float n = noise2(at * 0.42 + 3.0) * 0.6 + noise2(at * 1.5) * 0.28 + noise2(at * 4.6) * 0.12, w = max(fwidth(n), 0.004), line = mix(0.12, mix(0.25, 0.39, hard), sqrt(uGround.y)) - 0.08 * (1.0 - hard) + lower * sqrt(uGround.y);
   if (uDip.z > 0.0) line += 0.34 * sqrt(uGround.y) * exp(-dot(at - uDip.xy, at - uDip.xy) / (uDip.z * uDip.z));
   return 1.0 - smoothstep(line - w, line + w, n);
-}`;
+}
+/** How much readier water is to stand here for being on a road, which sheds it from the crown and holds it along the kerb. */
+float gutter(vec2 at, float road) {
+  return road > 0.0 ? road * mix(-0.17, 0.13, smoothstep(0.7, 0.5, textureLod(uFarPlan, at / max(uWorld.x, uWorld.y), 1.3).b)) : 0.0;
+}
+float poolOn(vec2 at, float hard) { return poolOn(at, hard, 0.0); }`;
