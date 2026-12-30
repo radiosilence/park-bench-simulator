@@ -6,10 +6,10 @@
 // `at` is a point in the building, and the front is on the wall that looks most at the road, or the one nearest to `side`.
 // A shop with two houses to itself has a point in the second as `to`. `sign` is the board over the shop: `on` its colour and
 // `says` a list of [words, colour, size], with `sub` for smaller words under them, `slant`, `serif`, and `lit` for letters
-// that glow after dark. `strip` is a second board under it. `front` is the colour of the woodwork, `piers` of the pillars at
+// that glow after dark; `tall` its height, `bowls` a colour for a bowl at either end, `rules` one for the lines round a name. `strip` is a second board under it. `front` is the colour of the woodwork, `piers` of the pillars at
 // both ends. `open` is what is between them: "glass" (with `panes`, a `door` counted from the left, and `sill` metres of wall
 // under the glass), "shutter" (with its colour as `metal`) or "wall". `goods` are the colours of what is in the window, and
-// `blinds` that of the windows of a place that shows nothing. `awning` has a colour and may have words along its edge.
+// `blinds` that of the windows of a place that shows nothing. `awning` has a colour and may have words along its edge, and others `over` them.
 // `entry` is the way up to the flats, at the left: `wide` metres of boarding with a door in it. `lamps` hang over a sign.
 // `boards` hang anywhere on the wall: `u` along it from the left, `up` its middle, `wide` and `high` in metres, and `side` a
 // point by another wall than the front.
@@ -39,17 +39,17 @@ export const SHOPS = [
   { at: [968, 830], trade: "second-hand goods", known: "photo", sign: { on: "#eceef0", says: [["CASH BOOSTERS", "#2f5f9a"]] }, front: "#5f8fb0", open: "shutter", metal: "#8fa8a0" },
 
   // --- the west side, from the north
-  { at: [912, 1005], trade: "security", known: "photo", boards: [{ u: 0.58, up: 3.55, wide: 4.6, high: 1.05, out: 1.5, on: "#25366f", says: [["SOS", "#c9ced8", 1.35], ["SECURITY", "#c9ced8"]] }] },
+  { at: [912, 1005], trade: "security", known: "photo", boards: [{ u: 0.676, up: 3.5, wide: 4.7, high: 1.05, out: 1.5, on: "#25366f", says: [["SOS", "#c9ced8", 1.35], ["SECURITY", "#c9ced8"]] }] },
   { at: [913.5, 1028], trade: "offices", known: "photo", boards: [{ side: [918, 1028], u: 0.72, up: 2.3, wide: 1.5, high: 0.62, on: "#f6f4ee", says: [["KLO", "#c22a5c"]] }] },
   { at: [910, 988], trade: "church hall", known: "photo", sign: { on: "#e4e4e0", says: [["CHURCH HALL", "#6a6f74"]] }, front: "#d9d9d4", open: "glass", panes: 5, door: 4, sill: 0.4, blinds: "#b9bfbd" },
   { at: [895, 979], trade: "church", known: "photo", boards: [{ u: 0.5, up: 3.2, wide: 3.8, high: 0.9, on: "#f1efe8", says: [["LEWISHAM CHURCH", "#3a3a40"]], serif: 1 }] },
   { at: [900, 963], trade: "theatre", known: "photo", boards: [{ u: 0.47, up: 3.08, wide: 5.4, high: 0.86, on: "#33363c", says: [["YOUTH", "#e8683a"], ["THEATRE", WHITE]] }, { u: 0.2, up: 3.08, wide: 0.86, high: 0.86, on: "#e8683a" }] },
-  { at: [897, 896], trade: "cars", known: "photo", boards: [{ u: 0.5, up: 3.95, wide: 5.4, high: 0.95, says: [["MOUNT RUSHEY", WHITE]], serif: 1, sub: [["SALES  FINANCE  SERVICING  REPAIRS", WHITE]] }] },
+  { at: [897, 896], trade: "cars", known: "photo", boards: [{ u: 0.55, up: 5.15, wide: 7.6, high: 1.7, says: [["M", WHITE, 1.3], ["OUNT RUSHE", WHITE], ["Y", WHITE, 1.3]], tight: 1, serif: 1, rules: WHITE, sub: [["SALES  FINANCE  SERVICING  REPAIRS", WHITE]] }] },
   { at: [908, 872], trade: "nails", known: "photo", sign: { on: "#ece0b8", says: [["JAUNTY", "#3f7f4a", 0.75], ["NAILS", "#c8302a", 1.2], ["STUDIO", "#3f7f4a", 0.75]] }, front: "#3f8f5a", open: "glass", panes: 3, door: 1, sill: 0.6, blinds: "#dfe3d8", boards: [{ side: [907, 876], u: 0.35, up: 3.3, wide: 4.2, high: 1.5, on: "#34489a", says: [["MOUNT RUSHEY", WHITE]], sub: [["CARS  THIS WAY", WHITE]] }] },
   { at: [908, 867], trade: "hair", known: "photo", sign: { on: "#eceae6", says: [["EASTER BEAUTY PRO", "#c8302a"]] }, front: "#2f78b8", open: "glass", panes: 4, door: 2, sill: 0.5, goods: G.clothes },
   { at: [908, 862], trade: "barber", known: "photo", sign: { on: BLACK, says: [["ZAGS", "#d4302c", 1.3], ["BARBERS", WHITE]] }, strip: { on: "#e6e2d8", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#5f6a6e", piers: "#d9d0ba", open: "glass", panes: 3, door: 1, sill: 0.4, goods: ["#e9e4d6", "#c94c3c"] },
-  { at: [908, 856.5], trade: "cafe", known: "photo", sign: { on: "#2b3fc0", says: [["NEB'S", WHITE, 1.15], ["CAFE", WHITE, 1.15]], lit: 1 }, front: "#23262a", piers: "#d9d0ba", open: "shutter", metal: "#33373b", awning: { on: "#26306a", says: [["CAFE & SANDWICH BAR  BAGUETTES  PANINIS", "#f0c86a"]] } },
-  { at: [908, 850], trade: "smoothies", known: "photo", sign: { on: "#55704e", says: [["FAUNA", WHITE, 1.1]] }, front: "#4a6446", open: "glass", panes: 4, door: 2, sill: 0.45, goods: ["#e9c86a", "#c9d8c0"] },
+  { at: [908, 856.5], trade: "cafe", known: "photo", sign: { on: "#2b3fc0", says: [["NEB'S", WHITE, 1.35], ["CAFE", WHITE, 1.35]], serif: 1, lit: 1, tall: 0.95, bowls: WHITE }, front: "#23262a", piers: "#d9d0ba", open: "shutter", metal: "#33373b", awning: { on: "#26306a", over: [["CAPPUCCINO  LATTE  AMERICANO  MACCHIATO", WHITE]], says: [["CAFE & SANDWICH BAR  BAGUETTES  PANINIS", "#f0c86a"]] } },
+  { at: [908, 850], trade: "smoothies", known: "photo", sign: { on: "#46583f", says: [["FAUNA", WHITE, 1.15]] }, front: "#3e5139", open: "glass", panes: 4, door: 2, sill: 0.45, goods: ["#e9c86a", "#c9d8c0"] },
   { at: [908, 843], trade: "groceries", known: "photo", sign: { on: "#2a2d31", says: [["EUROPEAN MARKET", WHITE]] }, strip: { on: "#f2d02c", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#e6c42a", entry: { wide: 1.7, on: "#33393e", door: "#e6e3da" }, open: "glass", panes: 4, door: 2, sill: 0.5, goods: G.tins },
   { at: [908, 835.5], trade: "dry cleaners", known: "photo", sign: { on: "#222528", says: [["CATFOLD", GOLD, 1.25]], sub: [["DRY CLEANERS", GOLD]], lamps: 4 }, front: "#26292c", open: "shutter", metal: "#9a8fb0" },
   { at: [908, 831], trade: "barber", known: "photo", sign: { on: "#efece4", says: [["GOOD 'N' MANE", "#c0302c", 1.2]] }, front: "#25292c", entry: { wide: 1.35, on: "#3f454b", door: "#1f2225" }, open: "glass", panes: 2, door: 1, sill: 0.45, goods: ["#e9e4d6", "#33373b"] },

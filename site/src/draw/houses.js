@@ -4,7 +4,7 @@ import { heightAt, SOLID } from "../sim/world.js";
 import { hipped } from "../sim/roofs.js";
 
 // What a wall is made of. The whole number travels to the shader with a fraction that is the building's own.
-const BLANK = 0, HOUSE = 1, SHOP = 2, BLOCK = 3, CHURCH = 4;
+const BLANK = 0, HOUSE = 1, SHOP = 2, BLOCK = 3, CHURCH = 4, BRICKS = 5; // the last is a wall with nothing in it but its bricks
 /** How a front from the photographs is laid out, by the names pipeline/street.mjs uses. The first three are windows over a shop. */
 const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render"];
 const AROUND = ["flats", "towers", "tower", "render"], GREEN = 938; // those with windows on every side, and how far east the greens are
@@ -30,7 +30,7 @@ const FRONTS = /* glsl */ `
     float near = 1.0 - smoothstep(14.0, 38.0, d), far = 1.0 - smoothstep(260.0, 520.0, d);
     vec3 before = paper;
     float glass = 0.0, lit = 0.0, wares = 0.0;
-    if (kind < 3.0) {
+    if (kind < 3.0 || kind == 5.0) {
       vec2 brick = vec2(along / 0.24, up / 0.085);
       brick.x += 0.5 * mod(floor(brick.y), 2.0);
       float r = hash21(floor(brick) + own * 90.0);
@@ -40,7 +40,8 @@ const FRONTS = /* glsl */ `
       paper *= 1.0 - 0.1 * smoothstep(0.45, 0.6, noise2(vec2(along * 0.35, up * 0.22) + own * 50.0));
     }
     float shop = kind == 2.0 ? 1.0 : 0.0, floor0 = shop > 0.0 ? 3.75 : 0.0;
-    if (style > 3.5) {
+    if (kind == 5.0) {
+    } else if (style > 3.5) {
       vec3 dark = vec3(0.27, 0.27, 0.29), rail = vec3(0.36, 0.31, 0.29);
       if (style == 4.0) {
         // Flats of yellow brick on a stone ground floor: windows in dark upright strips, and balconies let into the wall.
@@ -83,21 +84,34 @@ const FRONTS = /* glsl */ `
         }
         lit = step(hash21(vec2(floor(along / unit), level) + own * 57.0), uDusk * 0.7);
       } else if (style == 6.0) {
-        // An office of the sixties: white, with a run of windows to a floor and dark blue between the floors.
-        float st = up / 3.15, v = fract(st) * 3.15, level = floor(st), run = len / max(1.0, floor(len / 5.6 + 0.5)), u = mod(along, run), in0 = step(level, 2.5) * step(4.0, len), upper = step(0.5, level) * in0;
-        float block = step(0.8, hash21(vec2(floor(along / run), level) + 6.0)) * upper, win = slot(vec2(u, v), vec2(0.3, 1.25), vec2(run - 0.3, 2.65)) * in0 * (1.0 - block);
-        paper = mix(paper, vec3(0.17, 0.24, 0.42), slot(vec2(u, v), vec2(0.12, 0.0), vec2(run - 0.12, block > 0.5 ? 2.75 : 1.12)) * upper);
-        paper = mix(paper, vec3(0.99), win);
-        glass = win * slot(vec2(mod(u - 0.3, (run - 0.6) / 4.0), v), vec2(0.06, 1.32), vec2((run - 0.6) / 4.0 - 0.06, 2.58)) * (1.0 - near * 0.8 * step(abs(v - 2.12), 0.04));
-        pane = vec3(0.66, 0.75, 0.76);
-        paper = mix(paper, vec3(0.70, 0.42, 0.32), step(len - 0.45 - 0.2 * step(0.5, fract(up / 0.6)), along) * step(4.0, len));
-        lit = step(hash21(vec2(floor(along / run), level) + own * 57.0), uDusk * 0.8);
+        // An office of the sixties in three parts between white piers: runs of window, and dark blue wherever there is none.
+        float u = along / len, wide = step(12.0, len), run = 0.0, light = 1.0, blue = 0.0;
+        // Each window as its ends along the front and its sill; the upper two floors, then the ground.
+        vec3 list[10] = vec3[10](vec3(0.03, 0.235, 7.0), vec3(0.268, 0.472, 7.0), vec3(0.6, 0.772, 7.0), vec3(0.797, 0.972, 7.0), vec3(0.03, 0.235, 4.35), vec3(0.268, 0.456, 4.35), vec3(0.6, 0.772, 4.35), vec3(0.797, 0.972, 4.35), vec3(0.05, 0.2, 0.9), vec3(0.32, 0.46, 0.9));
+        blue = wide * max(slot(vec2(u, up), vec2(0.268, 3.7), vec2(0.772, 8.4)), max(step(u, 0.247) * step(0.018, u), step(0.79, u) * step(u, 0.978)) * max(slot(vec2(1.0, up), vec2(0.0, 5.85), vec2(2.0, 7.0)), slot(vec2(1.0, up), vec2(0.0, 3.7), vec2(2.0, 4.25))));
+        paper = mix(paper, vec3(0.13, 0.20, 0.42), blue);
+        for (int i = 0; i < 10; i++) {
+          vec3 q = list[i]; float tall = i < 8 ? 1.42 : 1.75, w = slot(vec2(along, up), vec2(q.x * len, q.z), vec2(q.y * len, q.z + tall)) * wide;
+          if (w > 0.0) { float each = (q.y - q.x) * len / max(2.0, floor((q.y - q.x) * len / 1.05 + 0.5)), k = mod(along - q.x * len, each); run = w; light = slot(vec2(k, up), vec2(0.06, q.z + 0.07), vec2(each - 0.06, q.z + tall - 0.07)) * (1.0 - near * step(abs(up - q.z - tall * 0.68), 0.03) * step(0.5, hash21(vec2(float(i), floor((along - q.x * len) / each))))); paper = mix(paper, vec3(0.97), w); }
+        }
+        // The door under the sign, a wide window with blinds in a grey frame, and two white doors with a round light.
+        float door = slot(vec2(u, up), vec2(0.63, 0.0), vec2(0.75, 2.85)) * wide, shop = slot(vec2(u, up), vec2(0.815, 0.35), vec2(0.94, 2.9)) * wide;
+        paper = mix(paper, vec3(0.36, 0.38, 0.40), max(door, shop));
+        float side = max(slot(vec2(u, up), vec2(0.485, 0.0), vec2(0.525, 2.3)), slot(vec2(u, up), vec2(0.575, 0.0), vec2(0.615, 2.3))) * wide;
+        paper = mix(paper, vec3(0.86, 0.88, 0.88), side); paper = mix(paper, vec3(0.13, 0.20, 0.42), side * (1.0 - smoothstep(0.24, 0.26, length(vec2(min(abs(u - 0.505), abs(u - 0.595)) * len, up - 1.55)))));
+        glass = max(run * light, max(door * slot(vec2(mod(along - 0.63 * len, 0.12 * len / 3.0), up), vec2(0.05, 0.06), vec2(0.04 * len - 0.05, 2.75)), shop * slot(vec2(mod(along - 0.815 * len, 0.125 * len / 3.0), up), vec2(0.04, 0.42), vec2(0.125 * len / 3.0 - 0.04, 2.82))));
+        pane = mix(vec3(0.76, 0.83, 0.81), vec3(0.86, 0.88, 0.85), step(0.5, hash21(vec2(floor(along / 1.05), floor(up / 2.7)))));
+        pane = mix(pane, vec3(0.30, 0.31, 0.32), door);
+        paper = mix(paper, vec3(0.66, 0.36, 0.27) * (1.0 - 0.15 * near * step(0.8, hash21(floor(vec2(along / 0.24, up / 0.085))))), step(len - 0.45 - 0.2 * step(0.5, fract(up / 0.6)), along) * step(4.0, len));
+        lit = step(hash21(vec2(floor(along / 5.0), floor(up / 2.8)) + own * 57.0), uDusk * 0.8);
       } else if (style == 7.0) {
         // A car showroom clad in black boards, lit from inside whatever the hour.
         paper *= 1.0 - 0.25 * near * step(0.88, fract(up / 0.22));
-        float g = slot(vec2(along, up), vec2(0.7, 0.25), vec2(len - 3.6, 2.9)) * step(len, 13.0) * step(10.5, len) * step(0.9, abs(fract(along / 2.0) - 0.5) * 2.0 > 0.94 ? 0.0 : 1.0), shut = slot(vec2(along, up), vec2(len - 3.0, 0.0), vec2(len - 0.6, 2.7)) * step(len, 13.0) * step(10.5, len);
+        float u = along / len, g = slot(vec2(u, up), vec2(0.08, 0.2), vec2(0.8, 3.1)) * step(0.05, abs(fract(u * 6.0) - 0.0)), shut = slot(vec2(u, up), vec2(0.835, 0.0), vec2(0.985, 2.5));
+        // Strip lights in rows, further back than the glass.
+        float tube = g * slot(vec2(fract(along / 1.3 + up * 0.7), fract(up / 0.5)), vec2(0.15, 0.4), vec2(0.8, 0.56)) * step(1.7, up);
         paper = mix(paper, vec3(0.62, 0.64, 0.65) * (1.0 - 0.18 * near * step(0.6, fract(up / 0.11))), shut);
-        glass = g; pane = vec3(0.45, 0.47, 0.44); lit = 1.0; warm = vec3(1.0, 0.95, 0.78);
+        glass = g; pane = mix(mix(vec3(0.30, 0.32, 0.31), vec3(0.52, 0.47, 0.34), smoothstep(0.0, 2.2, up)), vec3(1.0, 0.95, 0.76), tube); lit = 1.0; warm = vec3(1.0, 0.95, 0.78);
       } else if (style == 8.0) {
         // A small theatre in brown brick, with wide metal windows under white lintels.
         float third = len / 3.0, u = mod(along, third) - third * 0.5, v = up > 2.9 ? up - 2.9 : up, wide = step(len, 11.0), door = step(abs(along - len * 0.5), third * 0.5) * step(up, 2.9);
@@ -178,7 +192,8 @@ const FRONTS = /* glsl */ `
         }
         else paper = mix(paper, trim, slot(q, vec2(-0.68, 0.78), vec2(0.68, 2.55)) * in0);
         glass = style == 2.0 ? slot(q, vec2(-0.43, 0.93), vec2(0.43, head - 0.06)) * in0 : slot(q, vec2(-0.5, 0.92), vec2(0.5, 2.38)) * in0;
-        float bar = slot(q, vec2(-0.5, 1.61), vec2(0.5, 1.69)) + (style == 2.0 ? 0.0 : slot(q, vec2(-0.02, 0.92), vec2(0.02, 2.38)));
+        // Behind a railing of its own stands the one with six small panes over six.
+        float sash = step(0.5, vLook.r) * (1.0 - step(0.5, style)), bar = sash > 0.5 ? max(step(abs(abs(q.x) - 0.17), 0.018), step(abs(abs(q.y - 1.65) - 0.365), 0.018)) + step(abs(q.y - 1.65), 0.05) : slot(q, vec2(-0.5, 1.61), vec2(0.5, 1.69)) + (style == 2.0 ? 0.0 : slot(q, vec2(-0.02, 0.92), vec2(0.02, 2.38)));
         glass *= 1.0 - bar * near;
         // Half a blind, in some.
         float r = hash21(vec2(bay, level) + own * 31.0);
@@ -221,9 +236,9 @@ export function createHouses(world, plate, palette) {
   const put = (p, n, colour, ground, w = NONE) => { position.push(...p); normal.push(...n); tint.push(colour.r, colour.g, colour.b); base.push(ground); wall.push(...w); looks.push(...look); };
   let look = NONE;
   const face = (points, n, colour, ground, walls) => { for (let i = 1; i + 1 < points.length; i++) for (const k of [0, i, i + 1]) put(points[k], n, colour, ground, walls?.[k]); };
-  const flat = (points, colour, ground = 0) => {
+  const flat = (points, colour, ground = 0, walls) => {
     const [a, b, c] = points, u = b.map((v, i) => v - a[i]), v = c.map((q, i) => q - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
-    face(points, n.map((k) => k / l), colour, ground);
+    face(points, n.map((k) => k / l), colour, ground, walls);
   };
   const box = (cx, cy, z0, z1, a, half, colour) => {
     const [dx, dy] = a, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [cx + dx * s * half[0] - dy * t * half[1], cy + dy * s * half[0] + dx * t * half[1]]);
@@ -245,7 +260,10 @@ export function createHouses(world, plate, palette) {
       for (const s of [-1, 1]) flat([on(mid + s * (mid + 0.25), e0 - 0.36, 0.27), on(mid + s * (mid + 0.25), e0 - 0.1, 0.27), on(mid, top + 0.02, 0.27), on(mid, top - 0.26, 0.27)], DARK);
       for (let n = 0; n < (own.stacks ?? 0); n++) chimney(n ? 0.3 : l - 0.3, 5 + n * 3, eave + up * 0.35, 2.1, 4);
     } else if (own.style === "alms") {
-      for (let n = 0; n < own.stacks; n++) chimney(l * ((n + 0.5) / own.stacks), 4, top, own.tall, 4, [0.42, 0.95]);
+      // Tall round shafts in a row on one foot, each with a band and a red pot.
+      const shaft = (s, h0, h1, r0, r1, c) => { const ringAt = (r, h) => Array.from({ length: 9 }, (_, q) => { const t = (q / 8) * Math.PI * 2, [x, , y] = on(s + Math.cos(t) * r, 0, -4 + Math.sin(t) * r); return [x, h, y]; }), lo = ringAt(r0, h0), hi = ringAt(r1, h1); for (let q = 0; q < 8; q++) flat([lo[q + 1], lo[q], hi[q], hi[q + 1]], c); flat(hi.slice(0, 8).reverse(), c); };
+      const DARKER = colour.clone().multiplyScalar(0.86), POT = new THREE.Color("#a5503c");
+      for (const [m, many] of own.shafts) { const [x, , y] = on(m, 0, -4); box(x, -y, top - 1.2, top + 0.4, [dx, dy], [many * 0.34, 0.36], DARKER); for (let n = 0; n < many; n++) { const s = m + (n - (many - 1) / 2) * 0.7, h = top + 0.4; shaft(s, h, h + 2.05, 0.2, 0.16, DARKER); shaft(s, h + 2.05, h + 2.25, 0.25, 0.25, colour); shaft(s, h + 2.25, h + 2.8, 0.14, 0.17, POT); } }
       for (const s of own.gablets) {
         const w = 2.7, rise = 2.9, out = 0.35;
         flat([on(s - w, z - 1, out), on(s + w, z - 1, out), on(s + w, eave, out), on(s, eave + rise, out), on(s - w, eave, out)], colour);
@@ -254,13 +272,13 @@ export function createHouses(world, plate, palette) {
         for (const h of [z + 0.85, z + 3.95]) for (const m of [-0.75, 0.75]) { flat([on(s + m - 0.55, h - 0.05, out + 0.02), on(s + m + 0.55, h - 0.05, out + 0.02), on(s + m + 0.55, h + 1.3, out + 0.02), on(s + m + 0.32, h + 1.65, out + 0.02), on(s + m - 0.32, h + 1.65, out + 0.02), on(s + m - 0.55, h + 1.3, out + 0.02)], new THREE.Color("#cc6b45")); pane(s + m, h, 0.62, 1.25, out + 0.03); }
       }
     } else if (pitched) for (let n = 0; n < (own.stacks ?? 0); n++) chimney(n ? 0.35 : l - 0.35, Math.abs(roof.box[3] - roof.box[2]) / 2, top, 1.1, 4);
-    if (own.top) {
+    if (typeof own.top === "string") {
       const c = new THREE.Color(own.top), [cx, cy] = [0, 1].map((q) => ring.reduce((s, p) => s + p[q], 0) / ring.length), back = 1.6, deep = Math.min(9, 2 * Math.abs((cx - ax) * dy - (cy - ay) * dx) - 2 * back), [mx, , my] = on(l / 2, 0, -back - deep / 2);
       box(mx, -my, eave - 0.2, eave + 2.6, [dx, dy], [l / 2 - 1.4, deep / 2], c);
-      flat([on(1.8, eave + 1, -back + 0.03), on(l - 1.8, eave + 1, -back + 0.03), on(l - 1.8, eave + 2.1, -back + 0.03), on(1.8, eave + 2.1, -back + 0.03)], GLASS);
+      if (own.style !== "flats") flat([on(1.8, eave + 1, -back + 0.03), on(l - 1.8, eave + 1, -back + 0.03), on(l - 1.8, eave + 2.1, -back + 0.03), on(1.8, eave + 2.1, -back + 0.03)], GLASS);
     }
     if (own.peak) {
-      const from = own.style === "church" ? [l * 0.24, l * 0.5, l * 0.5, l * 0.76] : [0, l * 0.3, l * 0.7, l], p = [on(from[0], eave - 0.1, 0.03), on(from[3], eave - 0.1, 0.03), on(from[2], eave + own.peak, 0.03), ...(from[1] === from[2] ? [] : [on(from[1], eave + own.peak, 0.03)])];
+      const [t0, t1] = own.style === "church" ? [0.5, 0.5] : own.top ?? [0.3, 0.7], from = own.style === "church" ? [l * 0.24, l * 0.5, l * 0.5, l * 0.76] : [0, l * t0, l * t1, l], p = [on(from[0], eave - 0.1, 0.03), on(from[3], eave - 0.1, 0.03), on(from[2], eave + own.peak, 0.03), ...(from[1] === from[2] ? [] : [on(from[1], eave + own.peak, 0.03)])];
       flat(p, colour);
       // Something behind it, or it would be a sheet of card.
       for (let q = 1; q < p.length; q++) { const [u, v] = [p[q], p[(q + 1) % p.length]], back = ([x, h, y]) => [x - dy * 9, h - own.peak * 0.4, y - dx * 9]; if (q < p.length) flat([u, v, back(v), back(u)], palette.slate); }
@@ -275,11 +293,11 @@ export function createHouses(world, plate, palette) {
     let shops = new Set(house.s ?? []);
     if (area < 0) { ring.reverse(); shops = new Set([...shops].map((k) => (2 * n - 2 - k) % n)); }
     const drawn = house.look, sign = drawn && new THREE.Color(drawn.sign ?? "#33383d");
-    look = drawn ? [sign.r * 255, sign.g * 255, sign.b * 255, STYLES.indexOf(drawn.style)] : NONE;
+    look = drawn ? [sign.r * 255, sign.g * 255, sign.b * 255, STYLES.indexOf(drawn.style)] : house.hip ? [255, 0, 0, 0] : NONE; // the red of no style: sashes with small panes
     const kind = { shop: SHOP, block: BLOCK, church: CHURCH, shed: BLANK }[house.t] ?? HOUSE, own = hash(i, 3) * 0.98, z = house.z - world.minH, low = z - 1.6;
     // Neighbours in a terrace share their bricks, so the colour changes by the street and not by the door.
     const street = hash(Math.floor(ring[0][0] / 70), Math.floor(ring[0][1] / 70)), rendered = house.brick === undefined && hash(i, 9) > (kind === BLOCK ? 0.45 : 0.86);
-    const brick = rendered ? palette.render[Math.floor(hash(i, 5) * 3)] : palette.bricks[house.brick ?? Math.floor((street * 0.75 + hash(i, 6) * 0.25) * 5)], colour = drawn ? new THREE.Color(drawn.wall) : kind === CHURCH ? palette.bricks[1] : brick;
+    const brick = rendered ? palette.render[Math.floor(hash(i, 5) * 3)] : palette.bricks[house.brick ?? Math.floor((street * 0.75 + hash(i, 6) * 0.25) * 5)], colour = drawn ? new THREE.Color(drawn.wall) : house.hip ? new THREE.Color("#a25a45") : kind === CHURCH ? palette.bricks[1] : brick;
     // Which way the ridge would run, and what the scan found there: a roof is drawn where the shade says it is.
     let long = [1, 0], best = 0;
     ring.forEach(([x, y], k) => { const [u, v] = ring[(k + 1) % n], l = Math.hypot(u - x, v - y); if (l > best) { best = l; long = [(u - x) / l, (v - y) / l]; } });
@@ -306,10 +324,10 @@ export function createHouses(world, plate, palette) {
     ring.forEach(([x, y], k) => {
       const [u, v] = ring[(k + 1) % n], l = Math.hypot(u - x, v - y);
       if (l < 0.05) return;
-      const out = [(v - y) / l, 0, (u - x) / l], front = drawn && STYLES.indexOf(drawn.style) > 3 ? (k === ahead || AROUND.includes(drawn.style) ? HOUSE : BLANK) : kind === SHOP ? (shops.has(k) ? SHOP : l > 2.6 && l < 9 ? HOUSE : BLANK) : kind === HOUSE && l < 2.2 ? BLANK : kind;
+      const out = [(v - y) / l, 0, (u - x) / l], front = drawn && STYLES.indexOf(drawn.style) > 3 ? (k === ahead || AROUND.includes(drawn.style) ? HOUSE : BRICKS) : kind === SHOP ? (shops.has(k) ? SHOP : drawn ? BRICKS : l > 2.6 && l < 9 ? HOUSE : BLANK) : kind === HOUSE && l < 2.2 ? BLANK : kind;
       // Counted from the far end of the wall, no bay is the one with the door: a hipped house has its only one between the wings.
       const past = house.hip && k !== 2 ? l : 0, at = (along) => [along + past, l, eave - z, front ? front + own : 0];
-      face([[x, low, -y], [u, low, -v], [u, eave, -v], [x, eave, -y]], out, colour, z, [at(0), at(l), at(l), at(0)]);
+      face([[x, low, -y], [u, low, -v], [u, eave, -v], [x, eave, -y]], out, drawn?.flank && k !== ahead ? new THREE.Color(drawn.flank) : colour, z, [at(0), at(l), at(l), at(0)]);
       const dx = (u - x) / l, dy = (v - y) / l, over = (s, reach, h) => [x + dx * s + dy * reach, h, -(y + dy * s - dx * reach)];
       if (front === SHOP) {
         // The ledge over the sign, and an awning on every third shop.
@@ -329,7 +347,7 @@ export function createHouses(world, plate, palette) {
     });
     if (house.hip) {
       const { a, b, deep, eave: gutter, ridge: high } = house.hip, l = Math.hypot(b[0] - a[0], b[1] - a[1]), dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], { faces, lines } = hipped(house.hip, z);
-      const tiles = palette.roof.clone().lerp(palette.slate, 0.3), moss = tiles.clone().lerp(palette.lawnDark, 0.6), rise = (high - gutter) / (deep / 2);
+      const tiles = new THREE.Color("#6f665b"), moss = tiles.clone().lerp(palette.lawnDark, 0.6), rise = (high - gutter) / (deep / 2);
       for (const points of faces) flat(points.map(([x, y, h]) => [x, h, -y]), tiles);
       // A white board under the gutter all the way round, and moss on the tiles just above it, thicker in some places than in others.
       for (const { a: [x, y, h], b: [u, v], out: [ox, oy], low } of lines) if (low) {
@@ -347,7 +365,11 @@ export function createHouses(world, plate, palette) {
       const at = (a, c, h) => [cx + a * long[0] - c * long[1], h, -(cy + a * long[1] + c * long[0])];
       flat([at(s0 - o, t0 - o, e0 - 0.1), at(s1 + o, t0 - o, e0 - 0.1), at(s1 + o, tm, top), at(s0 - o, tm, top)], tiles);
       flat([at(s1 + o, t1 + o, e1 - 0.1), at(s0 - o, t1 + o, e1 - 0.1), at(s0 - o, tm, top), at(s1 + o, tm, top)], tiles);
-      for (const [a, sign] of [[s0, 1], [s1, -1]]) flat(sign > 0 ? [at(a, t1, eave - 0.1), at(a, t0, eave - 0.1), at(a, t0, e0 - 0.1), at(a, tm, top - 0.08), at(a, t1, e1 - 0.1)] : [at(a, t0, eave - 0.1), at(a, t1, eave - 0.1), at(a, t1, e1 - 0.1), at(a, tm, top - 0.08), at(a, t0, e0 - 0.1)], colour);
+      const sides = drawn?.flank && !drawn.gable ? new THREE.Color(drawn.flank) : colour;
+      for (const [a, sign] of [[s0, 1], [s1, -1]]) {
+        const corners = sign > 0 ? [[t1, eave - 0.1], [t0, eave - 0.1], [t0, e0 - 0.1], [tm, top - 0.08], [t1, e1 - 0.1]] : [[t0, eave - 0.1], [t1, eave - 0.1], [t1, e1 - 0.1], [tm, top - 0.08], [t0, e0 - 0.1]];
+        flat(corners.map(([t, h]) => at(a, t, h)), sides, drawn ? z : 0, drawn && corners.map(([t]) => [t - t0, t1 - t0, eave - z, BRICKS + own]));
+      }
       const [high, edge] = e0 > e1 ? [e0, t0] : [e1, t1];
       if (high > eave + 0.15) flat([at(s0, edge, eave - 0.1), at(s1, edge, eave - 0.1), at(s1, edge, high - 0.05), at(s0, edge, high - 0.05)], colour);
       if (kind !== CHURCH && !drawn) for (const a of hash(i, 11) > 0.5 ? [s0 + 0.5] : [s0 + 0.5, s1 - 0.5]) {

@@ -5,11 +5,12 @@
 /**
  * `at` is a point inside the building. `wall` is its colour and `roof` its tiles', `style` how its front is laid out (the
  * list is in draw/houses.js), `sign` the colour over the shop, `shade` that of an awning. `gable` turns its end to the
- * street, `flat` gives it a parapet, `eave` says how high the walls go when the scan cannot, `top` is a storey set back
+ * street, `flat` gives it a parapet, `flank` is the colour of the walls that are not its front, `eave` says how high the walls go when the scan cannot, `top` is a storey set back
  * from the edge, `peak` lifts the middle of the front by so many metres, `stacks` is how many chimneys, `tall` how high.
+ * A house that is mapped with what is behind it ends at `west`, and the rest is lower.
  * The front is the wall that looks most at the road here; `side`, a point by another wall, picks that one instead.
  */
-const STOCK = "#b89a68", RED = "#a9523c", BROWN = "#9d6248", SLATE = "#6f7580", CREAM = "#eee5cc", SKY = "#c3d8df", TAUPE = "#a89684", NIGHT = "#2b3036";
+const STOCK = "#ae9263", RED = "#a4543f", BROWN = "#96604a", SLATE = "#6f7580", CREAM = "#eee5cc", SKY = "#c3d8df", TAUPE = "#a89684", NIGHT = "#2b3036";
 export const LOOKS = [
   // West side, from the south.
   { at: [900, 790], wall: "#e2dfd6", style: "render", flat: 1 },
@@ -17,13 +18,13 @@ export const LOOKS = [
   { at: [910, 831], wall: STOCK, style: "arch", flat: 1, sign: NIGHT },
   { at: [910, 835], wall: STOCK, style: "arch", flat: 1, sign: NIGHT },
   { at: [910, 843], wall: "#c9c8c0", style: "plain", flat: 1, sign: "#e3b52c" },
-  { at: [907, 850], wall: "#8f7857", style: "plain", flat: 1, sign: "#5c7055" },
+  { at: [907, 850], wall: "#84705a", style: "plain", flat: 1, sign: "#5c7055" },
   { at: [910, 858.5], wall: STOCK, style: "arch", flat: 1, sign: "#31489c" },
   { at: [909, 863], wall: STOCK, style: "arch", flat: 1, sign: "#33343a" },
   { at: [909, 867.5], wall: STOCK, style: "arch", flat: 1, sign: "#e4dfd6" },
-  { at: [903, 872], wall: "#b3925c", style: "plain", flat: 1, sign: "#e2cf9e" },
-  { at: [897, 896], wall: "#343b41", style: "showroom", flat: 1, eave: 4.6, peak: 1.7 },
-  { at: [905.5, 915.9], wall: "#c2a062", roof: "#77604e", style: "alms", stacks: 4, tall: 2.6, gablets: [5.2, 21.5] },
+  { at: [906, 872], wall: "#a98a5a", flank: "#8c7450", roof: SLATE, style: "plain", eave: 9.3, stacks: 1, west: 904.9, sign: "#e2cf9e" },
+  { at: [897, 896], wall: "#343b41", flank: "#e3e4e2", style: "showroom", flat: 1, eave: 5.2, peak: 2.1, top: [0.28, 0.8] },
+  { at: [905.5, 915.9], wall: "#ad8d56", roof: "#5f5146", style: "alms", shafts: [[4, 2], [8.6, 3], [16.6, 5], [23, 3]], gablets: [5.2, 21.5] },
   { at: [900, 946.5], wall: "#ab5742", roof: "#8a6a55", style: "band", gable: 1 },
   { at: [895, 963], wall: "#7d5a48", style: "theatre", flat: 1 },
   { at: [895, 979], wall: "#c39d58", style: "church", flat: 1, eave: 11, peak: 1.5 },
@@ -124,11 +125,18 @@ export function street(scene) {
 
 /** Gives each building of a list like LOOKS its look. A stretch of the road may keep such a list, and one for shops(), in a file of its own. */
 export function dress(scene, list) {
-  for (const { at, corner, ...look } of list) {
+  for (const { at, corner, west, ...look } of list) {
     const house = scene.buildings.find((b) => (corner ? b.p.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < 1) : inside(at, b.p)));
     if (!house) throw new Error(`No building at ${at}`);
     if (house.look) throw new Error(`Two looks for the building at ${at}`);
     house.look = look;
+    if (west === undefined) continue;
+    const cut = (keep) => house.p.flatMap((a, i) => { const b = house.p[(i + 1) % house.p.length], on = keep(a[0]), edge = on !== keep(b[0]) ? [[west, Math.round((a[1] + ((b[1] - a[1]) * (west - a[0])) / (b[0] - a[0])) * 10) / 10]] : []; return [...(on ? [a] : []), ...edge]; });
+    const { look: _, s, ...rest } = house, back = cut((x) => x < west);
+    const fronts = (s ?? []).map((i) => house.p[i]);
+    house.p = cut((x) => x >= west);
+    if (s) house.s = fronts.map((p) => house.p.indexOf(p)).filter((i) => i >= 0);
+    scene.buildings.push({ ...rest, p: back, h: 5.6, t: "shed" });
   }
   return list.length;
 }

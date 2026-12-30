@@ -74,7 +74,7 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
 
   // --- the leaves of the planes, drifted against the railings from the autumn until somebody comes for them.
   if (world.drifts?.length && (month > 9 || month < 3)) {
-    const leaf = builder(), at = [], rnd = (n) => Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1, BROWNS = ["#a8743f", "#8d5c36", "#c08a4c", "#77503a"].map(c);
+    const leaf = builder(), at = [], rnd = (n) => Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1, BROWNS = ["#c17a3a", "#a5612f", "#d6954c", "#8a5534"].map(c);
     // Five points and a stalk, curling up at the edge.
     const rim = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.045 : i === 0 ? 0.03 : 0.085; return [Math.sin(a) * r, i % 2 ? 0.004 : 0.022, Math.cos(a) * r]; });
     rim.forEach((q, i) => leaf.tri([0, 0.004, 0], q, rim[(i + 1) % 10], c("#ffffff"), 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]));

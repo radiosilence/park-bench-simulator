@@ -182,7 +182,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
           // Some are the colour of sand and some of slate, all of them trodden, and moss keeps to the joints.
           float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0), nigh = 1.0 - smoothstep(10.0, 26.0, d);
-          vec3 paving = uPaving * mix(vec3(0.80, 0.77, 0.71), mix(vec3(0.755, 0.735, 0.70), vec3(0.83, 0.785, 0.71), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.10 * fine);
+          vec3 paving = uPaving * mix(vec3(0.755, 0.73, 0.70), mix(vec3(0.73, 0.71, 0.685), vec3(0.78, 0.75, 0.71), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.05 * fine);
           paving *= 1.0 - 0.09 * smoothstep(0.52, 0.56, noise2(at * 1.9 + whose * 40.0) * 0.6 + noise2(at * 7.0) * 0.4) * nigh;
           paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
           paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);

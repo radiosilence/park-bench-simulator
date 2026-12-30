@@ -12,7 +12,8 @@ const SIGN = 0.72, STRIP = 0.34, DEEP = { wall: 0.03, wood: 0.06, glass: 0.085, 
 const GAP = 0.45;
 export function row(words, size, style = {}) {
   const cut = words.map(([text, colour, big = 1]) => ({ ...boards(text, size * big, { solid: 0.86, space: 0.11, ...style }), colour, big }));
-  return { cut, width: cut.reduce((w, k) => w + k.width, 0) + GAP * size * (cut.length - 1) };
+  const gap = (style.tight ? 0.12 : GAP) * size;
+  return { cut, gap, width: cut.reduce((w, k) => w + k.width, 0) + gap * (cut.length - 1) };
 }
 
 export function createShopfronts(world, material, casts, ground) {
@@ -37,22 +38,25 @@ function face(b, [ax, ay, bx, by], ground) {
     b.quad(at(s0, h0, from), at(s0, h0, d), at(s0, h1, d), at(s0, h1, from), colour); b.quad(at(s1, h0, d), at(s1, h0, from), at(s1, h1, from), at(s1, h1, d), colour);
   };
   /** A row of words with its middle at `s`, made smaller if it is wider than `room`. */
-  const words = (list, s, h, size, room, d, { slant = 0, serif = 0, lit = 0 } = {}) => {
-    const wide = row(list, size, { serif }).width, fit = Math.min(1, room / wide), { cut, width } = row(list, size * fit, { serif }), middle = h + (size * (1 - fit)) / 2;
+  const words = (list, s, h, size, room, d, { slant = 0, serif = 0, lit = 0, tight = 0 } = {}) => {
+    const wide = row(list, size, { serif, tight }).width, fit = Math.min(1, room / wide), { cut, gap, width } = row(list, size * fit, { serif, tight }), middle = h + (size * (1 - fit)) / 2;
     let x = s - width / 2;
     for (const { boards: letters, width: w, colour, big } of cut) {
       for (const four of letters) b.quad(...four.reverse().map(([u, v]) => at(x + u + slant * (v - (size * fit) / 2), middle + v - (big - 1) * size * fit * 0.5, d)), c(colour), lit ? LIT : 0, n);
-      x += w + GAP * size * fit;
+      x += w + gap;
     }
   };
   /** A sign: its board, and one row of words or a second smaller one under it. */
-  const sign = ({ on, says = [], sub, slant, serif, lit, panel, lamps = 0 }, s0, s1, h0, h1, d, deep = true) => {
+  const sign = ({ on, says = [], sub, slant, serif, lit, tight, panel, bowls, rules, lamps = 0 }, s0, s1, h0, h1, d, deep = true) => {
     const h = h1 - h0, m = (s0 + s1) / 2, room = (s1 - s0) * 0.9;
     if (on) (deep ? slab : quad)(s0, s1, h0, h1, d, c(on));
     if (panel) quad(s0 + 0.22, s1 - 0.22, h0 + h * 0.13, h1 - h * 0.13, d + 0.02, c(panel));
     const out = d + (panel ? 0.05 : 0.035);
     for (let i = 0; i < lamps; i++) { const s = s0 + ((i + 0.5) / lamps) * (s1 - s0); b.tube([[...at(s, h1 + 0.22, 0), 0.016], [...at(s, h1 + 0.3, 0.3), 0.016], [...at(s, h1 + 0.16, 0.5), 0.016]], INK, { sides: 5 }); b.tube([[...at(s, h1 + 0.2, 0.5), 0.05], [...at(s, h1 + 0.02, 0.48), 0.13]], INK, { sides: 9 }); }
-    if (says.length) words(says, m, h0 + h * (sub ? 0.42 : 0.26), h * (sub ? 0.42 : 0.48), room, out, { slant, serif, lit });
+    if (says.length) words(says, m, h0 + h * (sub ? 0.42 : 0.26), h * (sub ? 0.42 : 0.48), room, out, { slant, serif, lit, tight });
+    // A steaming bowl at either end, on its saucer; or a rule over the words and one under them.
+    if (bowls) for (const s of [s0 + h * 0.62, s1 - h * 0.62]) { const r = h * 0.34, y = h0 + h * 0.52, rim = Array.from({ length: 9 }, (_, i) => [s - r * Math.cos((i / 8) * Math.PI), y - r * 0.85 * Math.sin((i / 8) * Math.PI)]), paint = c(bowls); for (let i = 0; i < 4; i++) b.quad(at(...rim[i], out), at(...rim[i + 1], out), at(...rim[7 - i], out), at(...rim[8 - i], out), paint, lit ? LIT : 0, n); quad(s - r * 1.2, s + r * 1.2, y - r * 1.05, y - r * 0.9, out, paint, lit ? LIT : 0); for (const k of [-0.4, 0, 0.4]) quad(s + k * r - 0.012, s + k * r + 0.012, y + r * 0.2, y + r * 0.75, out, paint); }
+    if (rules) for (const y of [0.4, 0.94]) quad(m - room * 0.42, m + room * 0.42, h0 + h * y - 0.014, h0 + h * y + 0.014, out, c(rules));
     if (sub) words(sub, m, h0 + h * 0.13, h * 0.17, room, out);
   };
   return { l, at, quad, slab, words, sign };
@@ -61,7 +65,7 @@ function face(b, [ax, ay, bx, by], ground) {
 function front(b, shop, ground) {
   const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
   if (open) {
-    const { entry } = shop, wood = c(shop.front), edge = 0.2, s0 = edge + (entry?.wide ?? 0), s1 = l - edge, name = shop.sign ? TOP - SIGN : TOP, head = name - (shop.strip ? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
+    const { entry } = shop, wood = c(shop.front), edge = 0.2, s0 = edge + (entry?.wide ?? 0), s1 = l - edge, name = shop.sign ? TOP - (shop.sign.tall ?? SIGN) : TOP, head = name - (shop.strip ? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
     quad(0.02, l - 0.02, -0.3, TOP, DEEP.wood, wood);
     for (const s of [0.02, l - 0.02 - edge]) slab(s, s + edge, -0.3, name, DEEP.pier, piers ? c(piers) : wood);
     if (shop.sign) sign(shop.sign, 0.02, l - 0.02, name, TOP - 0.02, DEEP.sign + 0.03);
@@ -110,11 +114,12 @@ function front(b, shop, ground) {
       quad(m - wide + 0.14, m + wide - 0.14, 1.05, 2.12, DEEP.bar + 0.025, DIM, LIT); quad(m + wide - 0.16, m + wide - 0.11, 0.85, 1.2, DEEP.bar + 0.05, STEEL);
     }
     if (awning) {
-      const cloth = c(awning.on), hi = name - 0.02, lo = hi - 0.42, reach = awning.reach ?? 1.15, from = DEEP.sign + 0.04, drop = 0.34, wide = [0.12, l - 0.12];
+      const cloth = c(awning.on), hi = name - 0.02, lo = hi - 0.42, reach = awning.reach ?? 1.15, from = DEEP.sign + 0.04, drop = awning.over ? 0.52 : 0.34, wide = [0.12, l - 0.12];
       b.quad(at(wide[0], lo, reach), at(wide[1], lo, reach), at(wide[1], hi, from), at(wide[0], hi, from), cloth);
       quad(wide[0], wide[1], lo - drop, lo, reach, cloth.clone().multiplyScalar(0.93));
       for (const s of wide) b.quad(at(s, lo, reach), at(s, hi, from), at(s, lo, from), at(s, lo, from), cloth);
       if (awning.says) words(awning.says, l / 2, lo - drop + 0.1, awning.size ?? 0.16, l * 0.9, reach + 0.035);
+      if (awning.over) words(awning.over, l / 2, lo - drop + 0.33, (awning.size ?? 0.16) * 0.9, l * 0.92, reach + 0.035, { slant: 0.2 });
     }
   } else if (shop.sign) sign(shop.sign, 0.1, l - 0.1, TOP - SIGN, TOP, DEEP.sign);
   for (const board of shop.boards ?? []) {
