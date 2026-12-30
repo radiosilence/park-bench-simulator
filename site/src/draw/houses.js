@@ -5,8 +5,8 @@ import { hipped } from "../sim/roofs.js";
 
 // What a wall is made of. The whole number travels to the shader with a fraction that is the building's own.
 const BLANK = 0, HOUSE = 1, SHOP = 2, BLOCK = 3, CHURCH = 4, BRICKS = 5; // the last is a wall with nothing in it but its bricks
-/** How a front from the photographs is laid out, by the names pipeline/street.mjs uses. The first three are windows over a shop. */
-const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render"];
+/** How a front from the photographs is laid out, by the names pipeline/street.mjs uses. The first three are windows over a shop, and so is the last, which has one to a floor. */
+const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render", "single"];
 const AROUND = ["flats", "towers", "tower", "render"], GREEN = 938; // those with windows on every side, and how far east the greens are
 /** The roof of a photographed house: along the street, or with its gable to it. */
 function turned(measure, ring, k, own, house) {
@@ -41,7 +41,7 @@ const FRONTS = /* glsl */ `
     }
     float shop = kind == 2.0 ? 1.0 : 0.0, floor0 = shop > 0.0 ? 3.75 : 0.0;
     if (kind == 5.0) {
-    } else if (style > 3.5) {
+    } else if (style > 3.5 && style < 12.5) {
       vec3 dark = vec3(0.27, 0.27, 0.29), rail = vec3(0.36, 0.31, 0.29);
       if (style == 4.0) {
         // Flats of yellow brick on a stone ground floor: windows in dark upright strips, and balconies let into the wall.
@@ -167,7 +167,7 @@ const FRONTS = /* glsl */ `
       pane = mix(vec3(0.35, 0.45, 0.6), vec3(0.72, 0.36, 0.3), step(0.5, hash21(floor(vec2(x, up) * 4.0) + own)));
       lit = step(own, uDusk * 0.5);
     } else {
-      float bays = max(1.0, floor(len / (style > 0.5 ? 1.95 : shop > 0.0 ? 2.4 : 2.7))), bw = len / bays, bay = floor(along / bw), x = (along / bw - bay - 0.5) * bw;
+      float bays = style > 12.5 ? 1.0 : max(1.0, floor(len / (style > 0.5 ? 1.95 : shop > 0.0 ? 2.4 : 2.7))), bw = len / bays, bay = floor(along / bw), x = (along / bw - bay - 0.5) * bw;
       float storey = (up - floor0) / 2.95, level = floor(storey), y = fract(storey) * 2.95;
       float in0 = step(0.0, storey) * step(level * 2.95 + 2.45 + floor0, eave + 0.3) * step(2.0, len);
       float door = shop < 1.0 && level == 0.0 && bay == floor(own * bays) ? 1.0 : 0.0;
@@ -298,7 +298,7 @@ export function createHouses(world, plate, palette) {
     const kind = { shop: SHOP, block: BLOCK, church: CHURCH, shed: BLANK }[house.t] ?? HOUSE, own = hash(i, 3) * 0.98, z = house.z - world.minH, low = z - 1.6;
     // Neighbours in a terrace share their bricks, so the colour changes by the street and not by the door.
     const street = hash(Math.floor(ring[0][0] / 70), Math.floor(ring[0][1] / 70)), rendered = house.brick === undefined && hash(i, 9) > (kind === BLOCK ? 0.45 : 0.86);
-    const brick = rendered ? palette.render[Math.floor(hash(i, 5) * 3)] : palette.bricks[house.brick ?? Math.floor((street * 0.75 + hash(i, 6) * 0.25) * 5)], colour = drawn ? new THREE.Color(drawn.wall) : house.hip ? new THREE.Color("#a25a45") : kind === CHURCH ? palette.bricks[1] : brick;
+    const brick = rendered ? palette.render[Math.floor(hash(i, 5) * 3)] : palette.bricks[house.brick ?? Math.floor((street * 0.75 + hash(i, 6) * 0.25) * 5)], colour = drawn ? new THREE.Color(drawn.wall) : house.hip ? new THREE.Color("#965240") : kind === CHURCH ? palette.bricks[1] : brick;
     // Which way the ridge would run, and what the scan found there: a roof is drawn where the shade says it is.
     let long = [1, 0], best = 0;
     ring.forEach(([x, y], k) => { const [u, v] = ring[(k + 1) % n], l = Math.hypot(u - x, v - y); if (l > best) { best = l; long = [(u - x) / l, (v - y) / l]; } });
@@ -325,7 +325,7 @@ export function createHouses(world, plate, palette) {
     ring.forEach(([x, y], k) => {
       const [u, v] = ring[(k + 1) % n], l = Math.hypot(u - x, v - y);
       if (l < 0.05) return;
-      const out = [(v - y) / l, 0, (u - x) / l], front = drawn && STYLES.indexOf(drawn.style) > 3 ? (k === ahead || AROUND.includes(drawn.style) ? HOUSE : BRICKS) : kind === SHOP ? (shops.has(k) ? SHOP : drawn ? BRICKS : l > 2.6 && l < 9 ? HOUSE : BLANK) : kind === HOUSE && l < 2.2 ? BLANK : kind;
+      const out = [(v - y) / l, 0, (u - x) / l], front = drawn && STYLES.indexOf(drawn.style) > 3 && drawn.style !== "single" ? (k === ahead || AROUND.includes(drawn.style) ? HOUSE : BRICKS) : kind === SHOP ? (shops.has(k) ? SHOP : drawn ? BRICKS : l > 2.6 && l < 9 ? HOUSE : BLANK) : kind === HOUSE && l < 2.2 ? BLANK : kind;
       // Counted from the far end of the wall, no bay is the one with the door: a hipped house has its only one between the wings.
       const past = house.hip && k !== 2 ? l : 0, at = (along) => [along + past, l, eave - z, front ? front + own : 0];
       face([[x, low, -y], [u, low, -v], [u, eave, -v], [x, eave, -y]], out, drawn?.flank && k !== ahead ? new THREE.Color(drawn.flank) : colour, z, [at(0), at(l), at(l), at(0)]);

@@ -62,6 +62,23 @@ export function face(b, [ax, ay, bx, by], ground) {
   return { l, at, quad, slab, words, sign };
 }
 
+/** What somebody has painted right across a shutter: ribbons, and a cat that has got in among them. */
+function mural(b, at, [s0, s1, high], [line, white, fur, ...ribbons]) {
+  const l = s1 - s0, n = 28, D = DEEP.goods + 0.012, clamp = (h) => Math.max(0.04, Math.min(high, h));
+  const strip = (lo, hi, d, colour, from = 0, to = 1) => { for (let i = Math.round(from * n); i < Math.round(to * n); i++) { const [u, v] = [i / n, (i + 1) / n], p = [u, v].map((t) => [s0 + 0.06 + t * (l - 0.12), clamp(lo(t)), clamp(hi(t))]); if (p[0][2] - p[0][1] + p[1][2] - p[1][1] > 0.01) b.quad(at(p[0][0], p[0][1], d), at(p[1][0], p[1][1], d), at(p[1][0], p[1][2], d), at(p[0][0], p[0][2], d), colour); } };
+  const blob = (x, y, rx, ry, d, colour, sides = 16) => { for (let i = 0; i < sides / 2; i++) { const e = (k) => { const a = (k / sides) * Math.PI * 2; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; }, [p, q, r, s] = [e(-i), e(-i - 1), e(i + 1), e(i)]; b.quad(at(...p, d), at(...s, d), at(...r, d), at(...q, d), colour); } };
+  ribbons.forEach((colour, k) => {
+    const mid = (t) => high * (0.1 + (0.86 * (k + 0.5)) / ribbons.length) + 0.34 * Math.sin(t * 8.5 + k * 1.9) + 0.13 * Math.sin(t * 19 + k), wide = (t) => 0.27 + 0.11 * Math.sin(t * 6.3 + k * 2.4), d = D + k * 0.014;
+    strip((t) => mid(t) - wide(t) - 0.07, (t) => mid(t) + wide(t) + 0.045, d, line);
+    strip((t) => mid(t) - wide(t), (t) => mid(t) + wide(t), d + 0.005, colour);
+    strip((t) => mid(t) + wide(t) * 0.45, (t) => mid(t) + wide(t) * 0.7, d + 0.009, white, 0.08 + 0.1 * k, 0.5 + 0.1 * k);
+  });
+  const x = s0 + l * 0.34, y = high * 0.52, d = D + ribbons.length * 0.014, r = 0.56, ear = (s, m, colour, up) => b.quad(at(x + s * r * 0.98, y + r * 0.25, up), at(x + s * r * 0.98, y + r * 0.25, up), at(x + s * r * (0.8 + m), y + r * (1.25 + m), up), at(x + s * r * 0.12, y + r * 0.8, up), colour);
+  for (const [grow, colour, up] of [[0.09, line, 0], [0, fur, 0.006]]) { blob(x, y, r * 1.12 + grow, r * 0.92 + grow, d + up, colour); for (const s of [-1, 1]) ear(s, grow, colour, d + up); }
+  for (const s of [-1, 1]) { blob(x + s * 0.23, y + 0.08, 0.13, 0.1, d + 0.012, white, 10); blob(x + s * 0.23, y + 0.08, 0.035, 0.09, d + 0.017, line, 8); for (const k of [-1, 0, 1]) b.quad(at(x + s * 0.3, y - 0.16 + k * 0.02, d + 0.013), at(x + s * 0.85, y - 0.15 + k * 0.1, d + 0.013), at(x + s * 0.85, y - 0.128 + k * 0.1, d + 0.013), at(x + s * 0.3, y - 0.135 + k * 0.02, d + 0.013), white); }
+  blob(x, y - 0.1, 0.06, 0.04, d + 0.012, line, 8);
+}
+
 function front(b, shop, ground) {
   const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
   if (open) {
@@ -85,6 +102,7 @@ function front(b, shop, ground) {
       for (let i = 1; i < rows; i++) quad(s0, s1, (i / rows) * head - 0.03, (i / rows) * head + 0.015, DEEP.goods, line);
       slab(s0, s1, head - 0.24, head, DEEP.bar + 0.04, metal.clone().lerp(INK, 0.25));
       quad(l / 2 - 0.12, l / 2 + 0.12, 0.62, 0.7, DEEP.bar, INK);
+      if (shop.mural) mural(b, at, [s0, s1, head - 0.26], shop.mural.map(c));
     }
     if (open === "glass") {
       const { panes, door, sill = 0.5, goods, blinds, tints } = shop, w = (s1 - s0) / panes, bar = 0.055, top = head - 0.1, transom = Math.min(2.35, top - 0.4);
@@ -100,8 +118,8 @@ function front(b, shop, ground) {
           quad(p0, p1, 0, 0.24, DEEP.bar, light); quad(p1 - 0.2, p1 - 0.15, 0.85, 1.35, DEEP.bar + 0.05, STEEL);
         } else if (goods) {
           // Whatever they sell, in rows behind the glass.
-          const many = Math.max(2, Math.round((p1 - p0) / 0.26)), each = (p1 - p0 - 0.1) / many;
-          for (let k = 0; k < many; k++) { const r = (n) => { const v = Math.sin((shop.wall[1] + i * 7.3 + k) * n) * 43758.5; return v - Math.floor(v); }, x = p0 + 0.05 + k * each; quad(x, x + each * (0.6 + r(3) * 0.32), low + 0.03, low + 0.16 + r(5) * 0.3, DEEP.goods, c(goods[Math.floor(r(9) * goods.length)])); }
+          const many = Math.max(2, Math.round((p1 - p0) / 0.26)), each = (p1 - p0 - 0.1) / many, shelves = shop.shelves ?? 1, apart = (transom - low - 0.1) / shelves;
+          for (let j = 0; j < shelves; j++) for (let k = 0; k < many; k++) { const r = (n) => { const v = Math.sin((shop.wall[1] + i * 7.3 + k + j * 3.7) * n) * 43758.5; return v - Math.floor(v); }, x = p0 + 0.05 + k * each; quad(x, x + each * (0.6 + r(3) * 0.32), low + 0.03 + j * apart, low + j * apart + (shelves > 1 ? apart * (0.5 + r(5) * 0.35) : 0.16 + r(5) * 0.3), DEEP.goods, c(goods[Math.floor(r(9) * goods.length)])); }
         }
       }
       for (let i = 0; i <= panes; i++) quad(s0 + i * w - bar, s0 + i * w + bar, 0, head, DEEP.bar - 0.012, light);

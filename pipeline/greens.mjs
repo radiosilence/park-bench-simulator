@@ -234,6 +234,8 @@ export function greens({ local, scene, w, h, ground, above, under }) {
     if (crowns) scene.trees = scene.trees.filter(([x, y]) => x < x0 || x > x1 || y < y0 || y > y1);
   }
   for (let y = TIDY[1]; y < TIDY[3]; y++) for (let x = TIDY[0]; x < TIDY[2]; x++) { const i = (h - 1 - y) * w + x; if (!under[i]) above[i] = 0; }
+  // Nor is there a bush by the kerb, only lights and lamps.
+  for (let y = TIDY[1]; y < SEEN[3]; y++) for (let x = TIDY[2]; x < FOOTWAYS[0][0]; x++) { const i = (h - 1 - y) * w + x; if (above[i] < 45) above[i] = under[i] = 0; }
   for (const [x0, y0, x1, y1, foot] of LIFTED) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const i = (h - 1 - y) * w + x;
     if (under[i] && above[i] < (foot + 1) * 10) above[i] = under[i] = 0;

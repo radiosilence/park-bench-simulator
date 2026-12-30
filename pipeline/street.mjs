@@ -10,7 +10,7 @@
  * A house that is mapped with what is behind it ends at `west`, and the rest is lower.
  * The front is the wall that looks most at the road here; `side`, a point by another wall, picks that one instead.
  */
-const STOCK = "#ae9263", RED = "#a4543f", BROWN = "#96604a", SLATE = "#6f7580", CREAM = "#eee5cc", SKY = "#c3d8df", TAUPE = "#a89684", NIGHT = "#2b3036";
+const STOCK = "#ae9263", RED = "#984e3c", BROWN = "#96604a", SLATE = "#6f7580", CREAM = "#eee5cc", SKY = "#c3d8df", TAUPE = "#a89684", NIGHT = "#2b3036";
 export const LOOKS = [
   // West side, from the south.
   { at: [900, 790], wall: "#e2dfd6", style: "render", flat: 1 },
@@ -18,7 +18,7 @@ export const LOOKS = [
   { at: [910, 831], wall: STOCK, style: "arch", flat: 1, sign: NIGHT },
   { at: [910, 835], wall: STOCK, style: "arch", flat: 1, sign: NIGHT },
   { at: [910, 843], wall: "#c9c8c0", style: "plain", flat: 1, sign: "#e3b52c" },
-  { at: [907, 850], wall: "#84705a", style: "plain", flat: 1, sign: "#5c7055" },
+  { at: [907, 850], wall: "#84705a", style: "single", flat: 1, sign: "#5c7055" },
   { at: [910, 858.5], wall: STOCK, style: "arch", flat: 1, sign: "#31489c" },
   { at: [909, 863], wall: STOCK, style: "arch", flat: 1, sign: "#33343a" },
   { at: [909, 867.5], wall: STOCK, style: "arch", flat: 1, sign: "#e4dfd6" },
@@ -27,7 +27,7 @@ export const LOOKS = [
   { at: [905.5, 915.9], wall: "#ad8d56", roof: "#5f5146", style: "alms", shafts: [[4, 2], [8.6, 3], [16.6, 5], [23, 3]], gablets: [5.2, 21.5] },
   { at: [900, 946.5], wall: "#ab5742", roof: "#8a6a55", style: "band", gable: 1 },
   { at: [895, 963], wall: "#7d5a48", style: "theatre", flat: 1 },
-  { at: [895, 979], wall: "#c39d58", style: "church", flat: 1, eave: 11, peak: 1.5 },
+  { at: [895, 979], wall: "#a98a5c", style: "church", flat: 1, eave: 11, peak: 1.5 },
   { at: [907, 988], wall: "#e9e4d8", roof: SLATE, style: "plain", sign: "#e6e6e2" },
   { at: [908, 1004], wall: "#eef0ee", style: "office", flat: 1 },
   { at: [908, 1042.5], wall: "#5a6d7a", roof: SLATE, style: "plain", sign: "#46555f" },
@@ -35,7 +35,7 @@ export const LOOKS = [
   // East side, from the south.
   { at: [968, 830], wall: "#a58a60", roof: SLATE, style: "arch", stacks: 2 },
   { at: [968, 835], wall: "#a58a60", roof: SLATE, style: "arch", stacks: 2 },
-  { at: [965, 860], wall: "#d0a765", style: "flats", flat: 1, top: "#54443c" },
+  { at: [965, 860], wall: "#c0a074", style: "flats", flat: 1, top: "#54443c" },
   { at: [966, 885], wall: "#99694f", style: "towers", flat: 1, eave: 16, top: "#8fa3ab", sign: "#2f5aa8" },
   { at: [968, 918], wall: CREAM, roof: SLATE, style: "plain", gable: 1, sign: "#2c3f7a", stacks: 2 },
   { at: [968, 924], wall: SKY, roof: "#74665c", style: "plain", gable: 1, sign: "#e8ecec" },
@@ -90,8 +90,8 @@ const YARDS = [
  * so many metres above it; or a fence of upright `board`s, or a `hedge`. Everybody goes round them.
  */
 const WALLS = [
-  { h: 0.75, rail: 0.75, on: "#b98d55", p: [[917.6, 966.9], [917.6, 973.2]] }, { h: 0.75, rail: 0.75, on: "#b98d55", p: [[917.6, 976.1], [917.7, 980.2]] },
-  { h: 1.8, board: "#8b7a63", p: [[917.3, 966.4], [908, 966.6]] }, { h: 1.7, board: "#4f555b", p: [[917.9, 951.8], [917.9, 943.2]] },
+  { h: 0.75, rail: 0.75, on: "#a5875a", p: [[917.6, 966.9], [917.6, 973.2]] }, { h: 0.75, rail: 0.75, on: "#a5875a", p: [[917.6, 976.1], [917.7, 980.2]] }, { h: 0.02, rail: 1.55, on: "#a5875a", p: [[917.6, 973.5], [917.6, 975.8]] },
+  { h: 1.8, board: "#8b7a63", p: [[917.3, 966.4], [908, 966.6]] }, { h: 1.7, board: "#4f555b", p: [[917.2, 951.8], [917.2, 943.2]] },
   { h: 0.8, on: "#a9583f", p: [[923.8, 1013.1], [922.4, 1015.1], [916.6, 1015.1]] }, { h: 0.7, rail: 0.7, on: "#a9583f", p: [[925.3, 1017.9], [925.5, 1026.4]] }, { h: 0.7, rail: 0.7, on: "#a9583f", p: [[925.6, 1027.8], [925.9, 1037.4]] },
   { h: 1.1, hedge: "#5d7340", p: [[917, 1010.6], [917.4, 1014.4]] },
 ];
