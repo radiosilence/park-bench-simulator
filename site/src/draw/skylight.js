@@ -76,9 +76,9 @@ vec3 plate(vec3 paper, float ink, float haze) {
 }
 
 /** What rain and snow do to the top of a thing. \`settles\` is 0 for whatever shakes it off. */
-vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles) {
-  if (uGround.x > 0.0) {
-    float soaked = uGround.x * smoothstep(-0.2, 0.7, n.y);
+vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles, float wet) {
+  if (wet > 0.0) {
+    float soaked = wet * smoothstep(-0.2, 0.7, n.y);
     paper *= 1.0 - 0.26 * soaked;
     // The sky lies along wet slates and slats in strokes.
     vec3 v = normalize(world - cameraPosition);
@@ -91,6 +91,7 @@ vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles) {
   }
   return paper;
 }
+vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles) { return weathered(paper, n, world, settles, uGround.x); }
 
 vec3 skyColour(vec3 dir) {
   vec3 d = normalize(dir);

@@ -2,7 +2,7 @@ import { lightAt, evergreen, SUN, SHADE, DAPPLE, HEART } from "./shade.js";
 import { sunDay } from "./sun.js";
 import { sideOf, openSide } from "./sides.js";
 import { heightAt, GROUND, SOLID, CROWN, UNDER } from "./world.js";
-import { kindOf, SUNNY, DROPS } from "./weather.js";
+import { kindOf, onBench, share, SUNNY, DROPS } from "./weather.js";
 import { SOAKED } from "./things.js";
 
 export const LENGTH = 180; // minutes from the start of an afternoon to sunset
@@ -31,8 +31,18 @@ const MIST = 0.35, SIGHT = [420, 130]; // how thick mist has to be to hide a ben
 export function coverAt(world, x, y, leaf) {
   const ground = heightAt(world, x, y, GROUND), crown = heightAt(world, x, y, CROWN);
   if (heightAt(world, x, y, SOLID) > ground + 1.8) return 1;
-  return crown < ground + 2 ? 0 : Math.min(1, Math.max(0, (crown - heightAt(world, x, y, UNDER) - 0.6) / 1.9)) * (0.15 + 0.85 * leaf);
+  return crown < ground + 2 ? 0 : Math.min(1, Math.max(0, (crown - heightAt(world, x, y, UNDER) - 0.6) / 1.9)) * (0.25 + 0.75 * leaf);
 }
+/** The wall a point is up against, if there is one: which way it is, and how much of the rain it keeps off when that is where the wind is from. */
+export function wallAt(world, x, y) {
+  const ground = heightAt(world, x, y, GROUND);
+  for (let far = 0.5; far < 4; far += 0.5) for (let k = 0; k < 16; k++) {
+    const east = Math.sin((k * Math.PI) / 8), north = Math.cos((k * Math.PI) / 8);
+    if (heightAt(world, x + east * far, y + north * far, SOLID) > ground + 2.2) return { east, north, keeps: 0.5 * Math.min(1, (4 - far) / 3) };
+  }
+  return null;
+}
+const HOLDS = { plank: 1, table: 0.9 }, SLATS = 0.7, SOAKS = 15; // the most water that stays on each kind of bench, which runs off between slats, and the minutes between one look at it and the next
 
 /**
  * The last hours of one day: the light at both ends of every seat, minute by minute, and how far apart the seats are. The
@@ -61,10 +71,10 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
   // Three hours of it are worked out now; what comes before them waits until somebody asks.
   for (let t = Math.max(from, sunset - LENGTH); t <= sunset; t++) for (let s = 0; s < n; s++) for (const e of [0, 1]) at(s, e, t);
   // --- the weather, a minute at a time
-  let read = null, minutes = [], over = new Map(), covers = [];
+  let read = null, minutes = [], over = new Map(), covers = [], walls = [], soaked = [];
   function now(t) {
     const sky = holder?.sky ?? null, m = Math.min(1439, Math.max(0, Math.floor(t)));
-    if (sky !== read) { read = sky; minutes = []; over = new Map(); }
+    if (sky !== read) { read = sky; minutes = []; over = new Map(); soaked = []; }
     return sky && (minutes[m] ??= sky.at(m));
   }
   /** Whether the sun is out over a seat, whoever it falls on there. */
@@ -80,6 +90,32 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
     const k = apart[seat] ? side : 0;
     return (covers[seat * 4 + k * 2 + e] ??= coverAt(world, spots[seat][k][e].x, spots[seat][k][e].y, leaf));
   }
+  /** The share of the rain that lands on somebody there, from 0 to 1, allowing for a wall if the wind is from that side of them. */
+  function open(seat, e, t, side = sides[seat]) {
+    const k = seat * 4 + (apart[seat] ? side : 0) * 2 + e, wall = (walls[k] ??= [wallAt(world, spots[seat][(k >> 1) & 1][e].x, spots[seat][(k >> 1) & 1][e].y)])[0], air = wall && now(t);
+    return (1 - cover(seat, e, side)) * (air ? 1 - wall.keeps * (0.5 - 0.5 * (air.east * wall.east + air.north * wall.north)) : 1);
+  }
+  /** How wet a bench is at a minute, from 0 to 1, by all that has fallen on it since midnight and all the sun it has had. */
+  function damp(seat, t) {
+    if (!now(t)) return 0;
+    const line = (soaked[seat] ??= []), holds = HOLDS[world.seats[seat].kind === "table" ? "table" : world.seats[seat].make] ?? SLATS, u = Math.min(1439, Math.max(0, t)) / SOAKS, i = Math.floor(u);
+    const sky = (m) => (open(seat, 0, m) + open(seat, 1, m)) / 2;
+    if (!line.length) line.push(Math.min(holds, now(0).wet) * sky(0));
+    for (let k = line.length; k <= i + 1; k++) {
+      const m = (k - 1) * SOAKS, air = now(m), day = m > sunrise && m < sunset, out = day && line[k - 1] > 0 ? share(air) : 0;
+      const sun = out > 0.05 ? (out * [0, 1].reduce((n, e) => { const l = at(seat, e, m); return n + (l === SUN ? 1 : l === DAPPLE ? 0.3 : 0); }, 0)) / 2 : 0;
+      line.push(onBench(line[k - 1], air, SOAKS / 60, { open: sky(m), holds, sun, night: !day }));
+    }
+    return line[i] + (line[i + 1] - line[i]) * (u - i);
+  }
+  /** What has wetted a bench: `snow` or `frost` that is on it still, `rain` in the last ten hours or lying in puddles, or only `dew`. */
+  function wetted(t) {
+    const air = now(t);
+    if (air.lying > 0.3) return "snow";
+    if (air.pools > 0.1) return "rain";
+    for (let m = t; m > Math.max(0, t - 600); m -= SOAKS) if (now(m).rain > DROPS) return "rain";
+    return air.temp < 1 ? "frost" : "dew";
+  }
   const DRY = 0.85; // as good as a roof
   /** What it is like to sit there: `sun`, `leaves` or `shade` while the sun is out, `cloud`, or `rain` and `dry` for out in it and under something. */
   function feel(seat, e, t, side = sides[seat]) {
@@ -92,7 +128,7 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
   /** Minutes of harm done to a sitter by one minute there. Bare branches let most of the sun through. */
   function harm(seat, e, t, side = sides[seat]) {
     const is = feel(seat, e, t, side);
-    return is === "shade" ? 1 : is === "leaves" ? dapple : is === "rain" ? Math.min(1, Math.max(0.1, now(t).rain / SOAKED)) * (1 - cover(seat, e, side)) : 0;
+    return is === "shade" ? 1 : is === "leaves" ? dapple : is === "rain" ? Math.min(1, Math.max(0.1, now(t).rain / SOAKED)) * open(seat, e, t, side) : 0;
   }
   /** The same for a cold can, which the sun spoils and nothing else does. */
   function spoils(seat, e, t, side = sides[seat]) { const is = feel(seat, e, t, side); return is === "sun" ? 1 : is === "leaves" ? 0.05 + 0.5 * (1 - leaf) : 0; }
@@ -123,7 +159,7 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
   return {
     world, day, date, leaf, start: from, sunrise, sunset, minutes: sunset - from, seats: n,
     /** Light on seat number `seat`, end 0 (left) or 1 (right) as it is mapped, at a London minute, on side 0 or 1. */
-    at, sides, feel, harm, spoils, kinder, lasts, shines, rains, sees,
+    at, sides, open, damp, wetted, feel, harm, spoils, kinder, lasts, shines, rains, sees,
     /** What kind of day it is, and whether there is any sun in it to follow. */
     get kind() { return holder?.sky ? kindOf(holder.sky) : "clear"; },
     get sunny() { return SUNNY.includes(this.kind); },

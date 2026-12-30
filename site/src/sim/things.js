@@ -23,6 +23,7 @@ export const HELD = 3; // how a minute of those goes down among the light sat in
 export const CLOUD = 4, RAIN = 5; // the same for a minute with no sun to be out of, and for one out in the rain
 export const SOAKED = 3; // millimetres an hour that wets a sitter as fast as full shade chills one
 export const PEACE = 25; // minutes of being soaked on a bench after which a sitter stops minding
+export const DAMP = { felt: 0.15, chills: 1, dries: 20 }; // how wet a bench has to be to be felt, the harm a wet one does in a minute, and the minutes it takes to dry under somebody
 export const STORY = { parts: 4, every: 7 }; // how many parts whoever sits down tells one in, and the minutes between
 export const CLUE = 4; // minutes a solved clue takes off the crossword
 export const CLUES = 3;

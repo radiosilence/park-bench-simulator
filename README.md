@@ -49,7 +49,7 @@ exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
 right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
-far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen` or `gale`: made up in place of the
+far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen`, `damp` or `gale`: made up in place of the
 day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
 (seconds the birds have already had), `pigeons` (`green`, `roof` or `up`: where they are) and `aloft` (for `up`, how many seconds they have flown), `with` (`dog-0,stranger-2`: who is beside you; `stranger-6` to `stranger-10` are regulars),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
@@ -114,9 +114,15 @@ hours in `kindOf`, the same for everybody:
 - On a grey day, or in snow, nothing makes anybody leave. Birds come closer, and whoever sits down has time to finish
   their story (`stories.js`); on other days they go before the end of it.
 - Rain soaks whoever has nothing overhead, the quicker the harder it falls. A roof or a thick crown in leaf keeps them dry,
-  so the benches that lose the sun first are the ones to have, and a bare tree is next to no use. A sitter who has been
-  soaked for 25 minutes stops minding, which keeps a wet afternoon in a street without cover from being worth nothing. A cold can
-  holds the rain off like the shade, and that time counts half towards not minding.
+  so the benches that lose the sun first are the ones to have, and a bare tree, or a wall on the windward side, keeps some of it off. A sitter who has been
+  soaked for 25 minutes stops minding, sooner where less of it lands on them, which keeps a wet afternoon in a street without
+  cover from being worth nothing. A cold can holds the rain off like the shade, and that time counts half towards not minding.
+- A bench holds water after rain, dew, frost or snow (`onBench` in `sim/weather.js`, `damp` in `sim/afternoon.js`), more on
+  planks than on slats, less under a tree, and dries first in the sun. The wood shows it, and so does the bench's sign from
+  above. A wet one chills whoever sits on it until it has dried under them, about 20 minutes at the most. Taking out the
+  crossword puts the rest of the paper underneath, and a cold can holds it off. It is there so that the choice of bench
+  matters on a winter day without sun. The cold itself shows as breath, and as shivering in the hands and the picture,
+  neither of them with reduced motion.
 - Mist hides far benches, which cannot be gone to unless somebody has told of one.
 
 The afternoon begins on the same bench under any sky, with the same callers; only cats look for a dry place in the rain. What is
