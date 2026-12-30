@@ -24,6 +24,58 @@ test("the title, the park and the high street all open without a complaint", { s
   assert.deepEqual(chrome.messages, []);
 });
 
+test("the page says what it is doing until there is a picture, and says so if something does not come", { skip, timeout: 90000 }, async () => {
+  const block = (...urls) => chrome.send("Network.setBlockedURLs", { urls: ["*open-meteo.com*", ...urls] }), line = () => h.read(`document.getElementById("doing").textContent`), page = `http://127.0.0.1:${PORT}/?`;
+  // Every line there is, and when, from before the first script.
+  const { identifier } = await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.said = []; document.addEventListener("DOMContentLoaded", () => { const l = document.getElementById("doing"), note = () => said.push([Math.round(performance.now()), +(l.getAttribute("aria-valuenow") ?? 0), l.textContent, document.getElementById("making").hidden]); note(); new MutationObserver(note).observe(l, { childList: true }); });` });
+  try {
+    await chrome.go(`${page}place=catford&d=2026-10-01&seat=74&t=15:40`, "window.game?.frames > 5");
+    await h.until(`document.getElementById("making").hidden`, 1500);
+    const said = await h.read("said"), come = await h.read(`Math.min(...performance.getEntriesByType("resource").filter((r) => r.name.includes("/data/")).map((r) => r.responseEnd))`), b = await h.box();
+    assert.ok(said[0][0] < come && said[0][2], "there is a line before there is any of the map");
+    assert.ok(said.every(([, along], i) => !i || along >= said[i - 1][1]), `it only goes forward: ${said.map(([, along]) => along).join()}`);
+    for (const part of [/^The map of Catford/, /^The trees, all \d/, /^The road/, /^The railings/, /^The birds/, /^Mixing the colours/, /^Your bench/]) assert.ok(said.some(([, , words]) => part.test(words)), `${part} is among ${said.map(([, , words]) => words).join(" ")}`);
+    assert.equal(await h.read(`document.elementFromPoint(${b.x + b.w / 2}, ${b.y + b.h / 3}).closest("#making")`), null, "and nothing of it is left over the picture");
+
+    // The way from one place to another says so too, and can be left for the title half way.
+    await h.read(`(game.begin({ place: "park", date: { y: 2026, m: 10, d: 1 }, options: { sky: "clear" } }), 1)`);
+    assert.equal(await h.read(`document.getElementById("making").hidden`), false);
+    await h.until(`/^The (trees|benches)/.test(document.getElementById("doing").textContent)`, 9000);
+    await h.press("#leave");
+    await h.until(`game.screen === "cover" && document.getElementById("making").hidden && !!game.stage && !game.round`, 9000);
+    assert.deepEqual(chrome.messages, []);
+
+    await block("*above.gz*");
+    await chrome.send("Page.navigate", { url: `${page}place=catford&d=2026-10-01&seat=74&t=15:40` });
+    await h.until(`document.getElementById("retry")?.hidden === false`);
+    assert.match(await line(), /^The way to Catford is shut/);
+    assert.match(await h.read(`document.getElementById("told").textContent`), /shut/, "and it is read out");
+    await block();
+    await h.press("#retry");
+    await h.until(`window.game?.mode === "seat" && document.getElementById("making").hidden`, 12000);
+
+    // The files of a version that is no longer kept.
+    const old = await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.old) { const get = window.fetch; window.fetch = (url, ...how) => get(String(url).includes("data/catford") ? "data/gone.gz" : url, ...how); sessionStorage.old = 1; }` });
+    await chrome.send("Page.navigate", { url: `${page}place=catford&d=2026-10-01&seat=74&t=15:40` });
+    await h.until(`document.getElementById("retry")?.hidden === false`);
+    assert.match(await line(), /^This page is so old/);
+    assert.equal(await h.read(`document.getElementById("retry").textContent`), "Load the page afresh");
+    await h.press("#retry");
+    await h.until(`window.game?.mode === "seat" && document.getElementById("making").hidden`, 12000);
+    await chrome.send("Page.removeScriptToEvaluateOnNewDocument", old);
+    await h.read("(sessionStorage.clear(), 1)");
+
+    await block("*play.js*");
+    await chrome.send("Page.navigate", { url: page });
+    await h.until(`document.getElementById("retry")?.hidden === false`);
+    assert.match(await line(), /never came/);
+  } finally {
+    await block();
+    await chrome.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    chrome.messages.length = 0;
+  }
+});
+
 test("the mouse reaches the picture from the bench and from above, every time round", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40`, "window.game?.frames > 5 && game.mode === 'seat'");
   assert.ok(await h.drag() > 5, "dragging looks around");
@@ -96,6 +148,10 @@ test("a bench that somebody has named is in the picture on getting up, near or f
     const find = async (seat) => (await h.signs()).find((s) => s.seat === seat), [there, here] = [await find(told), await find(sat)];
     assert.ok(there && here, `${query}: both are in it`);
     assert.ok(there.y < here.y - 50 && Math.abs(there.x - here.x) < 80, `${query}: the one that was named is straight ahead`);
+    const sign = await h.read(`(({ width, left, right, top }) => ({ width, left, right, top }))(document.querySelector('#benches [data-seat="${told}"] b').getBoundingClientRect())`), box = await h.box();
+    assert.ok(sign.width > 60 && sign.left >= box.x - 1 && sign.right <= box.x + box.w + 1 && sign.top >= box.y - 1, `${query}: with its sign up`);
+    assert.match(await h.read(`document.querySelector('#benches [data-seat="${told}"] b').textContent`), /, \d+ min/);
+    assert.match(await says(), /^The one they meant is straight ahead, \d+ min/);
     await h.press("#clockwise");
     await wait(100);
     assert.ok(!(await find(told)) || (await find(told)).x > there.x + 40, `${query}: and goes round with the rest`);
@@ -695,6 +751,32 @@ test("an afternoon is gone on with after the page is opened again, and one can d
   const found = await h.read("(({ t, seat, end, out, units, dog, company }) => ({ t, seat, end, done: out.done, units, dog, who: company.who }))(game.round.state)");
   assert.deepEqual([found.seat, found.end, found.units, found.dog, found.who], [left.seat, left.end, 0.25, true, 2]);
   assert.ok(found.t >= left.t && found.t < left.t + 2 && found.done >= left.done, "no time has gone by");
+  // The clue in hand with its letters, a lit rollup, and the piece that was on, which is silent until it is asked for.
+  await h.take("crossword");
+  await h.until("!document.getElementById('scrap').hidden");
+  await chrome.evaluate("(() => { const l = document.getElementById('letters'); l.value = 'zz'; l.dispatchEvent(new Event('input')); document.getElementById('toke').click(); game.sound.speaker.cue('Thirteen Crows'); return 1; })()");
+  await h.until("game.stage.seats.hands.smoking?.lit && !game.stage.seats.hands.smoking.act");
+  const clue = await h.read("document.getElementById('clue').textContent");
+  await open();
+  await h.press("#go-on");
+  await h.until("game.mode === 'seat' && !document.getElementById('scrap').hidden");
+  assert.deepEqual(await h.read("[document.getElementById('clue').textContent, document.getElementById('letters').value, game.stage.seats.hands.smoking?.lit, game.sound.speaker.title, game.sound.speaker.playing]"), [clue, "ZZ", true, "Thirteen Crows", false]);
+  // Another tab goes on with it, and then sees it out.
+  const other = (change) => chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); (${change})(s); localStorage[k] = JSON.stringify(s); dispatchEvent(new StorageEvent("storage", { key: k })); return 1; })()`);
+  await other("(s) => { s.sitting.n += 3; s.sitting.round.t = 1000; }");
+  await h.until("game.screen === 'cover' && document.getElementById('making').hidden");
+  assert.match(await h.read("document.querySelector('#cover p').textContent"), /^You took that afternoon up in another tab, and it went on there\. It's 16:40/);
+  await h.press("#go-on");
+  await h.until("game.mode === 'seat'");
+  assert.ok(await h.read("game.round.state.t >= 1000"), "and it is gone on with from there");
+  const before = await h.read(`JSON.stringify(JSON.parse(localStorage["park-bench-simulator"]).sitting)`);
+  await other("(s) => { s.over = [s.sitting.id]; delete s.sitting; }");
+  await h.until("game.screen === 'cover' && document.getElementById('making').hidden");
+  assert.match(await h.read("document.querySelector('#cover p').textContent"), /^That afternoon was ended in another tab\./);
+  assert.ok(await hidden("go-on"));
+  await other(`(s) => { s.over = []; s.sitting = ${before}; }`);
+  await h.press("#go-on");
+  await h.until("game.mode === 'seat'");
   const held = [];
   for (let i = 0; i < 3; i++) {
     await h.press("#leave");

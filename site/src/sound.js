@@ -234,6 +234,7 @@ export function createSound(source) {
       },
       pause(level = 0) { source.pause(); speaker?.set(level, false); },
       next() { source.next(); },
+      cue(title) { if (title !== source.title) source.cue?.(title); },
       set(level) { if (speaker) speaker.set(level, source.playing); },
       /** Stands it somewhere: `place` is what sim/acoustics.js found round the bench. */
       enter(place, yaw) { speaker?.enter(reply(place, yaw, ctx.sampleRate)); },

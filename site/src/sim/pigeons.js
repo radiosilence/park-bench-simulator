@@ -12,6 +12,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (v, a, b) => { 
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 const inside = (x, y, p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
+/** Whether a place is less than `d` metres from a line. */
+const beside = (x, y, p, d) => { for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), u = ax + dx * t - x, v = ay + dy * t - y; if (u * u + v * v < d * d) return true; } return false; };
 const toEdge = (x, y, p) => { let best = Infinity; for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); best = Math.min(best, Math.hypot(ax + dx * t - x, ay + dy * t - y)); } return best; };
 
 /**
@@ -42,7 +44,7 @@ export function findHaunt(world) {
   const ground = new Uint8Array(w * h);
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
     const x = x0 + (c + 0.5) * CELL, y = y0 + (r + 0.5) * CELL, green = onGrass(x, y);
-    if (!green && (toGrass(x, y) > SPILL || lines.some((l) => toEdge(x, y, l.p) < l.w / 2 + 0.5))) continue;
+    if (!green && (!lawns.some((p) => beside(x, y, p, SPILL)) || lines.some((l) => beside(x, y, l.p, l.w / 2 + 0.5)))) continue;
     if (heightAt(world, x, y, SOLID) - heightAt(world, x, y) > 0.3 || standing.some(([u, v]) => Math.hypot(u - x, v - y) < 0.55) || world.seats.some((s) => Math.hypot(s.x - x, s.y - y) < 1.15)) continue;
     ground[r * w + c] = green ? 1 : 2;
   }

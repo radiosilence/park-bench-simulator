@@ -244,6 +244,16 @@ export function createPress(renderer, noise) {
       target.scissorTest = share < 1;
       material.uniforms.uFine.value.set(w / target.width, h / target.height, (w - 0.5) / target.width, (h - 0.5) / target.height);
     },
+    /** Has whatever the world is drawn with made ready, without waiting for it. `step` is told before each thing in it. */
+    async ready(world, view, step) {
+      for (const one of [...world.children]) {
+        await step();
+        renderer.setRenderTarget(target);
+        renderer.compile(one, view, world);
+        renderer.setRenderTarget(null);
+      }
+      renderer.compile(scene, camera);
+    },
     print(world, view) {
       renderer.setRenderTarget(target);
       renderer.render(world, view);

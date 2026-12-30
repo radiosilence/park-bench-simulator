@@ -127,13 +127,17 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #level i.on { background: var(--ink); }
 #level i.on:nth-child(4) { background: var(--red); }
 
-/* Lies over the whole print, so only what is in it may take the pointer. */
-#panel { position: absolute; inset: 0; display: grid; place-items: end start; padding: 34px; pointer-events: none; }
-#panel > * { pointer-events: auto; }
-#panel > div { background: var(--paper); padding: 22px 26px 24px; max-width: 390px; }
-#panel h1 { margin: 0 0 8px; font-size: 40px; line-height: 0.98; letter-spacing: -0.01em; font-weight: 700; }
-#panel p { margin: 0 0 16px; }
-#loading { background: var(--paper); margin: 0 !important; padding: 8px 14px; }
+/* What there is to see while a place is made: a print laid down in its parts, and the line about the part being done. */
+#making { position: absolute; inset: 0; z-index: 5; background: var(--paper); display: grid; place-content: center; justify-items: center; grid-template-columns: minmax(0, 480px); gap: 16px; cursor: default; transition: opacity 0.24s; }
+#making[hidden] { display: none; }
+#making.done { opacity: 0; pointer-events: none; }
+#making svg { width: 100%; max-height: 52vh; border: 2px solid var(--ink); display: block; filter: grayscale(calc(1 - var(--mixed, 0))) sepia(calc(0.3 - 0.3 * var(--mixed, 0))); }
+#making [data-part] { opacity: 0; transform: translate(3px, -4px); }
+#making [data-part].laid { opacity: 1; transform: none; transition: opacity 0.2s, transform 0.2s; }
+#making:not(.town) .town, #making.town .park { display: none; }
+#making p { margin: 0; font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+#making.calm, #making.calm [data-part].laid { transition: none; }
+@media (prefers-reduced-motion: reduce) { #making, #making [data-part].laid { transition: none; } }
 .plain { background: var(--ink); color: var(--paper); font-size: 18px; }
 @media (hover: hover) { .plain:hover { background: var(--red); border-color: var(--red); } }
 
@@ -182,7 +186,8 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #benches button.chosen { z-index: 9999 !important; }
 #benches button.chosen svg circle { fill: var(--ink); }
 #benches button.chosen svg path { fill: var(--paper); }
-#benches button.chosen b { display: block; }
+#benches button:is(.chosen, .meant) b { display: block; }
+#benches button.meant { z-index: 10000 !important; }
 #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 #lines path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 #yours { stroke: var(--red); stroke-width: 5; }
@@ -255,7 +260,7 @@ footer a { color: inherit; }
 body.bare { display: block; }
 body.bare #sheet { padding: 0; height: 100%; display: block; }
 body.bare #print { width: 100%; height: 100%; }
-body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; }
+body.bare footer, body.bare #sheet > section { display: none; }
 
 @media (max-width: 1100px) { #bag { grid-template-columns: repeat(6, minmax(0, 120px)); } }
 @media (max-width: 1230px) {
@@ -276,8 +281,6 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #deck { right: 10px; top: 10px; padding: 6px 8px 8px 9px; }
   .corner { right: 10px; bottom: 10px; }
   #deck p { margin-bottom: 5px; font-size: 15px; }
-  #panel { padding: 14px; }
-  #panel h1 { font-size: 32px; }
   #ending { grid-template-columns: auto 1fr; gap: 10px 14px; }
   #card { width: 132px; }
   #ending .stack { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }

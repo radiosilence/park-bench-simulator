@@ -87,19 +87,28 @@ export function fenced(world, x, y, room) {
   return false;
 }
 
-async function gunzip(url, tally) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+/** A file, or an error with `gone` in it if there is no such file any more. */
+async function bring(url, signal) {
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw Object.assign(new Error(`${url}: ${res.status}`), { gone: res.status === 404 || res.status === 410 });
+  return res;
+}
+async function gunzip(url, tally, signal) {
+  const res = await bring(url, signal);
   tally.add(+res.headers.get("content-length") || 0);
   const counted = res.body.pipeThrough(new TransformStream({ transform(chunk, out) { tally.got(chunk.byteLength); out.enqueue(chunk); } }));
   return new Uint8Array(await new Response(counted.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 }
 
-export async function loadWorld(folder, onProgress = () => {}) {
-  let total = 0, got = 0;
-  const tally = { add: (n) => { total += n; }, got: (n) => { got += n; onProgress(got / Math.max(total, 1)); } };
-  const [scene, names, ground, above, under] = await Promise.all([
-    fetch(`${folder}/scene.json`).then((r) => r.json()), fetch(`${folder}/names.json`).then((r) => r.json()).catch(() => null), gunzip(`${folder}/ground.gz`, tally), gunzip(`${folder}/above.gz`, tally), gunzip(`${folder}/under.gz`, tally),
-  ]);
-  return buildWorld({ ...scene, names }, ground, above, under); // a map whose names went missing is still a map
+/** The map in a folder. `onProgress` is told how many bytes of it have come and how many there are, or 0 until that is known; `unfold` is waited for once all have. */
+export async function loadWorld(folder, onProgress = () => {}, unfold = () => {}) {
+  const LAYERS = ["ground", "above", "under"], stop = new AbortController(), { signal } = stop;
+  let total = 0, got = 0, known = 0;
+  const tally = { add: (n) => { total += n; if (n) known++; }, got: (n) => { got += n; if (!signal.aborted) onProgress(got, known === LAYERS.length ? Math.max(total, got) : 0); } };
+  // Without one of them the rest are of no use, and nothing more is said of them.
+  const [scene, names, ...layers] = await Promise.all([
+    bring(`${folder}/scene.json`, signal).then((r) => r.json()), bring(`${folder}/names.json`, signal).then((r) => r.json()).catch(() => null), ...LAYERS.map((name) => gunzip(`${folder}/${name}.gz`, tally, signal)),
+  ]).catch((error) => { stop.abort(); throw error; });
+  await unfold();
+  return buildWorld({ ...scene, names }, ...layers); // a map whose names went missing is still a map
 }

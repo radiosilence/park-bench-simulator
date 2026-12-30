@@ -6,6 +6,7 @@ import { kerbside } from "./kerbside.js";
  *   { x, y, r }              something round,
  *   { x, y, f, w, d }        something square, `w` wide and `d` deep, looking `f` degrees clockwise from north,
  *   { a: [x, y], b, r }      a stretch of wall or railing, `r` from its middle to its face,
+ * with `high` if a thing could go over the top of it,
  * and whatever is new joins by one of three ways:
  *   a thing in `street` or in `north.kerb` by its kind, which has its size in FEET, or its parts, or `null` there if it can be stepped over;
  *   a railing, a wall, a bed, a bin, a bench, a tree or a building by being in the list of its kind;
@@ -62,14 +63,14 @@ export const stems = (world) => world.trees.filter(([x, y, , , mapped]) => world
   .map(([x, y, height, , , kind]) => [x + 0.5, y + 0.5, kind === 7 || kind === 10 ? 0.67 : kind === 3 ? 0.36 : kind === 5 ? 0.2 : Math.max(0.13, Math.min(0.55, height / 40)) * (kind === 9 ? 1.6 : 1.3)]);
 
 /** A bench, or a table with a bench on either side of it. */
-const benches = (world) => world.seats.flatMap(({ x, y, f, kind }) => (kind === "table" ? about({ x, y, f }, [{ at: [0, 0.72], w: 1.8, d: 1.9 }]) : [{ x, y, f, w: 1.76, d: 0.56 }]));
+const benches = (world) => world.seats.flatMap(({ x, y, f, kind }) => (kind === "table" ? about({ x, y, f }, [{ at: [0, 0.72], w: 1.8, d: 1.9, bench: true }]) : [{ x, y, f, w: 1.76, d: 0.56, bench: true }]));
 
 /** All that stands still in a place, but for what the scan found and nobody has mapped. */
 export function standing(world) {
   const { posts, parked, lamps } = world.town ? kerbside(world) : { posts: [], parked: [], lamps: [] };
   return [
-    ...world.buildings.flatMap(({ p }) => line(p, 0.02, true)), ...world.fences.filter(({ h = 1 }) => h > STEP).flatMap(({ p }) => line(p)),
-    ...stems(world).map(([x, y, r]) => ({ x, y, r })), ...benches(world), ...(world.bins ?? []).map(({ x, y }) => ({ x, y, r: 0.3 })),
+    ...world.buildings.flatMap(({ p }) => line(p, 0.02, true)), ...world.fences.filter(({ h = 1 }) => h > STEP).flatMap(({ p, h = 1 }) => line(p).map((s) => ({ ...s, high: h }))),
+    ...stems(world).map(([x, y, r]) => ({ x, y, r })), ...benches(world), ...(world.bins ?? []).map(({ x, y }) => ({ x, y, r: 0.3, bin: true })),
     ...posts.map(({ x, y }) => ({ x, y, r: 0.11 })), ...lamps.map(({ x, y }) => ({ x, y, r: 0.1 })), ...parked.map(({ x, y, yaw }) => ({ x, y, f: (yaw * 180) / Math.PI, ...CAR })),
     ...(world.street ?? []).filter(({ k }) => k !== "car" && k !== "lamp").flatMap(stood),
     ...spots(world.stubs ?? [], 0.05), ...spots(world.shrubs ?? [], 0.4), ...spots(world.saplings ?? [], 0.12), ...(world.bushes ?? []).map(([x, y, r]) => ({ x, y, r })),

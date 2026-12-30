@@ -111,12 +111,12 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   // --- footprints in the snow
   const prints = copies(PRINTS, [["foot", 4, new Float32Array(PRINTS * 4)], ["fresh", 2, new Float32Array(PRINTS * 2)]]), tracks = show(prints, new THREE.ShaderMaterial({
     uniforms: plate, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40,
-    vertexShader: "attribute vec4 foot; attribute vec2 fresh; varying vec2 vAt, vFresh; varying vec3 vWorld; void main() { vAt = position.xy; vFresh = fresh; float c = cos(foot.w), s = sin(foot.w); vec2 q = position.xy * (fresh.y > 0.5 ? vec2(0.034, 0.04) : vec2(0.062, 0.15)); vWorld = foot.xyz + vec3(c * q.x + s * q.y, 0.012, s * q.x - c * q.y); gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); }",
+    vertexShader: "attribute vec4 foot; attribute vec2 fresh; varying vec2 vAt, vFresh; varying vec3 vWorld; void main() { vAt = position.xy; vFresh = fresh; float c = cos(foot.w), s = sin(foot.w); vec2 q = position.xy * (fresh.y > 1.5 ? vec2(0.045, 0.1) : fresh.y > 0.5 ? vec2(0.034, 0.04) : vec2(0.062, 0.15)); vWorld = foot.xyz + vec3(c * q.x + s * q.y, 0.012, s * q.x - c * q.y); gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); }",
     fragmentShader: /* glsl */ `${PLATE_GLSL} varying vec2 vAt, vFresh; varying vec3 vWorld;
       void main() {
         vec2 p = vAt;
         float sole = min(length((p - vec2(0.0, 0.32)) * vec2(1.05, 1.62)) , length((p + vec2(0.0, 0.62)) * vec2(1.35, 2.7))), paw = min(length((p + vec2(0.0, 0.3)) * vec2(1.6, 1.9)), min(length((p - vec2(0.42, 0.45)) * vec2(3.2, 2.6)), min(length((p - vec2(-0.42, 0.45)) * vec2(3.2, 2.6)), length((p - vec2(0.0, 0.68)) * vec2(3.2, 2.8)))));
-        float l = vFresh.y > 0.5 ? paw : sole, w = max(fwidth(l), 0.03), a = (1.0 - smoothstep(0.98 - w, 0.98, l)) * vFresh.x * uGround.z;
+        float drag = max(abs(p.x) * 1.1, abs(p.y) * 1.02), l = vFresh.y > 1.5 ? drag : vFresh.y > 0.5 ? paw : sole, w = max(fwidth(l), 0.03), a = (1.0 - smoothstep(0.98 - w, 0.98, l)) * vFresh.x * uGround.z;
         if (a < 0.02) discard;
         // The wall of a print nearest the sun is dark, and the far one catches the light.
         float ink = shadeInk(vWorld, 0.0), d = distance(vWorld, cameraPosition);
@@ -127,7 +127,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   tracks.geometry.instanceCount = PRINTS;
   let next = 0, seen = new Map();
   const foot = prints.attributes.foot, fresh = prints.attributes.fresh, at = (x, y) => heightAt(world, clamp(x, 1, world.w - 2), clamp(y, 1, world.h - 2));
-  /** `yaw` is clockwise from north. */
+  /** `yaw` is clockwise from north. `paw` is 1 for a paw, and 2 for the furrow of what is dragged. */
   function press(x, y, yaw, side, paw = 0, how = 1) {
     foot.setXYZW(next, x + Math.cos(yaw) * side * 0.085, at(x, y), -(y - Math.sin(yaw) * side * 0.085), yaw);
     fresh.setXY(next, how, paw);
@@ -298,10 +298,11 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       tracks.visible = !!seat && plate.uGround.value.z > 0.25;
       if (tracks.visible) {
         const feet = new Map();
-        for (const { who, paws } of walkers()) {
+        for (const { who, paws, drags } of walkers()) {
           const [x, , z] = who.at, y = -z, last = seen.get(who), dx = x - (last?.x ?? x), dy = y - (last?.y ?? y), l = Math.hypot(dx, dy);
-          if (!last || l > 3 || l >= (paws ? 0.19 : STRIDE)) feet.set(who, { x, y, side: -(last?.side ?? 1) }); else feet.set(who, last);
-          if (last && l <= 3 && l >= (paws ? 0.19 : STRIDE)) press(x, y, Math.atan2(dx, dy), last.side * (paws ? 0.6 : 1), paws ? 1 : 0);
+          const gap = drags ? 0.17 : paws ? 0.19 : STRIDE;
+          if (!last || l > 3 || l >= gap) feet.set(who, { x, y, side: -(last?.side ?? 1) }); else feet.set(who, last);
+          if (last && l <= 3 && l >= gap) press(drags ? x - dx / 2 : x, drags ? y - dy / 2 : y, Math.atan2(dx, dy), drags ? 0 : last.side * (paws ? 0.6 : 1), drags ? 2 : paws ? 1 : 0);
         }
         seen = feet;
         const fills = now.snow * sky.rush * dt / 60 / 1.4;

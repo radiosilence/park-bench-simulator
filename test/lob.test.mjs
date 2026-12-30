@@ -4,7 +4,10 @@ import { loadPlace } from "./load.mjs";
 import { chances, thrower } from "./lobs.mjs";
 import { createAfternoon } from "../site/src/sim/afternoon.js";
 import { createRound } from "../site/src/sim/round.js";
-import { binFor, EMPTIES, SHELTER } from "../site/src/sim/lob.js";
+import { binFor, createLob, stirred, EMPTIES, SHELTER } from "../site/src/sim/lob.js";
+import { blocksOf } from "../site/src/sim/hang.js";
+import { gap } from "../site/src/sim/solid.js";
+import { heightAt } from "../site/src/sim/world.js";
 import { createFlock } from "../site/src/sim/flock.js";
 import { CAST } from "../site/src/sim/cast.js";
 import * as E from "../site/src/emptywords.js";
@@ -80,4 +83,44 @@ test("everybody who sits down has something to say either way, and nobody tells 
   assert.equal(E.BESIDE.length, STRANGERS.length);
   for (const { in: hit, out } of E.BESIDE) for (const line of [hit, out]) assert.ok(line.length > 8 && line.length < 120 && !/litter|shame|should|pick (it|that) up/i.test(line), line);
   assert.ok(Object.keys(EMPTIES).every((k) => E.NAMES[k] && E.TAKE[k]));
+});
+
+/** Something let go of on open ground, or thrown along it, until it lies still. */
+function roll(k, v, { fps = 60, floor = () => 0, wind = [0, 0], kind = () => "paving", blocks, at = [0, 0, floor(0, 0) + EMPTIES[k].r] } = {}) {
+  const lob = createLob({ k, at, v, wind, floor, kind, blocks }); let way = 0, from = lob.at.slice();
+  for (let i = 0; i < 30 * fps && !lob.still; i++) { lob.move(1 / fps); way += Math.hypot(lob.at[0] - from[0], lob.at[1] - from[1]); from = lob.at.slice(); }
+  assert.ok(lob.still, `${k} comes to rest`);
+  return { x: lob.at[0], y: lob.at[1], z: lob.at[2], way, lob };
+}
+
+test("each goes along the ground by its shape, further down a slope, and to the same place at any number of frames", () => {
+  const far = (k) => roll(k, [0, 2, 0]), [cup, can, butt, peel] = ["cup", "can", "butt", "peel"].map(far);
+  assert.ok(cup.way > can.way && can.way > butt.way && butt.way > peel.way, [cup, can, butt, peel].map((e) => e.way.toFixed(2)).join());
+  assert.ok(Math.hypot(cup.x, cup.y) < cup.way * 0.8 && Math.abs(can.x) < 0.01, "a cup goes round in a ring, and a can straight on");
+  const hill = (x, y) => -y * 0.08;
+  assert.ok(roll("can", [0, 2, 0], { floor: hill }).way > roll("can", [0, -2, 0], { floor: hill }).way * 1.3);
+  assert.equal(roll("can", [0, 0, 0], { floor: hill }).way, 0, "a crushed can does not set off by itself");
+  for (const k of Object.keys(EMPTIES)) { const ends = [20, 30, 60, 144].map((fps) => roll(k, [1, 3, 2], { fps })); for (const e of ends) assert.ok(Math.hypot(e.x - ends[0].x, e.y - ends[0].y) < 0.002, k); }
+});
+
+test("a wind shifts what is light, and only a strong one what is not, as far as something in its way", () => {
+  assert.ok(!stirred("cup", [0, 1.5], "paving") && stirred("cup", [0, 4], "paving") && !stirred("can", [0, 4], "paving") && stirred("can", [0, 6], "paving") && !stirred("peel", [0, 6], "grass"));
+  const wall = [{ shape: { a: [-9, 3], b: [9, 3], r: 0.1 } }], { y, lob } = roll("cup", [0, 0, 0], { wind: [0, 4], blocks: () => wall });
+  assert.ok(lob.lodged && Math.abs(y - (3 - 0.1 - EMPTIES.cup.r)) < 0.01, `it lies against the wall: ${y}`);
+});
+
+for (const place of ["catford", "park"]) test(`${place}: whatever is thrown from a bench ends on the ground or on something, and in nothing`, () => {
+  const world = loadPlace(place), blocks = blocksOf(world), floor = (x, y) => heightAt(world, x, y);
+  for (let i = 0; i < world.seats.length; i += 5) for (const [n, k] of Object.keys(EMPTIES).entries()) {
+    const s = world.seats[i], a = (s.f * Math.PI) / 180 + (n - 1.5) * 1.1, fast = 2 + ((i * 7 + n * 3) % 5), from = [s.x + Math.sin(a) * 0.75, s.y + Math.cos(a) * 0.75];
+    const { lob } = roll(k, [Math.sin(a) * fast, Math.cos(a) * fast, 3], { at: [...from, floor(...from) + 1.2], floor, blocks, kind: () => "paving" }), [x, y, z] = lob.at, g = floor(x, y), { r } = EMPTIES[k];
+    assert.ok(z - r > g - 0.002, `bench ${i}, ${k}: ${z - r - g} under the ground`);
+    let held = z - r < g + 0.002;
+    for (const { shape, low = -1e9, high = 1e9, foot = g } of blocks(x, y)) {
+      const [d] = gap(shape, x, y), top = foot + high;
+      if (d < r && Math.abs(z - r - top) < 0.004) held = true;
+      if (!shape.bin) assert.ok(d > r - 0.004 || z - r > top - 0.004 || z + r < foot + low + 0.004, `bench ${i}, ${k}: ${(r - d).toFixed(3)} into something`);
+    }
+    assert.ok(held, `bench ${i}, ${k} hangs in the air`);
+  }
 });

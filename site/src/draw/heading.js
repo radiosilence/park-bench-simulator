@@ -66,11 +66,11 @@ export function bench() {
 const inside = (x, y, p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
 
 /** The picture on the title: a low sun, the bench, a pigeon trying to sleep, and the bus between the two places. */
-export function createHeading(renderer, { date, phone, calm, at = null }) {
+export async function createHeading(renderer, { date, phone, calm, at = null, step }) {
   const world = place(), leaf = leafiness(date);
   // One slow sweep of sun, in minutes of its own; it settles at the end and starts nothing again.
   const day = { at(t) { const k = t / 60, azimuth = (-12.4 + 25 * k) * rad, altitude = (33 - 8 * k) * rad; return { x: Math.sin(azimuth), y: Math.cos(azimuth), rise: Math.tan(altitude), azimuth, altitude }; } };
-  const stage = createStage(renderer, { world, day, date, leaf, start: 0, sunset: 0, last: { seat: 0 }, at: () => 0 }, { phone }), { scene, camera, plate } = stage;
+  const stage = await createStage(renderer, { world, day, date, leaf, start: 0, sunset: 0, last: { seat: 0 }, at: () => 0 }, { phone, step }), { scene, camera, plate } = stage;
   const sawn = bench(), group = new THREE.Group(), near = solidMaterial(plate, { near: true, marks: /* glsl */ `
     if (vTint.g > vTint.r && vTint.g > vTint.b) { float g = noise2(vec2(vLocal.x * 3.0, (vLocal.y + vLocal.z) * 46.0)) * 0.6 + noise2(vec2(vLocal.x * 12.0, (vLocal.y + vLocal.z) * 106.0)) * 0.4; paper = mix(paper, paper * 0.8, step(0.58, g)); }
     if (vBase < -0.5) lamp = vec4(vTint, 0.0);` });
@@ -107,6 +107,7 @@ export function createHeading(renderer, { date, phone, calm, at = null }) {
     return sawn.holes.some((p) => { const [u, v] = cross(p[0][2]); return inside(u, v, p); });
   }
 
+  await stage.warmUp(step);
   let t = at ?? 0, run = -9, which = 1, awake = 0, blink = 3;
   return {
     stage, day,

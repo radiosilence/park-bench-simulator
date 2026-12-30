@@ -62,10 +62,15 @@ day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
 An afternoon that is broken off, by a reload or by Pause, is kept in the browser and offered on the cover until it is
-finished or another is begun. It holds where and when it was, how far along everything in the bag is, the can, the twig, the speaker and who was there,
-and whether its time was set by hand, but not a lit rollup. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
+finished or another is begun. It holds where and when it was, how far along everything in the bag is, the can, the twig, the speaker and the
+piece on it, a lit rollup, the clue in hand with its letters, who was there, and whether its time was set by hand. The speaker is silent until it is asked for again. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
 whose benches have since changed is begun afresh. So is one begun under other rules: `RULES` in `sim/things.js` goes up
 whenever what is kept stops meaning what it did. One opened from an address is not kept.
+
+The page may be open in several tabs, and an afternoon belongs to the one that sat down to it last. `site/src/sittings.js` gives each
+an identity and a count that goes up with each save, and a tab writes, ends and scores only what is still its own. What the
+cover offers is read from the device when it is shown, when its button is pressed and whenever the tab is seen again. A tab
+whose afternoon was taken up or ended in another goes back to the cover and says so.
 
 A bench without a back and a picnic table can be sat on from both sides. OpenStreetMap gives such a seat one direction or none, so
 `openSide` in `sim/sides.js` begins on the other side where that sees a quarter as far again. The end of the bench stays the
@@ -249,6 +254,11 @@ Five of them are also among the strangers who ask to sit down, drawn from dice o
 plan is as it was. The browser keeps how often you have seen each, how often they have sat with you, and whether you let them go
 last time, and what they say when they ask follows from that. None of it touches the score.
 
+Tony walks a dog that only he can see. The lead is a real one with nothing in its collar, so the joke is in what he does:
+he waits for Duke, pats him, tells him to sit, throws him a ball and fetches it, or holds the collar out to be stroked. That
+is one errand a visit, in turn (`others` in `sim/regulars.js`). Dogs look at where Duke would be and then at Tony, and some
+who pass step round him.
+
 The words are in `regularwords.js`. The person on the bench has the same can as they do, so the jokes are for sharing:
 nobody is a threat or a warning, nobody is based on anybody, and drugs are never shown or mentioned.
 
@@ -257,6 +267,11 @@ nobody is a threat or a warning, nobody is based on anybody, and drugs are never
 `site/src/sim` holds the rules and knows nothing about drawing, so a simulated player can play hundreds of afternoons in
 Node. `site/src/draw` draws a moment and never changes one. `site/src/play.js` joins them to the hands and the clock, and
 `site/src/main.js` moves between the title, the list, an afternoon and its replay.
+
+The page itself says what it is doing before any script has come, and `site/src/boot.js` fetches the rest. A place is then
+made a part at a time: `createStage` and `warmUp` in `draw/stage.js` tell `step` of each part before they make it, and
+`making.js` says so in a line and gives the screen a turn when 24 ms have gone by without one. Whatever takes long to make
+should call `step` too. If a script or a map does not come, the line says that and offers to try again.
 
 The scan becomes four heights per square metre: ground, solid top, crown top, crown underside. From these a shader marches
 towards the sun once per square of a texture and records **how high the shade stands** there, instead of whether the
@@ -339,6 +354,12 @@ run into one another with no change of pose to hide. Each person in `FIGURES` (`
 walking and what they carry; `draw/carriers.js` is two people with something between them. These sums know nothing of
 three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted feet and no jumps at any frame rate.
 
+What hangs or is dragged is worked out in `sim/hang.js`: points with a weight, links of a fixed length, and friction with the
+ground and with what stands on it, in steps of 1/240 s whatever the frame rate. Tony's lead and the leads of real dogs are made of
+it (`draw/lead.js`), and lie on the ground and against the legs of a bench as `sim/benches.js` has them. Once nothing has moved
+for a while it sleeps, and costs nothing until its holder moves or a strong wind stirs it. `test/hang.test.mjs` holds it to links that do
+not stretch, to nothing ending under the ground or in anything solid, and to the same end at any frame rate.
+
 A body is one skinned mesh whose bones are written in the place's own coordinates. People are made the first time they
 are wanted and then kept, because their shadows are twins that cannot be taken away one at a time.
 
@@ -395,7 +416,8 @@ fifth of the time is dropped from the data (`DOUBTED` in `pipeline/catford.mjs`)
 
 A push to `main` that touches `site` publishes it to GitHub Pages. Pages lets a browser keep each file for ten minutes, so
 `tools/publish.mjs` puts every version's files in a folder named after its commit, `v/<commit>/`, and the page starts all
-its relative addresses there. A page that was kept goes on using its own version, since the last five stay up. Every
+its relative addresses there. A page that was kept goes on using its own version, since the last five stay up. An older one
+that asks for a map gets none, and offers to load the page afresh. Every
 address in the page is therefore relative, except the preview picture in `index.html`, which link previews need in full.
 
 ## Data
