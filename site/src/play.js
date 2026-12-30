@@ -61,6 +61,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   let setting = null, going = 0, touching = false; // the clock's hands while they are held, and whether the mouse is on something that can be stopped
   let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
   let wayWanted = null; // the side asked for of a bench that is not sat on yet
+  let spin = 0, heading = null; // from above: the way the picture is being turned, 1 for clockwise, and the bearing it is on its way to
   const seat = () => sideOf(world.seats[state.seat], state.side), seatName = (i) => W.seatWords(world, world.seats[i]);
   // What is worth reading is held for a while. Remarks in passing wait for it, and what cannot wait gives it back after.
   const READ = 7000;
@@ -341,7 +342,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!free()) return;
     letGo();
     over = { x: seat().x, y: seat().y, yaw: seat().f + look.yaw, high: 95 };
-    wayWanted = null;
+    wayWanted = heading = null;
     mode = "moving";
     feed(false);
     $("note").hidden = true;
@@ -757,6 +758,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     $("mood").className = mood.is === "cold" || (mood.is === "chilly" && mood.left <= SOON) ? "bad" : "";
     $("units").textContent = state.units ? W.unitWords(state.units) : "";
     $("shuffle").disabled = !ready || asleep;
+    $("compass").hidden = mode !== "up" || params.has("bare");
+    print.setAttribute("aria-label", mode === "up" ? W.VIEW.above : W.VIEW.bench);
     $("round").hidden = mode !== "seat" || !twoWay(seat()) || params.has("bare");
     put($("round").firstChild, seat().kind === "table" ? "Other side" : "Turn round");
     $("round").disabled = !free() || asleep;
@@ -923,6 +926,41 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   // Only the keyboard chooses by focus: a finger moves it too, just before its click, and the first tap would then count as the second.
   listen($("benches"), "focusin", (ev) => { const b = ev.target.closest("button:focus-visible"); if (b) choose(+b.dataset.seat); });
   const spot = new THREE.Vector3();
+  /** From above: turns the picture that many degrees clockwise, about its middle. */
+  const swing = (degrees) => { heading = null; over.yaw -= degrees; };
+  /** Turns it by itself until that bearing is at the top. */
+  const face = (yaw) => { if (mode !== "up") return; if (calm) over.yaw = yaw; else heading = yaw; };
+  listen($("anticlockwise"), "click", () => face((heading ?? over.yaw) + 45));
+  listen($("clockwise"), "click", () => face((heading ?? over.yaw) - 45));
+  listen($("north"), "click", () => face(0));
+  function turnOver(dt) {
+    if (spin) swing(spin * 80 * dt);
+    if (heading !== null) {
+      const left = ((((heading - over.yaw) % 360) + 540) % 360) - 180;
+      over.yaw += left * Math.min(1, dt * 8);
+      if (Math.abs(left) < 0.2) { over.yaw = heading; heading = null; }
+    }
+    $("north").firstChild.style.transform = `rotate(${(-over.yaw).toFixed(1)}deg)`;
+  }
+  /** The ground at a place on the picture, taken as level. */
+  function groundAt(x, y) {
+    aim(above());
+    const { camera } = stage;
+    camera.updateMatrixWorld();
+    spot.set((x / print.clientWidth) * 2 - 1, 1 - (y / print.clientHeight) * 2, 0.5).unproject(camera).sub(camera.position);
+    const k = -over.high / Math.min(spot.y, -0.05 * spot.length());
+    return { x: camera.position.x + spot.x * k, y: -(camera.position.z + spot.z * k) };
+  }
+  /** Two fingers move, turn and draw out the picture, with the ground between them staying there. */
+  function pinch(a, b, c, d) {
+    const angle = (p, q) => Math.atan2(q.y - p.y, q.x - p.x), size = (p, q) => Math.max(20, Math.hypot(q.x - p.x, q.y - p.y)), at = (p, q) => groundAt((p.x + q.x) / 2, (p.y + q.y) / 2);
+    const held = at(a, b);
+    swing(((((angle(c, d) - angle(a, b)) / rad) + 540) % 360) - 180);
+    over.high = clamp((over.high * size(a, b)) / size(c, d), 45, 420);
+    const now = at(c, d);
+    over.x = clamp(over.x + held.x - now.x, 0, world.w);
+    over.y = clamp(over.y + held.y - now.y, 0, world.h);
+  }
   function project(x, y, up = 0) {
     spot.set(x, heightAt(world, x, y) + up, -y).project(stage.camera);
     return { x: ((spot.x + 1) / 2) * print.clientWidth, y: ((1 - spot.y) / 2) * print.clientHeight, shown: spot.z < 1 && Math.abs(spot.x) < 0.98 && Math.abs(spot.y) < 0.96 };
@@ -931,7 +969,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const pins = [];
     world.seats.forEach((s, i) => { const p = (projected[i] = project(s.x, s.y, 2)); p.at = [p.x, p.y - 34]; if (p.shown) pins.push(p); });
     // Benches stand in rows, so their signs shuffle apart until each can be read, on a line back to its bench.
-    const wide = print.clientWidth, tall = print.clientHeight;
+    const wide = print.clientWidth, tall = print.clientHeight, corner = $("compass").hidden ? null : [$("compass").offsetLeft - 18, $("compass").offsetTop - 18];
     for (let pass = 0, still = false; pass < 48 && !still; pass++) {
       still = true;
       for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
@@ -941,8 +979,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         const push = (31 - l) / 2 / Math.max(l, 0.01), px = dx * push, py = dy * push * 0.6;
         a[0] -= px; a[1] -= py; b[0] += px; b[1] += py;
       }
-      // None of them is pushed off the picture.
-      for (const { at } of pins) { at[0] = clamp(at[0], 16, wide - 16); at[1] = clamp(at[1], 16, tall - 16); }
+      // None of them is pushed off the picture, or under the compass.
+      for (const { at } of pins) { at[0] = clamp(at[0], 16, wide - 16); at[1] = clamp(at[1], 16, tall - 16); if (corner && at[0] > corner[0] && at[1] > corner[1]) at[1] = corner[1]; }
     }
     benchButtons.forEach((b, i) => {
       const p = projected[i];
@@ -1002,7 +1040,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     replay = { t: from1, from: from1, best: null, done: false };
     lids = 0;
     $("margin").hidden = true;
-    $("benches").hidden = $("ways").hidden = $("scrap").hidden = $("note").hidden = true;
+    $("benches").hidden = $("ways").hidden = $("compass").hidden = $("scrap").hidden = $("note").hidden = true;
     stage.settle(null);
     stage.seats.sit(null);
     stage.twig.stand(null);
@@ -1019,6 +1057,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
 
   // --- hands
   let drag = null;
+  const fingers = new Map(), where = (ev) => { const box = print.getBoundingClientRect(); return { x: ev.clientX - box.left, y: ev.clientY - box.top }; };
   const inPrint = (ev) => { const box = print.getBoundingClientRect(); return [((ev.clientX - box.left) / box.width) * 2 - 1, 1 - ((ev.clientY - box.top) / box.height) * 2]; };
   /** The bench under the pointer, seen from above, as well as its sign. */
   function benchAt(ev) {
@@ -1033,7 +1072,15 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     // A bench's sign may be the start of a drag, but the pointer is only taken from it once it has moved, or it would never be clicked.
     const sign = !!ev.target.closest("#benches button");
     if (!sign && ev.target.closest("button, #panel > *, #scrap, #dial")) return;
-    drag = { x: ev.clientX, y: ev.clientY, far: 0, since: performance.now(), sign };
+    if (ev.pointerType === "mouse" ? ev.button && !(ev.button === 2 && mode === "up") : drag && !ev.isPrimary && mode !== "up") return;
+    if (ev.pointerType === "touch") {
+      if (ev.isPrimary) fingers.clear();
+      fingers.set(ev.pointerId, where(ev));
+      if (mode === "up" && fingers.size > 1) { for (const id of fingers.keys()) print.setPointerCapture(id); drag = { two: true }; return; }
+    }
+    // The right button turns the picture from above, and so does the left with any key held.
+    const other = ev.button === 2, turning = mode === "up" && ev.pointerType === "mouse" && (other || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey);
+    drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, far: 0, since: performance.now(), sign, turning, mask: other ? 2 : 1 };
     const aim1 = aiming ?? feeding;
     if (aim1) [aim1.u, aim1.v] = inPrint(ev);
     if (!sign) print.setPointerCapture(ev.pointerId);
@@ -1043,16 +1090,23 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (aim1 && (ev.pointerType === "mouse" || drag)) [aim1.u, aim1.v] = inPrint(ev);
     if (ev.pointerType === "mouse") pointed = drag || ev.target.closest("button") ? null : birdAt(ev);
     // A release outside the window may never arrive.
-    if (drag && ev.pointerType === "mouse" && !(ev.buttons & 1)) drag = null;
+    if (drag && ev.pointerType === "mouse" && !(ev.buttons & drag.mask)) drag = null;
     if (mode === "up" && !drag && ev.pointerType === "mouse") { const i = ev.target.closest("button") ? null : benchAt(ev); print.classList.toggle("handy", i !== null); if (i !== null && i !== chosen) choose(i, true); }
     if (mode === "seat" && !drag && !aiming && ev.pointerType === "mouse") { const act = !feeding && under(ev); touching = act === packUp; print.classList.toggle("handy", !!act); }
-    if (!drag) return;
+    if (drag?.two) {
+      if (!fingers.has(ev.pointerId) || mode !== "up") return;
+      const [a, b] = fingers.keys(), from = [fingers.get(a), fingers.get(b)];
+      fingers.set(ev.pointerId, where(ev));
+      if (fingers.size > 1) pinch(...from, fingers.get(a), fingers.get(b));
+      return;
+    }
+    if (!drag || ev.pointerId !== drag.id) return;
     const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
     Object.assign(drag, { x: ev.clientX, y: ev.clientY, far: drag.far + Math.hypot(dx, dy) });
     if (drag.sign) { if (drag.far < 8) return; drag.sign = false; print.setPointerCapture(ev.pointerId); }
     if (aim1 && ev.pointerType !== "mouse") return;
     if (mode === "seat") turn(-dx * 0.13, dy * 0.13);
-    if (mode === "up") pan(-dx, dy);
+    if (mode === "up") { if (drag.turning) swing(dx * 0.3); else pan(-dx, dy); }
   });
   /** What a hand could pick up under the pointer: taking hold of the thing itself is as good as its button. */
   function under(ev) {
@@ -1069,8 +1123,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (W.STOP[kind] && stands(kind)) return packUp;
     return id && (() => { named = { id, until: performance.now() + 5000 }; say(B.about(id, birds.known), READ); });
   }
-  listen(print, "pointerup", (ev) => { const tap = drag && !drag.sign && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && flight?.path) flight.k = 1; if (tap && feeding && mode === "seat") { stage.camera.updateMatrixWorld(); findSpot(feeding); throwFood(); } else if (tap && !aiming && mode === "seat") { const act = under(ev); if (act) { letGo(); act(); } } if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
-  for (const type of ["pointercancel", "lostpointercapture"]) listen(print, type, (ev) => { if (ev.target === print) drag = null; });
+  listen(print, "contextmenu", (ev) => { if (mode === "up") ev.preventDefault(); });
+  // Of two fingers, the one that stays goes on moving the picture, and is not a tap when it goes.
+  const lift = (ev) => { if (!fingers.delete(ev.pointerId) || !drag?.two) return false; const [left] = fingers; drag = fingers.size > 1 ? drag : null; if (left && !drag) { const box = print.getBoundingClientRect(); drag = { id: left[0], x: left[1].x + box.left, y: left[1].y + box.top, far: 99, since: 0 }; } return true; };
+  listen(print, "pointerup", (ev) => { if (lift(ev) || (drag && ev.pointerId !== drag.id)) return; const tap = drag && !drag.sign && !drag.turning && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && flight?.path) flight.k = 1; if (tap && feeding && mode === "seat") { stage.camera.updateMatrixWorld(); findSpot(feeding); throwFood(); } else if (tap && !aiming && mode === "seat") { const act = under(ev); if (act) { letGo(); act(); } } if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
+  listen(print, "pointercancel", lift);
+  for (const type of ["pointercancel", "lostpointercapture"]) listen(print, type, (ev) => { if (ev.target === print && ev.pointerId === drag?.id) drag = null; });
   listen(print, "wheel", (ev) => { if (mode === "up") { ev.preventDefault(); over.high = clamp(over.high * Math.exp(ev.deltaY * 0.0012), 45, 420); } }, { passive: false });
   const turn = (yaw, pitch) => { look.yaw = clamp(look.yaw + yaw, -125, 125); look.pitch = clamp(look.pitch + pitch, -62, 38); };
   function pan(right, ahead) {
@@ -1082,6 +1140,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   listen(window, "keydown", (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey || mode === "opening" || mode === "end" || document.querySelector("dialog[open]")) return;
     const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key, onButton = ev.target.closest?.("button");
+    if (mode === "up" && (key === "q" || key === "e" || (ev.shiftKey && ARROWS[key]?.[0]))) { ev.preventDefault(); if (!ev.repeat) { spin = key === "e" || key === "ArrowRight" ? 1 : -1; swing(spin * 3); } return; }
+    if (mode === "up" && key === "Home") { ev.preventDefault(); return face(0); }
     if (ARROWS[key]) { ev.preventDefault(); if (mode === "up") choose(nearestTo(ARROWS[key])); else pressed.add(key); return; }
     if (ev.repeat) return void (key === " " && ev.preventDefault());
     if (setting && key.length === 1 && "12345678wtsrfljkvgpbnuyno ".includes(key) && !onButton) letGo();
@@ -1111,8 +1171,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   });
   // A button that was clicked keeps the keyboard, and the space bar would press it again.
   listen(document, "click", (ev) => { const b = ev.target.closest("#margin button, #print button, footer button"); if (b && ev.detail && document.activeElement === b && (mode === "seat" || mode === "up")) print.focus({ preventScroll: true }); });
-  listen(window, "keyup", (ev) => { pressed.delete(ev.key); const key = ev.key.toLowerCase(); if (key === " ") hurry = false; if (key === "b") unpress("back"); if (key === "n") unpress("ahead"); });
-  listen(window, "blur", () => { pressed.clear(); hurry = false; release(); });
+  listen(window, "keyup", (ev) => { pressed.delete(ev.key); const key = ev.key.toLowerCase(); if (key === "q" || key === "e" || ARROWS[ev.key]) spin = 0; if (key === " ") hurry = false; if (key === "b") unpress("back"); if (key === "n") unpress("ahead"); });
+  listen(window, "blur", () => { pressed.clear(); spin = 0; hurry = false; release(); });
 
   function findSpot(aim = aiming) {
     const g = groundAlong(world, stage.camera, aim.u, aim.v);
@@ -1230,7 +1290,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (aiming || feeding) { stage.camera.updateMatrixWorld(); findSpot(aiming ?? feeding); }
       sayLater();
       hush();
-    } else if (mode === "up") aim(above());
+    } else if (mode === "up") { turnOver(dt); aim(above()); }
     else if (mode === "opening" && hover) {
       // Waiting to be chosen: the whole afternoon goes over, again and again.
       if (hover.held === null) {
@@ -1366,6 +1426,6 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     clock,
     /** Shows one minute from above while an afternoon is being chosen, or with null all of them in turn again. */
     hold(t) { if (!hover) return; if (t === null && hover.held !== null) hover.t = Math.max(afternoon.start, hover.held); hover.held = t; if (t !== null) stage.morning(t); },
-    dispose() { letGo(); stay(); dial.away(); store(); stop.abort(); tunes?.pause(); $("deck").hidden = true; print.classList.remove("handy"); for (const id of ["note", "steady", "tag-can", "tag-roll", "tag-gift", "tag-thing", "tag-bird", "round", "ways"]) $(id).hidden = true; $("near").textContent = ""; stage.dispose(); onLeave(); },
+    dispose() { letGo(); stay(); dial.away(); store(); stop.abort(); tunes?.pause(); $("deck").hidden = true; print.classList.remove("handy"); for (const id of ["note", "steady", "tag-can", "tag-roll", "tag-gift", "tag-thing", "tag-bird", "round", "ways", "compass"]) $(id).hidden = true; $("near").textContent = ""; stage.dispose(); onLeave(); },
   };
 }

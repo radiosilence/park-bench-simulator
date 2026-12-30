@@ -42,11 +42,12 @@ export async function openChrome({ width = 1500, height = 1000, dpr = 1, visible
     return r.result.value;
   };
   // The mouse itself, so that whatever lies over the page gets in its way as it would for a person.
-  let held = 0;
-  const pointer = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !held ? "none" : "left", buttons: held, clickCount: type === "mouseMoved" ? 0 : 1 });
+  let held = 0, how = {};
+  const pointer = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !held ? "none" : (how.button ?? "left"), buttons: held, modifiers: how.modifiers ?? 0, clickCount: type === "mouseMoved" ? 0 : 1 });
   const mouse = {
     move: (x, y) => pointer("mouseMoved", x, y),
-    down: (x, y) => { held = 1; return pointer("mousePressed", x, y); },
+    /** `button` may be "right"; `modifiers` are 1 for Alt, 2 for Ctrl, 4 for Meta and 8 for Shift. */
+    down: (x, y, more = {}) => { how = more; held = how.button === "right" ? 2 : 1; return pointer("mousePressed", x, y); },
     up: (x, y) => { held = 0; return pointer("mouseReleased", x, y); },
   };
   return {

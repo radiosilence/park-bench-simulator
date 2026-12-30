@@ -26,6 +26,11 @@
     <p class="tag" id="tag-bird" hidden><b></b><small></small></p>
     <p id="note" hidden></p>
     <button class="corner" id="round" type="button" title="Sit facing the other way" hidden><b></b><kbd>O</kbd></button>
+    <div class="corner" id="compass" role="group" aria-label="Turn the picture" hidden>
+      <button id="anticlockwise" type="button" title="Turn it anticlockwise, Q" aria-label="Turn it anticlockwise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13a7.5 7.5 0 1 1 3 5.6M5 6.5V13h6.3" /></svg></button>
+      <button id="north" type="button" title="Put north at the top, Home" aria-label="Put north at the top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 12l4.2 9h-8.4z" fill="var(--red)"/><path d="M16 30l4.2-9h-8.4z" fill="var(--rule)"/><text x="16" y="10.5">N</text></svg></button>
+      <button id="clockwise" type="button" title="Turn it clockwise, E" aria-label="Turn it clockwise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13a7.5 7.5 0 1 0-3 5.6M19 6.5V13h-6.3" /></svg></button>
+    </div>
     <div id="deck" role="group" aria-label="The speaker" hidden>
       <p><b id="tune"></b><span id="level" role="img"><i></i><i></i><i></i><i></i></span></p>
       <button id="play" type="button">Play<kbd>J</kbd></button><button id="skip" type="button">Skip<kbd>K</kbd></button><button id="louder" type="button">Turn up<kbd>V</kbd></button>

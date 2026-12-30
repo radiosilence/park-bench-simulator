@@ -34,6 +34,8 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | V | Turn up | four levels, and round again |
 | P | Pack up | put away what is out, to go on with later |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
+| Q, E, Shift with left and right | the arrows on the picture | from above, turn it. So does a drag with the right button, or with Shift, Ctrl, Alt or Cmd held, and so do two fingers, which also bring it closer |
+| Home | the needle on the picture | from above, put north at the top |
 | M | Sound | off until asked for |
 | | Pause | leaves the afternoon where it is and goes back to the title |
 | | Go home | ends the afternoon there, with its postcard; it takes two presses |

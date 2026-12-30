@@ -155,6 +155,13 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 .corner { position: absolute; right: 18px; bottom: 18px; z-index: 1; background: var(--paper); }
 #round { padding: 7px 12px; }
 #round b { font-weight: inherit; }
+#compass { display: flex; }
+#compass[hidden] { display: none; }
+#compass button { width: 40px; height: 44px; display: grid; place-items: center; }
+#compass svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+#north svg { width: 40px; height: 40px; stroke: none; }
+#north text { font-size: 11px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
+@media (hover: hover) { #compass button:hover { background: #f0ead9; } #compass button:not(#north):hover { background: var(--ink); color: var(--paper); } }
 #round:disabled { color: var(--soft); }
 @media (hover: hover) { #round:not(:disabled):hover { background: var(--ink); color: var(--paper); } }
 #benches button small { display: block; font-weight: 500; font-size: 13px; color: var(--soft); }
@@ -366,6 +373,7 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #sweep { height: 44px; }
   #benches button { min-height: 0; }
   #print { --ways: 56px; }
+  #compass button { width: 46px; height: 46px; }
   #benches button:not(.chosen)::after { content: ""; position: absolute; inset: -8px; }
   #deck button, #moves button, footer nav button { min-width: 44px; }
 }
