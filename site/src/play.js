@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { heightAt } from "./sim/world.js";
+import { heightAt, fenced } from "./sim/world.js";
 import { createAfternoon, sitterAt, SUN, DAPPLE, SHADE } from "./sim/afternoon.js";
 import { createRound } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
@@ -242,7 +242,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     for (const turn of [0, 0.45, -0.45, 0.9, -0.9]) {
       const a = f + turn, dir = [Math.sin(a), Math.cos(a)], at = (d) => [s.x + dir[0] * d, s.y + dir[1] * d];
       let far = 1.5;
-      while (far < 10 && [-1, 0, 1].every((w) => { const [x, y] = at(far); return land.free(x - dir[1] * w, y + dir[0] * w); })) far += 0.4;
+      while (far < 10 && [-1, 0, 1].every((w) => { const [x, y] = at(far); const [u, v] = [x - dir[1] * w, y + dir[0] * w]; return land.free(u, v) && !fenced(world, u, v, 0.4); })) far += 0.4;
       if (far < 6) continue;
       const point = (k) => at(far - 0.4 - (far - 2.1) * k), yaw = a / rad + 180;
       return { dir: [-dir[0], -dir[1]], long: far - 2.1, point, at: (k) => { const [x, y] = point(k), stride = k * (far - 2.1) * 4.4; return pose(new THREE.Vector3(x, heightAt(world, x, y) + 1.58 + 0.028 * Math.abs(Math.sin(stride)), -y), yaw + Math.sin(stride) * 0.35, -19, 64); } };

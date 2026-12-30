@@ -6,6 +6,7 @@ import { createLeaves } from "./leaves.js";
 import { createBuildings, createTrunks } from "./solids.js";
 import { createHouses } from "./houses.js";
 import { createTown } from "./town.js";
+import { createGreens } from "./greens.js";
 import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
@@ -42,6 +43,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   if (town) scene.add(town.group);
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, leaf: afternoon.leaf, date: afternoon.date });
   scene.add(life.group);
+  const greens = town && createGreens(world, plate, palette, ground, casts, life.near, { month: afternoon.date.m });
+  if (greens) scene.add(greens.group);
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
@@ -66,7 +69,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0;
   return {
-    renderer, scene, camera, shade, seats, town, casts, smoke, wind, company: life, flock, plate, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, greens, casts, smoke, wind, company: life, flock, plate, leaves, ground, press, twig,
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. */
     settle(seat) {
       plate.uSeat.value.y = seat ? 1 : 0;
@@ -79,6 +82,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       leaves.settle(seat.x, seat.y, sunBeams(seat));
       trunks.settle(seat.x, seat.y);
       town?.settle(seat);
+      greens?.settle(seat);
       life.settle(seat);
     },
     /** Shows the shade part way between two whole moments. */

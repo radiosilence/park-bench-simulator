@@ -59,7 +59,7 @@ export function buildWorld(scene, groundBytes, aboveBytes, under) {
     if (Math.hypot(c + 0.5 - x, r + 0.5 - y) < 2.5 && field[o + SOLID] - field[o + GROUND] < 1.6) field[o + SOLID] = field[o + GROUND];
   }
   fillGaps(field, w, h);
-  return { ...scene, field, top: scene.maxH - minH };
+  return { ...scene, field, top: scene.maxH - minH, fences: [...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? [])] };
 }
 
 /** One layer at a point, interpolated between cell centres exactly as the graphics card does it. */
@@ -70,6 +70,17 @@ export function heightAt({ field, w, h }, x, y, layer = GROUND) {
 }
 
 export const isLeafy = (world, x, y) => heightAt(world, x, y, 2) - heightAt(world, x, y, 3) > 0.5;
+
+/** Whether a railing, a wall or the edge of a raised bed is within `room` metres. None of them is in the scan. */
+export function fenced(world, x, y, room) {
+  for (const { p } of world.fences ?? []) for (let i = 0; i + 1 < p.length; i++) {
+    const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay;
+    if (x < Math.min(ax, ax + dx) - room || x > Math.max(ax, ax + dx) + room || y < Math.min(ay, ay + dy) - room || y > Math.max(ay, ay + dy) + room) continue;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    if (Math.hypot(ax + dx * t - x, ay + dy * t - y) < room) return true;
+  }
+  return false;
+}
 
 async function gunzip(url, tally) {
   const res = await fetch(url);

@@ -55,6 +55,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const b of world.buildings) if (b.t !== "house" && b.t !== "shed" && near(b.p, 60)) { trace(b.p, true); ctx.strokeStyle = PAVING; ctx.lineWidth = (b.t === "shop" ? 16 : 11) * k; ctx.stroke(); ctx.fill(); }
   for (const l of of("plaza")) { stroke(l, PAVING, l.w + 6); if (l.area) { trace(l.p, true); ctx.fill(); } }
   for (const a of areas) if (["grass", "garden", "pitch", "meadow", "scrub"].includes(a.k)) { trace(a.p, true); ctx.fillStyle = GRASS; ctx.fill(); }
+  for (const p of world.pads) if (near(p, 10)) { trace(p, true); ctx.fillStyle = PAVING; ctx.fill(); }
   for (const a of areas) if (a.k === "parking") { trace(a.p, true); ctx.fillStyle = ROAD; ctx.fill(); }
   for (const l of of("rail")) stroke(l, ROAD, l.w);
   for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.36);
@@ -256,7 +257,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
   group.add(mesh, tufts);
   let seen = null;
   return {
-    group, uniforms,
+    group, uniforms, material,
     /** What is underfoot near the seat: "path", "paving", "grass", "road" or "water". */
     kind(x, y) {
       const { px, x0, y0, k, size } = seen, c = Math.floor((x - x0) * k), r = size - 1 - Math.floor((y - y0) * k), i = (r * size + c) * 4;

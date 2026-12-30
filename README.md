@@ -89,6 +89,11 @@ Traffic, people and birds live in real seconds, so hurrying the afternoon does n
 and the birds run twelve times a second and are drawn between their last two places in every frame. Strides, leaves and
 grass change twelve times a second on purpose, as a drawn film does.
 
+Railings are thin panels whose shader works out how much of each pixel the bars cover, so they neither shimmer far off nor
+need a model per bar. Their shadows are the same panels sheared along the ground by the sun, softer the further they fall.
+Within a few metres of the seat the bars are solid as well, so that their shadows climb over the bench and the boots. A
+railing is lower than a sitter's heart, so the rules ignore it; it does stop anybody walking through.
+
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 Every sound and the tune are made in `site/src/sound.js` out of noise and plain waves; there are no recordings. Postcards
 are kept in the browser's own storage and go nowhere unless they are saved or sent.
@@ -122,6 +127,28 @@ address in the page is therefore relative, except the preview picture in `index.
 `site/data/park` is repacked from bpp-sun by `pipeline/park.mjs`, and `site/data/catford` is cut from the rushey-sun scan by
 `pipeline/catford.mjs`. Only listed fields are copied, and pubs and shops lose their names. Bench inscriptions are
 other people's memorials and are left out of the data as well as the page; a test holds that line.
+
+### The greens along Rushey Green
+
+`pipeline/greens.mjs` lists the small greens on the A21 from north to south with what stands round each and how that is
+known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into the data.
+
+- Confirmed by the map: the shape and place of all 26, their benches, 26 trees, 25 lamps, five flowerbeds, and the railings
+  by the kerb and the crossing at Brownhill Road.
+- Confirmed by openly licensed photographs: black railings round the greens by the almshouses, opposite Davenport Road,
+  opposite Lewisham Park and by the cat; the two facing benches, their paving and the garden wall at Thackeray's
+  Almshouses; and the two raised brick beds by Davenport Road. The scan shows a third bed, and the garden wall.
+- Guessed: railings round the other greens, every way in, the height of the railings (0.95 m), and which way three pairs of
+  benches face.
+
+The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
+to places and tags. The photographs were looked at and are not in the game: Geograph
+[315855](https://www.geograph.org.uk/photo/315855) and [349178](https://www.geograph.org.uk/photo/349178) by Danny Robinson,
+[3850906](https://www.geograph.org.uk/photo/3850906) by David Howard, [4209050](https://www.geograph.org.uk/photo/4209050)
+by Bill Boaden and [7456130](https://www.geograph.org.uk/photo/7456130) by Jim Osley (CC BY-SA 2.0), and
+[Thackeray Almshouses](https://commons.wikimedia.org/wiki/File:Thackeray_Almshouses_(9178131632).jpg) by Reading Tom (CC BY 2.0).
+
+### Sources
 
 - Heights: Environment Agency LIDAR, [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 - Benches, paths, water and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.

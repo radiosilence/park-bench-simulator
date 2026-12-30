@@ -119,8 +119,9 @@ export function createTrunks(world, plate, palette) {
   const close = new THREE.Mesh(new THREE.BufferGeometry(), material);
   close.frustumCulled = false;
   const posts = builder();
-  // Trunks are guessed from the highest point of each crown. One that would stand on somebody's feet is a wrong guess.
-  const trees = world.trees.filter(([x, y]) => world.seats.every((s) => Math.hypot(s.x - x - 0.5, s.y - y - 0.5) > 3.6));
+  // Most trunks are guessed from the highest point of each crown, and one that would stand on somebody's feet is a wrong
+  // guess. A mapped one has a fifth value, and keeps its place beside a bench.
+  const trees = world.trees.filter(([x, y, , , mapped]) => world.seats.every((s) => Math.hypot(s.x - x - 0.5, s.y - y - 0.5) > (mapped ? 1.2 : 3.6)));
   for (const [x, y, height] of trees) {
     const g = heightAt(world, x + 0.5, y + 0.5), r = Math.max(0.14, Math.min(0.55, height / 42));
     posts.tube([[x + 0.5, g - 0.5, -(y + 0.5), r * 1.2], [x + 0.5, g + height * 0.6, -(y + 0.5), r * 0.6]], palette.bark, { sides: 4, ground: g });

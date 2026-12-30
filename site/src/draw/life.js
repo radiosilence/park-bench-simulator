@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial, PLATE_GLSL } from "./plate.js";
 import { legs, END } from "./sitter.js";
-import { heightAt, SOLID } from "../sim/world.js";
+import { heightAt, fenced, SOLID } from "../sim/world.js";
 import { FIGURES, PASSERS, CALLERS, CELL, drawStride } from "./figures.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p), rad = Math.PI / 180;
@@ -130,7 +130,7 @@ function createCard(plate, casts) {
 export function createLife({ world, plate, casts, ground, seats, wind, camera, palette, leaf, date }) {
   const group = new THREE.Group(), near = new THREE.Group(), material = solidMaterial(plate, { near: true }), at = (x, y) => heightAt(world, Math.min(world.w - 2, Math.max(1, x)), Math.min(world.h - 2, Math.max(1, y)));
   const mesh = (b) => { const m = new THREE.Mesh(b.geometry(), material); m.frustumCulled = false; return m; };
-  const free = (x, y) => x > 2 && y > 2 && x < world.w - 2 && y < world.h - 2 && heightAt(world, x, y, SOLID) - at(x, y) < 0.45;
+  const free = (x, y) => x > 2 && y > 2 && x < world.w - 2 && y < world.h - 2 && heightAt(world, x, y, SOLID) - at(x, y) < 0.45 && !fenced(world, x, y, 0.45);
   const cards = [createCard(plate, casts), createCard(plate, casts)], visitor = createCard(plate, casts), walks = [null, null];
   for (const k of [...cards, visitor]) group.add(k.mesh);
   let seat = null, lane = null, due = 4, beat = 0, call = null, guest = null, hound = null, turn = Math.floor(Math.random() * PASSERS.length);
@@ -139,7 +139,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   /** The line people take past a seat: along the path in front of it, as far as it is clear each way. */
   function findLane() {
     let best = null, most = 0.42;
-    for (let d = 2.3; d < 10; d += 0.35) for (const tilt of [0, -0.12, 0.12, -0.25, 0.25]) {
+    // A railed green keeps people off, so from inside one they are seen going by beyond it.
+    for (let d = 2.3; d < (world.town ? 24 : 10); d += 0.35) for (const tilt of [0, -0.12, 0.12, -0.25, 0.25]) {
       let good = 0, n = 0, blocked = false;
       for (let u = -8; u <= 8; u += 0.8) { const [x, y] = local(u, -(d + u * tilt)); if (!free(x, y)) { blocked = true; break; } const kind = ground.kind(x, y); if (kind === "water" || kind === "road") { blocked = true; break; } good += kind === "path" || kind === "paving" ? 1 : 0.4; n++; }
       if (blocked) continue;
@@ -188,6 +189,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   group.add(near);
   return {
     group, near,
+    /** Where people go by: metres in front of the seat, and how far to either side. */
+    get lane() { return lane; },
     settle(to) {
       seat = to;
       lane = findLane();

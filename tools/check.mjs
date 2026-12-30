@@ -1,4 +1,5 @@
 // Holds the drawing to the calculation, seat by seat, in a real browser: node tools/check.mjs [place] [date]
+// Of a place with many seats it takes every other one; FROM=1 takes the ones between. SEATS=3,4 prints those seats in full.
 //   1. the shade texture against lightAt, at the sitter's heart and on the ground around the seat;
 //   2. the drawn scene against lightAt: looking from the sitter's heart straight at the sun, is there sky or something in the way?
 //   3. the glide: how far the shade's edge moves between one frame and the next.
@@ -8,7 +9,7 @@ import { openChrome } from "./chrome.mjs";
 const place = process.argv[2] ?? "park", date = process.argv[3] ?? "2026-10-01", port = 8800 + (process.pid % 900);
 const server = await serve(port), chrome = await openChrome({ width: 900, height: 600 });
 
-const inPage = async () => {
+const inPage = async (from) => {
   const { lightAt, SUN, SHADE, DAPPLE } = await import("./sim/shade.js".replace("./", new URL("src/", location.href).href));
   const { sitterAt } = await import(new URL("src/sim/afternoon.js", location.href).href);
   const { heightAt } = await import(new URL("src/sim/world.js", location.href).href);
@@ -16,7 +17,7 @@ const inPage = async () => {
   const { stage, world, afternoon } = window.game, { renderer, camera, shade } = stage, { day } = afternoon;
   renderer.setAnimationLoop(null);
   stage.seats.group.visible = false;
-  if (stage.town) stage.town.group.visible = false;
+  for (const unscanned of [stage.town, stage.greens]) if (unscanned) unscanned.group.visible = false;
   const texture = { heart: [0, 0], ground: [0, 0] }, seats = [], size = 48, target = new THREE.WebGLRenderTarget(size, size), pixels = new Uint8Array(size * size * 4);
   const sky = stage.scene.children.find((c) => c.renderOrder === 10);
   const names = ["shade", "dapple", "sun"], times = [];
@@ -27,7 +28,7 @@ const inPage = async () => {
   // A place with many seats is sampled, to keep this near a minute.
   const every = Math.ceil(world.seats.length / 55);
   for (const [i, seat] of world.seats.entries()) {
-    if (i % every) continue;
+    if (i % every !== from % every) continue;
     stage.settle(seat);
     const seen = [];
     for (const t of times) {
@@ -79,7 +80,7 @@ const inPage = async () => {
 
 try {
   await chrome.go(`http://127.0.0.1:${port}/?still&place=${place}&d=${date}&t=15:40`, "window.game?.frames > 1");
-  const { texture, seats, line } = await chrome.evaluate(`(${inPage})()`);
+  const { texture, seats, line } = await chrome.evaluate(`(${inPage})(${+(process.env.FROM ?? 0)})`);
   const percent = ([a, b]) => `${a} of ${b} (${((100 * a) / b).toFixed(1)}%)`;
   console.log(`Shade texture agrees with the simulation at the heart ${percent(texture.heart)}, on the ground ${percent(texture.ground)}`);
   const all = seats.flatMap(([, s]) => s), share = (light, test) => { const of = all.filter(([l]) => l === light); return [of.filter(([, open]) => test(open)).length, of.length]; };

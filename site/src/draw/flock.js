@@ -4,7 +4,7 @@ import { solidMaterial } from "./plate.js";
 import { createBird } from "./plumage.js";
 import { byId, GIFT_KINDS } from "../sim/cast.js";
 import { OVER_TABLE } from "../sim/flock.js";
-import { heightAt, SOLID, CROWN } from "../sim/world.js";
+import { heightAt, fenced, SOLID, CROWN } from "../sim/world.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p), rad = Math.PI / 180;
 const ABOVE = 6; // times life size, for a bird to be seen from up there
@@ -92,7 +92,7 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
       return {
         height: at, perches: perches.slice(0, 26),
         free(x, y) {
-          if (x < 3 || y < 3 || x > world.w - 3 || y > world.h - 3 || heightAt(world, x, y, SOLID) - at(x, y) > 0.45) return false;
+          if (x < 3 || y < 3 || x > world.w - 3 || y > world.h - 3 || heightAt(world, x, y, SOLID) - at(x, y) > 0.45 || fenced(world, x, y, 0.16)) return false;
           // Not under the seat, nor through the shins of whoever is on it.
           const dx = x - seat.x, dy = y - seat.y, across = dx * Math.cos(f) - dy * Math.sin(f), ahead = dx * Math.sin(f) + dy * Math.cos(f);
           if (Math.abs(across) < 1.05 && ahead > -0.45 && ahead < (seat.kind === "table" ? OVER_TABLE : 1.32)) return false;

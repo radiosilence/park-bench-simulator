@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gunzip, unpackRows, unpackPlane, write } from "./pack.mjs";
+import { greens } from "./greens.mjs";
 
 const from = process.argv[2];
 if (!from) throw new Error("usage: node pipeline/catford.mjs <rushey-sun>");
@@ -113,8 +114,12 @@ function near(b) {
 const high0 = unpackRows(gunzip(data("above.u16.gz")), scene.w, scene.h), leafy = gunzip(data("under.u8.gz"));
 const roofed = (b) => { const r = b.kind === "pub" ? 0 : 2; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const i = (scene.h - 1 - Math.floor(b.y + y)) * scene.w + Math.floor(b.x + x); if (!leafy[i] && high0[i] > 250) return true; } return false; };
 // Seats where tools/check.mjs found the drawing and the calculation too often at odds about the sun.
-const DOUBTED = new Set([5792839170, 7716683551, 4000000000021, 4000000000028]);
-const seats = scene.benches.filter((b) => !roofed(b) && !DOUBTED.has(b.id) &&  b.x - X0 >= 180 && b.x - X0 <= W - RIM && b.y - Y0 >= RIM && b.y - Y0 <= H - RIM).map((b) => ({
+const DOUBTED = new Set([5792839170, 7716683551]);
+// Mapped by hand beside a green, so they are there, whatever the scan has overhead or the check makes of their branches.
+// Postcards and saves know a seat by its place in the list, so these follow the rest; no afternoon opens on one, or the
+// openings of days already played would change.
+const LATE = [4000000000021, 4000000000023, 4000000000028], late = (id) => LATE.indexOf(id);
+const seats = scene.benches.filter((b) => (late(b.id) >= 0 || !roofed(b)) && !DOUBTED.has(b.id) && b.x - X0 >= 180 && b.x - X0 <= W - RIM && b.y - Y0 >= RIM && b.y - Y0 <= H - RIM).sort((a, b) => late(a.id) - late(b.id)).map((b) => ({
   id: b.id, kind: b.kind === "pub" ? (b.where === "out front" ? "front" : "garden") : b.kind, x: round(b.x - X0), y: round(b.y - Y0), f: b.f, back: b.kind === "bench" && b.backrest !== "no", near: near(b),
 }));
 
@@ -162,16 +167,17 @@ for (const l of lines) if (l.k === "road" || l.k === "plaza") for (let i = 0; i 
   for (let y = Math.floor(Math.min(ay, by) - reach); y <= Math.max(ay, by) + reach; y++) for (let x = Math.floor(Math.min(ax, bx) - reach); x <= Math.max(ax, bx) + reach; x++) if (toLine([x + 0.5, y + 0.5], pair)[0] < reach) clear(x, y, 24);
 }
 for (const a of scene.areas) if (a.k === "parking") { const p = shift(a.p); if (touches(p)) for (let y = Math.floor(Math.min(...p.map((q) => q[1]))); y <= Math.max(...p.map((q) => q[1])); y++) for (let x = Math.floor(Math.min(...p.map((q) => q[0]))); x <= Math.max(...p.map((q) => q[0])); x++) if (inside([x + 0.5, y + 0.5], p)) clear(x, y, 30); }
-let low = Infinity, high = 0;
-for (let i = 0; i < ground.length; i++) { low = Math.min(low, ground[i] * 0.05); high = Math.max(high, ground[i] * 0.05 + above[i] * 0.1); }
-
-write("catford", {
-  avoid: [], town: true, w: W, h: H, origin: [scene.origin[0] + X0, scene.origin[1] + Y0],
-  lat: scene.lat + (Y0 + H / 2 - h / 2) / 111200, lon: scene.lon + (X0 + W / 2 - w / 2) / 69500, convergence: scene.convergence, minH: round(low - 0.1), maxH: round(high),
+const map = {
+  avoid: seats.flatMap((s, i) => (late(s.id) >= 0 ? [i] : [])), town: true, w: W, h: H, origin: [scene.origin[0] + X0, scene.origin[1] + Y0],
+  lat: scene.lat + (Y0 + H / 2 - h / 2) / 111200, lon: scene.lon + (X0 + W / 2 - w / 2) / 69500, convergence: scene.convergence,
   outline: [], seats, buildings, cat: catAt, routes,
   trees: scene.trees.map(([x, y, t, s]) => [x - X0, y - Y0, t, s]).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H),
   water: [], lines,
   areas: [...scene.parks.map((p) => ({ k: "park", p: shift(p.p) })), ...scene.areas.map((a) => ({ k: a.k, p: shift(a.p) }))].filter((a) => touches(a.p)),
-}, ground, above, under);
+};
+console.log("greens", JSON.stringify(greens({ local, scene: map, w: W, h: H, ground, above, under })));
+let low = Infinity, high = 0;
+for (let i = 0; i < ground.length; i++) { low = Math.min(low, ground[i] * 0.05); high = Math.max(high, ground[i] * 0.05 + above[i] * 0.1); }
+write("catford", { ...map, minH: round(low - 0.1), maxH: round(high) }, ground, above, under);
 const count = (list) => JSON.stringify(list.reduce((a, k) => ({ ...a, [k]: (a[k] ?? 0) + 1 }), {}));
 console.log(seats.length, "seats", count(seats.map((s) => s.kind)), "\n", count(seats.map((s) => s.near)), "\n", buildings.length, "buildings", count(buildings.map((b) => b.t)), "\n routes", routes.map((r) => r.length), "low", low, "high", high, "cells of traffic", cleared);

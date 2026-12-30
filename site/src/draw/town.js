@@ -148,7 +148,7 @@ export function createTown(world, plate, palette, casts) {
         const x = ax + dx * carry, y = ay + dy * carry, side = hash(x, y) > 0.5 ? 1 : -1, yaw = Math.atan2(dx, dy);
         if (line.main) {
           const s = posts.length % 2 ? 1 : -1, px = x - dy * s * (line.w / 2 + 0.9), py = y + dx * s * (line.w / 2 + 0.9);
-          if (inTown(px, py) && open(px, py) && Math.hypot(px - world.cat[0], py - world.cat[1]) > 16 && clearOfSeats(px, py, 2.2)) posts.push(place(px, py, yaw + (s * Math.PI) / 2));
+          if (inTown(px, py) && open(px, py) && Math.hypot(px - world.cat[0], py - world.cat[1]) > 16 && clearOfSeats(px, py, 2.2) && world.lamps.every(([u, v]) => Math.hypot(u - px, v - py) > 30)) posts.push(place(px, py, yaw + (s * Math.PI) / 2));
         } else if (hash(y, x) > 0.42 && carry > 7 && carry < l - 5) {
           const px = x - dy * side * (line.w / 2 - 1.05), py = y + dx * side * (line.w / 2 - 1.05);
           if (inTown(px, py) && open(px, py)) parked.push([place(px, py, yaw + (side > 0 ? 0 : Math.PI)), hash(px, 3)]);
@@ -157,6 +157,13 @@ export function createTown(world, plate, palette, casts) {
       carry -= l;
     }
   });
+  // Mapped lamps stand where they are, and lean over the nearest road.
+  for (const [x, y] of world.lamps) {
+    if (!inTown(x, y) || !clearOfSeats(x, y, 0.8)) continue;
+    let best = 30, yaw = 0;
+    for (const { k, p } of world.lines) if (k === "road") for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), u = ax + dx * t - x, v = ay + dy * t - y, d = Math.hypot(u, v); if (d < best) { best = d; yaw = Math.atan2(u, v); } }
+    posts.push(place(x, y, yaw));
+  }
   const post = builder();
   post.tube([[0, -0.3, 0, 0.1], [0, 1.1, 0, 0.095], [0, 1.2, 0, 0.06], [0, 6.6, 0, 0.05], [0, 7.0, -0.25, 0.045], [0, 7.12, -0.9, 0.04]], POST, { sides: 7 });
   post.box(0, 7.1, -1.2, 0.24, 0.09, 0.66, POST);
