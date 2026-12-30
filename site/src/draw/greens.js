@@ -47,7 +47,7 @@ export function createGreens(world, plate, palette, ground, casts, near, { month
   if (posts.length) {
     show(new THREE.Mesh(sheet(at.panel), new THREE.ShaderMaterial({
       uniforms: { ...plate, uBlack: { value: BLACK }, uSteel: { value: STEEL } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-      vertexShader: `${takes} ${BARS} void main() { ${pass} vWorld = position + vec3(0.0, bar.y, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
+      vertexShader: `${takes} ${BARS} void main() { ${pass} vWorld = position + vec3(0.0, bar.y, 0.0); gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); }`,
       fragmentShader: /* glsl */ `${PLATE_GLSL} ${BARS} varying vec3 vWorld; varying vec2 vDir; uniform vec3 uBlack, uSteel;
         void main() {
           float d = distance(vWorld, cameraPosition), ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
@@ -72,7 +72,7 @@ export function createGreens(world, plate, palette, ground, casts, near, { month
           vUp *= most;
           vWorld = position - vec3(uSunDir.x, 0.0, uSunDir.z) / max(uSunDir.y, 0.02) * vUp;
           vWorld.y = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r + 0.012;
-          gl_Position = distance(position, cameraPosition) > 130.0 || uSunDir.y < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+          gl_Position = distance(position, cameraPosition) > 130.0 || uSunDir.y < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
         }`,
       fragmentShader: /* glsl */ `${PLATE_GLSL} ${BARS} varying vec3 vWorld; varying vec2 vDir;
         void main() {
@@ -129,7 +129,7 @@ export function createGreens(world, plate, palette, ground, casts, near, { month
     const lawn = ground.material.clone();
     lawn.uniforms = ground.uniforms;
     lawn.side = THREE.DoubleSide;
-    lawn.vertexShader = "varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }";
+    lawn.vertexShader = "varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * (viewMatrix * vec4(position, 1.0)); }";
     show(new THREE.Mesh(turf, lawn));
   }
 

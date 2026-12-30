@@ -8,12 +8,12 @@ import { escaped } from "../site/src/words.js";
 
 test("a saved game keeps what is good and loses the rest", () => {
   for (const nothing of [123, "x", null, undefined, true, []]) assert.deepEqual(checked(nothing), {});
-  const good = { place: "catford", played: 3, book: 2, clues: 9, loud: 3, food: "walnut", best: { "park 2026-10-1 8": 70 }, notes: { park: { 8: "tea till 16:10, 1 October" } }, swigged: 1, birds: { known: { keith: { t: 0.6, n: 4, g: 1 } }, tin: [{ k: "button", by: "keith", at: "park" }], stolen: [] } };
+  const good = { place: "catford", played: 3, book: 2, clues: 9, loud: 3, food: "walnut", best: { "park 2026-10-1 8": 70 }, well: { "park 2026-10-1 8": 150 }, notes: { park: { 8: "tea till 16:10, 1 October" } }, swigged: 1, birds: { known: { keith: { t: 0.6, n: 4, g: 1 } }, tin: [{ k: "button", by: "keith", at: "park" }], stolen: [] } };
   assert.deepEqual(checked(good), good);
   assert.deepEqual(checked({ place: "nowhere", played: 1 }), { played: 1 });
   assert.deepEqual(checked({ place: "constructor", played: "1", book: -3, clues: "many", loud: 9, food: "cake" }), {});
   assert.deepEqual(checked({ book: 2.5, clues: 1e300, played: null }), {});
-  assert.deepEqual(checked({ best: { a: 5, b: "<b>", c: -1, d: null }, notes: { park: { 8: "kept", 9: 4 }, moon: { 1: "x" }, catford: 7 } }), { best: { a: 5 }, notes: { park: { 8: "kept" }, catford: {} } });
+  assert.deepEqual(checked({ well: { a: 5, b: "<b>", c: -1, d: null }, notes: { park: { 8: "kept", 9: 4 }, moon: { 1: "x" }, catford: 7 } }), { well: { a: 5 }, notes: { park: { 8: "kept" }, catford: {} } });
   assert.deepEqual(checked({ birds: { known: null } }), { birds: { known: {}, tin: [], stolen: [] } });
   assert.deepEqual(checked({ birds: { known: { dave: { t: 1, n: 1 }, keith: { t: "x", n: 3 }, pam: { t: 7, n: 2, g: 1 }, sue: 5 }, tin: [{ k: "button", by: "dave" }, { k: "sword", by: "pam" }, null, { k: "key", by: "pam" }], stolen: "all of it" } }),
     { birds: { known: { keith: { t: 0, n: 3, g: 0 }, pam: { t: 1, n: 2, g: 1 } }, tin: [{ k: "key", by: "pam" }], stolen: [] } });
@@ -21,15 +21,16 @@ test("a saved game keeps what is good and loses the rest", () => {
 });
 
 test("an afternoon broken off is kept as far as it makes sense", () => {
-  const f = { kind: "tea", seat: 8, t: 900 }, round = { t: 960.5, gone: 85.5, called: 60, byHand: false, seat: 8, end: 1, seats: 60, out: { kind: "chapter", minutes: 50, done: 12, chill: 1, solved: 0, earns: true }, bag: { tea: 0, chapter: 0, doze: 1 }, used: [8, 9], finished: [f], packed: [], spoiled: [], sits: [{ t: 880, seat: 9, end: 0 }, { t: 910, seat: 8, end: 1 }], strip: [0, 1, "walk", 2], tips: [{ seat: 3, until: 1000 }], can: { left: 200, heat: 1.5 }, twig: { x: 1, y: 2, t: 955, lit: true }, company: { who: 2, until: 990 }, ahead: 1, units: 1.5, waiting: 1, cans: 1, rollups: 0, fed: 1, refused: 0, shared: 1, sandwich: false, stayed: false, dog: true };
-  const good = { place: "park", date: { y: 2026, m: 10, d: 1 }, options: { seat: 9, end: 0, bag: ["tea", "lager", "crossword", "chapter", "doze"], start: 640 }, round, made: ["keith"], speaker: true };
+  const f = { kind: "tea", seat: 8, t: 900 }, round = { rules: 2, t: 960.5, gone: 85.5, byHand: false, seat: 8, end: 1, seats: 60, out: { kind: "chapter", minutes: 50, done: 12, solved: 0 }, bag: { doze: { kind: "doze", minutes: 75, done: 30, solved: 0 } }, finished: [f, f], well: 61.5, here: 20, longest: 41.5, settled: 5, chill: 1, cold: false, cool: 12.5, sits: [{ t: 880, seat: 9, end: 0 }, { t: 910, seat: 8, end: 1 }], strip: [0, 1, "walk", 2, 3], tips: [{ seat: 3, until: 1000 }], can: { left: 200, heat: 1.5 }, twig: { x: 1, y: 2, t: 955, lit: true }, company: { who: 2, until: 990 }, ahead: 1, units: 1.5, waiting: 1, cans: 1, rollups: 0, fed: 1, refused: 0, shared: 1, stayed: false, called: 60, dog: true };
+  const good = { place: "park", date: { y: 2026, m: 10, d: 1 }, options: { seat: 9, end: 0, start: 640 }, round, made: ["keith"], speaker: true };
   assert.deepEqual(checked({ sitting: good }).sitting, good);
   const none = (change) => assert.deepEqual(checked({ sitting: { ...good, ...change } }), {}, JSON.stringify(change)), part = (change) => checked({ sitting: { ...good, round: { ...round, ...change } } }).sitting?.round;
   for (const change of [{ place: "moon" }, { date: "today" }, { date: { y: 2026, m: 2, d: 30 } }, { round: null }, { round: 5 }, { round: { ...round, t: "late" } }, { round: { ...round, t: -1 } }, { round: { ...round, seat: 60 } }, { round: { ...round, end: 2 } }, { round: { ...round, seats: null } }]) none(change);
   for (const nothing of [null, 7, "x", []]) assert.deepEqual(checked({ sitting: nothing }), {});
-  assert.deepEqual(part({ out: { kind: "constructor", minutes: 1, done: 0 }, can: { left: 9999, heat: 0 }, twig: { x: "x" }, company: { who: 40, until: 5 }, units: -1, ahead: 99, cans: "<b>", strip: "abc", used: [8, 700, "x"], finished: [f, f, null, { kind: "sword", seat: 1, t: 1 }] }), { ...round, out: null, can: null, twig: null, company: null, units: 0, ahead: 0, cans: 0, strip: [], used: [8], finished: [f] });
+  assert.deepEqual(part({ out: { kind: "constructor", minutes: 1, done: 0 }, can: { left: 9999, heat: 0 }, twig: { x: "x" }, company: { who: 40, until: 5 }, units: -1, ahead: 99, cans: "<b>", strip: "abc", bag: { tea: 0, lager: { minutes: 1, done: 0 }, sword: {}, chapter: { minutes: 50, done: 51 } }, well: "x", settled: 9, cool: -1, finished: [f, null, { kind: "sword", seat: 1, t: 1 }] }), { ...round, out: null, can: null, twig: null, company: null, units: 0, ahead: 0, cans: 0, strip: [], bag: {}, well: 0, settled: 0, cool: 25, finished: [f] });
+  assert.deepEqual(part({ rules: undefined, bag: { tea: 0 }, used: [8] }), { rules: 1, t: 960.5, seat: 8, seats: 60, end: 1, out: null }, "one from before says when and where it was, and nothing else");
   assert.deepEqual(part({ gone: undefined, byHand: undefined }), { ...round, gone: null }, "one kept before the clock could be set");
-  assert.deepEqual(checked({ sitting: { ...good, options: { seat: 400, end: 7, start: 2000, bag: ["tea", "tea", "tea", "tea", "tea"] }, made: ["dave", "keith", 4], speaker: "yes" } }).sitting, { ...good, options: {}, made: ["keith"] });
+  assert.deepEqual(checked({ sitting: { ...good, options: { seat: 400, end: 7, start: 2000, bag: ["tea"] }, made: ["dave", "keith", 4], speaker: "yes" } }).sitting, { ...good, options: {}, made: ["keith"] });
 });
 
 test("changing one thing leaves what another tab has written", async () => {

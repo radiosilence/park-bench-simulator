@@ -1,11 +1,11 @@
-// What the game remembers on this device: how far through the book you are, pencilled notes on benches, best scores.
+// What the game remembers on this device: how far through the book you are, pencilled notes on benches, best scores. The
+// scores under `best` were made when finishing things was what counted. They are kept as they are and nothing asks for them.
 import { PLACES } from "./afternoons.js";
 import { byId, GIFTS } from "./sim/cast.js";
 import { FOODS } from "./sim/flock.js";
 import { checkedRound } from "./sim/round.js";
 import { regular } from "./sim/regulars.js";
 import { isDate } from "./sim/sun.js";
-import { KINDS } from "./sim/things.js";
 
 const KEY = "park-bench-simulator";
 const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {}), list = (v) => (Array.isArray(v) ? v : []);
@@ -19,7 +19,7 @@ const CHECKS = {
   played: count, book: count, clues: count,
   loud: (v) => (count(v) <= 3 ? v : undefined),
   food: (v) => (FOODS.includes(v) ? v : undefined),
-  best: (v) => entries(v, count),
+  well: (v) => entries(v, count),
   notes: (v) => entries(v, (notes, place) => (oneOf(PLACES)(place) ? entries(notes, (words) => (typeof words === "string" ? words : undefined)) : undefined)),
   birds: (v) => ({
     known: entries(object(v).known, (bird, id) => (oneOf(byId)(id) && bird && typeof bird === "object" ? { t: Number.isFinite(bird.t) ? Math.min(1, Math.max(0, bird.t)) : 0, n: count(bird.n) ?? 0, g: count(bird.g) ?? 0 } : undefined)),
@@ -28,9 +28,9 @@ const CHECKS = {
   regulars: (v) => entries(v, (one, id) => (oneOf(regular)(id) ? { s: count(object(one).s) ?? 0, n: count(object(one).n) ?? 0, no: object(one).no ? 1 : 0 } : undefined)),
   /** An afternoon broken off: where and when it was, how it was dealt, and how far it had got. */
   sitting: (v) => {
-    const { place, date, options, round, made, speaker } = object(v), checked = checkedRound(round), { seat, end, bag, start } = object(options);
+    const { place, date, options, round, made, speaker } = object(v), checked = checkedRound(round), { seat, end, start } = object(options);
     if (!oneOf(PLACES)(place) || !isDate(date) || !checked) return undefined;
-    const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1 } : {}), ...(list(bag).length === 5 && bag.every((k) => KINDS.includes(k)) && new Set(bag).size === 5 ? { bag } : {}), ...(count(start) < 24 * 60 ? { start } : {}) };
+    const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1 } : {}), ...(count(start) < 24 * 60 ? { start } : {}) };
     return { place, date: { y: date.y, m: date.m, d: date.d }, options: dealt, round: checked, made: list(made).filter(oneOf(byId)), speaker: !!speaker };
   },
 };

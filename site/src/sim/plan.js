@@ -1,4 +1,3 @@
-import { THINGS, KINDS } from "./things.js";
 import { SUN } from "./shade.js";
 import { about, OTHERS, SITTERS } from "./regulars.js";
 
@@ -13,15 +12,6 @@ export function dice(text) {
   };
 }
 const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
-
-/** Five things that need a little more sun than the afternoon has, one of them long. */
-function packBag(rnd) {
-  const lager = rnd() < 0.7;
-  for (;;) {
-    const bag = KINDS.map((k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(([, k]) => k), total = bag.reduce((n, k) => n + THINGS[k].minutes, 0);
-    if (total >= 185 && total <= 225 && bag.includes("lager") === lager) return KINDS.filter((k) => bag.includes(k));
-  }
-}
 
 /**
  * Where the cats are. A cat is never wrong: whatever bench it sleeps on has an hour of sun left at both ends, and when
@@ -41,8 +31,8 @@ function catNaps(afternoon, rnd, avoid) {
   return naps;
 }
 
-/** Everything about one afternoon that is not sunshine: where you start, what is in the bag, and who turns up. */
-export function planDay(afternoon, { name = "", seat, end, bag, avoid = [] } = {}) {
+/** Everything about one afternoon that is not sunshine: where you start, where the cats are, and who turns up. */
+export function planDay(afternoon, { name = "", seat, end, avoid = [] } = {}) {
   const { y, m, d } = afternoon.date, rnd = dice(`${name} ${y}-${m}-${d}`), { start } = afternoon;
   const first = [];
   for (let s = 0; s < afternoon.seats; s++) for (const e of [0, 1]) {
@@ -51,8 +41,8 @@ export function planDay(afternoon, { name = "", seat, end, bag, avoid = [] } = {
   }
   const [s0, e0] = first.length ? pick(rnd, first) : [afternoon.last.seat, afternoon.last.end];
   const from = seat ?? s0;
-  const things = packBag(rnd), naps = [catNaps(afternoon, rnd, from), catNaps(afternoon, rnd, from)];
-  // Callers come at a minute of the afternoon, and wait for one when you are sitting with something out.
+  const naps = [catNaps(afternoon, rnd, from), catNaps(afternoon, rnd, from)];
+  // Callers come at a minute of the afternoon, and wait for one when you are settled.
   const callers = [
     { type: "stranger", t: start + 22 + Math.floor(rnd() * 25), stays: 18 + Math.floor(rnd() * 14), who: Math.floor(rnd() * 6) },
     { type: "dog", t: start + 48 + Math.floor(rnd() * 30), who: Math.floor(rnd() * 3) },
@@ -67,7 +57,7 @@ export function planDay(afternoon, { name = "", seat, end, bag, avoid = [] } = {
       if (one && again() < 0.8) { asked.push(one); c.who = OTHERS + SITTERS.indexOf(one); }
     }
   }
-  return { seat: from, end: seat === undefined ? e0 : (end ?? 1), bag: bag ?? things, naps, callers, seed: Math.floor(rnd() * 1e9) };
+  return { seat: from, end: seat === undefined ? e0 : (end ?? 1), naps, callers, seed: Math.floor(rnd() * 1e9) };
 }
 
 /** The cat on a seat at a minute, if there is one. */

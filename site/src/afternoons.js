@@ -1,7 +1,7 @@
 import { today } from "./sim/sun.js";
 
 export const PLACES = { park: "Beckenham Place Park", catford: "Catford" };
-const FIRST = { seat: 8, end: 1, bag: ["tea", "lager", "crossword", "chapter", "doze"], out: "tea", says: "Tea poured. Twenty minutes, if the sun stays where it is. It won't." };
+const FIRST = { seat: 8, end: 1, out: "tea", says: "Tea poured, sun on your face. It won't stay there." };
 
 // Afternoons picked by hand, each for one thing the shade does. The rest of the year is dealt by the date.
 export const PICKED = [
@@ -16,8 +16,8 @@ export const PICKED = [
 export function afternoons() {
   const { y, m, d } = today(), daily = (place, words) => ({ id: `today-${place}`, place, date: { y, m, d }, name: "Today", words, daily: true, options: {} });
   return [
-    daily("park", "Today's sun, minute for minute. Everybody gets the same bag and the same cats."), ...PICKED.filter((a) => a.place === "park"),
-    daily("catford", "Today's sun, minute for minute. Everybody gets the same bag and the same cats."), ...PICKED.filter((a) => a.place === "catford"),
+    daily("park", "Today's sun, minute for minute. Everybody gets the same seat and the same cats."), ...PICKED.filter((a) => a.place === "park"),
+    daily("catford", "Today's sun, minute for minute. Everybody gets the same seat and the same cats."), ...PICKED.filter((a) => a.place === "catford"),
   ];
 }
 export const FIRST_AFTERNOON = PICKED[0];
