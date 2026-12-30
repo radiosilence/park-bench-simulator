@@ -815,7 +815,7 @@ test("the bag opens and shuts by mouse and by key, and the other end of the benc
   await chrome.evaluate("document.getElementById('tag-end').focus(), 1");
   await press("Enter", 13);
   assert.equal(await end(), 1 - was);
-  await chrome.evaluate("(() => { const { afternoon: a, round: { state: s } } = game; for (let t = s.t; ; t++) if (a.harm(s.seat, s.end, t) !== a.harm(s.seat, 1 - s.end, t)) { s.t = t + 0.4; s.end = a.chill(a.at(s.seat, 0, t)) ? 0 : 1; game.round.pass(0.2); return; } })()");
+  await chrome.evaluate("(() => { const { afternoon: a, round: { state: s } } = game; for (let t = s.t; ; t++) if (a.harm(s.seat, s.end, t) !== a.harm(s.seat, 1 - s.end, t)) { s.t = t + 0.4; s.end = a.harm(s.seat, 0, t) ? 0 : 1; game.round.pass(0.2); return; } })()");
   const dark = await end();
   await h.until("!document.getElementById('tag-end').classList.contains('quiet')", 4000);
   await h.press("#tag-end");
