@@ -7,6 +7,7 @@
  * list is in draw/houses.js), `sign` the colour over the shop, `shade` that of an awning. `gable` turns its end to the
  * street, `flat` gives it a parapet, `eave` says how high the walls go when the scan cannot, `top` is a storey set back
  * from the edge, `peak` lifts the middle of the front by so many metres, `stacks` is how many chimneys, `tall` how high.
+ * The front is the wall that looks most at the road here; `side`, a point by another wall, picks that one instead.
  */
 const STOCK = "#b89a68", RED = "#a9523c", BROWN = "#9d6248", SLATE = "#6f7580", CREAM = "#eee5cc", SKY = "#c3d8df", TAUPE = "#a89684", NIGHT = "#2b3036";
 export const LOOKS = [
@@ -118,11 +119,16 @@ export function street(scene) {
     }
     return { ...t, x: Math.round(best.x * 100) / 100, y: Math.round(best.y * 100) / 100, f: Math.round(best.f + (Math.cos(((best.f - t.f) * Math.PI) / 180) < 0 ? 180 : 0)) };
   });
-  for (const { at, corner, ...look } of LOOKS) {
+  return dress(scene, LOOKS);
+}
+
+/** Gives each building of a list like LOOKS its look. A stretch of the road may keep such a list, and one for shops(), in a file of its own. */
+export function dress(scene, list) {
+  for (const { at, corner, ...look } of list) {
     const house = scene.buildings.find((b) => (corner ? b.p.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < 1) : inside(at, b.p)));
     if (!house) throw new Error(`No building at ${at}`);
     if (house.look) throw new Error(`Two looks for the building at ${at}`);
     house.look = look;
   }
-  return LOOKS.length;
+  return list.length;
 }

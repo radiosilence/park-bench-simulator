@@ -295,8 +295,8 @@ export function createHouses(world, plate, palette) {
       return { dir, box, inset, ridge, tm, sides, rise: ridge - (sides[0] + sides[1]) / 2 };
     };
     // Terraces turn their gables to each other, so the ridge may cross the longer side.
-    // A house from the photographs says which way its roof goes. Its front is the wall that looks at the greens.
-    const side = Math.sign(GREEN - cx), faces = (k) => { const [x, y] = ring[k], [u, v] = ring[(k + 1) % n]; return (v - y) * side; }, ahead = drawn ? ring.reduce((b, _, k) => (faces(k) > faces(b) ? k : b), 0) : -1;
+    // A house from the photographs says which way its roof goes. Its front is the wall that looks at the greens, or the one nearest to `side`.
+    const side = Math.sign(GREEN - cx), faces = (k) => { const [x, y] = ring[k], [u, v] = ring[(k + 1) % n]; return drawn.side ? -Math.hypot((x + u) / 2 - drawn.side[0], (y + v) / 2 - drawn.side[1]) : (v - y) * side; }, ahead = drawn ? ring.reduce((b, _, k) => (faces(k) > faces(b) ? k : b), 0) : -1;
     const [first, second] = [measure(long), measure([-long[1], long[0]])], roof = drawn && !drawn.flat ? turned(measure, ring, ahead, drawn, house) : second.rise > first.rise + 0.3 ? second : first, { ridge, tm, inset } = roof, [s0, s1, t0, t1] = roof.box;
     long = roof.dir;
     const fall = (side, room) => Math.max(ridge * 0.5, side - ((ridge - side) * inset) / Math.max(1, room - inset)), seen = Math.abs(ridge - house.h) < house.h * 0.5;
