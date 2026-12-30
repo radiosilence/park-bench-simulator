@@ -55,9 +55,9 @@ export const LOOKS = [
   { at: [968, 1002], wall: BROWN, roof: SLATE, style: "plain", sign: "#e9d3d1", stacks: 1, fore: 966, back: 976, lift: 0.8 },
   { at: [968, 1008], wall: BROWN, roof: SLATE, style: "plain", sign: "#c93a35", stacks: 1, fore: 966.4, back: 976 },
   { at: [968, 1014.5], wall: BROWN, roof: SLATE, style: "plain", sign: "#2d2b28", fore: 966.4, back: 976 },
-  { at: [970, 1041], wall: PUTTY, roof: SLATE, style: "arch", sign: "#5f8a4c", stacks: 2, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM, lift: 1.1 },
-  { at: [970, 1047.5], wall: PUTTY, roof: SLATE, style: "arch", sign: "#e8e6dc", stacks: 1, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM, lift: 1.05 },
-  { at: [972, 1053.5], wall: PUTTY, roof: "#6a564b", style: "arch", sign: "#2b2f5c", stacks: 1, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM },
+  { at: [970, 1041], wall: PUTTY, roof: SLATE, style: "terrace", eave: 11, sign: "#5f8a4c", stacks: 2, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM, lift: 1.1 },
+  { at: [970, 1047.5], wall: PUTTY, roof: SLATE, style: "terrace", eave: 11, sign: "#e8e6dc", stacks: 1, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM, lift: 1.05 },
+  { at: [972, 1053.5], wall: PUTTY, roof: "#6a564b", style: "terrace", eave: 11, sign: "#2b2f5c", stacks: 1, stack: "#6b5446", fore: 967.2, back: 978, low: CREAM },
 ];
 /** What has gone up since the map was drawn, and stands in no map. */
 const BUILT = [{ p: [[921.7, 1050.4], [922.2, 1054.6], [912.6, 1055.6], [912, 1051.4]], h: 3.2, z: 14, t: "shop", s: [0] }];
@@ -78,28 +78,35 @@ const THINGS = [
   { k: "cabinet", x: 932.9, y: 836.2, f: 90, wide: 1.25, on: "#33393d" }, { k: "camera", x: 934.7, y: 862.2, f: 0 },
   { k: "cabinet", x: 936.2, y: 873.4, f: 90, wide: 1.3 }, { k: "cabinet", x: 913.4, y: 935.2, f: 90, wide: 0.8 },
   { k: "bin", x: 936.6, y: 899.2, f: 0 }, { k: "bin", x: 936.5, y: 886.4, f: 0 }, { k: "cabinet", x: 930.3, y: 999.3, f: 0, wide: 0.55, tall: 1.65, on: "#33393d" }, { k: "bin", x: 936.9, y: 960.4, f: 0 },
-  { k: "lights", x: 942.3, y: 1003.4, f: 180 }, { k: "lights", x: 942.4, y: 1006.6, f: 0 }, { k: "lights", x: 952.9, y: 1003.2, f: 180 }, { k: "lights", x: 953.1, y: 1006.8, f: 0 },
+  { k: "lights", x: 942.3, y: 1003.4, f: 180, walk: -1 }, { k: "lights", x: 942.4, y: 1006.6, f: 0, walk: 1 }, { k: "lights", x: 952.9, y: 1003.2, f: 180, walk: 1 }, { k: "lights", x: 953.1, y: 1006.8, f: 0, walk: -1 },
   { k: "lamp", x: 939.6, y: 1013.4, f: 90, lean: -0.11 },
   { k: "palm", x: 924.5, y: 1032.7, high: 3.6 }, { k: "palm", x: 925, y: 1036, high: 3.1, f: 40 }, { k: "pole", x: 930.5, y: 1034.4, high: 7.6, f: 90 },
   ...[["#2f5fb0", 924.4, 1027.4], ["#2f5fb0", 924.4, 1028.3], ["#2f5fb0", 924.5, 1029.2], ["#3b4045", 924.6, 1031.3]].map(([on, x, y], i) => ({ k: "wheelie", x, y, f: 268 + i * 3, on })),
   ...[1033.6, 1034.5].map((y, i) => ({ k: "wheelie", x: 924.6, y, f: 266 + i * 5, on: "#d9c23c" })),
+  // Where bicycles are left: two by the wall of the brick house, with weeds along its foot, and one across the road by the lights.
+  { k: "stand", x: 920.35, y: 1036, f: 97, bikes: [{ side: -1, way: 1, frame: "#23282c" }, { side: 1, way: 1, frame: "#c3beb0", rack: 1 }] }, { k: "stand", x: 919.95, y: 1033.2, f: 97 }, { k: "stand", x: 955.3, y: 1012.2, f: 90, bikes: [{ side: 1, way: 0, frame: "#e5e3da" }] },
+  { k: "weeds", x: 919.42, y: 1034.6, f: 354, long: 4.4 }, { k: "pallet", x: 921.9, y: 1038.15, f: 6, long: 1.4 }, { k: "pallet", x: 923.4, y: 1038, f: 6, long: 1.4 },
+  // Yellow at the mouth of the turning to the east, and the signs of the bus lane.
+  { k: "keep", x: 955.4, y: 1032.1, f: 10 }, { k: "sign", x: 955, y: 1022.6, f: 0, high: 4.2, panels: [{ y: 3.7, wide: 0.8, high: 0.72, on: "#2c5aa0", says: [["BUS LANE", 0.62], ["AT ALL TIMES", 0.7]] }], disc: 3.1 },
   { k: "frames", x: 922.6, y: 1050.9, f: 96, many: 4 }, { k: "frames", x: 922.95, y: 1054.2, f: 96, many: 2 },
   { k: "hire", x: 921.8, y: 860.4, f: 0, off: 0.62 },
   ...[[905.2, 881.5, 84, 0.95], [905.4, 884.4, 88, 0.15], [904.8, 887.2, 92, 0.5], [912.9, 893.2, 92, 0.15], [913, 896, 88, 0.8], [912.8, 898.9, 91, 0.5], [900.2, 886.4, 90, 0.8], [915.6, 991, 100, 0.55], [916, 994.4, 100, 0.15], [916.6, 997.6, 100, 0.8], [922.3, 1021.6, 5, 0.8], [911.6, 957, 90, 0.55], [911.8, 962.6, 92, 0.15], [914.4, 984.4, 96, 0.8]].map(([x, y, f, paint]) => ({ k: "car", x, y, f, paint })),
 ];
 /** The ground before some of the buildings, which is theirs and not the pavement: tarmac, or red brick. */
 const YARDS = [
+  { k: "brick", p: [[917.6, 1030.4], [925.5, 1030], [925.95, 1037.6], [925.9, 1038.9], [919.7, 1039.4], [919.2, 1037]] },
   { k: "brick", p: [[930.1, 998.9], [935.3, 998.7], [935.4, 1002.6], [930.6, 1002.7]] },
   { k: "parking", p: [[907.4, 952], [917.6, 952.6], [917.6, 966], [907.6, 966.2]] }, { k: "parking", p: [[911, 967], [917.4, 967], [917.6, 981.4], [912.4, 981.4]] },
   { k: "parking", p: [[912.4, 981.8], [917.7, 981.8], [919.6, 1003.4], [914.2, 1004.4]] }, { k: "brick", p: [[909.8, 890.8], [915.2, 890.8], [916.8, 893.4], [917.4, 897.2], [916.6, 902.2], [909.8, 902.2]] },
   { k: "brick", p: [[935.3, 989.6], [945, 989.6], [946, 1024], [950, 1050], [939.1, 1050], [936.9, 1030.3], [936.55, 1024.9]] },
-  { k: "parking", p: [[916.6, 1015.2], [925.2, 1016.4], [925.8, 1037.2], [917.4, 1037.2], [916.4, 1019.4]] },
+  { k: "parking", p: [[916.6, 1015.2], [925.2, 1016.4], [925.5, 1030], [917.6, 1030.4], [916.4, 1019.4]] },
 ];
 /**
  * What is round them. A wall of brick `h` high in the colour `on`, with a coping, a pillar at each end and iron `rail` up to
  * so many metres above it; or a fence of upright `board`s, or a `hedge`. Everybody goes round them.
  */
 const WALLS = [
+  { h: 2.3, board: "#2b3238", p: [[919.5, 1037.1], [920.35, 1038.1]] },
   { h: 0.75, rail: 0.75, on: "#a5875a", p: [[917.6, 966.9], [917.6, 973.2]] }, { h: 0.75, rail: 0.75, on: "#a5875a", p: [[917.6, 976.1], [917.7, 980.2]] }, { h: 0.02, rail: 1.55, on: "#a5875a", p: [[917.6, 973.5], [917.6, 975.8]] },
   { h: 1.8, board: "#8b7a63", p: [[917.3, 966.4], [908, 966.6]] }, { h: 1.7, board: "#4f555b", p: [[917.2, 951.8], [917.2, 943.2]] },
   { h: 0.8, on: "#a05740", p: [[924, 1013.2], [916.6, 1013.6]] }, { h: 0.02, rail: 1.5, on: "#a05740", p: [[924.4, 1013.7], [925.2, 1016.7]] },
@@ -127,7 +134,8 @@ const along = (side, d, y0, y1) => [y0, ...ROAD.map((r) => r[1]).filter((y) => y
 const zigzag = (side, d, y0, y1) => Array.from({ length: Math.round((y1 - y0) / 1.95) + 1 }, (_, i) => side(d + (i % 2) * 0.55, y0 + i * 1.95));
 const PAINT = [
   // The crossing at the lights.
-  ...[1003.3, 1006.7].map((y) => ({ p: [west(0.3, y), east(0.3, y)], w: 0.2, dash: [0.2, 0.62] })), { p: [west(4.6, 1001.6), west(0.25, 1001.6)], w: 0.22 }, { p: [east(0.25, 1008.5), east(5, 1008.5)], w: 0.22 },
+  ...[1003.3, 1006.7].map((y) => ({ p: [west(0.3, y), east(0.3, y)], w: 0.2, dash: [0.2, 0.62] })), ...[west(-0.45, 1005), east(-0.45, 1005)].map(([x, y]) => ({ p: [[x, y - 1.5], [x, y + 1.7]], w: 0.8, on: "rose" })),
+  ...[0, 0.5].map((d) => ({ p: [[955 + d, 1025.2 + d], [955 + d, 1031.2]], w: 0.5, dash: [0.5, 0.5] })), { p: [west(4.6, 1001.6), west(0.25, 1001.6)], w: 0.22 }, { p: [east(0.25, 1008.5), east(5, 1008.5)], w: 0.22 },
   { says: "LOOK RIGHT", at: west(0.55, 1005), f: 90, wide: 2.3, long: 0.32 }, { says: "LOOK RIGHT", at: east(0.55, 1005), f: 270, wide: 2.3, long: 0.32 },
   ...[[east, 0.75], [east, 3.1], [east, 5], [west, 0.75]].flatMap(([side, d]) => [{ p: zigzag(side, d, 1009.3, 1017.1) }, { p: zigzag(side, d, 991, 1000.8) }]),
   // Bars between two lines up the middle, and dashes for the lane beside them.

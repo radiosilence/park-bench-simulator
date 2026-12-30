@@ -8,7 +8,7 @@ const BLANK = 0, HOUSE = 1, SHOP = 2, BLOCK = 3, CHURCH = 4, BRICKS = 5; // the 
 /** How wide the wings and the middle are of the house with `hip`, in metres. */
 const SASHES = { wing: 5.6, middle: 6.3 };
 /** How a front from the photographs is laid out, by the names pipeline/street.mjs uses. The first three are windows over a shop, and so is `single`, which has one to a floor. `villa` is all bays and panes, from its look. */
-const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render", "single", "sashes", "villa", "panels", "strips", "fins", "store"];
+const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render", "single", "sashes", "villa", "panels", "strips", "fins", "store", "terrace"];
 const AROUND = ["flats", "towers", "tower", "render", "panels", "strips", "fins"], GREEN = 938; // those with windows on every side, and how far east the greens are
 /** The roof of a photographed house: along the street, or with its gable to it. */
 function turned(measure, ring, k, own, house) {
@@ -191,6 +191,16 @@ const FRONTS = /* glsl */ `
         // From across the road the bars are a paleness over the glass.
         pane = mix(mix(vec3(0.42, 0.45, 0.46), vec3(0.80, 0.80, 0.76), step(hash21(vec2(floor(along / 1.5), upper) + 4.0), 0.72) * step(up, hi - 0.35)), vec3(0.93), 0.45 * (1.0 - near));
         lit = step(hash21(vec2(floor(along / 1.5), upper) + own * 57.0), uDusk * 0.6);
+      } else if (style == 20.0) {
+        // A painted terrace over shops: a pair of windows and one by itself, round-headed in white mouldings on the first floor and plain over them.
+        float x = along / len, pair = step(x, 0.6), u = pair > 0.5 ? abs(along - len * 0.38) - 0.56 : along - len * 0.8, upper = step(8.3, up);
+        vec2 q = vec2(u, up);
+        paper = mix(paper, paper * 0.86, max(slot(q, vec2(-9.0, 8.32), vec2(9.0, 8.42)), slot(q, vec2(-0.6, 5.94), vec2(0.6, 6.06))));
+        float mould = (1.0 - upper) * max(arched(q, 0.55, 6.1, 7.5), max(slot(q, vec2(-0.62, 7.36), vec2(0.62, 7.52)), slot(q, vec2(-0.07, 7.9), vec2(0.07, 8.2))));
+        paper = mix(paper, vec3(0.94, 0.94, 0.92), max(mould, upper * max(slot(q, vec2(-0.4, 8.86), vec2(0.4, 10.4)), slot(q, vec2(-0.52, 10.0), vec2(0.52, 10.52)))));
+        glass = mix(arched(q, 0.33, 6.16, 7.45), slot(q, vec2(-0.33, 8.94), vec2(0.33, 10.3)), upper) * (1.0 - step(abs(up - mix(6.95, 9.62, upper)), 0.035));
+        pane = mix(vec3(0.27, 0.30, 0.32), vec3(0.72, 0.73, 0.71), step(hash21(vec2(floor(x * 5.0), upper) + own * 31.0), 0.45));
+        lit = step(hash21(vec2(pair, upper) + own * 57.0), uDusk * 0.6);
       } else if (style == 10.0) {
         // Council towers: red panels, white ribs and a stack of balconies.
         float u = mod(along, 6.4), v = fract(up / 2.75) * 2.75, rib = slot(vec2(u, 1.0), vec2(0.0, 0.0), vec2(0.8, 2.0)), stack = slot(vec2(u, 1.0), vec2(2.4, 0.0), vec2(4.8, 2.0));
