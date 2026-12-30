@@ -223,9 +223,12 @@ road, and in the cold the steam of drains and of kitchens that are open.
 
 A wet road sheds water from its crown and holds it along the kerb (`gutter` in `draw/underfoot.js`). What it shows of the street is drawn
 out towards whoever looks, in strokes that follow the way the eye looks; strokes that kept to the road would lie across it like waves.
+With distance the strokes run together and lengthen, because the sharp image of a front in a far road reads as standing water.
 
 The hours in between have colours of their own in `draw/night.js`: `LAST` for the last of the sun, `BLUE` for the dusk, `FIRST` for the light
 before sunrise, `TOWN` for a clear night, `LID` for one under cloud, and `DEEP` for when most of the town is in bed.
+Within a few metres of the eye, whatever stands clear of the ground has a little more light and a cold line where it turns away (`beside`),
+so that legs, shoes and the bench part from the paving while the night stays as dark as it was.
 
 The clouds overhead are the ones whose shadows cross the grass: both read one map of the sky, and `through` in
 `sim/weather.js` gives the same light for any spot as `lightHere` in the shader. The two must be kept in step. Cloud
@@ -381,7 +384,12 @@ and the projection second. Taking the two together puts depth ten centimetres ou
 
 Things that move or were never scanned (people, the bench, buses, lamp posts) cast their shadows from two small depth maps
 drawn from the sun: a sharp one around the bench that is sat on or nearest, and a wide one for the street round about. A new minute of shade is worked out over ten frames,
-because one frame cannot afford it.
+because one frame cannot afford it. Neither map is drawn while there is no sun or moon to throw a shadow.
+
+What things do to each other's light is laid on the ground like paint (`draw/nooks.js`), only where there is any, because one more look for
+each pixel of the ground costs half a millisecond. `sim/nooks.js` darkens the ground under and beside whatever is in the list that cannot be
+walked through (`sim/solid.js`), so a new thing on the street needs nothing more. A house wall in the sun hands its colour on to the shade in front of it.
+The line of shade under a gutter and over a shop sign is worked out in `draw/houses.js`, and cloth marked `CLOTH` lets the sun through.
 
 The ground costs the most to print, so it goes last, where nothing stands in front of it (`renderOrder`). When more than
 a sixth of the frames come late, `pace.js` has the world printed on a slightly smaller share of the sheet, down to 55% of

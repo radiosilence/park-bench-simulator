@@ -12,6 +12,7 @@ import { createBins } from "./bins.js";
 import { createEmpties } from "./empties.js";
 import { createBike } from "./bike.js";
 import { createCasts } from "./casts.js";
+import { createNooks } from "./nooks.js";
 import { createCells } from "./cells.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
@@ -66,7 +67,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);
-  const night = createNight(renderer, world, plate, palette, town), air = createAir(renderer, plate);
+  const night = createNight(renderer, world, plate, palette, town), air = createAir(renderer, plate), nooks = createNooks(world, plate);
+  scene.add(nooks.group);
   press.uniforms.uNight = plate.uNight;
   await step("people");
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
@@ -329,7 +331,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       moths?.watch(camera.position, skylight.now, plate.uLamps.value * plate.uNight.value);
       night.draw(near ? plate.uSeat.value : camera.position, life.glows, near ? up : Infinity);
       air.draw(camera);
-      weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [twig.group, ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
+      nooks.lay(x, -z, up, driving, life.folk);
+      weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [nooks.group, twig.group, ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
       notice(dt);
     },
