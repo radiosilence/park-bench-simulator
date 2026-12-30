@@ -13,6 +13,7 @@ const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {})
 const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : undefined), oneOf = (names) => (v) => (typeof v === "string" && Object.hasOwn(names, v) ? v : undefined);
 /** The entries of an object that `check` still finds something in. */
 const entries = (v, check) => Object.fromEntries(Object.entries(object(v)).map(([k, one]) => [k, check(one, k)]).filter(([, one]) => one !== undefined));
+const name = (v) => typeof v === "string" && v.length > 0 && v.length < 80;
 const texts = (v) => list(v).filter((s) => typeof s === "string");
 const presents = (v) => list(v).map(object).filter(({ k, by }) => oneOf(GIFTS)(k) && oneOf(byId)(by)).slice(-60);
 
@@ -28,13 +29,17 @@ const CHECKS = {
     tin: presents(object(v).tin), stolen: presents(object(v).stolen),
   }),
   regulars: (v) => entries(v, (one, id) => (oneOf(regular)(id) ? { s: count(object(one).s) ?? 0, n: count(object(one).n) ?? 0, no: object(one).no ? 1 : 0 } : undefined)),
-  /** An afternoon broken off: where and when it was, how it was dealt, and how far it had got. */
+  /** The afternoons that are over, by the names sittings.js gave them. */
+  over: (v) => list(v).filter(name),
+  /** An afternoon broken off: where and when it was, how it was dealt, how far it had got, and whose it is. */
   sitting: (v) => {
-    const { place, date, options, round, made, speaker, back, worth } = object(v), checked = checkedRound(round), { seat, end, side, start, sky } = object(options);
+    const { place, date, options, round, made, speaker, back, worth, id, n, clue, rollup, tune } = object(v), checked = checkedRound(round), { seat, end, side, start, sky } = object(options);
     if (!oneOf(PLACES)(place) || !isDate(date) || !checked) return undefined;
     const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1, ...(side === 0 || side === 1 ? { side } : {}) } : {}), ...(count(start) < 24 * 60 ? { start } : {}), ...(oneOf(MADE)(sky) ? { sky } : {}) };
     return { place, date: { y: date.y, m: date.m, d: date.d }, options: dealt, round: checked, made: list(made).filter(oneOf(byId)), speaker: !!speaker,
-      ...(back ? { back: { lines: texts(back.lines), to: texts(back.to) } } : {}), ...(Number.isFinite(worth) ? { worth } : {}) };
+      ...(back ? { back: { lines: texts(back.lines), to: texts(back.to) } } : {}), ...(Number.isFinite(worth) ? { worth } : {}),
+      ...(name(id) ? { id, n: count(n) ?? 0 } : {}), ...(count(object(clue).n) !== undefined ? { clue: { n: clue.n, typed: /^[A-Z]{1,30}$/.test(clue.typed) ? clue.typed : "", given: count(clue.given) ?? 0, since: Number.isFinite(clue.since) ? clue.since : 0 } } : {}),
+      ...(rollup && rollup.burnt >= 0 && rollup.burnt <= 1 ? { rollup: { burnt: rollup.burnt, lit: !!rollup.lit } } : {}), ...(name(tune) ? { tune } : {}) };
   },
   /** The card of an afternoon that is over, until it has been put in the shoebox, where the rest of it is checked. */
   unsent: (v) => (oneOf(PLACES)(object(v).place) && isDate(v.date) ? v : undefined),
@@ -50,10 +55,11 @@ function read() {
   try { return checked(JSON.parse(saved)); } catch { return {}; }
 }
 let memory = {};
+const unwritten = new Set(); // names of what the device had no room for
 try { memory = read(); } catch { /* Private windows may refuse; the game plays on without a memory. */ }
 export const recall = (name, otherwise) => memory[name] ?? otherwise;
 /** What is on the device now, where another tab may have been since it was last read. */
-export function latest(name, otherwise) { try { return read()[name] ?? otherwise; } catch { return recall(name, otherwise); } }
+export function latest(name, otherwise) { try { return (unwritten.has(name) ? memory : read())[name] ?? otherwise; } catch { return recall(name, otherwise); } }
 /** Changes `birds` to what is `now` kept of them with whatever has happened to them here since `before` added to it. */
 export function joinBirds(before, birds, now) {
   const known = (birds.known ??= {}), id = JSON.stringify;
@@ -74,8 +80,9 @@ export function joinBirds(before, birds, now) {
 /** Changes one thing and leaves the rest as it is on the device, where another tab may have been since. */
 export function remember(name, value) {
   try {
-    const next = { ...read(), [name]: value };
+    const next = { ...read(), ...Object.fromEntries([...unwritten].map((n) => [n, memory[n]])), [name]: value };
     localStorage.setItem(KEY, JSON.stringify(next));
     memory = next;
-  } catch { memory[name] = value; }
+    unwritten.clear();
+  } catch { memory[name] = value; unwritten.add(name); }
 }

@@ -13,7 +13,10 @@ import { regularOf, WET } from "../sim/regulars.js";
 import { underRoost } from "../sim/pigeons.js";
 import { createUmbrellas } from "./umbrellas.js";
 import { clamp } from "./motion.js";
+import { blocksOf } from "../sim/hang.js";
+import { air } from "./lead.js";
 
+const GROUND = 2.2; // how much harder it blows along the ground than the smoke is let go
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p), rad = Math.PI / 180;
 const ball = (b, x, y, z, sx, sy, sz, colour) => b.add(new THREE.SphereGeometry(1, 16, 12), colour, new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion(), v3(sx, sy, sz)));
 
@@ -76,20 +79,30 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   function person(kind) {
     if (!folk.has(kind)) {
       const p = kind === "sofa" ? createCarriers("sofa", HAULIERS, kit()) : kind === "phils" ? createCarriers("armchair", PHILS, kit()) : createPerson(FIGURES[kind] ?? REGULARS[kind], kit());
-      if (kind === "dogwalker") { p.things.dog = createDog(0, kit()); p.mesh.add(p.things.dog.mesh); p.things.dog.show(); p.things.nose = { left: 5, on: false }; }
+      if (kind === "dogwalker") { p.things.dog = createDog(0, kit()); p.mesh.add(p.things.dog.mesh); p.things.dog.show(); p.things.lead.where = lies; p.things.nose = { left: 5, on: false }; }
+      if (kind === "tony") p.things.duke.where = lies;
       group.add(p.mesh);
       folk.set(kind, p);
     }
     return folk.get(kind);
   }
+  /** What a thing that is dragged or thrown lies on and against. */
+  const lies = { floor: at, kind: (x, y) => ground.kind(x, y), blocks: (x, y) => (about ??= blocksOf(world))(x, y) };
+  let about = null;
   const kennel = new Map(), dogOf = (who) => { if (!kennel.has(who)) { const d = createDog(who, kit()); near.add(d.mesh); kennel.set(who, d); } return kennel.get(who); };
+  /** What a dog looks at when Duke is by: where he would be, then Tony, and then there again. */
+  function wonders({ at: [x, , z] }) {
+    const tony = regulars?.here.find((m) => m.id === "tony")?.p, duke = tony?.things.duke.at;
+    if (!duke || Math.hypot(duke[0] - x, duke[2] - z) > 5) return null;
+    return beat % 5.5 < 3 ? [duke[0], duke[1] + 0.4, duke[2]] : tony.body.eyes ?? null;
+  }
   /** The dog on the lead goes along by its walker, stops for a smell and catches up. */
   function heel(p, dt) {
     const { dog, nose } = p.things, { yaw, at: [x, , z], speed } = p.body, a = yaw.x, [s, k] = [Math.sin(a), Math.cos(a)], on = 0.85 + speed * 0.5;
     if ((nose.left -= dt) < 0) { nose.on = !nose.on; nose.left = nose.on ? 0.9 + Math.random() * 0.8 : 5 + Math.random() * 8; }
     const gone = Math.hypot(dog.at[0] - x, dog.at[2] - z) > 4;
     if (gone) dog.place(x + s * 0.9 + k * 0.3, z - k * 0.9 + s * 0.3, a);
-    dog.move(dt, speed < 0.15 ? { sit: true, keen: 0.6 } : nose.on ? { sniff: true, keen: 0.9 } : { to: [x + s * on + k * 0.3, z - k * on + s * 0.3], speed: 2.1, keen: 0.7 });
+    dog.move(dt, { look: wonders(dog), ...(speed < 0.15 ? { sit: true, keen: 0.6 } : nose.on ? { sniff: true, keen: 0.9 } : { to: [x + s * on + k * 0.3, z - k * on + s * 0.3], speed: 2.1, keen: 0.7 }) });
   }
   // The big things are lit from the map of the whole surroundings; whoever is by the bench is in the small one as well.
   function go(p, dt, want) {
@@ -187,7 +200,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   leaves.visible = FALL > 0;
   flakes.forEach((_, i) => leaves.setColorAt(i, palette.leaves[[3, 5, 1, 5][i % 4]]));
   group.add(leaves);
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = v3(1, 1, 1);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = v3(1, 1, 1), SIZE = v3();
 
   const plainOf = (w) => { const m = w.p.look.manner, haste = w.haste ?? 1; return { speed: (m.speed ?? 1.25) * haste, cycle: (m.cycle ?? 1.05) * haste ** -0.45 }; };
   /**
@@ -222,6 +235,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     let back = still && free(...onLane(w.u, 0.75)) && ground.kind(...onLane(w.u, 0.75)) !== "water" ? 0.75 : 0.28 * w.dir;
     const others = walks.filter((o) => o !== w && o.home === w.home).map((o) => ({ u: o.u, back: o.back, wide: o.kind === "sofa" ? 1.9 : 0.6 }));
     if (call?.p) { const o = placeOf(call.p); others.push({ ...o, wide: 0.6 }); }
+    // Some of them step round nobody.
+    if (w.looks) for (const { p } of regulars?.here ?? []) if (p.things?.duke?.at) others.push({ ...placeOf(p.things.duke), wide: 0.5 });
     if (strolls) others.push({ ...placeOf({ at: [strolls.x, 0, -strolls.y] }), wide: 0.7 });
     for (const o of others) {
       const on = (o.u - w.u) * w.dir;
@@ -247,8 +262,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     get lane() { return lane; },
     /** Points along that line, from one end to the other, or none if somebody walked here and saw who has been by. */
     get path() { return trodden ? [] : lane && Array.from({ length: 41 }, (_, i) => onLane(lane.left + ((lane.right - lane.left) * i) / 40)); },
-    /** Whoever is about on foot, or on paws. Duke is one of them as far as the snow is concerned. */
-    get walkers() { return [...walks, ...(regulars?.here ?? []), call].flatMap((w) => (w?.p?.body ? [{ who: w.p }, ...[w.p.things?.dog, w.p.things?.duke].filter((d) => d?.at).map((who) => ({ who, paws: true }))] : [])).concat(hound ? [{ who: hound.d, paws: true }] : [], strolls ? [{ who: you }] : []); },
+    /** Whoever is about on foot, or on paws, and what is dragged along behind anybody. */
+    get walkers() { return [...walks, ...(regulars?.here ?? []), call].flatMap((w) => (w?.p?.body ? [{ who: w.p }, ...(w.p.things?.dog ? [{ who: w.p.things.dog, paws: true }] : []), ...(w.p.things?.duke?.at ? [{ who: w.p.things.duke, drags: true }] : [])] : [])).concat(hound ? [{ who: hound.d, paws: true }] : [], strolls ? [{ who: you }] : []); },
     /** Sends somebody by from one side or the other, now. */
     send(kind, dir = 1) { if (lane && ![...walks, call, guest].some((o) => o?.kind === kind)) sets(kind, dir, dir > 0 ? lane.left : lane.right); },
     settle(to) {
@@ -264,7 +279,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       walks = [];
       call = guest = hound = null;
       regulars?.settle(to, lane);
-      for (const f of flakes) f.p = null;
+      for (const f of flakes) { f.p = null; f.lies = 0; }
     },
     /** Whoever is on foot has got as far as this. Those who are about go on with what they are doing, and the next to come go by here. */
     follow(to) { trodden = true; seat = to; lane = findLane(); here = { seat, lane }; regulars?.follow(to, lane); },
@@ -379,7 +394,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
           go(p, dt, { doing: guest.cheer > 0 ? CHEERS[guest.kind] ?? "beside" : "beside", wet: rain > WET, since: 6.5 - guest.cheer, sit: p.body.seat, to: p.body.seat.stand, look: cross ? [...flat(local(slide * END, -0.3)).toSpliced(1, 0, eyes[1] - 0.6)] : chat ? eyes : null, nod: 0.2 * guest.nod * (music?.nod ?? 0), beat: likes && music.loud > 1 && !music.calm ? { steps: music.steps, much: 0.3 * guest.nod } : null, list: cross ? -0.05 * side : 0 });
         }
       });
-      regulars?.move(dt, { t, you: eyes, music, can, crows, rain, busy: [call?.kind, guest?.kind, ...benched.keys()].filter(Boolean), quiet: !!call });
+      wind(now).forEach((w, i) => { air[i] = w * GROUND; });
+      regulars?.move(dt, { t, you: eyes, wind: air, music, can, crows, rain, busy: [call?.kind, guest?.kind, ...benched.keys()].filter(Boolean), quiet: !!call });
       if (hound) within(hound.home, () => {
         const { d } = hound, a = seat.f * rad, front = local(0.12 + slide * END * 0.8, -1.62), lap = local(slide * END, -1.05), beatOf = music && hound.who !== 2 ? music : null;
         hound.sings = Math.max(0, hound.sings - dt);
@@ -391,7 +407,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
         d.show();
         if (hound.state === "lies" && !state.dog) hound.state = "goes";
         const there = Math.hypot(d.at[0] - front[0], d.at[2] + front[1]) < 0.25;
-        if (hound.state === "comes") keepOut(d, () => d.move(dt, { to: towards(d, flat(front)), speed: 2.4, face: there ? a + Math.PI : null, look: eyes, sit: there, keen: 1, sing: hound.sings > 0, beat: there ? beatOf : null }));
+        if (hound.state === "comes") keepOut(d, () => d.move(dt, { to: towards(d, flat(front)), speed: 2.4, face: there ? a + Math.PI : null, look: wonders(d) ?? eyes, sit: there, keen: 1, sing: hound.sings > 0, beat: there ? beatOf : null }));
         else if (hound.state === "lies") keepOut(d, () => d.move(dt, { to: flat(lap), speed: 0.8, face: Math.hypot(d.at[0] - lap[0], d.at[2] + lap[1]) < 0.2 ? a + Math.PI / 2 : null, lie: Math.hypot(d.at[0] - lap[0], d.at[2] + lap[1]) < 0.2, over: 0.07, keen: 0.15, sing: hound.sings > 0, beat: beatOf }));
         else {
           const u = placeOf(d), out = (hound.out ??= { spot: flat(outside(1, 4.5, 1.9, front)), for: 0 }), by = towards(d, out.spot), far = Math.hypot(d.at[0] - out.spot[0], d.at[2] - out.spot[1]);
@@ -405,11 +421,17 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       flakes.forEach((f, i) => {
         if ((f.wait -= dt) > 0) return M.makeScale(0, 0, 0), leaves.setMatrixAt(i, M);
         if (!f.p) { const [x, y] = local((Math.random() - 0.5) * 12, -1 - Math.random() * 9), ground = at(x, y), under = heightAt(world, x, y, 3); f.p = v3(x, Math.max(ground + 2.8, Math.min(under, ground + 7)), -y); }
+        // It lies a while where it has come down, and is blown on from there or trodden in.
+        if (f.lies > 0) {
+          if ((f.lies -= dt) <= 0) { f.p = null; f.wait = 2 + Math.random() * 9; }
+          else leaves.setMatrixAt(i, M.compose(f.p, Q.setFromEuler(E.set(0.05, f.spin * 0.7, 0.06)), SIZE.setScalar(Math.min(1, f.lies))));
+          return;
+        }
         f.spin += dt * 3;
         f.p.x += (wx * 1.3 + 0.35 * Math.sin(f.spin)) * dt;
         f.p.z += (-wy * 1.3 + 0.35 * Math.cos(f.spin * 0.8)) * dt;
         f.p.y -= 0.72 * dt;
-        if (f.p.y < at(f.p.x, -f.p.z) + 0.02) { f.p = null; f.wait = 2 + Math.random() * 14; return; }
+        if (f.p.y < at(f.p.x, -f.p.z) + 0.02) { f.p.y = at(f.p.x, -f.p.z) + 0.015; f.lies = 14 + Math.random() * 20; return; }
         leaves.setMatrixAt(i, M.compose(f.p, Q.setFromEuler(E.set(Math.sin(f.spin) * 0.9, f.spin * 0.7, Math.cos(f.spin * 1.3) * 0.7)), ONE));
       });
       leaves.instanceMatrix.needsUpdate = true;

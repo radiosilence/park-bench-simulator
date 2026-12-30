@@ -53,7 +53,7 @@ export function createEmpties(world, plate, near) {
         // Something thrown turns over in the air, and rolls to a stop on the side it lies on.
         if (flies) { m.position.set(x, one.at[2], -y); m.rotation.set(one.turn, one.way, over, "YXZ"); }
         else if (one.on !== null) { m.position.set(x, footing(world, world.seats[one.on]) + one.up + stands, -y); m.rotation.set(0, one.turn, 0); }
-        else { m.position.set(x, heightAt(world, x, y) + one.up + lies, -y); m.rotation.set(0, one.turn, over, "YXZ"); }
+        else { m.position.set(x, heightAt(world, x, y) + one.up + lies, -y); m.rotation.set(one.roll ?? 0, one.turn, over, "YXZ"); }
         const home = seat && Math.hypot(x - seat.x, y - seat.y) < NEAR ? near : group;
         if (m.parent !== home) home.add(m);
       }

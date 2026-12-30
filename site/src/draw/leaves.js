@@ -155,6 +155,8 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     return m;
   }
   const colour = new THREE.Color(), shaded = new THREE.Color();
+  // What is still thick in winter with no tree over it is a hedge or an evergreen bush, each of one colour, and a beech among them holds its brown leaves.
+  const HEDGES = ["#44563b", "#3a4a36", "#525c3d", "#4a5f40", "#5e4a36"].map((c) => new THREE.Color(c)), hedge = (x, y) => HEDGES[Math.floor(hash(Math.round(x / 5), Math.round(y / 5), 12) ** 1.3 * HEDGES.length)];
   // The number of a spray picks its picture, so a bare one is given a number that picks the right sort.
   const plain = [], seeds = [];
   for (let k = 0; k < 256; k++) (Math.floor((((k / 255) * 17.3) % 1) * 4) === 3 ? seeds : plain).push(k);
@@ -167,7 +169,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
       const held = kind(tree) === 12, own = tree >= 0 && (held || evergreen(tree)), bare = tree >= 0 && !own && hash(k, 5) > leaf;
       place.set([x, z, -y, bare ? -size : size], i * 4);
       const jitter = 0.86 + 0.24 * hash(k, r);
-      colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : bare ? TWIG : held ? (leaf < 0.6 ? RUST : hue(tree)) : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
+      colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : tree < 0 && leaf < 0.6 ? hedge(x, y) : bare ? TWIG : held ? (leaf < 0.6 ? RUST : hue(tree)) : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), bare ? (kind(tree) === 4 ? seeds : plain)[Math.floor(r * 0.999 * (kind(tree) === 4 ? seeds : plain).length)] : r * 255], i * 4);
     });
     return { place, paper, count: sprays.length };
@@ -186,18 +188,21 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   const built = new Uint8Array(w * h);
   const walls = world.town ? 1.6 : 0; // in a town the footprints lie across the grid and stand close together
   const within = (x, y, p) => {
-    let odd = false, close = Infinity;
+    let odd = false;
     for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const [ax, ay] = p[i], [bx, by] = p[j], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-      if (ay > y !== by > y && x < (dx * (y - ay)) / dy + ax) odd = !odd;
-      close = Math.min(close, Math.hypot(ax + dx * t - x, ay + dy * t - y));
+      const [ax, ay] = p[i], [bx, by] = p[j];
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) odd = !odd;
     }
-    return odd || close < walls;
+    for (let i = 0, j = p.length - 1; i < p.length && !odd; j = i++) {
+      const [ax, ay] = p[i], [bx, by] = p[j], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), u = ax + dx * t - x, v = ay + dy * t - y;
+      if (u * u + v * v < walls * walls) return true;
+    }
+    return odd;
   };
   for (const { p } of world.buildings) {
     const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
     for (let r = Math.max(0, Math.floor(Math.min(...ys)) - 1); r <= Math.min(h - 1, Math.max(...ys) + 1); r++)
-      for (let c = Math.max(0, Math.floor(Math.min(...xs)) - 1); c <= Math.min(w - 1, Math.max(...xs) + 1); c++) if (!walls || within(c + 0.5, r + 0.5, p)) built[r * w + c] = 1;
+      for (let c = Math.max(0, Math.floor(Math.min(...xs)) - 1); c <= Math.min(w - 1, Math.max(...xs) + 1); c++) if (!built[r * w + c] && (!walls || within(c + 0.5, r + 0.5, p))) built[r * w + c] = 1;
   }
   const scrub = (c, r) => (built[r * w + c] ? 0 : at(c, r, SOLID) - at(c, r, GROUND));
 

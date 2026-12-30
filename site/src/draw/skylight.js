@@ -44,6 +44,12 @@ vec3 bent(vec3 world, float tall, float own) {
   float shiver = sin(uClock * (5.0 + 4.0 * own) + own * 40.0) * 0.35 + sin(uClock * 2.3 + own * 17.0) * 0.4;
   vec2 over = uBlow.xy * lean * k * (0.55 + 0.45 * shiver) + vec2(-uBlow.y, uBlow.x) * lean * 0.22 * k * shiver;
   return vec3(over.x, -0.18 * length(over), over.y);
+}
+/** How far a place on a flag is carried, \`fly\` being metres out from its pole, metres up it, and whose it is: the pole gives, and the cloth beats from there outwards. */
+vec3 flown(vec3 world, vec3 fly) {
+  float lean = min(1.6, uBlow.z + uBlow.w * gustAt(world.xz)), beat = sin(uClock * (5.0 + 3.0 * fly.z) * (0.6 + 0.6 * lean) - fly.x * 8.0 - fly.y * 1.3 + fly.z * 40.0);
+  vec2 over = uBlow.xy * lean * (0.022 * fly.y * fly.y + 0.22 * fly.x) + vec2(-uBlow.y, uBlow.x) * lean * fly.x * 0.3 * beat;
+  return vec3(over.x, -0.2 * length(over), over.y);
 }`;
 
 /** The sky itself, the air between here and there, and what the weather leaves on things. It goes in after the shade. */

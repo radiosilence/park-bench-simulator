@@ -8,6 +8,8 @@ import { shops } from "./shops.mjs";
 import { south as southern } from "./south.mjs";
 import { landmarks } from "./north.mjs";
 import { between } from "./between.mjs";
+import { strolls } from "./strolls.mjs";
+import { DATA, loadPlace } from "../test/load.mjs";
 import { bins } from "./bins.mjs";
 import { greens } from "./greens.mjs";
 
@@ -190,6 +192,9 @@ map.beyond = scene.buildings.map((b) => ({ p: shift(b.p).map((q) => q.map(Math.r
 console.log("looks", street(map), "shops", shops(map), "landmarks", JSON.stringify(landmarks({ scene: map, w: W, h: H, above, under })), "south", southern({ scene: map, w: W, h: H, ground, above, under }), "between", JSON.stringify(between({ scene: map, w: W, h: H, ground, above, under })));
 let low = Infinity, high = 0;
 for (let i = 0; i < ground.length; i++) { low = Math.min(low, ground[i] * 0.05); high = Math.max(high, ground[i] * 0.05 + above[i] * 0.1); }
-write("catford", { ...map, minH: round(low - 0.1), maxH: round(high) }, ground, above, under);
+const whole = { ...map, minH: round(low - 0.1), maxH: round(high) };
+write("catford", whole, ground, above, under);
+// Where people walk depends on all that stands there, as the game itself reads it.
+fs.writeFileSync(path.join(DATA, "catford/scene.json"), JSON.stringify({ place: "catford", ...whole, strolls: strolls(loadPlace("catford")) }));
 const count = (list) => JSON.stringify(list.reduce((a, k) => ({ ...a, [k]: (a[k] ?? 0) + 1 }), {}));
 console.log(seats.length, "seats", count(seats.map((s) => s.kind)), "\n", count(seats.map((s) => s.near)), "\n", buildings.length, "buildings", count(buildings.map((b) => b.t)), "\n routes", routes.map((r) => r.length), "low", low, "high", high, "cells of traffic", cleared);

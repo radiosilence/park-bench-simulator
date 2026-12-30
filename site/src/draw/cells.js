@@ -149,15 +149,15 @@ export function createCells() {
 
   return {
     take,
-    /** Takes every large thing that stands still in a scene, and every crowd. */
-    sort(scene, casts) {
+    /** Takes every large thing that stands still in a scene, and every crowd. `step(n, of)` is told of each before it is cut. */
+    async sort(scene, casts, step = () => {}) {
       const found = [];
       scene.updateMatrixWorld(true);
       scene.traverse((o) => {
         if (o.userData.crowd) crowds.push(o.userData.crowd);
         else if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.userData.pieces && o.geometry.attributes.position?.count > MOST && o.matrixWorld.equals(IDENTITY)) { o.geometry.computeBoundingBox(); const s = o.geometry.boundingBox.getSize(new THREE.Vector3()); if (Math.max(s.x, s.z) > LEAST) found.push(o); }
       });
-      for (const mesh of found) take(mesh, casts);
+      for (const [i, mesh] of found.entries()) { await step(i + 1, found.length); take(mesh, casts); }
       was.at.set(Infinity, 0, 0);
     },
     /** Finds what can be seen in a picture `height` pixels tall, or upside down in water at the height `level`. */

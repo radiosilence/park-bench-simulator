@@ -9,6 +9,7 @@ import { fenced, heightAt, SOLID } from "../sim/world.js";
 import { roomFor, solidsOf } from "../sim/solid.js";
 
 const FRONT = 3.95, MIDDLE = -0.72, SIDE = 1.25; // doors, in metres ahead of the middle of a bus, and its left side
+const NEAR = 80; // metres from a seat to the furthest road that a stop for it may be on
 /** A bag on the back of somebody with the lengths `p`. */
 const pack = (colour) => (s, p) => { const y = p.hip + 0.27 * p.tall; s.box(BONE.chest, 0, y, 0.2, 0.27, 0.4, 0.17, colour); s.box(BONE.chest, 0, y - 0.06, 0.295, 0.2, 0.18, 0.03, shade(colour, 0.8)); for (const k of [-1, 1]) s.tube(BONE.chest, [[k * 0.1, y + 0.19, 0.12, 0.018], [k * 0.105, y + 0.2, -0.05, 0.018], [k * 0.11, y + 0.02, -0.125, 0.018], [k * 0.12, y - 0.16, -0.02, 0.016]], shade(colour, 0.7), { sides: 6 }); };
 export const RIDERS = [
@@ -27,14 +28,14 @@ export const RIDERS = [
   { manner: { speed: 0.85, cycle: 1.2, stoop: 0.35, lean: 0.08 }, coat: "#4d5640", legs: "#6a6258", skin: "#7a4f38", hair: "#c9c4ba", skirt: 0.6 },
   { manner: { speed: 1.4, tall: 1.02, build: 0.96, bounce: 0.01 }, coat: "#35507a", legs: "#23282d", hair: "#2a2522", skirt: 0.45, dress: pack("#5a5148") },
 ];
-const MOST = 6; // people at both stops together
+export const MOST = 6; // people at both stops together
 
 /**
  * The stop on each side of the road nearest the seat, and whoever gets on and off there. It picks a place with room to
  * stand on the pavement, tells the lane how far in to pull, and keeps a bus from leaving while somebody is at the door.
  */
-export function createStops({ world, traffic, material, casts, group, ground, calm }) {
-  const { lanes } = traffic, eye = new THREE.Vector3(), free = [], people = [], looks = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look), solids = solidsOf(world);
+export function createStops({ world, traffic, material, casts, group, ground, looks, calm }) {
+  const { lanes } = traffic, eye = new THREE.Vector3(), free = [], people = [], solids = solidsOf(world);
   const sign = builder(), POST = shade("#5d6b6c", 1), RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1);
   sign.tube([[0, -0.2, 0, 0.045], [0, 2.75, 0, 0.04]], POST, { sides: 8 });
   sign.box(0.3, 2.42, 0, 0.52, 0.52, 0.04, RED);
@@ -42,8 +43,9 @@ export function createStops({ world, traffic, material, casts, group, ground, ca
   sign.box(0, 1.5, 0.05, 0.24, 0.4, 0.03, PALE); sign.box(0, 1.52, 0.067, 0.18, 0.24, 0.004, shade("#8f9a94", 1));
   const shape = sign.geometry(), stops = lanes.map((lane) => { const post = casts.add(new THREE.Mesh(shape, material)); post.frustumCulled = post.visible = false; group.add(post); return { lane, post, on: false, waiting: [], due: 0, bus: null }; });
   const seen = (camera, x, y) => { eye.set(x, ground(x, y) + 1, -y).project(camera); return eye.z < 1 && Math.abs(eye.x) < 1.15 && Math.abs(eye.y) < 1.4; };
-  const roads = world.lines.filter((l) => l.k === "road" || l.k === "service");
-  const onRoad = (x, y) => roads.some(({ p, w }) => { for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(ax + dx * t - x, ay + dy * t - y) < w / 2) return true; } return false; });
+  const roads = world.lines.filter((l) => l.k === "road" || l.k === "service").flatMap(({ p, w }) => p.slice(1).map((q, i) => [...p[i], q[0] - p[i][0], q[1] - p[i][1], w / 2]));
+  /** How far a place is from the middle of a stretch of road, squared. */
+  const off = ([ax, ay, dx, dy], x, y) => { const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), u = ax + dx * t - x, v = ay + dy * t - y; return u * u + v * v; };
   /** A place `s` along a lane and `left` of it, and the way the lane runs there. */
   function beside(lane, s, left) { const [x, y] = traffic.on(lane, s), [ax, ay] = traffic.on(lane, s - 1), [bx, by] = traffic.on(lane, s + 1), l = Math.hypot(bx - ax, by - ay) || 1, u = (bx - ax) / l, v = (by - ay) / l; return { x: x - v * left, y: y + u * left, yaw: Math.atan2(u, v) }; }
   const stands = (x, y) => x > 3 && y > 3 && x < world.w - 3 && y < world.h - 3 && heightAt(world, x, y, SOLID) - heightAt(world, x, y) < 0.45 && !fenced(world, x, y, 0.35) && roomFor(solids, x, y, 0.3) && world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > 1.3);
@@ -84,6 +86,7 @@ export function createStops({ world, traffic, material, casts, group, ground, ca
       for (const stop of stops) {
         // A stop is at a shelter where one is near, and a bench between two of them has none in front of it.
         const { lane } = stop, along = ([x, y]) => { let best = 12, at = null; for (let s = 60; s < lane.length - 60; s += 2) { const q = beside(lane, s, 6), d = Math.hypot(q.x - x, q.y - y); if (d < best) [best, at] = [d, s]; } return at; }, far = ([x, y]) => Math.hypot(x - seat.x, y - seat.y);
+        const about = roads.filter((r) => off(r, seat.x, seat.y) < (NEAR + r[4]) ** 2), onRoad = (x, y) => about.some((r) => off(r, x, y) < r[4] ** 2);
         const halts = (world.halts ?? []).filter((h) => far(h) < 130 && along(h) !== null).sort((p, q) => far(p) - far(q)), shelter = halts.length && far(halts[0]) < 60, near = shelter ? along(halts[0]) - 2 : halts.length > 1 ? null : lane.stop, reach = shelter ? 66 : 38;
         Object.assign(stop, { on: false, waiting: [], bus: null, due: 4 + Math.random() * 10 });
         stop.post.visible = false;

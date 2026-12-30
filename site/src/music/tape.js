@@ -29,6 +29,7 @@ export function perform(band, tune, bar, at) {
  *
  *   open(ctx, out)   called once, from a click, before anything else: whatever is played goes into the node `out`
  *   play() pause() next()
+ *   cue(title)       puts that one on, to begin when it is played, if there is one of that name; it may be left out
  *   playing, title   whether it is going, and what is on
  *   mood             "dub", "house", "low", "jungle", "daft", or null when nobody can say
  *   beats()          beats since the tune began, for heads to nod to, or null, and then they go by how loud it is
@@ -65,6 +66,7 @@ export function createTape({ first = 0 } = {}) {
     play() { if (playing) return; playing = true; load(); timer = setInterval(write, 200); },
     pause() { if (!playing) return; playing = false; clearInterval(timer); bar = Math.max(0, Math.floor((ctx.currentTime - zero) / barOf(tune())) & ~3); eject(0.08); },
     next() { eject(0.06); turn(); if (playing) load(); },
+    cue(title) { const at = TUNES.findIndex((t) => t.title === title); if (at < 0 || playing) return; turn(); n = at; },
     get playing() { return playing; },
     get title() { return tune().title; },
     get mood() { return tune().mood; },

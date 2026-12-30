@@ -24,7 +24,7 @@ export function checkedRound(kept) {
   const begun = (v, kind = v?.kind) => (Object.hasOwn(THINGS, kind) && kind !== "lager" && num(v?.minutes, THINGS[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: v.minutes, done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0, ...(kind === "coffee" ? { got: num(v.got, 1e5) ? v.got : 0 } : null) } : null);
   return {
     rules, t, seat, seats, end: kept.end, ...side,
-    litter: list(kept.litter).filter((l) => Object.hasOwn(EMPTIES, l?.k) && num(l.x, 1e5) && num(l.y, 1e5) && num(l.up, 5)).map((l) => ({ k: l.k, x: l.x, y: l.y, up: l.up, turn: num(l.turn, 10) ? l.turn : 0, on: bench(l.on) ? l.on : null })).slice(-MOST),
+    litter: list(kept.litter).filter((l) => Object.hasOwn(EMPTIES, l?.k) && num(l.x, 1e5) && num(l.y, 1e5) && num(l.up, 5)).map((l) => ({ k: l.k, x: l.x, y: l.y, up: l.up, turn: num(l.turn, 10, -10) ? l.turn : 0, ...(num(l.roll, 10) ? { roll: l.roll } : {}), on: bench(l.on) ? l.on : null })).slice(-MOST),
     out: begun(out), bag: Object.fromEntries(KINDS.map((k) => [k, begun(kept.bag?.[k], k)]).filter(([, v]) => v)),
     finished: list(kept.finished).filter(had).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t })).slice(-200),
     ...Object.fromEntries(["well", "here", "longest"].map((k) => [k, num(kept[k], 1e5) ? kept[k] : 0])),
@@ -350,7 +350,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       return true;
     },
     /** Something thrown has come to rest at a place, `up` metres above the ground, and stays there. */
-    lies({ k, x, y, up, turn }) { state.litter.push({ k, x, y, up, turn, on: null }); if (state.litter.length > MOST) state.litter.shift(); },
+    lies(l) { state.litter.push({ ...l, on: null }); if (state.litter.length > MOST) state.litter.shift(); },
     /** What is left of a rollup. */
     stub() { leave("butt"); },
     /** Another rollup made. */

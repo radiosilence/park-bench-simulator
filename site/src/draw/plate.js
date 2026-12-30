@@ -123,14 +123,15 @@ vec3 beaded(vec3 paper, vec3 n, vec3 at, float d, float wet, float edge) {
 
 /**
  * A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun.
- * Snow `settles` on what stands still, and what `bends` goes over in the wind. What `soaks` is as wet as each one of it
+ * Snow `settles` on what stands still, what `bends` goes over in the wind, and what `flies` is cloth on a pole. What `soaks` is as wet as each one of it
  * says, whatever the ground is, and `edge` is how near a place on it is to where drops gather.
  */
-export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, soaks = false, edge = "0.0" } = {}) {
+export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, flies = false, soaks = false, edge = "0.0" } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
-      ${bends ? PLATE_GLSL.replaceAll("fwidth", "abs") : ""}
+      ${bends || flies ? PLATE_GLSL.replaceAll("fwidth", "abs") : ""}
+      ${flies ? "attribute vec3 fly; // metres out from the pole, metres up it, and whose it is" : ""}
       attribute vec3 tint;
       ${wall ? "attribute vec4 wall, look; varying vec4 vWall, vLook;" : ""}
       ${soaks ? "attribute float soaked; varying float vSoaked;" : ""}
@@ -154,6 +155,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         #endif
         p = modelMatrix * p;
         ${bends ? "p.xyz += bent(p.xyz, max(0.0, p.y - base - 1.5), 0.3);" : ""}
+        ${flies ? "p.xyz += flown(p.xyz, fly);" : ""}
         vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall; vLook = look;" : ""}${soaks ? " vSoaked = soaked;" : ""}
         gl_Position = projectionMatrix * (viewMatrix * p);
       }`,
@@ -244,6 +246,16 @@ export function createPress(renderer) {
       target.scissor.set(0, 0, w, h);
       target.scissorTest = share < 1;
       material.uniforms.uFine.value.set(w / target.width, h / target.height, (w - 0.5) / target.width, (h - 0.5) / target.height);
+    },
+    /** Has whatever the world is drawn with made ready, without waiting for it. `step` is told before each thing in it. */
+    async ready(world, view, step) {
+      for (const one of [...world.children]) {
+        await step();
+        renderer.setRenderTarget(target);
+        renderer.compile(one, view, world);
+        renderer.setRenderTarget(null);
+      }
+      renderer.compile(scene, camera);
     },
     print(world, view) {
       renderer.setRenderTarget(target);

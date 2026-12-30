@@ -1,17 +1,22 @@
 import { heightAt, SOLID } from "./world.js";
 import { sitterAt } from "./afternoon.js";
+import { gap } from "./solid.js";
 
 /**
  * What can be thrown at a bin once it is finished with. `r` is how far its middle stays from whatever it touches, `drag` how
- * hard the air holds it back per metre, `bounce` what is left of its speed after a knock, and `rolls` how far it goes on along
- * the ground, by how little of its speed it loses in a second. `far` is how many metres the hardest throw takes it.
+ * hard the air pushes it per metre, `bounce` what is left of its speed after a knock, and `rolls` how hard the ground holds
+ * it, by how much of its speed it loses in a second. `odd` is how far from true it comes off the ground, for want of a
+ * better shape. What is `round` rolls about its own axis, and a `cone` in a ring as wide as it says, in metres. `far` is how
+ * many metres the hardest throw takes it.
  */
 export const EMPTIES = {
-  can: { r: 0.033, drag: 0.11, bounce: 0.42, rolls: 2.2, far: 6.5 },
-  butt: { r: 0.005, drag: 0.14, bounce: 0.2, rolls: 6, far: 5.7 },
-  peel: { r: 0.02, drag: 0.09, bounce: 0.06, rolls: 14, far: 7 },
-  cup: { r: 0.04, drag: 0.16, bounce: 0.34, rolls: 3.4, far: 5.3 },
+  can: { r: 0.033, drag: 0.11, bounce: 0.42, rolls: 2.6, odd: 0.7, far: 6.5 },
+  butt: { r: 0.005, drag: 0.14, bounce: 0.2, rolls: 4.5, odd: 0.5, round: true, far: 5.7 },
+  peel: { r: 0.01, drag: 0.09, bounce: 0.06, rolls: 14, odd: 0.2, far: 7 },
+  cup: { r: 0.04, drag: 0.16, bounce: 0.34, rolls: 1.3, odd: 0.4, round: true, cone: 0.4, far: 5.3 },
 };
+/** What else is thrown, and is nobody's litter. */
+const BALL = { r: 0.033, drag: 0.05, bounce: 0.62, rolls: 1.1, odd: 0, round: true };
 /** The bins: `size` is the inside of one from the middle to the wall, and `h` how high its rim is. */
 export const BIN = { slats: { size: 0.235, h: 0.86 }, liner: { size: 0.24, h: 0.92 } };
 export const WALL = 0.03;
@@ -23,15 +28,23 @@ function wall(bin, x, y) {
   return { d: l - BIN[bin.k].size, out: [dx / l, dy / l] };
 }
 
+/** Whether a wind along the ground is enough to set something going that lies there. */
+export const stirred = (k, [u, v], ground) => EMPTIES[k].drag * (u * u + v * v) > EMPTIES[k].rolls * (SOFT[ground] ?? SOFT.grass)[1] * 1.2;
+const SLOPE = 0.35; // metres either way that the ground's fall is taken over: the scan goes in steps of five centimetres
+
 /**
  * One thing in the air, in grid metres with the height last, from the hand that let go of it to where it stops. `floor` gives the
- * ground's height at a place, `kind` what it is made of, `solid` how high anything stands there, and `wind` the air's own
+ * ground's height at a place, `kind` what it is made of, `blocks` what stands there, as in sim/hang.js, and `wind` the air's own
  * speed. Call `move` with seconds; what happened on the way is in `events`: { type: "rim" | "side" | "ground" | "in" | "splash" | "rest", hard }.
  */
-export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "grass", solid = floor, wind = [0, 0], tops = [] }) {
-  const { r, drag, bounce, rolls } = EMPTIES[k], near = bins.map((b) => ({ ...b, z: floor(b.x, b.y) }));
-  const lob = { k, at: [...at], v: [...v], from: [...at], spin: 0, turn: 0, t: 0, still: false, in: null, rims: 0, touched: false, events: [] };
+export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "grass", wind = [0, 0], blocks = () => [] }) {
+  const { r, drag, bounce, rolls, odd, round, cone } = k === "ball" ? BALL : EMPTIES[k], near = bins.map((b) => ({ ...b, z: floor(b.x, b.y) }));
+  const lob = { k, at: [...at], v: [...v], from: [...at], spin: 0, turn: 0, wind, t: 0, still: false, way: 0, in: null, rims: 0, touched: false, events: [] };
   const happen = (type, hard = 0) => lob.events.push({ type, hard });
+  const hand = Math.sin(at[0] * 13 + at[1] * 7) < 0 ? -1 : 1; // which way round a cone goes
+  let about = null, seed = 1 + Math.floor(Math.abs(at[0] * 7919 + at[1] * 104729 + v[0] * 1299709) % 2147483000);
+  const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const veer = (a) => { const { v } = lob, c = Math.cos(a), s = Math.sin(a), u = v[0]; v[0] = u * c - v[1] * s; v[1] = u * s + v[1] * c; };
   /** Takes the part of the speed that goes into a surface away, and gives some of it back. */
   function knock(n, keep, grip = 0.86) {
     const { v } = lob, into = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
@@ -52,7 +65,7 @@ export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "
     return false;
   }
   function step() {
-    const { at, v } = lob, blown = [v[0] - wind[0], v[1] - wind[1], v[2]], fast = Math.hypot(...blown);
+    const { at, v, wind } = lob, blown = [v[0] - wind[0], v[1] - wind[1], v[2]], fast = Math.hypot(...blown);
     v[2] -= G * STEP;
     for (let i = 0; i < 3; i++) v[i] -= blown[i] * fast * drag * STEP;
     const before = [...at];
@@ -60,26 +73,45 @@ export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "
     lob.t += STEP;
     lob.turn += lob.spin * STEP;
     for (const b of near) if (binned(b)) return;
-    // Whatever it falls on: a table or the slats, if it came from above them, or the ground.
-    let low = floor(at[0], at[1]), on = null;
-    for (const top of tops) if (top.over(at[0], at[1]) && before[2] - r > top.z - 0.03) { low = top.z; on = top; }
-    if (!on && solid(at[0], at[1]) - low > 0.6 && at[2] < solid(at[0], at[1])) { const hard = Math.hypot(v[0], v[1]); at[0] = before[0]; at[1] = before[1]; v[0] *= -0.25; v[1] *= -0.25; if (hard > 0.5) happen("side", hard); }
+    // Whatever it falls on, if it came from above it, or else the ground; and whatever it meets on the way it goes round.
+    if (!about || Math.hypot(at[0] - about.x, at[1] - about.y) > 0.4) about = { x: at[0], y: at[1], list: blocks(at[0], at[1]).filter(({ shape }) => !shape.bin) };
+    const g = floor(at[0], at[1]);
+    let low = g;
+    for (const { shape, low: from = -1e9, high = 1e9, foot = g } of about.list) {
+      if (at[2] - r > foot + high || at[2] + r < foot + from) continue;
+      const [d, u, w] = gap(shape, at[0], at[1]);
+      if (d >= r) continue;
+      const up = foot + high + r - at[2], down = at[2] + r - foot - from, side = r - d;
+      if (up < side && up < down) { low = Math.max(low, foot + high); continue; }
+      const hard = knock(down < side ? [0, 0, -1] : [u, w, 0], bounce, 0.92);
+      if (down < side) at[2] -= down; else { at[0] += u * side; at[1] += w * side; }
+      if (hard > 0.5) { happen("side", hard); veer((chance() - 0.5) * odd); }
+    }
     if (at[2] - r > low) return;
     at[2] = low + r;
-    const ground = on ? "paving" : kind(at[0], at[1]);
+    const on = low > g, ground = on ? "paving" : kind(at[0], at[1]);
     if (ground === "water") { lob.still = lob.gone = true; return happen("splash", Math.hypot(...v)); }
-    const [give, slow] = SOFT[ground] ?? SOFT.grass, hard = -v[2], along = Math.hypot(v[0], v[1]);
+    const [give, slow] = SOFT[ground] ?? SOFT.grass, hard = -v[2];
     lob.touched = true;
-    if (hard > 0.5) { happen("ground", hard); v[2] = hard * bounce * give; v[0] *= 0.72; v[1] *= 0.72; lob.spin = along / Math.max(0.03, r) * 0.5; return; }
+    if (hard > 0.5) { happen("ground", hard); v[2] = hard * bounce * give; v[0] *= 0.72; v[1] *= 0.72; veer((chance() - 0.5) * 2 * odd); lob.spin = Math.hypot(v[0], v[1]) / Math.max(0.03, r) * (round ? -1 : 0.5); return; }
     v[2] = 0;
-    const left = Math.max(0, along - rolls * slow * STEP);
+    // Along the ground it goes down whatever slope there is, and is held back by what it lies on.
+    const fall = on ? [0, 0] : [floor(at[0] - SLOPE, at[1]) - floor(at[0] + SLOPE, at[1]), floor(at[0], at[1] - SLOPE) - floor(at[0], at[1] + SLOPE)].map((d) => (d / SLOPE / 2) * G);
+    v[0] += fall[0] * STEP; v[1] += fall[1] * STEP;
+    const along = Math.hypot(v[0], v[1]), left = Math.max(0, along - rolls * slow * STEP);
     if (along) { v[0] *= left / along; v[1] *= left / along; }
-    lob.spin = left / Math.max(0.02, r);
-    if (left < 0.04) { lob.still = true; happen("rest"); }
+    if (cone) veer((left / cone) * STEP * hand);
+    lob.spin = (left / Math.max(0.02, r)) * (round ? -1 : 1);
+    if (round && left > 0.05) { const to = -Math.atan2(v[0], v[1]), off = Math.atan2(Math.sin(to - lob.way), Math.cos(to - lob.way)); lob.way += off * Math.min(1, STEP * 14); }
+    if (left < 0.04 && Math.hypot(fall[0], fall[1]) + drag * Math.hypot(...wind) ** 2 < rolls * slow) { lob.still = true; happen("rest"); }
   }
-  let owed = 0;
+  let owed = 0, since = 0, was = [...at];
+  /** One that the wind has against something stays there, however hard it is pushed. */
+  function lodge() { if ((since += STEP) < 0.5) return; since = 0; if (Math.hypot(...lob.at.map((u, i) => u - was[i])) < 0.004) { lob.still = lob.lodged = true; happen("rest"); } was = [...lob.at]; }
   return Object.assign(lob, {
-    move(dt) { for (owed += Math.min(dt, 0.1); owed >= STEP && !lob.still; owed -= STEP) { step(); if (lob.t > 9 && !lob.still) { lob.still = true; happen("rest"); } } },
+    /** Whether it rolls about its own axis, and does not lie down flat. */
+    get rolls() { return !!round; },
+    move(dt) { for (owed += Math.min(dt, 0.1); owed >= STEP && !lob.still; owed -= STEP) { step(); if (!lob.still) lodge(); if (lob.t > 25 && !lob.still) { lob.still = true; happen("rest"); } } },
   });
 }
 

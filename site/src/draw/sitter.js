@@ -5,6 +5,7 @@ import { createCan } from "./lager.js";
 import { paperCup, RIM } from "./coffee.js";
 import { createHands } from "./hands.js";
 import { createBox } from "./speaker.js";
+import { makeOf } from "../sim/benches.js";
 import { footing } from "../sim/sides.js";
 import { speakerSpot } from "../sim/things.js";
 import { armed } from "../sim/sides.js";
@@ -67,8 +68,6 @@ export function benchMakes() {
   plankParts(parts.plank);
   return parts;
 }
-/** Which of those a seat is. */
-export const makeOf = (seat) => (seat.kind === "table" ? "table" : seat.make ?? (seat.back ? "bench" : "stool"));
 
 const GRAIN = /* glsl */ `
   if (vTint.g > vTint.r && vTint.g > vTint.b) {
