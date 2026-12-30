@@ -43,7 +43,7 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #place { white-space: nowrap; }
 #says { grid-area: says; margin: 0; font-size: 18px; }
 #says.gone { opacity: 0; transition: opacity 0.8s; }
-#scrap[hidden], #bag[hidden], #moves [hidden], button[hidden] { display: none; }
+#scrap[hidden], #bag[hidden], #bag [hidden], #moves [hidden], button[hidden] { display: none; }
 #foods { display: contents; }
 #moves button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

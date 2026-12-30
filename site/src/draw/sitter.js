@@ -210,6 +210,7 @@ function createThings(material, plate) {
   // Wings and a burger are got through a bit at a time, and the box stays open till the last of it.
   const dinner = wingsBox(), bits = dinner.bits.map((b) => new THREE.Mesh(slats(b.geometry()), material));
   wings.add(new THREE.Mesh(slats(dinner.card.geometry()), material), ...bits);
+  for (const m of wings.children) m.rotation.y = Math.PI; // open towards whoever is eating
   const quarters = [0, 1, 2, 3].map((i) => make((b) => burger(b, new THREE.Matrix4().makeTranslation(0, S + 0.002, 0), 0.6 + (i * Math.PI) / 2, Math.PI / 2)));
   bun.add(make((b) => wrapper(b, new THREE.Matrix4().makeTranslation(0, S, 0))), ...quarters);
   const popOne = make((b) => popCan(b));

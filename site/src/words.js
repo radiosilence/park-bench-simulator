@@ -15,7 +15,7 @@ export const OUT = {
   crossword: "You do it in pen.",
   radio: "Second half. You turn it down so nobody knows you care.",
   doze: "Hat down. You'll just rest your eyes.",
-  wings: "You open the box on your knee, and then think better of it.",
+  wings: "You open the box, and the warmth comes up to meet you.",
   burger: "You unwrap it halfway, so there's something to hold.",
   pop: "Pomp, the cherry one. It fizzes up, and you get there just in time.",
 };

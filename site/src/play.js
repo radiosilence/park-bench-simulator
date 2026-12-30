@@ -239,14 +239,18 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     drawBag();
   }
   function exhale(...how) { const a = (seat().f + look.yaw * 0.7) * rad; stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(a), 0.12 + Math.sin(look.pitch * rad) * 0.4, -Math.cos(a)), ...how); }
-  let shivers = 0, trembles = 0, breath = 2; // how cold the sitter is, from 0 to 1, how far a shiver has the picture just now, and the seconds till a breath shows
-  /** The cold as it shows: breath in cold air, and fits of shivering in the hands and the picture as it gets to somebody. */
+  let shivers = 0, trembles = 0, breath = 2, rub = 0; // how cold the sitter is, from 0 to 1, how far a shiver has the picture just now, and the seconds till a breath shows and till the hands are rubbed
+  /** The cold as it shows: hands that are rubbed while the last of the warmth goes, breath in cold air, and fits of shivering in the hands and the picture as it gets to somebody. */
   function shiver(dt, clock) {
     const temp = stage.skylight.now?.temp ?? 20, here = mode === "seat" && !flight && !still && !calm;
     shivers += ((here ? (state.cold ? 1 : clamp(state.chill / CHILL, 0, 1) * 0.4) * clamp((13 - temp) / 9, 0, 1) : 0) - shivers) * Math.min(1, dt * 1.5);
     const fit = clamp(Math.sin(clock * 1.15) + 0.5 * Math.sin(clock * 2.9 + 1) + 0.1, 0, 1), beat = Math.sin(clock * 63) * 0.6 + Math.sin(clock * 81 + 1) * 0.4;
     trembles = shivers < 0.02 ? 0 : shivers * fit * beat;
     stage.seats.shiver(trembles);
+    if ((rub -= dt) < 0) {
+      const { is, left } = mode === "seat" ? round.mood() : {}, soon = is === "cold" || (is === "chilly" && left <= SOON);
+      rub = soon && handsFree() && !still && !stage.seats.things.onLap && !feeding && hands.chafe() ? 11 + Math.random() * 7 : soon ? 1.5 : 0.5;
+    }
     if (!here || temp >= 8 || hands.drinking || hands.smoking?.act || (breath -= dt) > 0) return;
     breath = 4.4 - 1.8 * shivers + Math.random() * 0.8;
     exhale(0.3, 0.16 + 0.2 * clamp((8 - temp) / 8, 0, 1));

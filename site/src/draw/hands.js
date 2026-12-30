@@ -37,6 +37,14 @@ function smokeHand(b) {
   return v3(0.088, -0.016, 0.088);
 }
 
+/** An open hand, its palm to the left and its fingers along -z. */
+function openHand(b) {
+  b.add(new THREE.SphereGeometry(1, 16, 12), SKIN, new THREE.Matrix4().compose(v3(0.016, 0, 0.042), new THREE.Quaternion(), v3(0.0145, 0.04, 0.048)));
+  for (let i = 0; i < 4; i++) { const y = 0.029 - i * 0.0192, r = [0.0088, 0.0094, 0.009, 0.0078][i], long = [0.076, 0.086, 0.08, 0.062][i]; b.tube([[0.015, y * 0.95, 0.02, r * 1.05], [0.0125, y, -long * 0.4, r], [0.0105, y, -long * 0.8, r * 0.93], [0.0095, y, -long, r * 0.5]], SKIN, { sides: 9 }); }
+  b.tube([[0.018, 0.026, 0.06, 0.0125], [0.017, 0.05, 0.034, 0.0112], [0.0145, 0.06, 0.008, 0.01], [0.0135, 0.063, -0.006, 0.0055]], SKIN, { sides: 9 });
+  return v3(0.021, -0.004, 0.102);
+}
+
 const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 /** Follows poses set at times: each is [when, position, rotation]. */
 function along(track, t, position, rotation) {
@@ -99,9 +107,12 @@ export function createHands(material, plate, things) {
   const bunHand = shape((b) => gripHand(b, 0.051, 0.03)), popHand = shape((b) => gripHand(b, 0.033, 0.055));
   bunHand.wrist = v3(0.085, 0.018, 0.055); popHand.wrist = v3(0.067, 0.043, 0.055);
   held.add(bite, bun, pop, bunHand, popHand);
+  // Both of them open, to be rubbed together.
+  const palms = [1, -1].map((s) => Object.assign(shape(openHand), { s })), CHAFE = 3.4; // seconds of it
+  for (const p of palms) p.scale.x = p.s;
   held.add(can, cup, paperOne, slice, canHand, cupHand, paperHand, sliceHand);
   const drinks = { lager: [can, canHand], tea: [cup, cupHand], coffee: [paperOne, paperHand], orange: [slice, sliceHand], wings: [bite, sliceHand], burger: [bun, bunHand], pop: [pop, popHand] }, EATEN = ["orange", "wings", "burger"];
-  let drink = null, throwing = null, empty = null;
+  let drink = null, throwing = null, empty = null, chafing = null;
 
   // --- smoking
   const smokeArm = aimed(createArm()), pinch = new THREE.Group(), fingers = shape(smokeHand), roll = new THREE.Group();
@@ -113,8 +124,8 @@ export function createHands(material, plate, things) {
   const lighter = shape((b) => { b.box(0, 0, 0, 0.02, 0.05, 0.011, c("#d6a03a")); b.box(0, 0.03, 0, 0.018, 0.012, 0.01, c("#aeb4b0")); }), flame = shape((b) => { b.add(new THREE.SphereGeometry(1, 10, 10), c("#ffc65a"), new THREE.Matrix4().makeScale(0.005, 0.014, 0.005), COAL - 1); });
   lighter.add(flame);
   flame.position.set(0, 0.05, 0);
-  group.add(drinkArm, held, warmArm, warmHand, smokeArm, pinch, lighter);
-  for (const o of [drinkArm, held, warmArm, warmHand, smokeArm, pinch, lighter]) o.visible = false;
+  group.add(drinkArm, held, warmArm, warmHand, ...palms, smokeArm, pinch, lighter);
+  for (const o of [drinkArm, held, warmArm, warmHand, ...palms, smokeArm, pinch, lighter]) o.visible = false;
 
   const position = v3(), rotation = new THREE.Euler(), wrist = v3(), tip = v3(), mouth = v3();
   const api = {
@@ -136,6 +147,9 @@ export function createHands(material, plate, things) {
       drink = { kind, t: 0, left, last, loose, cosy, then, drunk: false };
       return true;
     },
+    /** Rubs the hands together against the cold, if there is nothing in either. */
+    chafe() { if (drink || empty || throwing || chafing || api.smoking) return false; chafing = 0; return true; },
+    get chafing() { return chafing !== null; },
     /** Holds something finished with, ready to be thrown, or puts it down. `thing` has its middle at the origin, and stands `high`. */
     take(kind, thing, high) {
       if (empty) held.remove(empty.thing);
@@ -162,6 +176,7 @@ export function createHands(material, plate, things) {
     mouth(out) { return group.localToWorld(out.copy(mouth.set(0, 1.13, 0.05))); },
     update(dt) {
       const { side } = api, flip = v3(side, 1, 1);
+      if (chafing !== null && (drink || empty || throwing || api.smoking || (chafing += dt / CHAFE) >= 1)) { chafing = null; for (const o of [...palms, drinkArm, warmArm]) o.visible = false; drinkArm.position.set(0, 0, 0); }
       if (drink) {
         const swift = drink.cosy ? 5.4 : drink.last ? 3.6 : 2.7, rest = drink.loose ? v3(side * 0.36, 0.3, 0.2) : things.anchor(drink.kind), deep = drink.kind === "lager" || drink.kind === "pop" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : drink.kind === "coffee" ? 0.4 + 0.8 * (1 - drink.left) : 0.3;
         drink.t += dt / swift;
@@ -232,6 +247,18 @@ export function createHands(material, plate, things) {
         held.visible = drinkArm.visible = true;
         if (t > 0.5) { throwing.then?.(); throwing.then = null; }
         if (t >= 1) { throwing = null; held.visible = drinkArm.visible = false; }
+        api.nod = 0;
+      } else if (chafing !== null) {
+        // They come up from the lap, go to and fro along one another a little slower each time, and part.
+        const t = chafing, near = ease(t / 0.16) * (1 - ease((t - 0.84) / 0.16)), rubs = 0.034 * Math.sin(38 * t - 9 * t * t) * ease((t - 0.14) / 0.08) * (1 - ease((t - 0.76) / 0.1));
+        for (const [p, arm] of [[palms[0], drinkArm], [palms[1], warmArm]]) {
+          p.position.set(p.s * (0.001 + 0.13 * (1 - near)), 0.92 - 0.45 * (1 - near) + p.s * rubs * 0.45, -0.26 + 0.3 * (1 - near) - p.s * rubs);
+          p.rotation.set(0.5, p.s * 0.5 * (1 - near), 0);
+          arm.position.set(0, 0, 0);
+          arm.reach(wrist.copy(p.wrist).multiply(v3(p.s, 1, 1)).applyEuler(p.rotation).add(p.position), p.s);
+          p.visible = arm.visible = near > 0.02;
+        }
+        held.visible = false;
         api.nod = 0;
       } else api.nod = 0;
 

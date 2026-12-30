@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
+import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 import { OUTSIDE } from "./takeaway.js";
 
@@ -120,9 +121,20 @@ Object.assign(KINDS, OUTSIDE);
 export const standing = ({ x, y, f = 0, lean = 0 }, z, at = new THREE.Matrix4()) => at.compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (-f * Math.PI) / 180, lean, "YXZ")), new THREE.Vector3(1, 1, 1));
 
 /** The things that stand in the street where the photographs have them, all in one piece. */
-export function createStreet(world, material, casts, ground) {
-  const b = builder(), at = new THREE.Matrix4();
-  for (const one of world.street) KINDS[one.k]?.(b, standing(one, ground(one.x, one.y), at), one);
-  const mesh = new THREE.Mesh(b.geometry(), material);
-  return casts.add(mesh);
+export function createStreet(world, material, casts, ground, plate) {
+  const b = builder(), cloth = builder(), flags = [], at = new THREE.Matrix4();
+  for (const one of world.street) {
+    const { k, x, y, up = 0 } = one, foot = ground(x, y);
+    if (k === "feather") flags.push([cloth.corners, x, -y, foot + up]);
+    KINDS[k]?.(k === "feather" ? cloth : b, standing(one, foot, at), one);
+  }
+  const group = new THREE.Group();
+  group.add(casts.add(new THREE.Mesh(b.geometry(), material)));
+  if (!flags.length) return group;
+  // Each corner of a flag knows how far out from the pole it is, how far up, and whose it is, for the wind.
+  const g = cloth.geometry(), p = g.attributes.position, fly = new Float32Array(p.count * 3);
+  flags.forEach(([first, x, z, foot], n) => { for (let i = first; i < (flags[n + 1]?.[0] ?? p.count); i++) fly.set([Math.max(0, Math.hypot(p.getX(i) - x, p.getZ(i) - z) - 0.03), Math.max(0, p.getY(i) - foot), (n * 0.618) % 1], i * 3); });
+  g.setAttribute("fly", new THREE.BufferAttribute(fly, 3));
+  group.add(casts.add(new THREE.Mesh(g, solidMaterial(plate, { flies: true }))));
+  return group;
 }
