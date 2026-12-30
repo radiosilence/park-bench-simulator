@@ -124,7 +124,8 @@ Each date has the weather it had, from 1940 on, or is forecast to have, up to tw
 [Open-Meteo](https://open-meteo.com/), which needs no key. A browser asks once for a date and keeps up to 60 days; a
 forecast is asked for again on another day, and a refusal is left alone for ten minutes. The request names one fixed spot
 between the two places and the dates from thirteen days before, which tell what snow is lying, what is still wet and when
-there was last any sun. Without a network, or for a date that nobody has the weather of, the sky is clear.
+there was last any sun, to the day after, since a night belongs to the afternoon before it. Without a network, or for a date
+that nobody has the weather of, the sky is clear, and a night without a record grows slowly colder.
 
 The afternoons picked by hand are about the shade and have a clear sky. Any date can be given one with the box beside it,
 where the date is chosen and in the clock on the bench. When today has no sun, the cover says so and offers the last day
