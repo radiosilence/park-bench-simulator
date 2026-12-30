@@ -100,13 +100,20 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   for (const m of [torso, head]) { m.frustumCulled = false; casts.add(m); }
   group.add(statue);
   const eyeSpot = new THREE.Vector3(), frustum = new THREE.Frustum(), view = new THREE.Matrix4();
-  let watched = null;
+  let watched = null, walked = false;
+  const STAYS = 70; // metres from a seat within which a stop is kept that somebody has walked past
 
   return {
-    group, lanes,
+    group, lanes, traffic,
+    /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
+    shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes],
     /** Where every bus is. */
     get buses() { return lanes.flatMap((lane) => lane.traffic.filter((v) => v.bus).map((v, i) => { const p = traffic.place(lane, v); return { id: `${lanes.indexOf(lane)}-${i}`, x: p.x, y: p.y }; })); },
     settle(seat) {
+      if (seat.kind === "foot") { walked = true; return; }
+      const stays = walked && lanes.some((lane) => { if (lane.stop === null) return false; const [x, y] = traffic.on(lane, lane.stop); return Math.hypot(x - seat.x, y - seat.y) < STAYS; });
+      walked = false;
+      if (stays) return;
       lanes.forEach((lane) => {
         let best = 34, at = null;
         for (let s = 40; s < lane.length - 40; s += 2) { const [x, y] = traffic.on(lane, s), d = Math.hypot(x - seat.x, y - seat.y); if (d < best) { best = d; at = s; } }

@@ -10,7 +10,7 @@ import { kerbside } from "./kerbside.js";
  *   a thing in `street` or in `north.kerb` by its kind, which has its size in FEET, or `null` there if it can be stepped over;
  *   a railing, a wall, a bed, a bin, a bench, a tree or a building by being in the list of its kind;
  *   anything else by a shape of its own in the scene's list `solid`.
- * test/solid.test.mjs fails for a kind that is not in FEET and for a part of `north` or `south` that is not in PARTS.
+ * test/walk.test.mjs fails for a kind that is not in FEET and for a part of `north` or `south` that is not in PARTS.
  */
 const post = (r) => () => ({ r }), slab = (w, d) => () => ({ w, d });
 export const FEET = {
@@ -95,20 +95,25 @@ const SCRUB = 0.5, WALL = 1.6, WORN = 2.2; // how high what the scan found has t
 
 /** The squares of the scan that are drawn as hedge or bush: solid, and no building. */
 function bushes(world) {
-  const { w, h, field, buildings } = world, built = new Uint8Array(w * h), room = world.town ? WALL : 1;
+  const { w, h, field, buildings } = world, built = new Uint8Array(w * h), room = WALL;
+  const mark = (x0, x1, y0, y1, on) => { for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(h - 1, y1); y++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(w - 1, x1); x++) if (!built[y * w + x] && on(x + 0.5, y + 0.5)) built[y * w + x] = 1; };
   for (const { p } of buildings) {
-    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), walls = line(p, 0, true);
-    for (let y = Math.max(0, Math.floor(Math.min(...ys) - 1)); y <= Math.min(h - 1, Math.max(...ys) + 1); y++) for (let x = Math.max(0, Math.floor(Math.min(...xs) - 1)); x <= Math.min(w - 1, Math.max(...xs) + 1); x++) {
-      if (!world.town) { built[y * w + x] = 1; continue; }
-      let odd = false;
-      for (const { a, b } of walls) if (a[1] > y + 0.5 !== b[1] > y + 0.5 && x + 0.5 < ((b[0] - a[0]) * (y + 0.5 - a[1])) / (b[1] - a[1]) + a[0]) odd = !odd;
-      if (odd || walls.some((s) => gap(s, x + 0.5, y + 0.5)[0] < room)) built[y * w + x] = 1;
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), walls = line(p, 0, true), left = Math.min(...xs), right = Math.max(...xs), low = Math.min(...ys), high = Math.max(...ys);
+    if (!world.town) { mark(left - 1, right + 1, low - 1, high + 1, () => true); continue; }
+    for (const s of walls) mark(Math.max(left - 1, Math.min(s.a[0], s.b[0]) - room - 1), Math.min(right + 1, Math.max(s.a[0], s.b[0]) + room), Math.max(low - 1, Math.min(s.a[1], s.b[1]) - room - 1), Math.min(high + 1, Math.max(s.a[1], s.b[1]) + room), (x, y) => gap(s, x, y)[0] < room);
+    // Inside is between each pair of places where a row of squares meets the walls.
+    for (let y = Math.max(0, Math.floor(low)); y <= Math.min(h - 1, high); y++) {
+      const m = y + 0.5, meets = walls.filter(({ a, b }) => a[1] > m !== b[1] > m).map(({ a, b }) => ((b[0] - a[0]) * (m - a[1])) / (b[1] - a[1]) + a[0]).sort((u, v) => u - v);
+      for (let i = 0; i + 1 < meets.length; i += 2) mark(meets[i], meets[i + 1], y, y, (x) => x > meets[i] && x < meets[i + 1]);
     }
   }
   for (const { x, y } of world.seats) for (let r = Math.floor(y - WORN); r <= y + WORN; r++) for (let c = Math.floor(x - WORN); c <= x + WORN; c++) if (Math.hypot(c + 0.5 - x, r + 0.5 - y) < WORN) built[r * w + c] = 1;
   return (x, y) => x >= 0 && y >= 0 && x < w && y < h && !built[y * w + x] && field[(y * w + x) * 4 + SOLID] - field[(y * w + x) * 4] > SCRUB;
 }
 
+const made = new WeakMap();
+/** The list of a place, made the first time it is wanted. */
+export function solidsOf(world) { if (!made.has(world)) made.set(world, createSolids(world)); return made.get(world); }
 /** The list as it is asked after, a few metres at a time. */
 export function createSolids(world) {
   const grid = new Map(), bush = bushes(world);

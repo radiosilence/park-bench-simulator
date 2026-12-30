@@ -81,3 +81,10 @@ export function seatBy(world, { x, y }, yaw, { sideOf, twoWay }) {
   });
   return best;
 }
+
+const REACH = 1.6; // metres from a door that somebody may be to go in by it
+/** The door that somebody at a place and looking `yaw` degrees is in front of, from the scene's list `doors` of { x, y, f, does }, each looking `f` degrees out of its building. */
+export function doorBy({ doors = [] }, { x, y }, yaw) {
+  const way = (yaw * Math.PI) / 180;
+  return doors.filter((d) => { const a = (d.f * Math.PI) / 180, far = Math.hypot(d.x - x, d.y - y), out = (x - d.x) * Math.sin(a) + (y - d.y) * Math.cos(a); return far < REACH && out > 0 && Math.sin(way) * Math.sin(a) + Math.cos(way) * Math.cos(a) < -0.3; }).sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0] ?? null;
+}

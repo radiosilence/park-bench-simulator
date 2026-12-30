@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
 import { heightAt } from "../site/src/sim/world.js";
 import { createSolids, roomFor, gap, FEET, PARTS } from "../site/src/sim/solid.js";
-import { createWalker, upFrom, seatBy, WIDE, SPEED } from "../site/src/sim/walk.js";
+import { createWalker, upFrom, seatBy, doorBy, WIDE, SPEED } from "../site/src/sim/walk.js";
 import { createTraffic, crossingsOf } from "../site/src/sim/traffic.js";
 import { sideOf, twoWay } from "../site/src/sim/sides.js";
+import { createAfternoon } from "../site/src/sim/afternoon.js";
+import { createRound, checkedRound } from "../site/src/sim/round.js";
+import { SETTLE } from "../site/src/sim/things.js";
 
 const PLACES = ["catford", "park"], worlds = Object.fromEntries(PLACES.map((p) => [p, loadPlace(p)])), solids = Object.fromEntries(PLACES.map((p) => [p, createSolids(worlds[p])]));
 const random = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -175,4 +178,60 @@ test("a bench can be sat down on by whoever walks up to it, on the side they com
       if (Math.hypot(p.x - seat.x, p.y - seat.y) < 1) assert.equal(found.seat, i);
     }
   });
+});
+
+const sitting = () => { const round = createRound(createAfternoon(worlds.park, { y: 2026, m: 10, d: 1 })); round.takeOut("tea"); for (let i = 0; i < 40; i++) round.pass((SETTLE + 6) / 40); return round; };
+
+test("time on foot goes by, is worth nothing and costs nothing else", () => {
+  const round = sitting(), { state } = round, { t, well, gone } = state;
+  assert.ok(well > 0);
+  state.chill = 2;
+  assert.ok(round.getUp({ x: 1, y: 2 }));
+  assert.ok(!round.getUp({ x: 1, y: 2 }) && !round.takeOut("tea") && !round.shuffle() && state.bag.tea, "what was out is back in the bag");
+  for (let i = 0; i < 40; i++) round.pass(0.2);
+  assert.ok(Math.abs(state.t - t - 8) < 1e-6 && Math.abs(state.gone - gone - 8) < 1e-6);
+  assert.equal(state.well, well);
+  assert.equal(state.chill, 0, "nobody walking is cold");
+  assert.equal(state.strip.filter((s) => s === "walk").length, 8);
+});
+
+test("back on the same bench it goes on as it was, and another begins afresh", () => {
+  const round = sitting(), { state } = round, { settled, seat, here } = state;
+  round.getUp({ x: 1, y: 2 });
+  round.pass(2);
+  assert.ok(round.sitDown(seat, { end: 1 }));
+  assert.deepEqual([state.settled, state.here, state.afoot, state.end], [settled, here, null, 1]);
+  assert.ok(!round.sitDown(seat), "nobody sits down twice");
+  round.getUp({ x: 1, y: 2 });
+  const t = state.t, next = (seat + 1) % worlds.park.seats.length;
+  assert.ok(round.sitDown(next, { end: 0 }));
+  assert.deepEqual([state.seat, state.t, state.settled, state.here, state.afoot], [next, t, 0, 0, null]);
+  assert.equal(state.log.at(-1).type, "sit");
+});
+
+test("a bench picked from above while on foot is as far as it is from there, and the one that was left can be picked", () => {
+  const round = sitting(), { state } = round, { seat } = state, own = worlds.park.seats[seat];
+  assert.ok(!round.walkTo(seat));
+  round.getUp({ x: own.x, y: own.y });
+  Object.assign(state.afoot, { x: own.x + 320, y: own.y });
+  const { t } = state;
+  assert.ok(round.walkTo(seat));
+  assert.equal(state.t - t, 5);
+});
+
+test("an afternoon on foot ends at sunset, and one broken off begins again from the bench that was left", () => {
+  const round = sitting(), { state } = round, { seat } = state;
+  round.getUp({ x: 1, y: 2 });
+  const kept = checkedRound(round.keep()), again = createRound(round.afternoon, undefined, kept);
+  assert.ok(again.resumed && again.state.seat === seat && !again.state.afoot);
+  round.pass(600);
+  assert.equal(state.over, "sunset");
+});
+
+test("a door is gone in by from in front of it, looking at it", () => {
+  const door = { x: 10, y: 10, f: 90, does: "shop" }, doors = [door, { ...door, y: 14 }];
+  assert.equal(doorBy({ doors }, { x: 11, y: 10 }, 270), door);
+  assert.equal(doorBy({ doors }, { x: 11, y: 13.8 }, 250), doors[1], "the nearer of two");
+  for (const [x, yaw] of [[11, 90], [9, 90], [13, 270]]) assert.ok(!doorBy({ doors }, { x, y: 10 }, yaw), "looking away, from inside, from too far");
+  assert.ok(!doorBy(worlds.park, { x: 11, y: 10 }, 270), "a place need have none");
 });

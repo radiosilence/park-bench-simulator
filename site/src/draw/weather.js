@@ -213,7 +213,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     group,
     /** Hears of a stroke of lightning as it is seen: { far }, in kilometres. */
     strike() { const s = told; told = null; return s; },
-    /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along. */
+    /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along, and an empty one leaves the snow as it has been trodden. */
     settle(to, lane) {
       seat = to;
       const f = (to.f * Math.PI) / 180, z = at(to.x, to.y), table = to.kind === "table";
@@ -227,10 +227,11 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       const both = new Float32Array(DRIPS * 8);
       for (let i = 0; i < DRIPS && spots.length; i++) { const [x, y, high] = spots[Math.floor(Math.random() * spots.length)], one = [x + Math.random(), high + 0.3, -(y + Math.random()), Math.random()]; both.set(one, i * 4); both.set(one, (i + DRIPS) * 4); }
       if (list.array.length === both.length) list.array.set(both), (list.needsUpdate = true); else drip.geometry.setAttribute("seed", new THREE.InstancedBufferAttribute(both, 4));
+      trail = lane;
+      if (lane?.length === 0) return;
       for (const b of bits) b.p = null;
       seen.clear();
       fresh.array.fill(0);
-      trail = lane;
       // Somebody has been by already, and so has a dog.
       if (lane) for (const [back, way, paw] of [[0.15, 1, 0], [-0.35, -1, 0], [0.55, 1, 1]]) {
         let side = 1, carry = 0;
