@@ -21,7 +21,7 @@ export function createPlate(shade, palette) {
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow }, uHaze: { value: palette.haze },
     uZenith: { value: palette.zenith }, uHorizon: { value: palette.horizon }, uCloud: { value: palette.cloud },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
-    uGoldenness: { value: 0 },
+    uAir: { value: 1 },
   };
 }
 
@@ -31,7 +31,7 @@ uniform sampler2D uField;
 uniform vec3 uInk, uSunTint, uGlow, uHaze, uZenith, uHorizon, uCloud, uSeat;
 uniform sampler2D uSmall; // the bench and whatever is on it, seen from the sun
 uniform mat4 uSmallMatrix;
-uniform float uChalk, uClock, uGoldenness;
+uniform float uChalk, uClock, uAir; // uAir thins the haze when the view leaves the ground
 
 float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
@@ -45,9 +45,9 @@ float smallInk(vec3 world) {
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.
 float hazeStep(float d) {
-  return d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74;
+  return uAir * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
 }
-float hazeSmooth(float d) { return 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
+float hazeSmooth(float d) { return uAir * 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
 
 vec3 plate(vec3 paper, float ink, float haze) {
   vec3 c = paper * mix(uSunTint, uInk, ink);
@@ -111,16 +111,26 @@ export function createPress(renderer) {
   const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uDpr: { value: 1 } },
+    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: /* glsl */ `
-      uniform sampler2D uSheet; uniform vec2 uSize; uniform float uDpr; varying vec2 vUv;
+      uniform sampler2D uSheet; uniform vec2 uSize; uniform float uDpr, uLids, uLidLight, uTime; varying vec2 vUv;
       float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main() {
         vec2 px = vUv * uSize / uDpr;
         vec3 c = texture2D(uSheet, vUv).rgb;
+        if (uLids > 0.0) {
+          // Eyelids: red with the sun through them, cold without it, and never quite still.
+          vec2 e = vUv - 0.5;
+          float open = 0.57 * (1.0 - uLids) * (1.0 - 1.9 * e.x * e.x) - 0.01, edge = abs(e.y + 0.05);
+          float drift = n(e * vec2(3.0, 4.0) + vec2(uTime * 0.07, -uTime * 0.05)) * 0.65 + n(e * 9.0 - uTime * 0.04) * 0.35;
+          vec3 red = drift > 0.56 ? vec3(0.90, 0.42, 0.20) : drift > 0.42 ? vec3(0.85, 0.34, 0.18) : vec3(0.77, 0.27, 0.17);
+          vec3 cold = drift > 0.5 ? vec3(0.15, 0.20, 0.29) : vec3(0.12, 0.16, 0.24);
+          float warmth = smoothstep(0.35, 0.65, uLidLight + (drift - 0.5) * 0.7);
+          c = mix(c, mix(cold, red, warmth), smoothstep(open - 0.004, open + 0.004, edge));
+        }
         float dark = 1.0 - dot(c, vec3(0.3, 0.59, 0.11));
         float tooth = 0.55 * n(px * 0.9) + 0.45 * n(px * vec2(0.23, 0.31) + 9.0);
         c += (tooth - 0.5) * mix(0.018, 0.075, smoothstep(0.35, 0.85, dark));
@@ -133,6 +143,7 @@ export function createPress(renderer) {
   quad.frustumCulled = false;
   scene.add(quad);
   return {
+    uniforms: material.uniforms,
     resize(width, height, dpr) { target.setSize(width, height); material.uniforms.uSize.value.set(width, height); material.uniforms.uDpr.value = dpr; },
     print(world, view) {
       renderer.setRenderTarget(target);

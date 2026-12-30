@@ -134,6 +134,8 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
           m.x += ripple * 0.10; m.y = abs(m.y + ripple * 0.10 + chop * 0.09 * calm) + 0.012;
           m = normalize(m);
           vec3 w = mix(mirror(vWorld + vec3(0.0, 0.05, 0.0), m), uWater * uSunTint, 0.2);
+          // Looked down on, water is a flat colour with the shade lying across it like anywhere else.
+          w = mix(w, plate(uWater, ink * 0.8, hazeSmooth(d)), smoothstep(0.25, 0.6, -v.y) * smoothstep(40.0, 80.0, d));
           float s = dot(normalize(vec3(m.x, 0.0, m.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z)));
           float dash = noise2(vec2(r.x * 2.6 + uClock * 0.1, r.y * 3.6 - uClock * 0.35)) * 0.7 + noise2(vec2(r.x * 7.0, r.y * 6.0 + uClock * 0.2)) * 0.3;
           float line = mix(0.74, 0.42, smoothstep(0.9, 0.998, s)), sw = max(fwidth(dash), 0.02);

@@ -1,0 +1,91 @@
+@font-face { font-family: Cabin; src: url("fonts/cabin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+:root { --paper: #fbf7ec; --ink: #24384c; --soft: #6d7b86; --rule: #d9d3c2; --red: #c8452f; --lit: #ffe36e; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, sans-serif; display: grid; grid-template-rows: 1fr auto; overflow: hidden; }
+#sheet { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 14px; padding: 22px 26px 6px; min-height: 0; justify-content: center; grid-template-columns: minmax(0, var(--wide, 100%)); }
+#print { position: relative; isolation: isolate; overflow: hidden; touch-action: none; cursor: grab; min-height: 0; outline-offset: 4px; user-select: none; -webkit-user-select: none; }
+#print:active { cursor: grabbing; }
+#print canvas { display: block; position: absolute; inset: 0; z-index: -1; }
+:focus-visible { outline: 3px solid var(--red); }
+#print:focus-visible { outline-width: 2px; }
+
+#margin { display: grid; grid-template-columns: 190px 1fr auto; grid-template-areas: "moment bag moves" "says says says"; gap: 6px 22px; align-items: center; min-height: 108px; }
+#moment { grid-area: moment; }
+#clock { display: block; font-size: 34px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+#place { color: var(--soft); font-size: 15px; }
+#says { grid-area: says; margin: 0; min-height: 1.4em; font-size: 18px; }
+#bag { grid-area: bag; display: flex; gap: 6px; justify-content: center; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:disabled { cursor: default; }
+#bag button { width: 84px; padding: 4px 0 2px; text-align: center; font-size: 14px; line-height: 1.15; position: relative; }
+#bag svg { width: 46px; height: 40px; display: block; margin: 0 auto 1px; }
+#bag span { display: block; color: var(--soft); font-size: 13px; }
+#bag button:not(:disabled):hover { background: #f0ead9; }
+#bag button.out { box-shadow: inset 0 -3px var(--ink); }
+#bag button.out:disabled { opacity: 1; }
+#bag button:disabled { opacity: 0.45; }
+#bag button.done { opacity: 1; }
+#bag button.done svg { background: radial-gradient(circle at 50% 50%, var(--lit) 0 19px, transparent 20px); }
+#bag button.lost { opacity: 1; color: var(--soft); }
+#bag button.lost svg { opacity: 0.25; }
+#bag button.lost span { color: var(--red); }
+#moves { grid-area: moves; display: flex; gap: 8px; }
+#moves button, .plain { border: 1.5px solid var(--ink); padding: 9px 13px; white-space: nowrap; }
+#moves button:not(:disabled):hover, .plain:hover, #moves button.held { background: var(--ink); color: var(--paper); }
+#moves button:disabled { opacity: 0.35; }
+kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
+@media (pointer: coarse) { kbd { display: none; } }
+
+#opening { position: absolute; inset: 0; display: grid; place-items: end start; padding: 34px; }
+#opening > div { background: var(--paper); padding: 22px 26px 24px; max-width: 390px; }
+#opening h1 { margin: 0 0 8px; font-size: 40px; line-height: 0.98; letter-spacing: -0.01em; font-weight: 700; }
+#opening p { margin: 0 0 16px; }
+#loading { background: var(--paper); margin: 0 !important; padding: 8px 14px; }
+.plain { background: var(--ink); color: var(--paper); font-size: 18px; }
+.plain:hover { background: var(--red); border-color: var(--red); }
+
+#benches { position: absolute; inset: 0; pointer-events: none; }
+#benches[hidden] { display: none; }
+#benches button { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -30px 0 0 -17px; pointer-events: auto; }
+#benches svg { width: 34px; height: 34px; display: block; }
+#benches .used svg { opacity: 0.5; }
+#benches button b { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); background: var(--paper); padding: 3px 9px; white-space: nowrap; font-weight: 600; display: none; }
+#benches button.chosen { z-index: 2; }
+#benches button.chosen b { display: block; }
+#lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+#lines path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+#yours { stroke: var(--red); stroke-width: 5; }
+#best { stroke: var(--paper); stroke-width: 4; stroke-dasharray: 1 10; }
+
+#ending { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 34px; align-items: start; min-height: 108px; }
+#ending[hidden], #margin[hidden] { display: none; }
+#ending strong { font-size: 44px; line-height: 1; font-weight: 700; }
+#ending p { margin: 0; }
+#ending .soft { color: var(--soft); }
+#strip { width: 100%; height: 16px; display: block; image-rendering: pixelated; margin-top: 8px; }
+.key { display: inline-block; width: 26px; height: 0; border-top: 4px solid var(--red); vertical-align: middle; margin-right: 6px; }
+.key.dots { border-top: 4px dotted var(--ink); }
+
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+footer { padding: 2px 26px 10px; font-size: 12px; color: var(--soft); text-align: center; }
+footer a { color: inherit; }
+body.bare { display: block; }
+body.bare #sheet { padding: 0; height: 100%; display: block; }
+body.bare #print { width: 100%; height: 100%; }
+body.bare footer, body.bare #margin, body.bare #opening { display: none; }
+
+@media (max-width: 860px) {
+  #sheet { padding: 10px 10px 0; gap: 8px; }
+  #margin { grid-template-columns: 1fr auto; grid-template-areas: "says says" "moment moves" "bag bag"; gap: 6px 8px; }
+  #clock { font-size: 26px; }
+  #says { font-size: 16px; min-height: 2.7em; }
+  #bag { justify-content: space-between; gap: 0; }
+  #bag button { width: 19%; font-size: 13px; }
+  #moves button { padding: 9px 9px; font-size: 15px; }
+  #place { font-size: 13px; }
+  #opening { padding: 14px; }
+  #opening h1 { font-size: 32px; }
+  #ending { grid-template-columns: 1fr; }
+  footer { font-size: 10px; padding: 2px 10px 6px; }
+}

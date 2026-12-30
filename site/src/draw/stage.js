@@ -33,7 +33,7 @@ export function createStage(container, world, day, { phone = false, palette = OC
   const warm = new THREE.Color("#ffc98f");
   let settled = null;
   return {
-    renderer, scene, camera, shade, seats, plate, leaves, ground,
+    renderer, scene, camera, shade, seats, plate, leaves, ground, press,
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. */
     settle(seat) {
       plate.uSeat.value.y = seat ? 1 : 0;

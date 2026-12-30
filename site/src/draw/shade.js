@@ -84,7 +84,8 @@ float coins(vec3 world, float depth) {
 
 /** Ink laid down by the scanned world: 0 in sun, 1 in shade. */
 float shadeInk(vec3 world, float reach) {
-  vec2 at = vec2(world.x, -world.z);
+  vec2 at = vec2(world.x, -world.z), off = min(at, uWorld - at);
+  if (min(off.x, off.y) < 1.0) return 0.0; // nothing was scanned out there
   vec4 s = shadeHeights(at);
   float a = s.r - reach, w = max(fwidth(a), 0.002) * 0.75;
   float ink = smoothstep(-w, w, a);
