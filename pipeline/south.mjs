@@ -98,7 +98,7 @@ export const LOOKS = [
   { at: [890.3, 585.1], known: "photo", wall: "#dcdad4", roof: "#4a4d52", style: "fitted", flat: 1, brow: [4, 2], eave: 6.4, wins: [{ at: [3.1], wide: 5.6, from: 4.35, to: 5.9, lights: 7, cross: 0.72 }] },
   { at: [888.1, 579.5], known: "photo", wall: "#efeeea", roof: "#4a4d52", style: "fitted", flat: 1, brow: [4, 2], eave: 6.3, stacks: 1, wins: [{ at: [1.15], wide: 1.3, from: 4.35, to: 5.7, lights: 3, cross: 0.7 }, { at: [3.9], wide: 1.6, from: 4.25, to: 5.7, lights: 3, cross: 0.7 }] },
   { at: [884.3, 570], known: "photo", wall: "#b8926a", style: "fitted", flat: 1, eave: 10, top: "#3a3e42", cope: "#8f7452",
-    panels: [[0.9, 3.4], [5.1, 6.7], [8.7, 10.3], [11.9, 14.3]].map(([a, d]) => [a, d, 3.9, 9.35, "#a8a03c", 0.03]),
+    panels: [[0.9, 3.4], [5.1, 6.7], [8.7, 10.3], [11.9, 14.3]].map(([a, d]) => [a, d, 3.9, 9.35, "#a8a03c", 0.03]).concat([[0.2, 14.7, 10.4, 11.15, "#a9bcc0", 0.02], [0.2, 14.7, 11.15, 11.21, "#5a6266", 0.03]]),
     wins: [{ at: [2.15, 13.1], wide: 1.9, from: 4.05, to: 6.1, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [2.15, 13.1], wide: 1.9, from: 7, to: 9.1, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [5.9, 9.5], wide: 1.1, from: 4.7, to: 6, on: "#3a3e42", cross: 0 }, { at: [5.9, 9.5], wide: 1.1, from: 7.5, to: 8.8, on: "#3a3e42", cross: 0 }] },
   { at: [879.8, 558.6], known: "photo", wall: "#b5a582", style: "fitted", flat: 1, eave: 9.4, top: "#6a4e3c", cope: "#3a3e42", panels: [[0.8, 2.9, 3.9, 9, "#93855f", 0.02]], wins: [{ at: [1.85], wide: 1.5, from: 4.1, to: 6, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [1.85], wide: 1.5, from: 6.9, to: 8.7, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [5.3, 7.8], wide: 1.6, from: 4.5, to: 5.9, lights: 2, cross: 0 }, { at: [5.3, 7.8], wide: 1.6, from: 7.1, to: 8.5, lights: 2, cross: 0 }] },
   { at: [871.5, 540.9], known: "photo", wall: "#97764a", style: "plain", flat: 1, top: "#565b60", sign: "#2f7f4a", cope: "#6a5a44" },
@@ -226,7 +226,35 @@ const ROOFS = [{ on: [805, 380], masts: [[803, 384, 3.2], [806, 376, 2.4], [812,
 /** What the shops put out, each by the wall it belongs to: metres along it from the left, metres out from it, and how it is turned against it. */
 const CHICKEN = [909.1, 637.1, 906.8, 631.8], GROCER = [887.8, 582.7, 885.7, 577.5];
 const by = ([ax, ay, bx, by]) => { const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, f = (Math.atan2(dy, -dx) * 180) / Math.PI; return (s, d, k, more = {}, turn = 0) => ({ k, x: round(ax + dx * s + dy * d), y: round(ay + dy * s - dx * d), f: (Math.round(f + turn) + 720) % 360, ...more }); };
-const LETTERS = [{ says: "BUS STOP", x: 899.7, y: 640.3, f: 207, wide: 3.6, long: 1.6, on: "yellow" }];
+/** The middle of the main road from the fork up to the lights, going north, as the map has it, and how wide it is. */
+const MIDDLE = [[870.1, 589.7], [880.2, 607.5], [905.4, 655.9], [913.5, 671.6], [921.9, 692.9], [929.8, 719.5], [932.2, 729.3], [933.7, 737.9], [940.9, 816.4], [941.1, 820.2], [942.8, 873.3], [943, 899.4], [943.2, 909.2], [944, 935.9], [944.7, 959.8], [946.2, 986.3]], BROAD = 9.5;
+const miles = MIDDLE.reduce((s, q, i) => [...s, i ? s[i - 1] + Math.hypot(q[0] - MIDDLE[i - 1][0], q[1] - MIDDLE[i - 1][1]) : 0], []);
+/** The point `s` metres up the road and `d` to the east of its middle; and how far up it a line across at `y` is. */
+const up = (s, d) => { const i = Math.max(1, Math.min(miles.length - 1, miles.findIndex((m) => m >= s))), [a, b] = [MIDDLE[i - 1], MIDDLE[i]], l = miles[i] - miles[i - 1], u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l, q = s - miles[i - 1]; return [round(a[0] + u * q + v * d), round(a[1] + v * q - u * d)]; };
+const reach = (y) => { const i = MIDDLE.findIndex((q) => q[1] >= y), [a, b] = [MIDDLE[i - 1], MIDDLE[i]]; return miles[i - 1] + ((y - a[1]) / (b[1] - a[1])) * (miles[i] - miles[i - 1]); };
+/** A line that keeps `d` metres from the middle between two heights on the map, less the `gaps` in it. */
+const keeping = (d, y0, y1, gaps = []) => { const [s0, s1] = [reach(y0), reach(y1)], cuts = gaps.filter(([, e]) => e > s0).filter(([a]) => a < s1).sort((p, q) => p[0] - q[0]), out = []; let from = s0; for (const [a, e] of [...cuts, [s1, s1]]) { if (a - from > 0.6) out.push([from, ...miles.filter((m) => m > from + 0.4 && m < a - 0.4), a].map((s) => up(s, d))); from = Math.max(from, e); } return out; };
+
+/** Red along both kerbs but for the turnings, a line up the middle, the bay at the bus stop, and bars where the road forks. */
+function paint(scene) {
+  const half = BROAD / 2, gaps = { 1: [], "-1": [] };
+  for (const l of scene.lines) if ((l.k === "road" || l.k === "service") && !l.main) for (const [q, next] of [[l.p[0], l.p[1]], [l.p.at(-1), l.p.at(-2)]]) MIDDLE.slice(1).forEach((b, i) => {
+    const a = MIDDLE[i], m = miles[i + 1] - miles[i], u = (b[0] - a[0]) / m, v = (b[1] - a[1]) / m, s = (q[0] - a[0]) * u + (q[1] - a[1]) * v, d = (q[0] - a[0]) * v - (q[1] - a[1]) * u;
+    if (s < -0.1 || s > m + 0.1 || Math.abs(d) > 1) return;
+    gaps[Math.sign((next[0] - a[0]) * v - (next[1] - a[1]) * u)].push([miles[i] + s - l.w / 2 - 1.6, miles[i] + s + l.w / 2 + 1.6]);
+  });
+  const line = (d, y0, y1, more = {}, cuts) => keeping(d, y0, y1, cuts).map((p) => ({ p, ...more }));
+  const bars = Array.from({ length: 4 }, (_, i) => reach(591.5) + i * 4).map((s) => ({ p: [up(s, 0.15), up(s + 1.9, 1.85)], w: 0.2 }));
+  scene.paint = [...(scene.paint ?? []),
+    ...[1, -1].flatMap((side) => [0.24, 0.44].flatMap((d) => line(side * (half - d), 590.5, 986, { on: "red", w: 0.09 }, gaps[side]))),
+    ...line(0, 609, 985, { w: 0.15, dash: [4, 2] }), ...line(half - 2.7, 663, 730, { w: 0.11, dash: [1, 1.6] }), ...line(half - 2.7, 609, 629, { w: 0.11, dash: [1, 1.6] }),
+    ...line(half - 2.7, 630.5, 661, { on: "yellow", w: 0.11, dash: [0.9, 0.5] }), ...[630.5, 661].map((y) => ({ p: [up(reach(y), half - 2.7), up(reach(y), half - 0.6)], on: "yellow", w: 0.11 })),
+    ...[639, 652].map((y) => { const [x, y1] = up(reach(y), half - 1.6); return { says: "BUS STOP", x, y: y1, f: 208, wide: 1.9, long: 1.9, on: "yellow" }; }),
+    ...line(1.85, 590.5, 606.5, { w: 0.18 }), ...line(0.15, 590.5, 606.5, { w: 0.12 }), ...line(-2.2, 590.5, 606.5, { w: 0.2 }), ...bars,
+  ];
+  const [x, y] = up(reach(612.5), 1); scene.paint.push({ says: "SLOW", x, y, f: 208, wide: 1.8, long: 2 });
+  for (const l of scene.lines) if (l.main && !l.one && MIDDLE.some((q, i) => i && i < MIDDLE.length - 1 && l.p.some((v) => v[0] === q[0] && v[1] === q[1]))) l.painted = 1;
+}
 const OUTSIDE = () => {
   const c = by(CHICKEN), g = by(GROCER);
   return [
@@ -235,8 +263,7 @@ const OUTSIDE = () => {
     c(11.6, 2.1, "pillar"), g(2.8, 0.2, "stall", { wide: 5.5, deep: 2.6 }),
     ...[[2.2, 1.1], [3.2, 1.1], [4.9, 1.1]].map(([s, d]) => by([889.9, 588.5, 887.8, 582.7])(s, d, "bollard", { on: "#e6c42a" })),
     { k: "cabinet", x: 884.2, y: 587, f: 293, wide: 1.25, tall: 1.4, on: "#3c5a42" }, { k: "cabinet", x: 880.9, y: 583.7, f: 293, wide: 1.7, tall: 1.05, on: "#3c5a42" }, { k: "cabinet", x: 879.7, y: 582.3, f: 293, wide: 0.7, tall: 1.25, on: "#4a4d50" },
-    ...[[878.6, 580.6, 20], [877.7, 579.4, 32], [878.9, 578.4, 12]].map(([x, y, f]) => ({ k: "hire", x, y, f })), { k: "sign", x: 870.7, y: 585.9, f: 325, high: 1.15, disc: 0.98 },
-    { k: "sign", x: 904.6, y: 642.9, f: 27, high: 3, panels: [{ y: 2.7, wide: 0.5, high: 0.5, on: "#c8402f", says: [["BUS", 0.7]] }, { y: 1.5, wide: 0.3, high: 0.5, on: "#8f9a94", says: [["B", 0.05]] }] },
+    ...[[878.6, 580.6, 20], [877.7, 579.4, 32], [878.9, 578.4, 12]].map(([x, y, f]) => ({ k: "hire", x, y, f })), { k: "lights", x: 876.4, y: 577.6, f: 25 }, { k: "sign", x: 870.7, y: 585.9, f: 325, high: 1.15, disc: 0.98 },
     c(10.6, 1, "board", { frame: "#e9e4d6", on: "#e9e4d6", says: [["LUNCH", "#a83028"], ["ALL DAY", "#2b3036"]] }),
     { k: "turret", x: 922.1, y: 667, f: by([922.3, 667.3, 913.8, 648.9])(0, 0, "").f, high: 8.6, on: "#e6e4de", dark: "#46525e", board: "#4a2f26" },
   ];
@@ -272,7 +299,8 @@ export function south({ scene, w, h, ground, above, under }) {
   scene.lines.push({ k: "plaza", p: [[953.4, 817.5], [954.2, 842]], w: 1 });
   scene.areas = scene.areas.filter(({ k, p }) => k !== "grass" || !inside([880, 583], p));
   scene.rails = scene.rails.filter(({ p }) => !inside([880, 583], p));
-  scene.paint = [...(scene.paint ?? []), ...LETTERS];
+  paint(scene);
+  scene.north.shelters.push(((q) => ({ x: q.x, y: q.y, f: 293 }))(by(CHICKEN)(-9.7, 4.9, "")));
   scene.street.push(PILLAR, ...OUTSIDE());
   doors(scene);
   // The scan saw balconies and signs as leaves, and the stalls, vans and shoppers of one morning as bushes on the pavement.
