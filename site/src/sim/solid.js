@@ -62,7 +62,7 @@ export const stems = (world) => world.trees.filter(([x, y, , , mapped]) => world
   .map(([x, y, height, , , kind]) => [x + 0.5, y + 0.5, kind === 7 || kind === 10 ? 0.67 : kind === 3 ? 0.36 : kind === 5 ? 0.2 : Math.max(0.13, Math.min(0.55, height / 40)) * (kind === 9 ? 1.6 : 1.3)]);
 
 /** A bench, or a table with a bench on either side of it. */
-const benches = (world) => world.seats.flatMap(({ x, y, f, kind }) => (kind === "table" ? about({ x, y, f }, [{ at: [0, 0.72], w: 1.8, d: 1.9 }]) : [{ x, y, f, w: 1.76, d: 0.56 }]));
+const benches = (world) => world.seats.flatMap(({ x, y, f, kind }) => (kind === "table" ? about({ x, y, f }, [{ at: [0, 0.72], w: 1.8, d: 1.9, bench: true }]) : [{ x, y, f, w: 1.76, d: 0.56, bench: true }]));
 
 /** All that stands still in a place, but for what the scan found and nobody has mapped. */
 export function standing(world) {

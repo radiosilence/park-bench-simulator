@@ -1,5 +1,6 @@
 import { heightAt, SOLID } from "./world.js";
 import { sitterAt } from "./afternoon.js";
+import { gap } from "./solid.js";
 
 /**
  * What can be thrown at a bin once it is finished with. `r` is how far its middle stays from whatever it touches, `drag` how
@@ -12,6 +13,8 @@ export const EMPTIES = {
   peel: { r: 0.02, drag: 0.09, bounce: 0.06, rolls: 14, far: 7 },
   cup: { r: 0.04, drag: 0.16, bounce: 0.34, rolls: 3.4, far: 5.3 },
 };
+/** What else is thrown, and is nobody's litter. */
+const BALL = { r: 0.033, drag: 0.05, bounce: 0.62, rolls: 1.1 };
 /** The bins: `size` is the inside of one from the middle to the wall, and `h` how high its rim is. */
 export const BIN = { slats: { size: 0.235, h: 0.86 }, liner: { size: 0.24, h: 0.92 } };
 export const WALL = 0.03;
@@ -25,13 +28,14 @@ function wall(bin, x, y) {
 
 /**
  * One thing in the air, in grid metres with the height last, from the hand that let go of it to where it stops. `floor` gives the
- * ground's height at a place, `kind` what it is made of, `solid` how high anything stands there, and `wind` the air's own
- * speed. Call `move` with seconds; what happened on the way is in `events`: { type: "rim" | "side" | "ground" | "in" | "splash" | "rest", hard }.
+ * ground's height at a place, `kind` what it is made of, `solid` how high anything stands there or `blocks` what does, as in
+ * sim/hang.js, and `wind` the air's own speed. Call `move` with seconds; what happened on the way is in `events`: { type: "rim" | "side" | "ground" | "in" | "splash" | "rest", hard }.
  */
-export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "grass", solid = floor, wind = [0, 0], tops = [] }) {
-  const { r, drag, bounce, rolls } = EMPTIES[k], near = bins.map((b) => ({ ...b, z: floor(b.x, b.y) }));
+export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "grass", solid = floor, wind = [0, 0], tops = [], blocks = null }) {
+  const { r, drag, bounce, rolls } = k === "ball" ? BALL : EMPTIES[k], near = bins.map((b) => ({ ...b, z: floor(b.x, b.y) }));
   const lob = { k, at: [...at], v: [...v], from: [...at], spin: 0, turn: 0, t: 0, still: false, in: null, rims: 0, touched: false, events: [] };
   const happen = (type, hard = 0) => lob.events.push({ type, hard });
+  let about = null;
   /** Takes the part of the speed that goes into a surface away, and gives some of it back. */
   function knock(n, keep, grip = 0.86) {
     const { v } = lob, into = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
@@ -60,10 +64,23 @@ export function createLob({ k, at, v, bins = [], floor = () => 0, kind = () => "
     lob.t += STEP;
     lob.turn += lob.spin * STEP;
     for (const b of near) if (binned(b)) return;
+    if (blocks) {
+      if (!about || Math.hypot(at[0] - about.x, at[1] - about.y) > 0.4) about = { x: at[0], y: at[1], list: blocks(at[0], at[1]) };
+      const g = floor(at[0], at[1]);
+      for (const { shape, low = -1e9, high = 1e9, foot = g } of about.list) {
+        if (at[2] - r > foot + high || at[2] + r < foot + low) continue;
+        const [d, u, w] = gap(shape, at[0], at[1]);
+        if (d >= r) continue;
+        // Out by the nearest way, as a cord is.
+        const up = foot + high + r - at[2], down = at[2] + r - foot - low, side = r - d, n = up < side && up < down ? [0, 0, 1] : down < side ? [0, 0, -1] : [u, w, 0], hard = knock(n, bounce, 0.92);
+        for (let i = 0; i < 3; i++) at[i] += n[i] * Math.min(up, down, side);
+        if (hard > 0.5) happen("side", hard);
+      }
+    }
     // Whatever it falls on: a table or the slats, if it came from above them, or the ground.
     let low = floor(at[0], at[1]), on = null;
     for (const top of tops) if (top.over(at[0], at[1]) && before[2] - r > top.z - 0.03) { low = top.z; on = top; }
-    if (!on && solid(at[0], at[1]) - low > 0.6 && at[2] < solid(at[0], at[1])) { const hard = Math.hypot(v[0], v[1]); at[0] = before[0]; at[1] = before[1]; v[0] *= -0.25; v[1] *= -0.25; if (hard > 0.5) happen("side", hard); }
+    if (!blocks && !on && solid(at[0], at[1]) - low > 0.6 && at[2] < solid(at[0], at[1])) { const hard = Math.hypot(v[0], v[1]); at[0] = before[0]; at[1] = before[1]; v[0] *= -0.25; v[1] *= -0.25; if (hard > 0.5) happen("side", hard); }
     if (at[2] - r > low) return;
     at[2] = low + r;
     const ground = on ? "paving" : kind(at[0], at[1]);

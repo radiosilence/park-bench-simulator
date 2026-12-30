@@ -254,6 +254,11 @@ Five of them are also among the strangers who ask to sit down, drawn from dice o
 plan is as it was. The browser keeps how often you have seen each, how often they have sat with you, and whether you let them go
 last time, and what they say when they ask follows from that. None of it touches the score.
 
+Tony walks a dog that only he can see. The lead is a real one with nothing in its collar, so the joke is in what he does:
+he waits for Duke, pats him, tells him to sit, throws him a ball and fetches it, or holds the collar out to be stroked. That
+is one errand a visit, in turn (`others` in `sim/regulars.js`). Dogs look at where Duke would be and then at Tony, and some
+who pass step round him.
+
 The words are in `regularwords.js`. The person on the bench has the same can as they do, so the jokes are for sharing:
 nobody is a threat or a warning, nobody is based on anybody, and drugs are never shown or mentioned.
 
@@ -329,6 +334,12 @@ run into one another with no change of pose to hide. Each person in `FIGURES` (`
 (`draw/regulars.js`) is a build, a manner of
 walking and what they carry; `draw/carriers.js` is two people with something between them. These sums know nothing of
 three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted feet and no jumps at any frame rate.
+
+What hangs or is dragged is worked out in `sim/hang.js`: points with a weight, links of a fixed length, and friction with the
+ground and with what stands on it, in steps of 1/240 s whatever the frame rate. Tony's lead and the leads of real dogs are made of
+it (`draw/lead.js`), and lie on the ground and against the legs of a bench as `sim/benches.js` has them. Once nothing has moved
+for a while it sleeps, and costs nothing until its holder moves or a strong wind stirs it. `test/hang.test.mjs` holds it to links that do
+not stretch, to nothing ending under the ground or in anything solid, and to the same end at any frame rate.
 
 A body is one skinned mesh whose bones are written in the place's own coordinates. People are made the first time they
 are wanted and then kept, because their shadows are twins that cannot be taken away one at a time.

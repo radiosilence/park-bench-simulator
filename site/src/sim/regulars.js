@@ -7,11 +7,11 @@ const AT = 60, hash = (text) => { let h = 2166136261; for (const c of text) h = 
  * `hours` are when each is about, in minutes of the day, and `days` the share of days. `road` keeps to benches with a road
  * in view. `errand` is what they came to do, as [doing, seconds], and `sees` what they do about the rain, an open can, the
  * speaker and a crow: the first of these that turns up interrupts the errand, once a visit and not before you have seen
- * what the errand is. `sits` may ask to share the bench, and `dry` is the most rain, in millimetres an hour, they come out in.
+ * what the errand is. `others` are errands for other visits, one to a visit. `sits` may ask to share the bench, and `dry` is the most rain, in millimetres an hour, they come out in.
  */
 export const REGULARS = [
   { id: "mags", name: "Mags", hours: [[7 * AT, 10.5 * AT], [14.5 * AT, 20 * AT]], days: 0.8, road: true, errand: [["conducts", 34]], sees: { rain: ["hushes", 8], music: ["leads", 22] } },
-  { id: "tony", name: "Tony", hours: [[5 * AT, 21.5 * AT]], days: 0.8, sits: true, errand: [["waits", 9], ["tidies", 5], ["waits", 3]], sees: { rain: ["covers", 8], crow: ["waits", 6], music: ["dances", 12] } },
+  { id: "tony", name: "Tony", hours: [[5 * AT, 21.5 * AT]], days: 0.8, sits: true, errand: [["waits", 9], ["tidies", 5], ["waits", 3]], others: [[["waits", 5], ["pats", 8], ["waits", 3]], [["waits", 4], ["tells", 6], ["pats", 5]], [["waits", 3], ["throws", 5], ["fetches", 9], ["waits", 2]], [["waits", 4], ["offers", 11], ["waits", 3]]], sees: { rain: ["covers", 8], crow: ["waits", 6], music: ["dances", 12] } },
   { id: "phils", name: "The Phils", hours: [[9 * AT, 21 * AT]], days: 0.85, comesBack: true, errand: [["rests", 13]], sees: { rain: ["rests", 9], music: ["rests", 24] } },
   { id: "dennis", name: "Dennis", hours: [[10 * AT, 21 * AT]], days: 0.8, sits: true, errand: [["squares", 3], ["stares", 9], ["loses", 5]], dry: 5, sees: { rain: ["towels", 6], can: ["warns", 4], music: ["dances", 11] } },
   { id: "colette", name: "Colette", hours: [[4 * AT, 13 * AT], [15 * AT, 22 * AT]], days: 0.75, sits: true, errand: [["checks", 11]], sees: { rain: ["wipes", 7], crow: ["hides", 8], music: ["dances", 12] } },
@@ -51,12 +51,12 @@ export function createRota(date, rnd = Math.random) {
 }
 
 /**
- * One visit: what somebody is doing from when they come until they go. `step` is told whether they have got to where they
+ * One visit: what somebody is doing from when they come until they go. Those with more than one errand are on another at each `turn`. `step` is told whether they have got to where they
  * are going (`there`) and what they see: `rain`, in millimetres an hour; `can`, whether one is open; `music`, { loud } or null; and `crow`, the id of the
  * nearest one on the ground. It gives { doing, event }, the event being what has just begun, if anything has.
  */
-export function createVisit(id) {
-  const { errand, sees } = regular[id], done = new Set();
+export function createVisit(id, turn = 0) {
+  const { errand: first, others = [], sees } = regular[id], errand = [first, ...others][turn % (others.length + 1)], done = new Set();
   let at = -1, left = 0, age = 0, reacts = null;
   const visit = {
     doing: "comes",

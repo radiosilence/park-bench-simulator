@@ -2,10 +2,12 @@ import * as THREE from "three";
 import { BONE } from "./body.js";
 import { add, ahead, across, axes, clamp, cross, from, lerp, mix, part, smooth, sub, turnTo, unit, Spring, Springs, TAU } from "./motion.js";
 import { bobble, both, cap, hang, restBeside, setDown, string } from "./people.js";
+import { dressLead, Lead, LEAD_BONES } from "./lead.js";
 import { shade } from "./skin.js";
 import { createBird } from "./plumage.js";
 import { createRota, createVisit, DEBTOR, WET } from "../sim/regulars.js";
 import { findWays } from "../sim/ways.js";
+import { createLob } from "../sim/lob.js";
 
 // The regulars of Catford: what they look like and how they do what sim/regulars.js has them do. `want.doing` is that, and
 // `want.since` how many seconds they have been at it.
@@ -44,27 +46,29 @@ export const REGULARS = {
     carry(b) { const h = b.joints.hands[1], arm = unit(sub(h, b.joints.elbows[1])); b.put(0, h, upright(b.yaw.x, unit(add(arm, [0, 1, 0], 0.55)))); },
   },
   tony: {
-    manner: { speed: 1.05, cycle: 1.02, arms: 0.5, tall: 1.03, lean: 0.03, bounce: 0.026, curious: 0.8 }, coat: "#3b4f6e", legs: "#8a8f94", hair: "#4a3b32", shoes: "#e9e2cf", skirt: 0.8, head: { beard: "#5b4a3e", draw: bobble("#3f7580", "#e6b04a") }, extra: 4,
-    dress(s) {
-      s.cord([X, X + 1, X + 2], 0.009, "#c2553f");
-      const ring = Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * TAU; return [Math.cos(a) * 0.072, Math.sin(a) * 0.078, 0, 0.0115]; });
-      s.tube(X + 3, ring, "#c2553f", { sides: 7 }); s.disc(X + 3, 0, -0.105, 0, 0.021, 0.006, "#e6b04a", 12);
-    },
+    manner: { speed: 1.05, cycle: 1.02, arms: 0.5, tall: 1.03, lean: 0.03, bounce: 0.026, curious: 0.8 }, coat: "#3b4f6e", legs: "#8a8f94", hair: "#4a3b32", shoes: "#e9e2cf", skirt: 0.8, head: { beard: "#5b4a3e", draw: bobble("#3f7580", "#e6b04a") }, extra: LEAD_BONES + 1,
+    dress(s) { dressLead(s, X, "#c2553f"); s.ball(X + LEAD_BONES, 0, 0, 0, BALL, BALL, BALL, "#c9d64a"); },
     things: () => ({ duke: new Duke() }),
-    want(b, { doing, since }, { duke }) {
-      if (!duke.at) return null;
-      const lead = () => { const pull = sub(duke.collar(b), b.chestAt(0.2, 0, 0.1)), far = Math.hypot(...pull); return { at: add(b.chestAt(0.24, 0.02, 0.2), pull, (0.12 * clamp(far - 0.8, 0, 1)) / far), pole: [0.6, -0.7, -0.4] }; };
-      if (doing === "covers") { const d = smooth(since, 0.2, 1.2) * (1 - smooth(since, 7, 7.8)), over = add(duke.collar(b), [0, 0.42, 0]); return { hands: [d > 0.4 ? () => ({ at: over, pole: [-0.7, 0.1, -0.4] }) : null, lead], crouch: 0.16 * d, lean: 0.42 * d, nod: 0.2 * d }; }
-      if (doing !== "tidies") return { hands: [null, lead] };
-      const down = smooth(since, 0, 1) * (1 - smooth(since, 3.2, 4.4)), f = ahead(b.yaw.x), low = [b.at[0] + f[0] * 0.45, b.at[1] + 0.05, b.at[2] + f[2] * 0.45];
-      return { hands: [down > 0.4 ? () => ({ at: low, pole: [-0.6, -0.5, -0.4] }) : null, lead], crouch: 0.42 * down, lean: 0.62 * down, nod: 0.3 * down };
+    want(b, { doing, since, you }, { duke }) {
+      const at = duke.at, seated = b.seated > 0.5, hold = seated ? spot(0.17, -0.02, 0.24) : spot(0.27, -0.13, 0.06, [0.6, -0.6, -0.5]);
+      if (!at || !b.trunk) return { hands: [null, hold] };
+      const back = add(at, [0, TALL, 0]), hand = (place, k, pole = [-0.7, -0.2, -0.4]) => (k > 0.05 ? (q) => ({ at: lerp(q.chestAt(-0.24, -0.1, 0.12), place, k), pole }) : null);
+      if (doing === "covers") { const d = smooth(since, 0.2, 1.2) * (1 - smooth(since, 7, 7.8)); return { hands: [hand(add(back, [0, 0.2, 0]), d, [-0.7, 0.1, -0.4]), hold], crouch: 0.12 * d, lean: 0.36 * d, look: at }; }
+      if (doing === "tidies") { const d = smooth(since, 0, 1) * (1 - smooth(since, 3.2, 4.4)); return { hands: [hand(add(at, [0, 0.06, 0]), d), hold], crouch: 0.42 * d, lean: 0.6 * d, look: at }; }
+      // Along a back that is as high as a back is, and once or twice behind the ears.
+      if (doing === "pats") { const d = smooth(since, 0.4, 1.4) * (1 - smooth(since, 6.3, 7.4)), f = ahead(b.yaw.x), r = across(b.yaw.x), k = 0.15 * Math.sin(since * 3.6), ears = smooth(since, 3.6, 4) * (1 - smooth(since, 5.4, 5.8)), high = 0.02 * Math.cos(since * 7.2) + 0.09 * ears; return { hands: [hand([back[0] + r[0] * k * (1 - ears) + f[0] * 0.02, back[1] + high + ears * 0.02 * Math.sin(since * 15), back[2] + r[2] * k * (1 - ears) + f[2] * 0.02], d), hold], crouch: 0.4 * d, lean: 0.42 * d, look: back, tilt: 0.14 * d }; }
+      // A flat hand goes down in front of a nose, and a nod says that it did as it was told.
+      if (doing === "tells") { const up = smooth(since, 0.2, 0.7) * (1 - smooth(since, 3, 3.7)), down = smooth(since, 1, 1.6); return { hands: [up > 0.05 ? spot(-0.14, mix(0.5, 0.14, down), 0.46) : null, hold], lean: 0.14 * up, nod: 0.24 * smooth(since, 3.8, 4.1) * (1 - smooth(since, 4.3, 4.6)), look: since > 4.9 ? you : back }; }
+      if (doing === "throws") return { hands: [since < THROW + 0.5 ? blend(blend(spot(-0.16, 0.34, 0.42), spot(-0.4, 0.42, -0.2), smooth(since, 1.3, 1.75)), spot(-0.18, 0.62, 0.46), smooth(since, THROW - 0.18, THROW)) : null, hold], lean: -0.1 * smooth(since, 1.3, 1.75) + 0.24 * smooth(since, THROW - 0.18, THROW) * (1 - smooth(since, THROW + 0.3, THROW + 0.8)), look: since < 1.2 ? (Math.floor(since * 1.6) % 2 ? back : b.joints.hands[0]) : since < THROW + 1.4 ? duke.ball : back };
+      if (doing === "fetches") { const near = duke.reaches(b), d = duke.stoops; return { hands: [near ? hand(duke.ball, smooth(d)) : null, hold], crouch: 0.4 * smooth(d), lean: 0.62 * smooth(d), look: duke.ball ?? at }; }
+      if (doing === "offers") { const down = smooth(since, 0.4, 1.3) * (1 - smooth(since, 1.7, 2.6)), out = smooth(since, 1.7, 2.8) * (1 - smooth(since, 9.2, 10)); return { hands: [since < 1.7 ? hand(add(at, [0, 0.05, 0]), smooth(since, 0.3, 1.3)) : out > 0.02 ? spot(-0.06, -0.02 + 0.02 * Math.sin(since * 2), 0.5) : null, hold], crouch: 0.42 * down + 0.2 * out, lean: 0.6 * down + 0.2 * out, look: since < 2 ? at : Math.floor(since / 2.2) % 3 === 1 ? at : you }; }
+      return { hands: [null, hold], ...(seated ? { look: b.time % 13 < 2.2 ? at : undefined } : {}) };
     },
-    carry(b, dt, want, { duke }) {
-      duke.move(b, dt, want.doing);
-      const a = add(b.joints.hands[1], [0, -0.04, 0]), z = duke.collar(b), far = Math.hypot(...sub(z, a)), m = lerp(a, z, 0.5);
-      // It is held up at the far end by a dog's neck.
-      string(b, 0, a, [m[0], m[1] - Math.max(0.01, 1.35 - far) * 0.3, m[2]], add(z, [0, 0.075, 0]));
-      b.put(3, z, axes(duke.yaw.x, 0.35 + duke.low.x * 0.7, 0.05 * Math.sin(duke.far * 9)));
+    carry(b, dt, { doing, since, wind }, { duke }) {
+      const hand = add(b.joints.hands[1], [0, -0.035, 0]), other = b.joints.hands[0];
+      duke.move(hand, b.yaw.x, dt, { wind, other: doing === "offers" && since > 1.5 && since < 9.6 ? add(other, [0, -0.04, 0]) : null });
+      duke.draw(b, 0, hand);
+      duke.play(b, dt, doing, since);
     },
   },
   dennis: {
@@ -179,23 +183,27 @@ export const PHILS = [
   { manner: { ...CARRY, tall: 0.95, build: 0.92 }, coat: "#a8713f", legs: "#3e4c58", skin: "#a8714e", hair: "#2f2622", skirt: 0.72, head: { draw: cap("#c2553f") } },
 ];
 
-/** Duke, as far as there is anything to go by: a collar at the height of a neck, which goes where it likes. */
-class Duke {
-  constructor() { this.at = null; this.yaw = new Spring(1.6, 0.8); this.vx = new Spring(1.5); this.vz = new Spring(1.5); this.low = new Spring(1.7, 0.7); this.far = 0; this.nose = 0; }
-  place(b) { this.at = null; this.move(b, 0); }
-  move(b, dt, doing) {
-    const s = ahead(b.yaw.x), r = across(b.yaw.x), seated = b.seated > 0.5, stops = doing === "waits" || doing === "tidies" || doing === "covers";
-    const on = seated ? -0.12 : doing === "covers" ? 0.55 : stops ? 0.75 : doing === "dances" ? 0.7 : 0.85 + b.speed * 0.35, side = seated ? 0.1 : doing === "covers" ? -0.22 : stops ? 0.55 : 0.3, goal = [b.at[0] + s[0] * on + r[0] * side, 0, b.at[2] + s[2] * on + r[2] * side];
-    if (!this.at || Math.hypot(goal[0] - this.at[0], goal[2] - this.at[2]) > 4) { this.at = goal; this.yaw.set(b.yaw.x); this.vx.set(0); this.vz.set(0); }
-    if (dt <= 0) return;
-    const dx = goal[0] - this.at[0], dz = goal[2] - this.at[2], v = Math.min(2.4, Math.hypot(dx, dz) * 2.6), l = Math.hypot(dx, dz) || 1;
-    this.at[0] += this.vx.to((dx / l) * v, dt) * dt; this.at[2] += this.vz.to((dz / l) * v, dt) * dt;
-    const speed = Math.hypot(this.vx.x, this.vz.x);
-    this.far += speed * dt; this.nose += dt;
-    if (speed > 0.25) this.yaw.bear(Math.atan2(this.vx.x, -this.vz.x), dt); else this.yaw.to(this.yaw.x, dt);
-    this.low.to(seated ? 1.25 : doing === "waits" ? 1 + 0.12 * Math.sin(this.nose * 11) * Math.max(0, Math.sin(this.nose * 1.3)) : 0, dt);
+const BALL = 0.033, TALL = 0.44, THROW = 2; // metres round a ball and up to a back, and seconds until the ball goes
+/** Duke, as far as there is anything to go by: a lead with a collar at the end of it, and a ball. What Tony makes of them is in `want`. */
+class Duke extends Lead {
+  constructor() { super({ long: 1.62 }); this.ball = null; this.lob = null; this.stoops = 0; }
+  place() { super.place(); this.ball = this.lob = null; }
+  /** Whether he is near enough to the ball to pick it up. */
+  reaches(b) { return !!this.ball && Math.hypot(this.ball[0] - b.at[0], this.ball[2] - b.at[2]) < 0.75; }
+  /** The ball: in a hand, in the air, lying where it fell, or in a pocket. */
+  play(b, dt, doing, since) {
+    const hand = add(b.joints.hands[0], [0, -0.03, -0.02]), i = LEAD_BONES;
+    this.stoops = clamp(this.stoops + dt * (doing === "fetches" && this.reaches(b) ? 0.9 : -1.4), 0, 1);
+    if (doing === "throws" && since < THROW) { this.lob = null; this.ball = hand; }
+    else if (doing === "throws" && !this.lob && this.ball) { const f = ahead(b.yaw.x); this.lob = createLob({ k: "ball", at: [hand[0], -hand[2], hand[1]], v: [f[0] * 4.6, -f[2] * 4.6, 3.1], ...this.where }); }
+    if (this.lob) {
+      this.lob.move(dt);
+      const [x, y, z] = this.lob.at;
+      this.ball = [x, z, -y];
+      if (this.lob.gone || (doing === "fetches" && this.stoops >= 1)) this.lob = this.ball = null;
+    } else if (this.ball && doing !== "throws") this.ball = null;
+    if (this.ball) b.put(i, this.ball, axes(b.yaw.x, -(this.lob?.turn ?? 0))); else away(b, i);
   }
-  collar(b) { const { at, low, far } = this; return [at[0], b.ground(at[0], at[2]) + 0.44 - 0.27 * low.x + 0.018 * Math.sin(far * 13), at[2]]; }
 }
 
 /** The pigeon that Dennis is up against. It comes down, looks at him with one eye and then the other, and leaves on foot. */
@@ -248,8 +256,9 @@ function createPigeon({ plate, casts, ground, group, calm }) {
  * `lanes` are the street's, for whoever is conducting it. What they have begun is added to `events` as { id, what }.
  */
 export function createRegulars({ date, person, go, free, parted, seen, heightOf, lanes = [], plate, casts, ground, group, seats, calm }) {
+  const turns = { tony: Math.floor(Math.random() * 5) };
   const rota = createRota(date), here = [], events = [], pigeon = createPigeon({ plate, casts, ground, group, calm });
-  let seat = null, lane = null, due = 8, ways = new Map(), road = null;
+  let face = [0, 0, 0], seat = null, lane = null, due = 8, ways = new Map(), road = null;
   const waysFor = (id) => { const clear = id === "phils" ? 0.7 : 0, taken = here.find((m) => m.id !== id && m.visit.doing !== "goes")?.place ?? null, key = `${clear} ${taken}`; if (!ways.has(key)) ways.set(key, findWays(seat, free, { clear, lane, others: seats, taken, parted })); return ways.get(key); };
   /** The nearest bit of road that somebody on the seat can see. */
   function findRoad() {
@@ -266,25 +275,51 @@ export function createRegulars({ date, person, go, free, parted, seen, heightOf,
     return m.cue;
   }
   const show = (m, on) => { m.p.show(on); if (!on && m.id === "dennis") pigeon.gone(); };
-  function bring(id, there = false) {
+  function bring(id, there = false, errand = id in turns ? turns[id]++ : 0) {
     const found = waysFor(id);
     if (!found) return false;
     const order = found.ways.length > 1 && Math.random() < 0.5 ? [1, 0] : [0, 1], inn = order.map((i) => found.ways[i]).find((w) => w && !seen(...w.points.at(-1))) ?? (there ? found.ways[0] : null);
     if (!inn) return false;
     const out = found.ways.find((w) => w !== inn) ?? inn, points = inn.points.toReversed(), p = person(id), [s, n] = there ? [found.place, points.at(-2) ?? points[0]] : [points[0], points[1] ?? found.place], yaw = there ? Math.atan2(seat.x - s[0], seat.y - s[1]) : Math.atan2(n[0] - s[0], n[1] - s[1]);
     if (p.stage) p.place(s[0], -s[1], yaw, (seat.f * Math.PI) / 180 + Math.PI); else p.place(s[0], -s[1], yaw + (id === "colette" && !there ? Math.PI : 0));
-    p.things?.duke?.place(p.body);
     p.show();
-    here.push({ id, p, visit: createVisit(id), points, out: out.points, i: there ? points.length : 1, since: 0, was: "comes", place: found.place, first: true, stuck: 0 });
+    here.push({ id, p, visit: createVisit(id, errand), points, out: out.points, i: there ? points.length : 1, since: 0, was: "comes", place: found.place, first: true, stuck: 0 });
     return true;
   }
   /** Goes along a list of places, looking a little way ahead. */
   function along(m) { const { p, points } = m; while (m.i < points.length && Math.hypot(points[m.i][0] - p.at[0], points[m.i][1] + p.at[2]) < 1.1) m.i++; return points[Math.min(m.i, points.length - 1)]; }
   const flat = ([x, y]) => [x, -y], toward = (p, x, z) => Math.atan2(x - p.at[0], p.at[2] - z);
+  /** Every so often Tony stops, looks back at the end of the lead, and lets Duke catch up. */
+  function waitsForDuke(m, want, dt) {
+    const { p } = m, at = p.things.duke.at;
+    m.next = (m.next ?? 2.5 + Math.random() * 3) - dt;
+    if (m.next < -2.8) { m.next = 7 + Math.random() * 6; m.stops = null; }
+    if (m.next > 0 || !at) return;
+    const { x } = p.body.yaw;
+    m.stops ??= { to: [p.at[0], p.at[2]], face: x + clamp(turnTo(x, toward(p, at[0], at[2])), -1.7, 1.7) };
+    Object.assign(want, m.stops, { through: false, look: m.next > -2.2 ? at : null });
+  }
+  /** What he does where he has stopped, which is about where Duke is. */
+  function withDuke(m, want, dt) {
+    const { p } = m, { duke } = p.things, { doing } = want, at = duke.at, [px, , pz] = p.at;
+    if (doing === "dances" || !at) return;
+    if (m.doing !== doing) { m.doing = doing; m.spot = null; m.aim = null; }
+    if (doing === "throws") {
+      // Wherever there is most room for a ball, and if it is all one, across the view.
+      m.aim ??= Array.from({ length: 16 }, (_, i) => (i / 16) * TAU).map((a) => { let far = 0.5; while (far < 7 && free(px + Math.sin(a) * far, -pz + Math.cos(a) * far)) far += 0.5; return [a, far + Math.abs(Math.sin(a - toward(p, face[0], face[2])))]; }).sort((a, b) => b[1] - a[1])[0][0];
+      return Object.assign(want, { to: (m.spot ??= [px, pz]), face: m.aim, look: null });
+    }
+    const goal = doing === "fetches" ? duke.ball : at, near = doing === "fetches" ? 0.42 : doing === "waits" || doing === "tells" ? 0.85 : 0.5;
+    if (!goal) return Object.assign(want, { to: (m.spot ??= [px, pz]), face: null });
+    const dx = px - goal[0], dz = pz - goal[2], far = Math.hypot(dx, dz) || 1;
+    // He goes as near as that, and then stays where he is.
+    if (doing === "fetches" || !m.spot) m.spot = far < near + 0.1 && doing === "waits" ? [px, pz] : [goal[0] + (dx / far) * near, goal[2] + (dz / far) * near];
+    Object.assign(want, { to: m.spot, speed: doing === "fetches" ? 0.95 : 0.6, face: doing === "offers" && m.since > 1.9 ? toward(p, face[0], face[2]) : doing === "fetches" && far > 0.9 ? null : toward(p, goal[0], goal[2]), look: doing === "waits" ? (m.since % 6.5 > 3.6 && m.since % 6.5 < 5.4 ? face : at) : null });
+  }
 
   return {
     events, here,
-    /** Brings somebody in now; `there` for already standing where they are going. */
+    /** Brings somebody in now; `there` for already standing where they are going, and on an errand by its number if they have more than one. */
     bring,
     settle(to, by) { for (const m of here) show(m, false); here.length = 0; pigeon.gone(); seat = to; lane = by; ways = new Map(); due = 5 + Math.random() * 7; road = findRoad(); },
     /** Has the next to come go by another place, and leaves whoever is about to what they are doing. */
@@ -294,7 +329,8 @@ export function createRegulars({ date, person, go, free, parted, seen, heightOf,
     /** Takes back somebody who has got up, and has them leave the way anybody does. */
     leaves(id, p) { const found = waysFor(id); if (!found) return false; const out = found.ways[p.at[0] * 7 % 2 < 1 ? 0 : found.ways.length - 1]; const visit = createVisit(id); visit.doing = "goes"; here.push({ id, p, visit, points: out.points, out: out.points, i: 0, since: 0, was: "goes", place: found.place, first: false, stuck: 0 }); return true; },
     show(on) { for (const m of here) m.p.show(on); if (!on) pigeon.gone(); },
-    move(dt, { t, you, music, can: opened, crows = [], busy = [], quiet = false, rain = 0 }) {
+    move(dt, { t, you, music, can: opened, crows = [], busy = [], quiet = false, rain = 0, wind }) {
+      face = you;
       if ((due -= dt) < 0) {
         due = 12;
         const most = quiet ? 0 : 1 + (here.some((m) => m.id === "mags" || m.id === "phils") ? 1 : 0);
@@ -308,12 +344,13 @@ export function createRegulars({ date, person, go, free, parted, seen, heightOf,
         if (doing !== m.was) { m.since = 0; m.was = doing; m.crow = crow; if (doing === "goes") { m.points = m.out; m.i = 0; due = Math.min(due, 14 + Math.random() * 18); if (id === "dennis") pigeon.leave(); } }
         m.since += dt;
         if (event === "rain") m.minds = true;
-        const want = { doing, since: m.since, look: null, wet: !!m.minds && rain > WET };
+        const want = { doing, since: m.since, look: null, wet: !!m.minds && rain > WET, you, wind };
         if (doing === "comes" || doing === "goes") {
           const to = along(m), end = m.i >= m.points.length;
           Object.assign(want, soaked(id, rain, p.look?.manner), { to: flat(end && doing === "comes" ? m.place : to), through: !(end && doing === "comes") });
           if (id === "colette") { const d = Math.hypot(to[0] - x, to[1] - y); if (d > 0.3) want.face = Math.atan2(to[0] - x, to[1] - y) + Math.PI; }
           if (doing === "comes" && Math.hypot(x - seat.x, y - seat.y) < 6 && id !== "colette") want.look = you;
+          if (id === "tony") waitsForDuke(m, want, dt);
           m.stuck = p.body.speed < 0.1 && !p.stage ? m.stuck + dt : 0;
           const last = m.points.at(-1), gone = doing === "goes" && Math.hypot(last[0] - x, last[1] - y) < 1.2;
           if (gone && seen(x, y) && !m.back) { m.back = true; } // somebody is watching the way out, so on they go a while
@@ -325,7 +362,7 @@ export function createRegulars({ date, person, go, free, parted, seen, heightOf,
           if (doing === "conducts") Object.assign(want, { face: road ? toward(p, road[0], -road[1]) : facing, look: null, cue: cue(m, dt) });
           if (id === "colette" && doing !== "hides" && doing !== "wipes") want.face = facing + Math.PI; // you are in the mirror
           if (doing === "leads" || doing === "dances") want.beat = music && !music.calm ? { steps: music.steps, much: doing === "dances" ? 0.85 + 0.15 * music.loud : 1 } : null;
-          if (["waits", "tidies", "covers"].includes(doing)) { const d = p.things.duke?.at; Object.assign(want, { face: m.waits ??= p.body.yaw.x, look: doing !== "waits" && d ? [d[0], d[1], d[2]] : m.since > 2 && m.since < 6 ? you : null }); }
+          if (id === "tony") withDuke(m, want, dt);
           if (doing === "looks") Object.assign(want, { look: [x + 5 * Math.sin(m.since * 0.5), heightOf(x, y) + 6, -y - 4], face: null });
           if (doing === "asks" && crow) { const c = m.crow ?? crow, d = Math.hypot(c.x - x, c.y - y) || 1, k = Math.max(0, d - 1.25) / d; Object.assign(want, { to: [x + (c.x - x) * k, -(y + (c.y - y) * k)], face: toward(p, c.x, -c.y), look: [c.x, heightOf(c.x, c.y) + 0.15, -c.y], speed: 0.6 }); }
           if (doing === "hides" && m.crow) { const c = m.crow, d = Math.hypot(c.x - x, c.y - y) || 1, gx = x - ((c.x - x) / d) * 0.6, gy = y - ((c.y - y) / d) * 0.6; Object.assign(want, { to: free(gx, gy) && m.since < 4 ? [gx, -gy] : [x, -y], face: toward(p, c.x, -c.y), look: [c.x, heightOf(c.x, c.y) + 0.2, -c.y], speed: 0.55 }); }

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BONE, Body, proportions, restOf } from "./body.js";
 import { Spring, Springs, TAU, add, ahead, across, axes, clamp, cross, from, lerp, mix, smooth, sub, unit } from "./motion.js";
 import { joint, shade, skinned, skinner } from "./skin.js";
+import { dressLead, Lead, LEAD_BONES } from "./lead.js";
 
 // Everybody who is not the sitter, made of the same cut shapes over the same bones, and told apart by what they wear, what
 // they carry and how they go about it. Nobody here is anybody.
@@ -81,12 +82,14 @@ export function createPerson(look, { material, casts, ground, seed = 1, calm = f
   if (!known.has(look)) { const s = skinner(), p = proportions(body.manner); clothe(s, look, p); look.dress?.(s, p, restOf(p)); known.set(look, s.geometry()); }
   const mesh = casts.add(skinned(known.get(look), material, body.bones)), things = look.things?.(body) ?? {};
   mesh.visible = false;
+  /** What they have with them comes along when they turn up somewhere. */
+  const comes = () => { things.place?.(body); for (const one of Object.values(things)) if (one instanceof Lead) one.place(); };
   return {
     body, mesh, look, things,
     get at() { return body.at; },
     show(on = true) { mesh.visible = on; },
-    place(x, z, yaw) { body.place(x, z, yaw); things.place?.(body); return this; },
-    sitDown(sit) { body.sitDown(sit); things.place?.(body); return this; },
+    place(x, z, yaw) { body.place(x, z, yaw); comes(); return this; },
+    sitDown(sit) { body.sitDown(sit); comes(); return this; },
     /** Moves them on by `dt` seconds, about whatever `want` says, and their things with them. */
     move(dt, want = {}) {
       if (!body.trunk) body.build(want);
@@ -202,10 +205,11 @@ export const FIGURES = {
     want: (b) => { const a = axes(b.yaw.x); return { hands: both((k) => ({ at: from(b.at, a, k * 0.14, 0.72, 0.25), pole: [k * 0.7, -0.6, -0.2] })) }; },
     carry(b, dt, want, t) { t.far += b.speed * dt; const a = axes(b.yaw.x, 0, t.lean.to(clamp(b.yaw.v * 0.1, -0.2, 0.2), dt)); b.put(0, b.at, a); b.put(1, from(b.at, a, 0, 0.065, 0.34), turned(b.yaw.x, t.far, 0.065)); b.put(2, from(b.at, a, 0, 0.065, -0.3), turned(b.yaw.x, t.far, 0.065)); },
   },
-  dogwalker: { manner: { speed: 1.2, cycle: 1.0, arms: 0.5, lean: 0.02 }, coat: "#3e5a78", legs: "#7a6a4f", hair: "#b9b4a6", skirt: 0.62, head: { draw: bobble("#6f8f5a", "#efe2c4") }, dog: 0, extra: 3,
-    dress(s) { s.cord([X, X + 1, X + 2], 0.009, "#c2553f"); },
+  dogwalker: { manner: { speed: 1.2, cycle: 1.0, arms: 0.5, lean: 0.02 }, coat: "#3e5a78", legs: "#7a6a4f", hair: "#b9b4a6", skirt: 0.62, head: { draw: bobble("#6f8f5a", "#efe2c4") }, dog: 0, extra: LEAD_BONES,
+    dress(s) { dressLead(s, X, "#c2553f", { worn: true }); },
+    things: () => ({ lead: new Lead({ long: 2 }) }),
     want: (b, want, t) => ({ hands: [want.hands?.[0], t.dog ? () => { const pull = sub(t.dog.collar(), b.chestAt(0.2, 0, 0.1)), far = Math.hypot(...pull); return { at: add(b.chestAt(0.24, 0.02, 0.2), pull, (0.1 * clamp(far - 1, 0, 1)) / far), pole: [0.6, -0.7, -0.4] }; } : null] }),
-    carry(b, dt, want, t) { if (!t.dog) return; const a = add(b.joints.hands[1], [0, -0.05, 0]), z = t.dog.collar(), far = Math.hypot(...sub(z, a)), m = lerp(a, z, 0.5); string(b, 0, a, [m[0], m[1] - Math.max(0.02, 1.9 - far) * 0.45, m[2]], z); },
+    carry(b, dt, want, { dog, lead }) { if (!dog) return; const hand = add(b.joints.hands[1], [0, -0.05, 0]); lead.move(hand, b.yaw.x, dt, { other: dog.collar(), worn: true }); lead.draw(b, 0, hand); },
   },
   trolley: {
     manner: { speed: 0.85, cycle: 1.1, tall: 0.92, build: 1.1, arms: 0.35, lean: 0.1, stoop: 0.3, hips: 1.2, sway: 0.75, curious: 1.2 }, coat: "#7d5a78", legs: "#4a4f63", hair: "#d8d2c4", skirt: 0.45, head: { bun: true, draw: felt("#5f7360", "#e6b04a") }, extra: 2,
