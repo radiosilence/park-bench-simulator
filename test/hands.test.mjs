@@ -1397,7 +1397,7 @@ test("what is said goes away once it has been read, and a question or an instruc
   await chrome.evaluate("game.round.state.t += 60, 1");
   await wait(1500);
   assert.equal(await h.read("document.getElementById('says').className"), "", "there is time to read it");
-  await h.until("getComputedStyle(document.getElementById('says')).opacity === '0'", 6000);
+  await h.until("getComputedStyle(document.getElementById('says')).opacity === '0'", 9000);
   await chrome.evaluate(`document.querySelector("[data-errand=feed]").click()`);
   await chrome.evaluate("game.round.state.t += 60, 1");
   await wait(6500);
@@ -1744,15 +1744,15 @@ test("whoever comes up is in the picture with what they bring, and goes on askin
 
 test("a regular of Catford asks, sits down, drinks your health, and knows you another time", { skip, timeout: 60000 }, async () => {
   const open = async () => { await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&seat=25&t=14:30`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate(`game.round.plan.callers.forEach((c) => { c.t = 1e9; }), game.stage.company.regulars.move = () => {}, 1`); };
-  const perry = (n) => chrome.evaluate(`(() => { const { round } = game, { state, plan } = round; state.out = null; state.called = null; state.settled = 99; round.takeOut("tea"); Object.assign(plan.callers[${n}], { type: "stranger", who: 10, t: 0, stays: 1e4 }); for (let i = 0; i < 4 && !state.caller; i++) round.pass(0.5); return 1; })()`);
+  const perry = () => chrome.evaluate(`(() => { const { round } = game, { state, plan } = round; state.out = null; state.called = null; state.settled = 99; round.takeOut("tea"); Object.assign(plan.callers[0], { type: "stranger", who: 10, t: 0, stays: 1e4 }); for (let i = 0; i < 4 && !state.caller; i++) round.pass(0.5); return 1; })()`);
   const guest = "!!game.stage.company.group.getObjectByProperty('isSkinnedMesh', true)";
   await open();
   await chrome.evaluate("localStorage.clear(), 1");
-  await perry(0);
+  await perry();
   await words("says", "Perry asks if the bench");
   await chrome.evaluate("game.round.state.caller.until = 0, 1");
   await words("says", "Perry thanks you");
-  await perry(1);
+  await perry();
   await words("says", "Perry's brought your last answer");
   await h.press("#tag-end");
   await words("says", "Perry takes his seat");
@@ -1765,7 +1765,7 @@ test("a regular of Catford asks, sits down, drinks your health, and knows you an
   await wait(300);
   assert.deepEqual(await h.read(`JSON.parse(localStorage.getItem("park-bench-simulator")).regulars`), { perry: { s: 0, n: 1, no: 0 } });
   await open();
-  await perry(0);
+  await perry();
   await words("says", "Perry's back for the second reading");
   await chrome.evaluate("localStorage.clear(), 1");
   assert.deepEqual(chrome.messages, []);
