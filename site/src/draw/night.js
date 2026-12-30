@@ -1,18 +1,20 @@
 import * as THREE from "three";
 import { kerbside } from "../sim/kerbside.js";
+import { frontsOf, isLit } from "../sim/hours.js";
 
 // The street after dark. By day it is paper with shade printed on it; at night the paper is dark and the light is printed.
 // The colours that everything shares are turned down, and where a lamp reaches comes from a map of light seen from above,
 // which plate() in draw/skylight.js looks at once for each pixel. However many lamps there are, it costs the same look.
 
 const c = (hex) => new THREE.Color(hex), { lerp, smoothstep } = THREE.MathUtils;
-const NIGHT = { light: c("#66749c"), ink: c("#454f78"), zenith: c("#232e4f"), horizon: c("#56546a"), cloud: c("#4a5069"), shade: c("#333c58"), haze: c("#38425f"), fog: c("#4d5268") };
+const DARK = { light: c("#66749c"), ink: c("#454f78"), zenith: c("#232e4f"), horizon: c("#56546a"), cloud: c("#4a5069"), shade: c("#333c58"), haze: c("#38425f"), fog: c("#4d5268") };
+const TOWN = { ...DARK, light: c("#75809f"), ink: c("#525a80"), zenith: c("#303a61"), horizon: c("#7d6f78"), cloud: c("#6d6579"), shade: c("#494a68"), haze: c("#474e6b"), fog: c("#5d5d70") }; // where a town lights its own sky
 export const SODIUM = "#ffc873", WINDOW = "#ffdf9c", BEAM = "#fff0cf", TAIL = "#ff4a36", COLD = "#dbe6ee";
 const FINE = 512, SPAN = 104; // texels and metres across the map that follows the eye
 const DEEP = 6.2; // metres a shop front's light reaches over the pavement
 
 export const NIGHT_GLSL = /* glsl */ `
-uniform float uNight, uLamps; // how far the day has gone out, and how far the lamps have come on
+uniform float uNight, uLamps, uTown; // how far the day has gone out, how far the lamps have come on, and how much of a town there is under the sky
 uniform sampler2D uPools, uPoolsNear; // light on the ground: its colour, and how near its middle a place is
 uniform vec4 uPoolBox, uPoolNearBox; // corner, extent
 vec3 faces = vec3(0.0); // which way what is being printed faces, or nothing for the ground
@@ -24,7 +26,7 @@ vec4 poolAt(vec2 at) {
 /** The same paper after dark: \`c\` is how the last of the day leaves it, and lamplight is laid on in flat steps with cut edges. */
 vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.86, 0.98, 1.3), 0.42 * uNight);
-  c = mix(c, c * 1.3 + vec3(0.007, 0.0095, 0.019), uNight); // dark paper is never black
+  c = mix(c, c * mix(1.3, 1.72, uTown) + mix(vec3(0.007, 0.0095, 0.019), vec3(0.021, 0.026, 0.046), uTown), uNight); // dark paper is never black
   if (uLamps <= 0.0) return c;
   vec2 at = vec2(world.x, -world.z) + vec2(faces.x, -faces.z) * 0.5;
   vec4 p = poolAt(at);
@@ -44,15 +46,11 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
 /** Every lamp that stands still: { x, y, out: [east, north], half, deep, spread, hue, round }, a round one measured from its middle and any other from the wall it is in. */
 export function lampsOf(world) {
   const { posts, lamps } = kerbside(world), list = [];
-  for (const [heads, reach, out] of [[posts, 11, 1.2], [lamps, 9.5, 0.85]]) for (const { x, y, yaw } of heads) {
+  for (const [heads, reach, long, out] of [[posts, 12, 18, 1.2], [lamps, 11.5, 14, 0.85]]) for (const { x, y, yaw } of heads) {
     const e = Math.sin(yaw), n = Math.cos(yaw);
-    list.push({ x: x + e * out, y: y + n * out, out: [e, n], half: reach * 1.25, deep: reach, hue: SODIUM, round: 1 });
+    list.push({ x: x + e * out, y: y + n * out, out: [e, n], half: long, deep: reach, hue: SODIUM, round: 1 });
   }
-  for (const { wall: [ax, ay, bx, by], glow, open } of world.shops ?? []) {
-    if (open === "shutter" || !open) continue;
-    const l = Math.hypot(bx - ax, by - ay), e = (by - ay) / l, n = -(bx - ax) / l;
-    list.push({ x: (ax + bx) / 2, y: (ay + by) / 2, out: [e, n], half: l / 2, deep: DEEP, spread: 0.3, hue: glow ?? WINDOW });
-  }
+  for (const { x, y, out, wide, shop } of frontsOf(world)) list.push({ x, y, out, half: wide / 2, deep: DEEP, spread: 0.3, hue: shop.glow ?? WINDOW, shop });
   // Bus shelters, telephone boxes and the roof of the petrol station have a colder light.
   const { north, south } = world, cold = (x, y, half, deep = half, f = 0) => list.push({ x, y, out: [Math.sin((f * Math.PI) / 180), Math.cos((f * Math.PI) / 180)], half, deep, hue: COLD, round: 1 });
   for (const { x, y, f } of north?.shelters ?? []) cold(x, y, 3.6, 2.6, f);
@@ -111,13 +109,14 @@ function painter(room) {
   };
 }
 
-export const nightUniforms = () => ({ uNight: { value: 0 }, uLamps: { value: 0 }, uPools: { value: null }, uPoolsNear: { value: null }, uPoolBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolNearBox: { value: new THREE.Vector4(0, 0, 1, 1) } });
+export const nightUniforms = () => ({ uNight: { value: 0 }, uLamps: { value: 0 }, uTown: { value: 0 }, uPools: { value: null }, uPoolsNear: { value: null }, uPoolBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolNearBox: { value: new THREE.Vector4(0, 0, 1, 1) } });
 
 /** Keeps the map of light, and turns the day down. `town` is null where there are no lamps. */
 export function createNight(renderer, world, plate, palette, town) {
-  const ink = palette.ink.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
+  const NIGHT = town ? TOWN : DARK, ink = palette.ink.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
   const sheet = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  let far = null, near = null;
+  let far = null, near = null, lit = -1, minute = 0;
+  plate.uTown.value = town ? 1 : 0;
   if (town) {
     const xs = fixed.map((l) => l.x), ys = fixed.map((l) => l.y), x0 = Math.min(...xs) - 16, y0 = Math.min(...ys) - 16, w = Math.max(...xs) + 16 - x0, h = Math.max(...ys) + 16 - y0;
     plate.uPoolBox.value.set(x0, y0, w, h);
@@ -128,8 +127,9 @@ export function createNight(renderer, world, plate, palette, town) {
     fixed,
     /** Paints the fixed map afresh before the next picture. */
     again() { if (far) far.stale = true; },
-    /** Turns the shared colours down for the sun at `altitude`, once the light of the day has been worked out. */
-    light(altitude) {
+    /** Turns the shared colours down for the sun at `altitude` at the minute `t`, once the light of the day has been worked out. */
+    light(altitude, t) {
+      minute = t;
       const night = 1 - smoothstep(altitude, -0.11, 0.02), gone = 1 - smoothstep(altitude, -0.17, -0.02);
       plate.uNight.value = night;
       plate.uLamps.value = town ? 1 - smoothstep(altitude, -0.025, 0.012) : 0;
@@ -144,10 +144,13 @@ export function createNight(renderer, world, plate, palette, town) {
     /** Paints the light round the eye, with whatever is driving about in it. */
     draw(at) {
       if (!town || plate.uLamps.value <= 0) return;
-      if (far.stale) { brush.count = 0; for (const one of fixed) brush.add(one); brush.paint(renderer, far.target, plate.uPoolBox.value); far.stale = false; far.count = brush.count; }
+      const still = fixed.reduce((n, one) => n + (one.shop && isLit(one.shop, minute) ? 1 : 0), 0);
+      if (still !== lit) { lit = still; far.stale = true; }
+      if (far.stale) { brush.count = 0; for (const one of fixed) if (!one.shop || isLit(one.shop, minute)) brush.add(one); brush.paint(renderer, far.target, plate.uPoolBox.value); far.stale = false; far.count = brush.count; }
       const step = SPAN / FINE, x = Math.round((at.x - SPAN / 2) / step) * step, y = Math.round((-at.z - SPAN / 2) / step) * step;
       plate.uPoolNearBox.value.set(x, y, SPAN, SPAN);
       brush.count = far.count;
+      for (const { x, y } of town.flags) brush.add({ x, y, out: [0, 1], half: 5, deep: 5, hue: COLD, round: 1 });
       for (const { x: vx, y: vy, yaw, bus } of town.driving(at.x, -at.z, SPAN)) {
         const e = Math.sin(yaw), n = Math.cos(yaw), nose = bus ? 5.4 : 2.1, tail = bus ? 5.4 : 2.1;
         brush.add({ x: vx + e * nose, y: vy + n * nose, out: [e, n], half: 0.9, deep: 17, spread: 0.2, hue: BEAM });

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { boards } from "./letters.js";
 import { bird, menu, painter } from "./takeaway.js";
-import { INDOORS, PRINT, SHOWN } from "./vehicles.js";
+import { INDOORS, PRINT, SHOWN, until } from "./vehicles.js";
 
 const c = (hex) => new THREE.Color(hex), GLASS = c("#5f7480"), DIM = c("#46545e"), INK = c("#2b3238"), STEEL = c("#a9b0ae"), LIT = -1, WALLS = c("#b7a47c"), CEILING = c("#e2cf9f"), TUBE = c("#fff6dc"), FLOOR = c("#7d705c"), SHELF = c("#8d7a5e");
 export const TOP = 3.7; // metres from the pavement to the ledge over the signs, which belongs to the wall
@@ -20,8 +20,10 @@ export function row(words, size, style = {}) {
 
 export function createShopfronts(world, material, casts, ground) {
   const b = builder();
-  for (const shop of world.shops) front(b, shop.open === "shutter" ? { ...shop, sign: shop.sign && { ...shop.sign, shut: 1 } } : shop, ground);
-  const mesh = new THREE.Mesh(b.geometry(), material);
+  const turns = world.shops.map((shop) => { const first = b.corners; front(b, shop.open === "shutter" ? { ...shop, sign: shop.sign && { ...shop.sign, shut: 1 } } : shop, ground); return [first, b.corners, shop.hours?.shuts]; });
+  const shape = b.geometry(), base = shape.attributes.base.array;
+  for (const [first, last, shuts] of turns) if (shuts) for (let i = first; i < last; i++) if (base[i] < -0.5 && base[i] > SHOWN - 0.5) base[i] += until(shuts);
+  const mesh = new THREE.Mesh(shape, material);
   mesh.frustumCulled = false;
   return casts.add(mesh);
 }

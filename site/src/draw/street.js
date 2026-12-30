@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GOES, HALTS } from "./vehicles.js";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
@@ -75,10 +76,10 @@ export const KINDS = {
   },
   lights: (b, m, { walk = 0 }) => {
     // On the way over the road it has a red man, since the traffic has the green, and the button is in a yellow box.
-    if (walk) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((walk * Math.PI) / 2)); box(b, 0, 2.3, -0.17, 0.27, 0.54, 0.15, BLACK, side); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.012, 14).rotateX(Math.PI / 2), c("#2a5a48"), side.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, -0.25))); for (const [x, y, w, h] of [[0, 2.5, 0.04, 0.04], [0, 2.425, 0.062, 0.09], [-0.017, 2.345, 0.022, 0.09], [0.017, 2.345, 0.022, 0.09]]) b.add(new THREE.BoxGeometry(w, h, 0.01), c("#f0523c"), side.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, -0.25)), -2); box(b, 0, 1.03, -0.11, 0.17, 0.3, 0.1, AMBER, side); box(b, 0, 1.24, -0.11, 0.17, 0.13, 0.1, BLACK, side); }
+    if (walk) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((walk * Math.PI) / 2)); box(b, 0, 2.3, -0.17, 0.27, 0.54, 0.15, BLACK, side); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.012, 14).rotateX(Math.PI / 2), c("#4fd39a"), side.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, -0.25)), HALTS); for (const [x, y, w, h] of [[0, 2.5, 0.04, 0.04], [0, 2.425, 0.062, 0.09], [-0.017, 2.345, 0.022, 0.09], [0.017, 2.345, 0.022, 0.09]]) b.add(new THREE.BoxGeometry(w, h, 0.01), c("#f0523c"), side.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, -0.25)), GOES); box(b, 0, 1.03, -0.11, 0.17, 0.3, 0.1, AMBER, side); box(b, 0, 1.24, -0.11, 0.17, 0.13, 0.1, BLACK, side); }
     rod(b, [0, -0.2, 0], [0, 3.1, 0], 0.057, BLACK, m, 9);
     box(b, 0, 2.62, -0.14, 0.24, 0.72, 0.16, BLACK, m); box(b, 0, 2.62, -0.05, 0.5, 0.98, 0.02, BLACK, m); box(b, 0.1, 1.15, 0.05, 0.2, 0.34, 0.16, AMBER, m);
-    [["#7a3430", 2.85, 0], ["#7a5c30", 2.62, 0], ["#4fd39a", 2.39, -2]].forEach(([hex, y, lit]) => { b.add(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14).rotateX(Math.PI / 2), c(hex), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.227)), lit); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.13, 12, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.28))); });
+    [["#ff4a36", 2.85, HALTS], ["#7a5c30", 2.62, 0], ["#4fd39a", 2.39, GOES]].forEach(([hex, y, lit]) => { b.add(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14).rotateX(Math.PI / 2), c(hex), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.227)), lit); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.13, 12, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.28))); });
   },
   wheelie: (b, m, { on }) => {
     const paint = c(on), lid = paint.clone().multiplyScalar(1.25), at = m.clone();

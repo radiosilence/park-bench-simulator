@@ -2,6 +2,7 @@ import { heightAt, SOLID } from "./world.js";
 
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const made = new WeakMap();
+const SLIDES = [0, ...[2, 4, 6, 8, 10].flatMap((d) => [d, -d])]; // metres that a lamp may be moved along the kerb
 
 /**
  * What stands along the roads of a town that no list has: lamp posts down both sides of the main ones, cars wherever people
@@ -16,6 +17,8 @@ export function kerbside(world) {
   const ways = (world.lines ?? []).filter(({ k }) => k === "road" || k === "service").map(({ p, w }) => ({ p, w, box: [0, 1].map((n) => Math.min(...p.map((q) => q[n])) - w / 2 - 5).concat([0, 1].map((n) => Math.max(...p.map((q) => q[n])) + w / 2 + 5)) }));
   /** Not across the mouth of another road, nor at either end of its own. */
   const free = (line, x, y) => [line.p[0], line.p.at(-1)].every(([u, v]) => Math.hypot(u - x, v - y) > 6) && ways.every(({ p, w, box: [x0, y0, x1, y1] }) => p === line.p || x < x0 || y < y0 || x > x1 || y > y1 || p.every(([bx, by], i) => { if (!i) return true; const [ax, ay] = p[i - 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y) > w / 2 + 5; }));
+  /** The mapped lamps that light a main road: those in the greens and the side roads are not among them. */
+  const byRoad = (world.lamps ?? []).filter(([x, y]) => (world.lines ?? []).some(({ main, p, w }) => main && p.some(([bx, by], i) => { if (!i) return false; const [ax, ay] = p[i - 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < w / 2 + 3; }))).map(([x, y]) => ({ x, y }));
   (world.lines ?? []).forEach((line, n) => {
     if (line.k !== "road") return;
     let carry = hash(n) * 14;
@@ -24,12 +27,13 @@ export function kerbside(world) {
       for (; carry < l; carry += line.main ? 15 : 6.4) {
         const x = ax + dx * carry, y = ay + dy * carry, side = hash(x, y) > 0.5 ? 1 : -1, yaw = Math.atan2(dx, dy);
         if (line.main) {
-          // One that would stand on top of something else in the street goes a little further along.
+          // One that would stand on top of something else in the street goes further along the kerb until it does not.
           const s = posts.length % 2 ? 1 : -1;
-          for (const slide of [0, 2, -2, 4, -4]) {
+          for (const slide of SLIDES) {
             const px = x + dx * slide - dy * s * (line.w / 2 + 0.9), py = y + dy * slide + dx * s * (line.w / 2 + 0.9);
             if (things.some(([u, v, room]) => Math.hypot(u - px, v - py) < room)) continue;
-            if (inTown(px, py) && open(px, py) && Math.hypot(px - world.cat[0], py - world.cat[1]) > 16 && clearOfSeats(px, py, 2.2) && world.lamps.every(([u, v]) => Math.hypot(u - px, v - py) > 30)) posts.push({ x: px, y: py, yaw: yaw + (s * Math.PI) / 2 });
+            if (!inTown(px, py) || !open(px, py) || Math.hypot(px - world.cat[0], py - world.cat[1]) < 16 || !clearOfSeats(px, py, 2.2)) continue;
+            if (![...byRoad, ...posts].some((q) => Math.hypot(q.x - px, q.y - py) < 13)) posts.push({ x: px, y: py, yaw: yaw + (s * Math.PI) / 2 });
             break;
           }
         } else if (hash(y, x) > 0.42 && free(line, x, y)) {

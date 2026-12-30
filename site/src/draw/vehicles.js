@@ -12,19 +12,25 @@ export const BRAKE = -3, LEFT = -4, RIGHT = -5; // and lamps that come on when t
 export const PRINT = -6; // and something with a light behind it, which keeps its own colours
 export const INDOORS = -7; // and what is seen in a shop with its lights on, by day as well, where no sun falls on the glass
 export const SHOWN = -8; // and something with a lamp over it, which has them after dark
+export const HALTS = -9, GOES = -10; // and what is lit on a signal while the traffic is held, and while it is not
+const NEVER = 0.02, NOON = 720; // what is added to any of these for a shop: how far into the night its lights are on
+/** The number to add to the light of something that is put out at `minute`. */
+export const until = (minute) => 0.05 + (0.37 * Math.min(1440, Math.max(0, minute - NOON))) / 1440;
 export const LAMPS = /* glsl */ `
-  if (vBase < -0.5 && vBase > -2.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim));
-  if (vBase < -6.5 && vBase > -7.5) lamp = vec4(vTint, mix(0.5, 0.94, smoothstep(0.1, 0.4, uDusk)) * mix(0.08, 1.0, dim));
-  if (vBase < -5.5 && vBase > -6.5) lamp = vec4(vTint * 1.06, smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.92, dim));
-  if (vBase < -7.5 && vBase > -8.5) lamp = vec4(vTint * vec3(0.92, 0.88, 0.78), uLamps * 0.86);`;
+  float put = vBase - floor(vBase + 0.5), on = put < ${NEVER} ? 1.0 : step(uHour, put);
+  if (vBase < -0.5 && vBase > -2.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim) * on);
+  if (vBase < -6.5 && vBase > -7.5) lamp = vec4(vTint, mix(0.5, 0.94, smoothstep(0.1, 0.4, uDusk)) * mix(0.08, 1.0, dim) * on);
+  if (vBase < -5.5 && vBase > -6.5) lamp = vec4(vTint * 1.06, smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.92, dim) * on);
+  if (vBase < -7.5 && vBase > -8.5) lamp = vec4(vTint * vec3(0.92, 0.88, 0.78), uLamps * 0.86 * on);
+  if (vBase < -8.5 && vBase > -10.5) { float shows = vBase > -9.5 ? uHeld : 1.0 - uHeld; paper *= 0.4; lamp = vec4(vTint, shows); }`;
 
 /** What vehicles are printed with: besides the glow of dusk, the lamps that each of them has on by itself. */
 export function vehicleMaterial(plate) {
   const m = solidMaterial(plate, { marks: `${LAMPS}
     if (vBase < -2.5) {
-      float on = vBase > -3.5 ? vSignal.x : vBase > -4.5 ? vSignal.y : vSignal.z;
+      float shows = vBase > -3.5 ? vSignal.x : vBase > -4.5 ? vSignal.y : vSignal.z;
       vec3 glow = vBase > -3.5 ? vec3(1.0, 0.3, 0.2) : vec3(1.0, 0.72, 0.2);
-      lamp = vec4(glow, max(on, vBase > -3.5 ? 0.55 * smoothstep(0.2, 0.6, uDusk) : 0.0));
+      lamp = vec4(glow, max(shows, vBase > -3.5 ? 0.55 * smoothstep(0.2, 0.6, uDusk) : 0.0));
     }` });
   m.vertexShader = m.vertexShader.replace("void main() {", "attribute vec3 signal; varying vec3 vSignal; void main() { vSignal = signal;");
   m.fragmentShader = m.fragmentShader.replace("void main() {", "varying vec3 vSignal; void main() {");
