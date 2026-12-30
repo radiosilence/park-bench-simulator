@@ -1,4 +1,4 @@
-// Drives a private copy of Chrome over its debugging protocol, with no dependencies.
+// Drives a private copy of Chrome over its debugging protocol, with no dependencies. It is always muted; the page cannot tell.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -8,7 +8,7 @@ export const BINARY = process.env.CHROME ?? "/Applications/Google Chrome.app/Con
 
 export async function openChrome({ width = 1500, height = 1000, dpr = 1, visible = false } = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "bench-chrome-"));
-  const args = [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--use-angle=metal",
+  const args = [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--use-angle=metal", "--mute-audio",
     `--window-size=${width},${height}`, ...(visible ? [] : ["--headless=new", "--hide-scrollbars"]), "about:blank"];
   const child = spawn(BINARY, args, { stdio: ["ignore", "ignore", "pipe"] });
   const url = await new Promise((resolve, reject) => {
