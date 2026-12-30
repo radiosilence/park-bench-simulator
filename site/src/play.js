@@ -1213,7 +1213,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const put = (el, words) => { if (el.textContent !== words) el.textContent = words; };
   const SOON = 8; // minutes off being cold that are worth a warning
   let tallied = null, shaded = false, overcast = false; // whether the last to be felt was no sun at all
-  let early = left?.moved === "dawn"; // whoever has sat through the night knows that there is no sun, until there has been some
+  const early = left?.moved === "dawn" ? afternoon.sunrise + 20 : 0; // until when whoever has sat through the night knows what there is of the sun
   /** What there is to be done about it. */
   const wayOut = (wet) => (dark() && !wet ? (world.place === "park" ? N.FIND_PARK : N.FIND) : wet ? (sunnier() ? S.OTHER_END : S.FIND_DRY) : sunnier() ? W.OTHER_END : W.FIND_SUN);
   /** Says once for each time the shade or the rain comes how long it can be sat in; the margin goes on saying so. */
@@ -1222,9 +1222,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     overcast = felt === "cloud" || (overcast && felt === "shade" && !state.chill);
     const night = dark() && !wet;
     if (is === "cold") shaded = true;
-    if (felt === "sun" || felt === "leaves") early = false;
-    if (!state.chill) shaded = early;
-    if (early && !wet) return;
+    if (!state.chill) shaded = false;
+    if (state.t < early && !wet) shaded = true;
     // A wet bench has been remarked on, and the margin counts it down.
     if (damp || shaded || is === "held" || !state.chill || chilly > SOON) return;
     shaded = true;
