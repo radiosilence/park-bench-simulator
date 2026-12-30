@@ -6,8 +6,8 @@ import { hipped } from "../sim/roofs.js";
 // What a wall is made of. The whole number travels to the shader with a fraction that is the building's own.
 const BLANK = 0, HOUSE = 1, SHOP = 2, BLOCK = 3, CHURCH = 4, BRICKS = 5; // the last is a wall with nothing in it but its bricks
 /** How a front from the photographs is laid out, by the names pipeline/street.mjs uses. The first three are windows over a shop. */
-const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render"];
-const AROUND = ["flats", "towers", "tower", "render"], GREEN = 938; // those with windows on every side, and how far east the greens are
+const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render", "panels", "strips", "fins", "store"];
+const AROUND = ["flats", "towers", "tower", "render", "panels", "strips", "fins"], GREEN = 938; // those with windows on every side, and how far east the greens are
 /** The roof of a photographed house: along the street, or with its gable to it. */
 function turned(measure, ring, k, own, house) {
   const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % ring.length], l = Math.hypot(bx - ax, by - ay), along = [(bx - ax) / l, (by - ay) / l], roof = measure(own.gable ? [along[1], -along[0]] : along), [, , t0, t1] = roof.box;
@@ -83,6 +83,44 @@ const FRONTS = /* glsl */ `
           paper = mix(vec3(0.34, 0.33, 0.33), sheet, step(0.25, up) * step(up, 3.9) * (1.0 - step(abs(fract(at) - 0.5), 0.5) * step(0.49, abs(fract(at) - 0.5))));
         }
         lit = step(hash21(vec2(floor(along / unit), level) + own * 57.0), uDusk * 0.7);
+      } else if (style == 13.0) {
+        // Flats of the sixties: white boxes two storeys high that step in and out, a dark floor under them, and rough concrete at the ends.
+        float y = up - 5.6, st = y / 2.7, v = fract(st) * 2.7, level = floor(st), unit = len / max(1.0, floor(len / 3.6 + 0.5)), col = floor(along / unit), u = mod(along, unit) - unit * 0.5, wide = step(16.0, len), in0 = step(0.0, y) * step(level + 1.0, (eave - 5.4) / 2.7);
+        vec3 rough = vec3(0.60, 0.575, 0.52) * (1.0 - 0.10 * smoothstep(0.35, 0.7, noise2(vec2(along * 1.1, up * 0.18) + own * 9.0)));
+        float shift = mod(level + mod(col, 2.0) * 2.0, 3.0), seam = max(step(shift, 0.5) * step(v, 0.26), step(unit * 0.5 - 0.09, abs(u)) * step(0.5, mod(col, 2.0) + step(1.5, shift)));
+        paper = mix(paper * (1.0 - 0.06 * near * step(v, 0.05)), vec3(0.19, 0.18, 0.17), seam * in0);
+        float win = slot(vec2(abs(u), v), vec2(0.08, 1.0), vec2(1.28, 2.32)) * in0;
+        paper = mix(paper, vec3(0.70, 0.71, 0.70), win);
+        glass = slot(vec2(abs(u), v), vec2(0.14, 1.06), vec2(1.22, 2.26)) * in0 * (1.0 - near * step(abs(abs(u) - 0.86), 0.03));
+        paper = mix(paper, y < -1.8 ? rough * 0.72 : vec3(0.21, 0.19, 0.18), step(y, 0.0)); paper = mix(paper, rough * 1.02, step(eave - 0.7, up));
+        // The ends have a slot of windows up the middle, and the lines where one pouring met the next.
+        float slit = slot(vec2(along - len * 0.5, v), vec2(-0.7, 0.55), vec2(0.7, 2.5)) * step(1.0, y) * step(up, eave - 2.5) * step(7.0, len);
+        paper = mix(rough * (1.0 - 0.13 * step(v, 0.07) - 0.05 * near * step(0.88, fract(along / 0.62))), paper, wide); paper = mix(paper, vec3(0.24), slit * (1.0 - wide));
+        glass = mix(slit * step(0.62, v), glass, wide);
+        lit = step(hash21(vec2(floor(along / unit * 2.0), level) + own * 57.0), uDusk * 0.62);
+      } else if (style == 14.0) {
+        // A tower in two browns: windows in a dark wall on the long sides, and pale brick with two thin rows of them on the short.
+        float st = (up - 11.4) / 2.72, v = fract(st) * 2.72, level = floor(st), wide = step(20.0, len), in0 = step(0.0, st) * step(level + 1.0, (eave - 11.6) / 2.72), unit = len / 6.0, u = mod(along, unit) - unit * 0.5, odd = mod(floor(along / unit), 2.0);
+        vec3 deep = vec3(0.37, 0.30, 0.25);
+        paper = mix(paper * (1.0 - 0.10 * step(v, 0.14)), mix(deep, paper * 0.86, step(0.5, odd) * step(1.45, abs(u))), wide);
+        float win = wide > 0.5 ? slot(vec2(abs(u), v), vec2(0.0, 0.75), vec2(mix(1.35, 0.95, odd), 2.3)) : max(slot(vec2(along - len * 0.30, v), vec2(-0.6, 1.0), vec2(0.6, 2.25)), slot(vec2(along - len * 0.52, v), vec2(-0.45, 1.0), vec2(0.45, 2.25)));
+        paper = mix(paper, vec3(0.90, 0.89, 0.86), win * in0);
+        glass = win * in0 * (wide > 0.5 ? slot(vec2(mod(abs(u), 0.92), v), vec2(0.07, 0.83), vec2(0.87, 2.22)) : slot(vec2(0.0, v), vec2(-1.0, 1.08), vec2(1.0, 2.17)));
+        lit = step(hash21(vec2(floor(along / unit), level) + own * 57.0), uDusk * 0.62);
+      } else if (style == 15.0) {
+        // Offices behind thin white uprights, with grey panels under the windows.
+        float st = up / 3.5, v = fract(st) * 3.5, u = mod(along, 1.6), in0 = step(3.0, len) * step(up, eave - 0.5), rib = step(u, 0.2);
+        paper = mix(paper, vec3(0.50, 0.53, 0.54), in0 * (1.0 - rib) * step(v, 1.05) * step(0.3, v));
+        glass = in0 * slot(vec2(u, v), vec2(0.24, 1.1), vec2(1.56, 3.1)) * step(0.5, st + 0.5);
+        lit = step(hash21(vec2(floor(along / 4.8), floor(st)) + own * 57.0), uDusk * 0.7);
+      } else if (style == 16.0) {
+        // A shed with a front to it: brick piers, grey boards between them and a band of its colour along the top.
+        float unit = len / max(1.0, floor(len / 6.0 + 0.5)), u = abs(mod(along, unit) - unit * 0.5);
+        float board = step(u, unit * 0.5 - 0.42) * step(0.5, up);
+        paper = mix(paper, vec3(0.80, 0.82, 0.82) * (1.0 - 0.10 * near * step(0.92, fract(along / 0.4))), board);
+        paper = mix(paper, vLook.rgb, step(eave - 0.75, up));
+        glass = board * slot(vec2(u, up), vec2(-1.0, 2.5), vec2(unit * 0.5 - 0.6, 3.4)) * (1.0 - near * step(abs(fract(along / 1.3) - 0.5), 0.03));
+        lit = uDusk;
       } else if (style == 6.0) {
         // An office of the sixties in three parts between white piers: runs of window, and dark blue wherever there is none.
         float u = along / len, wide = step(12.0, len), run = 0.0, light = 1.0, blue = 0.0;

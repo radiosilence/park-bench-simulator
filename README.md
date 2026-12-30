@@ -361,6 +361,27 @@ to places and tags. The photographs were looked at and are not in the game: Geog
 by Bill Boaden and [7456130](https://www.geograph.org.uk/photo/7456130) by Jim Osley (CC BY-SA 2.0), and
 [Thackeray Almshouses](https://commons.wikimedia.org/wiki/File:Thackeray_Almshouses_(9178131632).jpg) by Reading Tom (CC BY 2.0).
 
+### The road south to the cat
+
+`pipeline/south.mjs` has the buildings and shops of the main road from y 825 down to the cat, in the form that
+`pipeline/street.mjs` and `pipeline/shops.mjs` use further north. Nobody has photographed this stretch for the game yet, so
+every entry says how its look is known: `old` is from openly licensed photographs of 2007 to 2022, and `map` is a guess
+that goes into the data as `guess`. The place, width, height and trade of each are from the map and the scan in both cases,
+and the names on the signs are changed. To replace a guess, look for its `at`, which is a point just behind the middle of
+the front, and correct the line.
+
+The map has the tower and the shops at its foot as one outline, and so with the flats on the corner of Brownhill Road.
+`MASSES` takes them apart at the heights the scan has. The same file clears what the scan mistook for leaves on those walls
+and what stood on the pavement on the morning of the scan.
+
+The photographs were looked at and are not in the game: Geograph [349168](https://www.geograph.org.uk/photo/349168) by Danny
+Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
+[1330061](https://www.geograph.org.uk/photo/1330061) by Paul Farmer,
+[1723212](https://www.geograph.org.uk/photo/1723212) by Malc McDonald,
+[3850897](https://www.geograph.org.uk/photo/3850897) and [3850906](https://www.geograph.org.uk/photo/3850906) by David Howard and
+[4209050](https://www.geograph.org.uk/photo/4209050) by Bill Boaden (CC BY-SA 2.0), and
+[Eros House](https://commons.wikimedia.org/wiki/File:Eros_House_(9175916827).jpg) by Reading Tom (CC BY 2.0).
+
 ### Sources
 
 - Heights: Environment Agency LIDAR, [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
