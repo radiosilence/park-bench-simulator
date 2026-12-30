@@ -172,6 +172,10 @@ Things that move or were never scanned (people, the bench, buses, lamp posts) ca
 drawn from the sun: a sharp one around the seat and a wide one for the street. A new minute of shade is worked out over ten frames,
 because one frame cannot afford it.
 
+The ground costs the most to print, so it goes last, where nothing stands in front of it (`renderOrder`). When more than
+a sixth of the frames come late, `pace.js` has the world printed on a slightly smaller share of the sheet, down to 55% of
+its width and height, and lets it grow back once they are on time. The canvas and the grain of the paper keep their size.
+
 The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
 (`ROUTES` in `draw/vehicles.js`). The 75 and 185 turn off along Catford Road and are left out.
 
