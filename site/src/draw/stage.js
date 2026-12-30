@@ -58,7 +58,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   await step("benches", world.seats.length);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
   if (world.town) await step("road");
-  const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts, { calm }) : null;
+  const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts, { date: afternoon.date, calm }) : null;
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);

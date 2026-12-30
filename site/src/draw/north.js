@@ -204,8 +204,8 @@ function flats(b, { p, z, h, stair }) {
   for (const [x, y] of [[984.5, 1099.6], [985.8, 1108]]) b.box(x, z + h + 0.9, -y, 0.9, 1.9, 1.7, c("#a98a5e"));
 }
 
-/** A bus shelter as it is from behind: a case with a poster at the north end, a ribbed panel, glass, and a red rail to perch on. */
-function shelter(b, { x, y, f }, z) {
+/** A bus shelter as it is from behind, with the name of its stop on its red ends: a case with a poster at the north end, a ribbed panel, glass, and a red rail to perch on. */
+function shelter(b, { x, y, f }, z, name = "BUS STOP") {
   const k = kit(b, x, y, z, f), GREY = c("#a9b0b3"), RIB = c("#bfc4c5"), RED_ = c("#c8303a"), DARK = c("#2b3034"), L = 2.15, D = 0.68, H = 2.3;
   for (const u of [-L, -0.75, 0.62, L]) k.box(u, H / 2, D, 0.09, H, 0.09, GREY);
   for (const u of [-L, L]) k.box(u, H / 2, -D * 0.55, 0.07, H, 0.07, GREY);
@@ -223,13 +223,10 @@ function shelter(b, { x, y, f }, z) {
   for (const s of [-1, 1]) {
     const u = s * (L + 0.42), rim = Array.from({ length: 17 }, (_, i) => { const t = -1 + i / 8; return [t, 0.15 * Math.sqrt(Math.max(0, 1 - t ** 4))]; }), at = ([t, h], v = 1) => [u, H + 0.06 + h * v, -0.16 + t * 0.92];
     for (let i = 0; i < 16; i++) { k.quad(at(rim[i], -1), at(rim[i + 1], -1), at(rim[i + 1]), at(rim[i]), RED_, -1); k.quad(at(rim[i]), at(rim[i + 1]), [u - s * 0.3, H + 0.1, at(rim[i + 1])[2]], [u - s * 0.3, H + 0.1, at(rim[i])[2]], RED_); }
-    const { boards: letters, width } = boards("BUS STOP", 0.13, { solid: 0.7, space: 0.12 }); for (const four of letters) k.quad(...four.map(([a, h]) => [u + s * 0.006, H + h, -0.16 - s * (a - width / 2)]), PALEST, -1);
+    const { boards: letters, width } = boards(name.toUpperCase(), 0.13, { solid: 0.7, space: 0.12 }), fit = Math.min(1, 1.35 / width); for (const four of letters) k.quad(...four.map(([a, h]) => [u + s * 0.006, H + 0.065 + (h - 0.065) * fit, -0.16 - s * (a - width / 2) * fit]), PALEST, -1);
   }
   k.rod([0.75, 0.62, D - 0.3], [L - 0.15, 0.62, D - 0.3], 0.05, RED_, 8); k.rod([-1.9, 0.62, D - 0.3], [-0.8, 0.62, D - 0.3], 0.05, RED_, 8);
   for (const u of [0.9, 1.9, -1.7, -1]) k.rod([u, 0.6, D - 0.3], [u, 0.5, D], 0.02, GREY, 5);
-  // --- the flag, on a post of its own by the kerb.
-  k.rod([1.2, -0.2, -2.2], [1.2, 3.1, -2.2], 0.045, STEEL, 8); k.box(1.2, 2.85, -2.2, 0.06, 0.5, 0.56, RED_); k.box(1.2, 1.6, -2.2, 0.05, 0.75, 0.3, PALEST);
-  for (const s of [-1, 1]) { k.box(1.2 + s * 0.033, 2.85, -2.2, 0.004, 0.17, 0.5, PALEST); const { boards: letters, width } = boards("BUS", 0.11, { solid: 0.8, space: 0.12 }); for (const four of letters) k.quad(...four.map(([a, h]) => [1.2 + s * 0.037, 2.795 + h, -2.2 - s * (a - width / 2)]), c("#2b3a5c")); }
 }
 
 /** What is painted on the road: red along the kerbs, and slanting bars between two lines up the middle. */
@@ -247,7 +244,7 @@ function paint(b, { p }, ground) {
   }
 }
 
-export function createNorth(world, plate, casts, ground) {
+export function createNorth(world, plate, casts, ground, names) {
   const { towers, fuel, flats: block, phone, shelters, road } = world.north, group = new THREE.Group(), material = solidMaterial(plate, { marks: MARKS }), at = (thing) => [thing, ground(thing.x, thing.y)];
   const far = builder();
   for (const { by, z, mast } of towers.at) tower(far, towers.ring.map(([x, y]) => [x + by[0], y + by[1]]), z - world.minH, { ...towers, mast });
@@ -263,7 +260,7 @@ export function createNorth(world, plate, casts, ground) {
 
   // What somebody on a bench could put a hand on takes the shade of the railings and of the bench.
   const near = builder();
-  for (const one of shelters) shelter(near, ...at(one));
+  for (const one of shelters) shelter(near, ...at(one), names.get(one));
   telephone(near, ...at(phone.box));
   cabinet(near, ...at(phone.cabinet));
   { const [{ x, y, f }, z] = at(phone.plate), k = kit(near, x, y, z, f); k.box(0, 0.02, 0, 0.98, 0.05, 0.94, BLACK); k.box(0, 0.05, 0, 0.86, 0.012, 0.82, c("#4b545b")); }
