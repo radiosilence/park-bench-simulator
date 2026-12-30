@@ -37,6 +37,9 @@ export function paintLabel(ctx, w, h) {
   ctx.fillStyle = "#17394a";
   for (let i = 0; i < 9; i++) ctx.fillRect(mid + w * 0.2 + i * w * 0.036, 0, w * 0.012, h);
   ctx.restore();
+  // The strength, where it can be read from the bench: it is what the count of units is worked out from.
+  ctx.fillStyle = CREAM;
+  paintWord(ctx, `${CAN.strength}%`, mid, cy + r * 0.5, r * 1.02, "center");
   // The name runs across the join and changes colour with it.
   const size = h * 0.1, y = h * 0.635;
   ctx.fillStyle = PETROL;
@@ -55,11 +58,10 @@ export function paintLabel(ctx, w, h) {
   paintWord(ctx, "JASNE", mid - w * 0.015, h * 0.834, h * 0.036, "right");
   ctx.fillStyle = GOLD;
   paintWord(ctx, "PEŁNE", mid + w * 0.015, h * 0.834, h * 0.036);
-  // The strength and the size, which the count of units is worked out from.
   ctx.fillStyle = SUN;
-  paintWord(ctx, `${CAN.strength}%`, mid - w * 0.015, h * 0.922, h * 0.062, "right");
+  paintWord(ctx, `${CAN.ml}`, mid - w * 0.015, h * 0.922, h * 0.062, "right");
   ctx.fillStyle = CREAM;
-  paintWord(ctx, `${CAN.ml} ML`, mid + w * 0.015, h * 0.922, h * 0.062);
+  paintWord(ctx, "ML", mid + w * 0.015, h * 0.922, h * 0.062);
   ctx.fillStyle = HOP;
   ctx.fillRect(0, h * 0.945, w, h * 0.02);
   ctx.fillStyle = GOLD;
