@@ -549,6 +549,11 @@ test("a result stays to be read, and birds say who they are", { skip, timeout: 6
   await wait(200); // and it may have moved on by the time the finger comes down
   await h.click(bird.x, bird.y);
   await h.until(`/ Likes .+\\./.test(document.getElementById("says").textContent)`, 3000);
+  // What the afternoon has to say of its own accord waits until that has been read, and is said then.
+  const about = await says();
+  await chrome.evaluate(`game.round.state.log.push({ type: "reckoned", after: 5, right: false }), 1`);
+  for (let i = 0; i < 6; i++) { await wait(400); assert.equal(await says(), about); }
+  await h.until(`document.getElementById("says").textContent.startsWith("The shade's there already")`, 16000);
 
   // A page held up between the press and the release has still been tapped.
   await wait(300);

@@ -10,7 +10,7 @@ import { madeSky, kindOf, fine } from "../site/src/sim/weather.js";
 import { STORY, SETTLE, PEACE, CLOUD, RAIN } from "../site/src/sim/things.js";
 import { scoreKey } from "../site/src/afternoons.js";
 import { STORIES } from "../site/src/stories.js";
-import { STRANGERS, MET } from "../site/src/words.js";
+import { STRANGERS, MET, COLD } from "../site/src/words.js";
 import { seenDoing } from "../site/src/regularwords.js";
 import * as S from "../site/src/skywords.js";
 
@@ -69,6 +69,21 @@ test("the rain soaks a sitter until they stop minding, and a cold can gets them 
   const round = sit(wet, open);
   wait(round, 4);
   assert.ok(round.mood().wet);
+});
+
+test("a coffee fares in the rain and on a wet bench as a tea does", () => {
+  const sat = (kind) => {
+    const round = sit(wet, open), { state } = round;
+    round.takeOut(kind);
+    for (let i = 0; i < 90 && state.out; i++) round.pass(1);
+    return { warm: state.warm, strip: state.strip, wet: state.log.filter((e) => e.wet !== undefined).map((e) => [e.type, e.t, e.wet]), left: state.out };
+  }, tea = sat("tea"), coffee = sat("coffee");
+  const over = Math.min(tea.strip.length, coffee.strip.length);
+  assert.deepEqual(coffee.strip.slice(0, over), tea.strip.slice(0, over));
+  assert.ok(coffee.wet.length > 0 && !coffee.left && !tea.left);
+  assert.deepEqual(coffee.wet.slice(0, tea.wet.length), tea.wet);
+  assert.deepEqual(Object.keys(S.WET).sort(), Object.keys(COLD).sort(), "whatever is said of in the cold is said of in the wet");
+  assert.ok(S.DONE_WET.tea && S.DONE_WET.coffee);
 });
 
 test("a wet sitting broken off goes on as if it had not been", () => {

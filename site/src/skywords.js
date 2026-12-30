@@ -44,6 +44,7 @@ export const OTHER_END = "The other end's drier.", FIND_DRY = "Open a can, or ge
 export const WET = {
   orange: "You're soaked. The orange is having the time of its life.",
   tea: "You're soaked. There's more tea than there was, and less of it is tea.",
+  coffee: "You're soaked. The lid's keeping the rain out of the coffee, which is more than you can say for the hat.",
   knitting: "You're soaked, and the scarf weighs what a dog weighs.",
   crossword: "You're soaked, and six across has run into nine down.",
   radio: "You're soaked. You're too wet to care who wins.",
@@ -64,7 +65,7 @@ export const WARM = {
 /** Settling in, where there is something to be said for it. */
 export const SETTLED = { dry: "Settled, and dry. You can hear it not landing on you.", rain: "Settled, in the wet.", still: "Settled. There's no sun to lose, so nothing's going to move you but you." };
 /** What was finished out in the rain with it running down their neck, and a doze with no sun to wake up to. */
-export const DONE_WET = { orange: "Orange finished. Most of the juice was rain.", tea: "Tea finished. It took a while to get to the bottom of, with the rain topping it up.", doze: "You wake up wet through. It turns out you can sleep in anything." };
+export const DONE_WET = { orange: "Orange finished. Most of the juice was rain.", tea: "Tea finished. It took a while to get to the bottom of, with the rain topping it up.", coffee: "Coffee finished. The cup went soft before you did.", doze: "You wake up wet through. It turns out you can sleep in anything." };
 export const DOZED = "You wake up with the brim of your hat printed on your nose, and nothing's changed. Lovely.";
 
 export const SHUFFLED = {
