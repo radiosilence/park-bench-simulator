@@ -119,11 +119,11 @@ const LAWN = {
 /** What stands on the footways, as in site/src/draw/kerb.js. */
 const KERB = [
   { k: "camera", x: 953.4, y: 1140, f: 190 }, { k: "camera", x: 989.4, y: 1261, f: 10 }, { k: "pillar", x: 960.7, y: 1099.9, f: 100 }, { k: "map", x: 962.6, y: 1220.9, f: 190 }, { k: "cross", x: 995, y: 1241, f: 280 },
-  { k: "cabinet", x: 946.7, y: 1141.3, f: 280, w: 0.75, h: 1.45, d: 0.55, hex: "#33393d" }, { k: "cabinet", x: 941.3, y: 1109.5, f: 100, w: 0.6, h: 1.25, d: 0.4, hex: "#4c5f45" }, { k: "cabinet", x: 957.5, y: 1180.5, f: 10, w: 0.8, h: 1.4, d: 0.5, hex: "#2c3135" },
-  { k: "cabinet", x: 988.9, y: 1265.4, f: 280, w: 0.8, h: 1.4, d: 0.5, hex: "#33393d" }, { k: "cabinet", x: 989.6, y: 1262.4, f: 280, w: 0.75, h: 1.5, d: 0.5, hex: "#33393d" }, { k: "cabinet", x: 989.8, y: 1261.8, f: 280, w: 0.5, h: 0.95, d: 0.4, hex: "#8d979a" },
+  { k: "cabinet", x: 946.7, y: 1141.3, f: 280, wide: 0.75, tall: 1.45, deep: 0.55, on: "#33393d" }, { k: "cabinet", x: 941.3, y: 1109.5, f: 100, wide: 0.6, tall: 1.25, deep: 0.4, on: "#4c5f45" }, { k: "cabinet", x: 957.5, y: 1180.5, f: 10, wide: 0.8, tall: 1.4, deep: 0.5, on: "#2c3135" },
+  { k: "cabinet", x: 988.9, y: 1265.4, f: 280, wide: 0.8, tall: 1.4, deep: 0.5, on: "#33393d" }, { k: "cabinet", x: 989.6, y: 1262.4, f: 280, wide: 0.75, tall: 1.5, deep: 0.5, on: "#33393d" }, { k: "cabinet", x: 989.8, y: 1261.8, f: 280, wide: 0.5, tall: 0.95, deep: 0.4, on: "#8d979a" },
   { k: "lights", x: 957.4, y: 1159.8, f: 190 }, { k: "lights", x: 965, y: 1158.8, f: 190 }, { k: "lights", x: 967.6, y: 1163.6, f: 190 }, { k: "lights", x: 977, y: 1168.6, f: 10 }, { k: "lights", x: 969.6, y: 1169, f: 10 }, { k: "lights", x: 958.6, y: 1163.6, f: 10 },
-  { k: "keep", x: 964.9, y: 1156.4, f: 190 }, { k: "keep", x: 969.7, y: 1172, f: 10 }, { k: "drum", x: 978.9, y: 1182.6 }, { k: "yield", x: 971.3, y: 1139.2, f: 100 }, { k: "cow", x: 983.2, y: 1126.4, f: 200 }, { k: "wheelie", x: 983.6, y: 1123.4, f: 250 },
-  { k: "cabinet", x: 971.8, y: 1127.4, f: 285, w: 0.55, h: 1.5, d: 0.35, hex: "#767f82" }, { k: "cabinet", x: 971.4, y: 1126.3, f: 285, w: 0.75, h: 1.35, d: 0.35, hex: "#a4acae" },
+  { k: "keep", x: 964.9, y: 1156.4, f: 190 }, { k: "keep", x: 969.7, y: 1172, f: 10 }, { k: "drum", x: 978.9, y: 1182.6 }, { k: "yield", x: 971.3, y: 1139.2, f: 100 }, { k: "cow", x: 983.2, y: 1126.4, f: 200 }, { k: "wheelie", x: 983.6, y: 1123.4, f: 250, on: "#7d878b" },
+  { k: "cabinet", x: 971.8, y: 1127.4, f: 285, wide: 0.55, tall: 1.5, deep: 0.35, on: "#767f82" }, { k: "cabinet", x: 971.4, y: 1126.3, f: 285, wide: 0.75, tall: 1.35, deep: 0.35, on: "#a4acae" },
 ];
 /** Lamps that the map has not got, as in street.mjs. */
 const LAMPS = [{ k: "lamp", x: 934.9, y: 1107.6, f: 98 }];

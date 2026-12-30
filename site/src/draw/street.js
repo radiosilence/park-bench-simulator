@@ -36,7 +36,7 @@ function bicycle(b, m, { frame, fork: blade = frame, guards = 0, basket = null, 
 }
 
 /** What each kind of thing on the pavement is made of. They stand at the origin and look along -z. */
-const KINDS = {
+export const KINDS = {
   /** A hoop to lock a bicycle to, which runs the way it faces. `bikes` are the ones left there: which side, whether they point the same way, and their colour. */
   stand: (b, m, { bikes = [] }) => {
     const BLUE = c("#2f86c4"), p = new THREE.Vector3(), put = (z, y) => p.set(0, y, z).applyMatrix4(m).toArray(), bend = (s, k) => put(s * (0.25 + 0.13 * Math.cos(k)), 0.67 + 0.13 * Math.sin(k));
@@ -64,14 +64,19 @@ const KINDS = {
     if (disc) { b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.012, 22).rotateX(Math.PI / 2), c("#2c5aa0"), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, disc, -0.06))); for (const [x, y, w, h] of [[0, 0.09, 0.05, 0.05], [0, 0, 0.07, 0.11], [-0.02, -0.1, 0.025, 0.1], [0.02, -0.1, 0.025, 0.1]]) box(b, x, disc + y, -0.07, w, h, 0.006, WHITE, m); }
   },
   bollard: (b, m, { band, on }) => { if (on) { cylinder(b, 0.045, 0.045, 1.05, -0.1, c(on), m); return; } cylinder(b, 0.062, 0.078, 0.9, -0.1, BLACK, m); cylinder(b, 0.076, 0.076, 0.035, 0.8, BLACK, m); cylinder(b, 0.045, 0.074, 0.06, 0.835, BLACK, m); if (band) cylinder(b, 0.068, 0.07, 0.15, 0.62, WHITE, m); },
-  pillar: (b, m) => { cylinder(b, 0.25, 0.25, 0.2, -0.1, BLACK, m, 20); cylinder(b, 0.225, 0.225, 1.2, 0.1, RED, m, 20); cylinder(b, 0.265, 0.255, 0.05, 1.3, RED, m, 20); cylinder(b, 0.17, 0.27, 0.12, 1.35, RED, m, 20); box(b, 0, 1.18, -0.225, 0.26, 0.035, 0.02, BLACK, m); box(b, 0, 0.72, -0.222, 0.27, 0.62, 0.016, c("#b52a25"), m); box(b, 0, 0.93, -0.234, 0.13, 0.1, 0.008, WHITE, m); },
+  pillar: (b, m) => { cylinder(b, 0.26, 0.26, 0.26, -0.1, BLACK, m, 20); cylinder(b, 0.23, 0.23, 1.14, 0.16, RED, m, 20); cylinder(b, 0.285, 0.265, 0.07, 1.3, RED, m, 20); cylinder(b, 0.05, 0.27, 0.13, 1.37, RED, m, 20); box(b, 0, 1.18, -0.228, 0.28, 0.045, 0.02, BLACK, m); box(b, 0, 0.64, -0.224, 0.27, 0.62, 0.016, c("#b52a25"), m); box(b, 0, 0.98, -0.232, 0.15, 0.18, 0.012, WHITE, m); },
   bin: (b, m) => { box(b, 0, 0.42, 0, 0.5, 0.84, 0.5, BLACK, m); box(b, 0, 1.14, 0, 0.52, 0.12, 0.52, BLACK, m); for (const x of [-0.23, 0.23]) for (const z of [-0.23, 0.23]) box(b, x, 0.95, z, 0.04, 0.3, 0.04, BLACK, m); },
-  cabinet: (b, m, { wide = 1.1, tall = 1.29, on }) => { const paint = on ? c(on) : GREEN; box(b, 0, tall / 2 - 0.02, 0, wide, tall, 0.42, paint, m); box(b, 0, tall, 0, wide + 0.05, 0.05, 0.47, paint, m); box(b, wide > 0.7 ? 0 : wide / 2 - 0.1, tall / 2 + 0.02, -0.214, 0.012, wide > 0.7 ? tall - 0.2 : 0.16, 0.008, BLACK, m); },
+  /** Doors on a plinth under a lid, one to a cabinet or two to a wide one. */
+  cabinet: (b, m, { wide = 1.1, tall = 1.29, deep = 0.42, on }) => {
+    const paint = on ? c(on) : GREEN, two = wide > 0.8, leaf = paint.clone().multiplyScalar(1.1);
+    box(b, 0, tall / 2, 0, wide, tall, deep, paint, m); box(b, 0, tall + 0.03, 0, wide + 0.06, 0.06, deep + 0.06, paint.clone().multiplyScalar(0.82), m); box(b, 0, 0.05, 0, wide + 0.05, 0.12, deep + 0.05, BLACK, m);
+    for (const s of two ? [-1, 1] : [0]) { box(b, (s * wide) / 4, tall * 0.52, -deep / 2 - 0.006, wide / (two ? 2 : 1) - 0.08, tall * 0.84, 0.012, leaf, m); box(b, (s * wide) / 4 + (s ? -s : 1) * (wide / (two ? 4 : 2) - 0.12), tall * 0.55, -deep / 2 - 0.02, 0.03, 0.12, 0.03, BLACK, m); }
+  },
   lights: (b, m, { walk = 0 }) => {
     // On the way over the road it has a red man, since the traffic has the green, and the button is in a yellow box.
     if (walk) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((walk * Math.PI) / 2)); box(b, 0, 2.3, -0.17, 0.27, 0.54, 0.15, BLACK, side); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.012, 14).rotateX(Math.PI / 2), c("#2a5a48"), side.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, -0.25))); for (const [x, y, w, h] of [[0, 2.5, 0.04, 0.04], [0, 2.425, 0.062, 0.09], [-0.017, 2.345, 0.022, 0.09], [0.017, 2.345, 0.022, 0.09]]) b.add(new THREE.BoxGeometry(w, h, 0.01), c("#f0523c"), side.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, -0.25)), -2); box(b, 0, 1.03, -0.11, 0.17, 0.3, 0.1, AMBER, side); box(b, 0, 1.24, -0.11, 0.17, 0.13, 0.1, BLACK, side); }
     rod(b, [0, -0.2, 0], [0, 3.1, 0], 0.057, BLACK, m, 9);
-    box(b, 0, 2.62, -0.14, 0.24, 0.72, 0.16, BLACK, m); box(b, 0, 2.62, -0.05, 0.5, 0.98, 0.02, BLACK, m); box(b, 0, 1.12, -0.1, 0.1, 0.24, 0.1, BLACK, m);
+    box(b, 0, 2.62, -0.14, 0.24, 0.72, 0.16, BLACK, m); box(b, 0, 2.62, -0.05, 0.5, 0.98, 0.02, BLACK, m); box(b, 0.1, 1.15, 0.05, 0.2, 0.34, 0.16, AMBER, m);
     [["#7a3430", 2.85, 0], ["#7a5c30", 2.62, 0], ["#4fd39a", 2.39, -2]].forEach(([hex, y, lit]) => { b.add(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14).rotateX(Math.PI / 2), c(hex), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.227)), lit); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.13, 12, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.28))); });
   },
   wheelie: (b, m, { on }) => {
@@ -81,7 +86,7 @@ const KINDS = {
     for (const x of [-0.25, 0.25]) b.add(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 10).rotateZ(Math.PI / 2), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(x, 0.1, 0.28)));
   },
   // Yellow, so that everybody slows down for it and nobody else.
-  camera: (b, m) => { rod(b, [0, -0.2, 0], [0, 2.6, 0], 0.09, STEEL, m, 9); box(b, 0, 2.85, 0, 0.42, 0.5, 0.75, AMBER, m); box(b, 0, 2.85, -0.39, 0.3, 0.3, 0.03, BLACK, m); },
+  camera: (b, m) => { box(b, 0, 1.35, 0, 0.18, 2.9, 0.18, BLACK, m); box(b, 0, 3.08, 0, 0.42, 0.62, 0.72, AMBER, m); box(b, 0, 3.42, 0.04, 0.5, 0.08, 0.84, AMBER, m); box(b, 0, 3.12, -0.37, 0.28, 0.34, 0.02, BLACK, m); box(b, 0.3, 2.92, -0.1, 0.24, 0.26, 0.3, AMBER, m); },
   stool: (b, m) => { const WOOD = c("#b98a52"); box(b, 0, 0.44, 0, 0.34, 0.05, 0.34, WOOD, m); for (const x of [-1, 1]) for (const z of [-1, 1]) rod(b, [x * 0.12, 0.42, z * 0.12], [x * 0.17, 0, z * 0.17], 0.016, WOOD, m); for (const s of [-1, 1]) { rod(b, [-0.15, 0.17, s * 0.15], [0.15, 0.17, s * 0.15], 0.011, WOOD, m); } },
   /** What a shop puts out on the pavement, the same on both sides. */
   board: (b, m, { frame, on, says }) => {
@@ -111,10 +116,13 @@ const KINDS = {
 
 Object.assign(KINDS, OUTSIDE);
 
+/** Where a thing stands, as the matrix that every kind is drawn with. */
+export const standing = ({ x, y, f = 0, lean = 0 }, z, at = new THREE.Matrix4()) => at.compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (-f * Math.PI) / 180, lean, "YXZ")), new THREE.Vector3(1, 1, 1));
+
 /** The things that stand in the street where the photographs have them, all in one piece. */
 export function createStreet(world, material, casts, ground) {
-  const b = builder(), at = new THREE.Matrix4(), tilt = new THREE.Euler();
-  for (const { k, x, y, f = 0, lean = 0, ...more } of world.street) if (KINDS[k]) KINDS[k](b, at.compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(tilt.set(0, (-f * Math.PI) / 180, lean, "YXZ")), new THREE.Vector3(1, 1, 1)), more);
+  const b = builder(), at = new THREE.Matrix4();
+  for (const one of world.street) KINDS[one.k]?.(b, standing(one, ground(one.x, one.y), at), one);
   const mesh = new THREE.Mesh(b.geometry(), material);
   return casts.add(mesh);
 }

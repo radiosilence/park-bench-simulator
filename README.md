@@ -490,6 +490,22 @@ Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
 [Catford Centre](https://commons.wikimedia.org/wiki/File:Catford_Centre_(9178130762).jpg) and
 [Eros House](https://commons.wikimedia.org/wiki/File:Eros_House_(9175916827).jpg) by Reading Tom (CC BY 2.0).
 
+### What lies between the photographs
+
+`pipeline/between.mjs` runs last and fills in what no photograph shows, in the manner of what stands next to it. All of it is
+invented from the place it is in, so the same data comes out every time, and is marked `guess`. It gives way to whatever is there already:
+a front, a wall or a thing that is added to one of the tables above takes the place of the guess.
+
+- `trunks` puts a tree under every crown of the scan that has none, and takes the small ones out, but not near a bench.
+- `fronts` gives a shop to every front that has none, from the table `TRADES`.
+- `sides` becomes `sides` in the scene: windows, pipes, doors and vents on the walls that would be bare. `draw/sides.js` draws them.
+- `lanes` has the garden walls, fences, bins and lamps of the side roads, and `footways` what stands on the paving south of the bookshop.
+
+`beyond` in the scene is not a guess. It is the buildings of the map for 180 m past the eastern edge, which show between the towers.
+
+A thing of the street that is seen in more than one place is drawn once, in `KINDS` in `draw/street.js`, and takes its size and colour from the
+data. `draw/kerb.js` keeps only what the northern footway has and no other.
+
 ### Sources
 
 - Heights: Environment Agency LIDAR, [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
