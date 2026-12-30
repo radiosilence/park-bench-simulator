@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
+import { heightAt } from "../site/src/sim/world.js";
 import { createAfternoon, sitterAt } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay } from "../site/src/sim/plan.js";
-import { twoWay, sideOf, outlook, openSide } from "../site/src/sim/sides.js";
+import { twoWay, sideOf, outlook, openSide, footing } from "../site/src/sim/sides.js";
 import { lightAt } from "../site/src/sim/shade.js";
 import { compass } from "../site/src/words.js";
 
@@ -39,6 +40,12 @@ test("turning round leaves the ends of a bench where they were, and crosses a ta
     assert.ok(Math.abs(Math.hypot(round.x - s.x, round.y - s.y) - over) < 1e-9);
     for (const end of [-1, 1]) { const a = sitterAt(s, end), b = sitterAt(round, -end); assert.ok(Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - over) < 1e-9); }
   }
+});
+
+test("both sides of a table stand at one height, on a slope as well", () => {
+  for (const world of Object.values(places)) for (const s of world.seats.filter(twoWay)) for (const side of [0, 1]) assert.equal(footing(world, sideOf(s, side)), heightAt(world, s.x, s.y));
+  const { x, y } = sideOf(park.seats[TABLE], 1);
+  assert.ok(heightAt(park, x, y) - footing(park, park.seats[TABLE]) > 0.3, "the ground under one side of this one is well above the other");
 });
 
 test("the light is that of the side sat on", () => {

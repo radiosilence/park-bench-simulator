@@ -24,23 +24,22 @@ const mean = (list) => list.reduce((x, y) => x + y, 0) / list.length;
  */
 function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = null }) {
   const round = createRound(a, plan), { state } = round, does = (what) => uses.includes(what);
-  let seconds = 5, planted = 0, judged = -Infinity;
+  let seconds = 5, planted = 0, judged = -Infinity, known = 0; // `known` is how far ahead a twig has shown the shade
   const harm = (s, e, t) => a.harm(s, e, t);
-  const guess = (s, t, ahead) => {
+  const guess = (s, t) => {
     const real = a.lasts(s, undefined, t, { limit: CHILL }), about = real * (1 + (rnd() * 2 - 1) * error);
-    // A look ahead settles the next half hour and leaves the rest to judgement.
-    return ahead ? (real < AHEAD ? real : Math.max(AHEAD, about)) : about;
+    // What has been seen is certain, and the rest is judgement.
+    return t + real <= known ? real : Math.max(known - t, about);
   };
   function find() {
     const open = Array.from({ length: a.seats }, (_, s) => s).filter((s) => s !== state.seat && round.knows(s) && Math.min(harm(s, 0, state.t), harm(s, 1, state.t)) < 0.3)
       .sort((x, y) => a.walk(state.seat, x) - a.walk(state.seat, y)).slice(0, IN_SIGHT);
     const scouted = scout(a, { seat: state.seat, t: state.t, used: new Set(), n: scouts(crows), roll: rnd }), pointed = open.filter((s) => scouted.includes(s));
     if (error === null) return (pointed.length ? pointed : open)[0];
-    const ahead = does("twig") && state.ahead > 0 && round.lookAhead();
     let best = null, most = 0;
     for (const s of open) {
       const walk = a.walk(state.seat, s), t = state.t + walk, told = state.tips.find((x) => x.seat === s);
-      let lasts = guess(s, t, ahead);
+      let lasts = guess(s, t);
       if (does("share") && told) lasts = told.until - t;
       if (does("cat") && round.cat(s)) lasts = Math.max(lasts, 60);
       if (pointed.includes(s)) lasts = Math.max(lasts, SCOUTED);
@@ -74,7 +73,7 @@ function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = 
     // A twig is right when the guess at ten minutes is near enough; not every bench has an edge worth guessing at.
     if (does("twig") && state.t - planted >= TWIG) {
       planted = state.t;
-      if (rnd() < 0.6 && Math.abs((rnd() * 2 - 1) * error * TWIG) <= NEAR_ENOUGH) state.ahead = Math.min(3, state.ahead + 1);
+      if (rnd() < 0.6 && Math.abs((rnd() * 2 - 1) * error * TWIG) <= NEAR_ENOUGH) known = state.t + AHEAD;
     }
     seconds += round.pass(0.5) / PACE[state.out?.kind ?? (state.can?.left ? "lager" : "idle")];
   }
