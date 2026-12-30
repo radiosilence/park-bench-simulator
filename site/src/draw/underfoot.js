@@ -10,7 +10,7 @@ uniform float uRain;
 vec3 rings(vec2 at, float much, float px) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 3; i++) {
-    float j = float(i), scale = 4.6 - j * 1.1;
+    float j = float(i), scale = 7.0 - j * 1.6;
     vec2 q = at * scale + j * 17.3, cell = floor(q);
     float t = uTime * (1.5 - 0.2 * j) + hash21(cell + j * 31.0) * 7.0, turn = floor(t), k = fract(t);
     if (hash21(cell + turn * 3.1 + 9.0) > much) continue;
@@ -35,6 +35,6 @@ float snowOn(vec2 at, float trodden, float wood) {
 /** Water stands where the ground dips, more on what is hard. */
 float poolOn(vec2 at, float hard) {
   if (uGround.y <= 0.0) return 0.0;
-  float n = noise2(at * 0.42 + 3.0) * 0.6 + noise2(at * 1.5) * 0.28 + noise2(at * 4.6) * 0.12, w = max(fwidth(n), 0.004), line = mix(0.12, mix(0.25, 0.44, hard), sqrt(uGround.y)) - 0.08 * (1.0 - hard);
+  float n = noise2(at * 0.42 + 3.0) * 0.6 + noise2(at * 1.5) * 0.28 + noise2(at * 4.6) * 0.12, w = max(fwidth(n), 0.004), line = mix(0.12, mix(0.25, 0.39, hard), sqrt(uGround.y)) - 0.08 * (1.0 - hard);
   return 1.0 - smoothstep(line - w, line + w, n);
 }`;

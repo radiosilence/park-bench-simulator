@@ -33,17 +33,19 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   const wash = "varying float vA; varying vec2 vAt; varying vec3 vTone;";
 
   // --- rain, in short strokes along the way it falls
-  const RAIN = phone ? 700 : 2100, rain = show(copies(RAIN, [["seed", 4]]), thin(/* glsl */ `
+  const RAIN = phone ? 1400 : 5200, rain = show(copies(RAIN, [["seed", 4]]), thin(/* glsl */ `
     ${PLATE_GLSL.replaceAll("fwidth", "abs")} ${wash} ${SHELTER}
     attribute vec4 seed; uniform vec3 uFallen, uFall, uBox; uniform float uPixel, uMuch;
     void main() {
-      vec3 p = mod(seed.xyz * uBox + uFallen * (0.86 + 0.28 * seed.w) - cameraPosition, uBox) - uBox * vec3(0.5, 0.4, 0.5) + cameraPosition;
-      float d = distance(p, cameraPosition), wide = max(0.0016 + 0.002 * seed.w, d * uPixel * 0.62);
+      // Half of it falls close by, and half is strokes of a wider brush further off.
+      float away = step(0.5, seed.x), own = fract(seed.x * 2.0);
+      vec3 box = uBox * mix(1.0, 3.2, away), p = mod(vec3(own, seed.yz) * box + uFallen * (0.86 + 0.28 * seed.w) - cameraPosition, box) - box * vec3(0.5, 0.4, 0.5) + cameraPosition;
+      float d = distance(p, cameraPosition), wide = max((0.0016 + 0.002 * seed.w) * mix(1.0, 3.0, away), d * uPixel * 0.75);
       vec3 across = normalize(cross(uFall, p - cameraPosition));
       vAt = position.xy;
-      vA = smoothstep(0.5, 1.6, d) * smoothstep(13.0, 8.0, d) * (0.3 + 0.35 * seed.w) * min(1.0, 0.0042 / wide + 0.35);
+      vA = smoothstep(0.5, 1.6, d) * mix(smoothstep(13.0, 8.0, d), smoothstep(6.0, 12.0, d) * smoothstep(41.0, 26.0, d) * 0.62, away) * (0.42 + 0.4 * seed.w);
       vTone = mix(uHorizon, vec3(1.0), 0.35);
-      p += across * position.x * wide + uFall * (0.13 + 0.2 * seed.w) * position.y;
+      p += across * position.x * wide + uFall * (0.13 + 0.2 * seed.w) * mix(1.0, 2.6, away) * position.y;
       gl_Position = kept(p, seed.w) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`, `${wash} void main() { gl_FragColor = vec4(vTone, vA * smoothstep(1.0, 0.2, abs(vAt.x)) * smoothstep(-1.0, 0.4, vAt.y)); }`), 30);
   // --- where it lands
@@ -69,16 +71,17 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       gl_Position = off ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`, `${wash} void main() { float l = length(vAt), w = fwidth(l); gl_FragColor = vec4(vTone, vA * smoothstep(0.62 - w, 0.7, l) * smoothstep(1.0, 0.9, l)); }`), 21);
   // --- snow
-  const SNOW = phone ? 700 : 2000, snow = show(copies(SNOW, [["seed", 4]]), thin(/* glsl */ `
+  const SNOW = phone ? 1800 : 8000, snow = show(copies(SNOW, [["seed", 4]]), thin(/* glsl */ `
     ${PLATE_GLSL.replaceAll("fwidth", "abs")} ${wash} ${SHELTER}
     attribute vec4 seed; uniform vec3 uFallen, uBox; uniform float uPixel;
     void main() {
-      vec3 p = seed.xyz * uBox + uFallen * (0.7 + 0.6 * seed.w);
+      float away = step(0.55, seed.x), own = away > 0.5 ? (seed.x - 0.55) / 0.45 : seed.x / 0.55;
+      vec3 box = uBox * mix(0.62, 2.0, away), p = vec3(own, seed.yz) * box + uFallen * (0.7 + 0.6 * seed.w);
       p.xz += 0.35 * vec2(sin(uTime * (0.7 + seed.w) + seed.x * 30.0), cos(uTime * (0.9 + 0.6 * seed.y) + seed.z * 30.0));
-      p = mod(p - cameraPosition, uBox) - uBox * vec3(0.5, 0.4, 0.5) + cameraPosition;
-      float d = distance(p, cameraPosition), size = max(0.008 + 0.017 * seed.w * seed.w, d * uPixel * 1.1);
-      vAt = position.xy; vA = smoothstep(0.35, 1.0, d) * smoothstep(13.0, 9.0, d);
-      vTone = mix(vec3(1.0), uGrey, 0.12 + 0.2 * seed.y);
+      p = mod(p - cameraPosition, box) - box * vec3(0.5, 0.4, 0.5) + cameraPosition;
+      float d = distance(p, cameraPosition), size = max((0.015 + 0.024 * seed.w * seed.w) * mix(1.0, 2.2, away), d * uPixel * 1.3);
+      vAt = position.xy; vA = smoothstep(0.35, 1.0, d) * mix(smoothstep(8.0, 5.5, d), smoothstep(4.0, 8.0, d) * smoothstep(26.0, 17.0, d), away);
+      vTone = mix(vec3(1.0), uGrey, 0.1 * seed.y);
       vec4 eye = viewMatrix * vec4(p, 1.0);
       eye.xy += position.xy * size;
       gl_Position = kept(p, seed.w) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;

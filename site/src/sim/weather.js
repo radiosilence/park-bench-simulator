@@ -7,7 +7,7 @@ import { dice } from "./plan.js";
 /** The one spot the weather is asked for, about halfway between the two places. */
 export const SPOT = { lat: 51.43, lon: -0.02, convergence: 0 };
 export const CEILING = 900; // metres up to the clouds that cast shadows
-export const SPAN = 3200; // metres before the clouds repeat
+export const SPAN = 2100; // metres before the clouds repeat
 const TEXELS = 256, STEP = 5; // minutes between worked-out moments
 /** How far the clouds go for each metre of wind. An afternoon passes some twenty times too fast, and they would flicker. */
 const DRIFT = 0.22;
@@ -39,7 +39,7 @@ export function onGround({ lying, wet, pools }, { rain, snow, temp, wind, humid 
 /** The shapes of the day's clouds, repeating every SPAN metres. The values are ranks, so that a share `c` of them lies below `c`. */
 export function cloudField(name) {
   const rnd = dice(`clouds ${name}`), n = TEXELS, out = new Float32Array(n * n);
-  for (const [cells, weight] of [[3, 0.42], [6, 0.32], [13, 0.17], [27, 0.09]]) {
+  for (const [cells, weight] of [[3, 0.36], [6, 0.32], [13, 0.21], [27, 0.11]]) {
     const knots = Float32Array.from({ length: cells * cells }, rnd);
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
       const u = (c / n) * cells, v = (r / n) * cells, i = u | 0, j = v | 0, fx = smooth(0, 1, u - i), fy = smooth(0, 1, v - j), k = (a, b) => knots[(b % cells) * cells + (a % cells)];
@@ -82,7 +82,7 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
     const sight = read("sight", t), damp = smooth(91, 100, humid) * smooth(5.5, 1.5, wind) * 0.75;
     const now = {
       low: Math.max(low, wet ? cover : 0), mid, high, cover, sun: clamp(cover > 0.93 ? share : share / (1 - cover)), rain, snow, temp, wind, gust, east: Math.sin(to), north: Math.cos(to),
-      mist: Math.max(sight === null ? damp : smooth(7000, 700, sight), 0), dark: clamp(0.5 * smooth(0.55, 1, cover) * smooth(0.5, 0.05, share) + 0.2 * mid * smooth(0.5, 1, cover) + 0.4 * smooth(0.6, 5, rain)),
+      mist: Math.max(sight === null ? damp : smooth(7000, 700, sight), 0), dark: clamp(0.22 * smooth(0.55, 1, cover) * smooth(0.4, 0.05, share) + 0.12 * mid * smooth(0.5, 1, cover) + 0.66 * smooth(0.4, 5.5, rain)),
       thunder: Math.max(smooth(2.8, 5, rain) * smooth(11, 15, temp), read("thunder", t)), ...ground, drips: 0, ...fixed,
     };
     lastRain = rain > 0.05 ? 0 : lastRain + STEP;

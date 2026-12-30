@@ -216,7 +216,10 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
           if (pool > 0.0) {
             vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0) : mirror(vWorld + vec3(0.0, 0.05, 0.0), normalize(reflect(v, vec3(0.0, 1.0, 0.0)) + vec3(drops.x * 0.22 + shake, abs(shake), drops.y * 0.22)));
             seen = mix(seen * 0.94, vec3(1.0), 0.45 * drops.z);
-            c = mix(c, mix(seen, uFog, mistTo(vWorld)), pool * (0.5 + 0.45 * graze) * far);
+            // Deeper and cooler than what it shows, with a bright line where the water ends.
+            seen *= mix(vec3(0.80, 0.86, 0.94), vec3(1.0), graze);
+            c = mix(c, mix(seen, uFog, mistTo(vWorld)), pool * (0.62 + 0.35 * graze) * far);
+            c = mix(c, mix(uHorizon, vec3(1.0), 0.2) * mix(0.72, 1.0, sunned), smoothstep(0.0, 0.5, pool) * smoothstep(1.0, 0.5, pool) * 0.75 * far);
           }
           if (uPuddleAt.y > 0.5) {
             // Wet tarmac shows the street too, drawn out into strokes.
@@ -288,7 +291,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         float a = root.w * 40.0, s = 0.55 + fract(root.w * 7.0) * 0.6;
         vec3 p = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a)) * s;
         // Snow buries it, and the wind lays it over.
-        p.y *= 1.0 - 0.55 * uGround.w * uGround.z; p += bent(root.xyz, 1.0, fract(root.w * 13.0)) * (p.y / 0.2) * vec3(0.55, 0.3, 0.55);
+        p.y *= (1.0 - 0.6 * uGround.w * uGround.z) * step(uGround.z * min(0.92, 0.35 + uGround.w * 0.8), fract(root.w * 29.0)); p += bent(root.xyz, 1.0, fract(root.w * 13.0)) * (p.y / 0.2) * vec3(0.55, 0.3, 0.55);
         vRoot = root.xyz; vTip = position.y; vKind = root.w;
         gl_Position = projectionMatrix * viewMatrix * vec4(root.xyz + p, 1.0);
       }`,

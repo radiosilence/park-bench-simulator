@@ -69,7 +69,7 @@ float smallInk(vec3 world) {
   vec2 texel = 1.0 / vec2(textureSize(uSmall, 0));
   float sum = 0.0;
   for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) sum += step(texture(uSmall, q.xy + vec2(i, j) * texel * 1.3).r, q.z - 0.0008);
-  return smoothstep(0.3, 0.7, sum / 25.0) * mix(0.35, 1.0, lightHere(world));
+  return smoothstep(0.3, 0.7, sum / 25.0) * mix(0.1, 1.0, lightHere(world));
 }
 
 float midInk(vec3 world) {
@@ -81,7 +81,7 @@ float midInk(vec3 world) {
   vec4 across = vec4(1.0 - f.x, 1.0, 1.0, f.x), down = vec4(1.0 - f.y, 1.0, 1.0, f.y);
   float sum = 0.0;
   for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) sum += across[i] * down[j] * step(texelFetch(uMid, clamp(ivec2(floor(p)) + ivec2(i - 1, j - 1), ivec2(0), size - 1), 0).r, q.z - 0.0011);
-  return smoothstep(0.25, 0.75, sum / 9.0) * mix(0.35, 1.0, lightHere(world));
+  return smoothstep(0.25, 0.75, sum / 9.0) * mix(0.1, 1.0, lightHere(world));
 }
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.

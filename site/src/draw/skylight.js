@@ -4,6 +4,7 @@ import { CEILING, SPAN } from "../sim/weather.js";
 // The light of a sky, as the plates print it. draw/shade.js and draw/plate.js take in the two pieces of shader below, so
 // that everything on the sheet is under the same clouds; draw/weather.js has what falls, blows and lies about.
 
+THREE.ColorManagement.enabled = false; // before the first colour is made
 const c = (hex) => new THREE.Color(hex), { lerp, clamp } = THREE.MathUtils;
 /** From 0 at `a` to 1 at `b`, whichever is the greater. */
 const smoothstep = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -65,7 +66,9 @@ float mistTo(vec3 world) {
 /** One flat piece of paper printed with the light on it, \`ink\` where the sun is kept off. */
 vec3 plate(vec3 paper, float ink, float haze) {
   float lit = sunned < 0.0 ? uStrong : sunned;
-  vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.8, 1.0, lit)) * (1.0 + uFlash * 0.5);
+  // Without the sun on it the paper itself is duller.
+  paper = mix(paper, vec3(dot(paper, vec3(0.3, 0.55, 0.15))), 0.2 * (1.0 - lit));
+  vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.55, 1.0, lit)) * (1.0 + uFlash * 0.5);
   c = mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink * lit), haze);
   return mix(c, uFog, mistTo(stands));
 }
@@ -121,10 +124,13 @@ vec3 skyColour(vec3 dir) {
     vec3 cloud = mix(lit, mix(lit, dark, 0.55), base);
     cloud = mix(cloud, dark, core);
     // Where it is all cloud, wide strokes of one grey over another.
-    float wash = noise2(at * vec2(9.0, 5.0) + 2.0 * noise2(at * 4.0)) * 0.65 + noise2(at * vec2(31.0, 17.0)) * 0.35, ww = max(fwidth(wash), 0.004);
+    vec2 b = at * vec2(7.0, 17.0);
+    float wash = noise2(b + 1.4 * noise2(b * 0.5)) * 0.72 + noise2(b * vec2(3.1, 2.3)) * 0.2 + noise2(b * vec2(9.0, 5.0)) * 0.08, ww = max(fwidth(wash), 0.004);
     float full = smoothstep(0.8, 1.0, uCover.x);
-    vec3 sheet = mix(mix(lit, dark, 0.5), dark, smoothstep(0.44 - ww, 0.44 + ww, wash));
-    sheet = mix(sheet, dark * mix(0.93, 0.74, uGloom), smoothstep(0.58 - ww, 0.58 + ww, wash));
+    vec3 sheet = mix(mix(lit, dark, 0.62), mix(lit, dark, 0.86), smoothstep(0.42 - ww - 0.03, 0.42 + ww + 0.03, wash));
+    sheet = mix(sheet, dark * mix(0.97, 0.86, uGloom), smoothstep(0.56 - ww, 0.56 + ww, wash));
+    // In a storm the bellies of it hang down.
+    sheet = mix(sheet, dark * 0.72, uGloom * smoothstep(0.66 - ww, 0.66 + ww + 0.04, wash));
     cloud = mix(cloud, sheet, full * smoothstep(0.1, 0.5, deep));
     // Thin edges in front of the sun take fire.
     cloud = mix(cloud, mix(uGlow, vec3(1.0), 0.55), near * uStrong * (1.0 - smoothstep(0.02, 0.3, deep)) * 0.8);
@@ -137,9 +143,9 @@ vec3 skyColour(vec3 dir) {
 }`;
 
 // What the colours of a clear day are mixed towards.
-const GREY = { zenith: c("#a3b0b6"), horizon: c("#dedfd6"), cloud: c("#d3d7d4"), shade: c("#a4aeb4"), haze: c("#bcc6c5"), light: c("#bfc6c6"), ink: c("#6d7f8b") };
-const STORM = { zenith: c("#47535f"), horizon: c("#c9c3a4"), cloud: c("#8a959c"), shade: c("#4c5965"), haze: c("#7f8e94"), light: c("#7f8f9b"), ink: c("#42525f") };
-const SNOWY = { horizon: c("#e9ebee"), light: c("#cfd8e2"), ink: c("#8094ab"), shade: c("#b9c3cc"), cloud: c("#dfe4e6") };
+const GREY = { zenith: c("#a3b0b6"), horizon: c("#dedfd6"), cloud: c("#d3d7d4"), shade: c("#aeb7ba"), haze: c("#c3cccb"), light: c("#e2e6e1"), ink: c("#7b8d98") };
+const STORM = { zenith: c("#47535f"), horizon: c("#c9c3a4"), cloud: c("#909ba1"), shade: c("#5a6773"), haze: c("#7f8e94"), light: c("#a2b0b7"), ink: c("#566774") };
+const SNOWY = { horizon: c("#e9ebee"), light: c("#e6ebf0"), ink: c("#a0b2c6"), shade: c("#c6ced4"), cloud: c("#e3e7e8") };
 const FAIR = { shade: c("#c3c4bf"), ember: c("#f59a5b"), pink: c("#ee8f82"), dusk: c("#6f7ba0"), fog: c("#e8e6da"), fogGrey: c("#cdd3d1") };
 
 /** The share of a gust there is at a moment; the shader above has the same sum. */

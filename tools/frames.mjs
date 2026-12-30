@@ -1,4 +1,5 @@
 // Times real frames in a visible window: node tools/frames.mjs [seconds per scene] [place]
+// SKY=storm draws every scene under one of the skies of sim/weather.js; it is clear with none given.
 // HEADLESS=1 times a page nobody sees, for a locked screen. Its draw cost is real; its rhythm is not a display's.
 import { serve } from "./serve.mjs";
 import { openChrome } from "./chrome.mjs";
@@ -34,7 +35,7 @@ async function time(name) {
 
 try {
   await chrome.send("Page.bringToFront");
-  const open = (query) => chrome.go(`http://127.0.0.1:${port}/?${query}`, "window.ready");
+  const open = (query) => chrome.go(`http://127.0.0.1:${port}/?${query}&sky=${process.env.SKY ?? "clear"}`, "window.ready");
   await open(town ? "place=catford&t=16:20&seat=69&thing=tea" : "t=15:42&seat=26&end=0&thing=tea");
   await shown("new Promise((r) => requestAnimationFrame(() => r(true)))", 4000);
   await wait(600);
