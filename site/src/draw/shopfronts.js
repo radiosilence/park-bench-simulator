@@ -96,10 +96,16 @@ function mural(b, at, [s0, s1, high], [line, white, fur, ...ribbons]) {
   blob(x, y - 0.1, 0.06, 0.04, d + 0.012, line, 8);
 }
 
+/** The part of a front with glass in it, from `s0` to `s1` along the wall and up to `head`, with the sign from `name` to `T`. */
+export function openingOf(shop, l) {
+  const edge = 0.2, T = shop.top ?? TOP, name = shop.sign ? T - (shop.sign.tall ?? SIGN) : T;
+  return { edge, T, name, head: name - (shop.strip ? shop.strip.tall ?? STRIP : 0), s0: edge + (shop.entry?.wide ?? 0), s1: l - edge };
+}
+
 function front(b, shop, ground) {
   const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
   if (open) {
-    const { entry } = shop, wood = c(shop.front), edge = 0.2, T = shop.top ?? TOP, s0 = edge + (entry?.wide ?? 0), s1 = l - edge, name = shop.sign ? T - (shop.sign.tall ?? SIGN) : T, head = name - (shop.strip ? shop.strip.tall ?? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
+    const { entry } = shop, { edge, T, s0, s1, name, head } = openingOf(shop, l), wood = c(shop.front), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
     if (open === "arches") arches(shop, { l, at, quad, slab, words }, b, wood, dark); else quad(0.02, l - 0.02, -0.3, T, DEEP.wood, wood);
     if (open !== "arches") for (const s of [0.02, l - 0.02 - edge]) slab(s, s + edge, -0.3, name, DEEP.pier, piers ? c(piers) : wood);
     if (shop.sign) sign(shop.sign, 0.02, l - 0.02, name, T - 0.02, DEEP.sign + 0.03);
