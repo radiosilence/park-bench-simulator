@@ -149,7 +149,7 @@ export function blocksOf(world, reach = 1.7) {
   return (x, y) => {
     const all = new Set();
     for (const [u, v] of [[0, 0], [reach / 2, 0], [-reach / 2, 0], [0, reach / 2], [0, -reach / 2]]) for (const s of solids.near(x + u, y + v)) if (!s.bench && gap(s, x, y)[0] < reach) all.add(s);
-    return [...all].map((shape) => ({ shape })).concat(seatsBy.get(world).filter((s) => Math.hypot(s.x - x, s.y - y) < reach + 1.9).flatMap((s) => s.parts));
+    return [...all].map((shape) => ({ shape, high: shape.high })).concat(seatsBy.get(world).filter((s) => Math.hypot(s.x - x, s.y - y) < reach + 1.9).flatMap((s) => s.parts));
   };
 }
 

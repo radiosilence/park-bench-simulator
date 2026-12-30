@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { heightAt, fenced, SOLID } from "./sim/world.js";
-import { EMPTIES, binFor, createLob, handAt, powerOf, thrown, HAND, HOLD, SHELTER } from "./sim/lob.js";
+import { heightAt, fenced } from "./sim/world.js";
+import { EMPTIES, binFor, createLob, handAt, powerOf, thrown, HAND, HOLD, SHELTER, stirred } from "./sim/lob.js";
+import { blocksOf } from "./sim/hang.js";
 import { armed, sideOf, twoWay, footing } from "./sim/sides.js";
 import { createAfternoon, sitterAt, SUN, DAPPLE, SHADE } from "./sim/afternoon.js";
 import { createRound } from "./sim/round.js";
@@ -38,7 +39,7 @@ import { lineOf } from "./regularwords.js";
 import { WET, regular, regularOf } from "./sim/regulars.js";
 
 const $ = (id) => document.getElementById(id);
-const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
+const rad = Math.PI / 180, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
 const REACH = 9; // metres a twig can be thrown
 const GLIMPSE = 4.5; // seconds that a tap shows another time for
 
@@ -79,7 +80,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   let feeding = null, empty = null, sent = [], stepped = null, murmured = 0, named = null, march = null;
   const countOf = {};
   let setting = null, going = 0, touching = null; // the clock's hands while they are held, and what the mouse is on that a hand could use
-  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, meant = null, pointed = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
+  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, meant = null, shownTip = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
   let wayWanted = null; // the side asked for of a bench that is not sat on yet
   let foot = null; // whoever is up and about, as sim/walk.js has them, with the way they look
   let spin = 0, heading = null; // from above: the way the picture is being turned, 1 for clockwise, and the bearing it is on its way to
@@ -508,8 +509,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     over = { x, y, yaw: told ? Math.atan2(told.x - x, told.y - y) / rad : from.yaw, high: 95 };
     if (told) rise([{ x, y }, told], 420);
     meant = tip?.seat ?? null;
-    const news = meant !== null && tip !== pointed && W.MEANT(walkTo(meant));
-    if (news) pointed = tip;
+    const news = meant !== null && tip !== shownTip && W.MEANT(walkTo(meant));
+    if (news) shownTip = tip;
     look.pitch = clamp(look.pitch, -40, 10);
     stage.seats.enlarge(3);
     fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(news || lie()); choose(near(state.seat) ? state.seat : null); goneAhead(); });
@@ -757,6 +758,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     remember("fed", 1);
   }
   // --- empties, and a bin that is near enough to be thrown at
+  const ADRIFT = 30; // metres round whoever is there that the wind is let at what lies about
+  const lies = { floor: (u, w) => heightAt(world, u, w), kind: stage.ground.kind, blocks: blocksOf(world) };
   const flying = [], reachable = new Map(); // what is in the air, and the bin there is from each end of each bench
   const binFrom = (k, s = seat(), end = handOf()) => { const key = `${world.seats.indexOf(s.of ?? s)} ${s.f} ${end} ${k}`; if (!reachable.has(key)) reachable.set(key, binFor(world, s, end, k)); return reachable.get(key); };
   /** What there is to throw from here, if there is anything to throw it at. */
@@ -804,7 +807,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     hands.fling(() => {
       things.hold("lager", false);
       if (!round.letFly(which)) return;
-      const lob = createLob({ k, at: [...hand, from.y], v, wind, bins: world.bins.filter((b) => Math.hypot(b.x - hand[0], b.y - hand[1]) < 12), floor: (u, w) => heightAt(world, u, w), solid: (u, w) => heightAt(world, u, w, SOLID), kind: stage.ground.kind, tops: benchTops() });
+      const lob = createLob({ k, at: [...hand, from.y], v, wind, bins: world.bins.filter((b) => Math.hypot(b.x - hand[0], b.y - hand[1]) < 12), ...lies });
       flying.push(Object.assign(lob, { way: -yaw * rad, spin: 3 + power * 9, meant: power > 0.08 }));
       sound?.play("toss");
       drawBag();
@@ -813,17 +816,28 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     say("");
     drawBag();
   }
-  /** The slats and tables near enough for something to come down on. */
-  const benchTops = () => world.seats.filter((s) => Math.hypot(s.x - seat().x, s.y - seat().y) < 9).map((s) => { const f = s.f * rad, table = s.kind === "table", [long, deep] = table ? [0.9, 0.38] : [0.8, 0.2]; return { z: footing(world, s) + (table ? 0.76 : 0.47), over: (x, y) => { const u = x - s.x, w = y - s.y; return Math.abs(u * Math.cos(f) - w * Math.sin(f)) < long && Math.abs(u * Math.sin(f) + w * Math.cos(f)) < deep; } }; });
+  /** Sets going what the wind is strong enough to shift, of all that lies about near whoever is there. */
+  function drift() {
+    const air = calm || still ? null : airNow(), { x, y } = foot ?? seat();
+    if (!air || air.wind < 2) return;
+    const wind = [Math.sin(air.to) * air.wind, Math.cos(air.to) * air.wind];
+    for (const lob of flying) if (lob.adrift) lob.wind = wind;
+    for (const l of state.litter.filter((l) => l.on === null && l !== empty?.from && Math.hypot(l.x - x, l.y - y) < ADRIFT && !(Math.abs(l.lodged - air.to) < 0.4) && stirred(l.k, wind, stage.ground.kind(l.x, l.y)))) {
+      state.litter.splice(state.litter.indexOf(l), 1);
+      flying.push(Object.assign(createLob({ k: l.k, at: [l.x, l.y, heightAt(world, l.x, l.y) + l.up + EMPTIES[l.k].r], v: [0, 0, 0], wind, ...lies }), { adrift: true, way: l.turn, turn: l.roll ?? 0 }));
+    }
+  }
   function fall(dt) {
+    drift();
     for (const lob of [...flying]) {
       lob.move(dt);
       const [x, y, z] = lob.at, far = Math.hypot(x - seat().x, y - seat().y), a = Math.atan2(x - seat().x, y - seat().y) - (seat().f + look.yaw) * rad;
-      if (lob.touched) stage.empties.lay(lob, Math.min(1, dt * 9));
+      if (lob.touched && !lob.rolls) stage.empties.lay(lob, Math.min(1, dt * 9));
       for (const { type, hard } of lob.events.splice(0)) if (type !== "rest") sound?.play("lob", { k: lob.k, what: type, hard, far, side: clamp(Math.sin(a), -0.9, 0.9) });
       if (!lob.still) continue;
       flying.splice(flying.indexOf(lob), 1);
-      if (!lob.in && !lob.gone) { round.lies({ k: lob.k, x, y, up: Math.max(0, z - EMPTIES[lob.k].r - heightAt(world, x, y)), turn: lob.way }); flock.curious({ x, y }, E.NAMES[lob.k]); }
+      if (!lob.in && !lob.gone) { round.lies({ k: lob.k, x, y, up: Math.max(0, z - EMPTIES[lob.k].r - heightAt(world, x, y)), turn: lob.way, ...(lob.rolls && { roll: ((lob.turn % TAU) + TAU) % TAU }), ...(lob.lodged && { lodged: Math.atan2(...lob.wind) }) }); if (!lob.adrift) flock.curious({ x, y }, E.NAMES[lob.k]); }
+      if (lob.adrift) continue;
       $("near").textContent = told = lob.in ? E.WENT.in : lob.gone ? E.WENT.gone : E.WENT.out;
       // Whoever is beside you says something about the first that goes in, and the first that does not.
       const which = lob.in ? "in" : "out", { company } = state;
