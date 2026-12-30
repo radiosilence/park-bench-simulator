@@ -11,6 +11,11 @@
 // under the glass), "shutter" (with its colour as `metal`, and the colours of a `mural` if somebody has painted it) or "wall". `goods` are the colours of what is in the window, on so many `shelves`, and
 // `blinds` that of the windows of a place that shows nothing. `awning` has a colour and may have words along its edge, and others `over` them.
 // `entry` is the way up to the flats, at the left: `wide` metres of boarding with a door in it. `lamps` hang over a sign.
+// `top` is how high the front goes if that is not the usual, `counter` the colours of the menus lit up at the back, `glow` that of
+// the light on the pavement after dark, `cock` where on a sign a white cockerel stands, from 0 to 1, `badge` what a round one at its left
+// says, and `hang` a box that sticks out over the pavement. `strip` and `boards` may have `food` in place of words. A front of
+// `open: "arches"` is of brick with round-headed openings. `enter` marks a place to walk up to: the scene gets `way`, a point on
+// the pavement in front of its door with the bearing one faces going in.
 // `boards` hang anywhere on the wall: `u` along it from the left, `up` its middle, `wide` and `high` in metres, and `side` a
 // point by another wall than the front.
 const WHITE = "#f3efe4", BLACK = "#24272b", GOLD = "#d9b45c", CREAM = "#efe5cd", NAVY = "#26356f";
@@ -39,8 +44,9 @@ export const SHOPS = [
   { at: [968, 918], trade: "tuition", known: "photo", sign: { on: "#222a4a", says: [["HOUSE OF TUTUS", "#f0c23a"]], lit: 1 }, front: "#232c56", open: "glass", panes: 3, door: 9, sill: 0.8, blinds: "#8fcbe0" },
   { at: [966, 885], trade: "supermarket", known: "photo", front: "#8fa3ab", sign: { on: "#2456a8", says: [] }, open: "glass", panes: 11, door: 4, sill: 0.25, shelves: 2, goods: G.tins, boards: [{ u: 0.7, up: 3.42, wide: 6.6, high: 0.82, on: "#f4f3ee", says: [["TRESCO", "#d4302c"], ["EXPRESS", "#2456a8", 0.8]], slant: 0.08 }] },
   { at: [965, 860], trade: "flats", known: "photo", boards: [{ u: 0.17, up: 2.7, wide: 1.2, high: 0.55, says: [["VOLE", "#4a4038"]], sub: [["HOUSE", "#4a4038"]] }] },
-  { at: [968, 835], trade: "fried chicken", known: "photo", sign: { on: "#d4302c", says: [["METEOR", WHITE, 1.2]], lit: 1, slant: 0.22 }, strip: { on: WHITE, says: [["FRIED CHICKEN  BURGERS", "#d4302c"]] }, front: "#c8302a", open: "glass", panes: 3, door: 1, sill: 0.5, goods: ["#e8b23a", "#d4302c", "#efe4c8"] },
-  { at: [968, 830], trade: "second-hand goods", known: "photo", sign: { on: "#eceef0", says: [["CASH BOOSTERS", "#2f5f9a"]] }, front: "#5f8fb0", open: "shutter", metal: "#8fa8a0" },
+  { at: [958, 835], trade: "fried chicken", known: "photo", enter: 1, glow: "#ffd2a0", top: 4.9, sign: { on: "#d4302c", says: [["METEOR'S", WHITE, 1.25]], sub: [["FRIED CHICKEN  PERI PERI  BURGERS  RIBS  WINGS", WHITE]], lit: 1, slant: 0.3, tall: 1.2 }, strip: { on: "#efe6d0", tall: 0.5, food: ["burger", "wings", "chips", "pizza", "wings", "burger", "cup", "chips", "wings", "burger", "pizza"] }, front: "#c8302a", entry: { wide: 1.6, on: "#565d60", door: "#33393d" }, open: "glass", panes: 4, door: 1, sill: 0.45, counter: ["#c8302a", "#26292c", "#f0c23a"], boards: [
+    { u: 0.39, up: 1, wide: 0.9, high: 0.8, on: "#f0c23a", food: ["wings"], lit: 1 }, { u: 0.75, up: 1.05, wide: 0.85, high: 0.95, on: "#26292c", food: ["burger", "chips", "cup", "wings"], across: 2, lit: 1 }, { u: 0.91, up: 1.3, wide: 0.72, high: 1.5, on: WHITE, food: ["pizza", "burger", "wings"], across: 1, lit: 1 }, { u: 0.75, up: 2.05, wide: 0.72, high: 0.28, on: BLACK, says: [["OPEN", "#ff7a5a"]], lit: 1 }] },
+  { at: [958, 830], trade: "party goods", known: "photo", top: 4.9, sign: { on: "#eeeeec", says: [["JOSEPHINE'S", "#cfcad6"]], serif: 1, tall: 1.5 }, strip: { on: "#2f74c4", tall: 0.36 }, front: "#4fa23f", open: "glass", panes: 4, door: 1, sill: 0.45, goods: ["#c9a7a0", "#e9e4d6", "#7a5a48"], boards: [0.17, 0.66, 0.82].map((u) => ({ u, up: 1.6, wide: 0.42, high: 0.55, on: WHITE })) },
 
   // --- the west side, from the north
   { at: [916, 1053], trade: "double glazing", known: "photo", boards: [{ u: 0.5, up: 3.05, wide: 3.7, high: 0.5, on: "#c8302a", says: [["DOUBLE GLAZING", WHITE]] }, { u: 0.5, up: 3.45, wide: 3.7, high: 0.3, on: WHITE, says: [["BEST QUALITY", BLACK]] }, { u: 0.62, up: 1.15, wide: 0.95, high: 2.1, on: WHITE }, { u: 0.62, up: 1.25, wide: 0.6, high: 1.6, on: "#8fa0a8", out: 0.2 }, { u: 0.3, up: 1.25, wide: 1.7, high: 1.6, on: WHITE }, { u: 0.3, up: 1.25, wide: 1.45, high: 1.35, on: "#77868f", out: 0.2 }] },
@@ -55,8 +61,8 @@ export const SHOPS = [
   { at: [908, 862], trade: "barber", known: "photo", sign: { on: BLACK, says: [["ZAGS", "#d4302c", 1.3], ["BARBERS", WHITE]] }, strip: { on: "#e6e2d8", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#5f6a6e", piers: "#d9d0ba", open: "glass", panes: 3, door: 1, sill: 0.4, goods: ["#e9e4d6", "#c94c3c"] },
   { at: [908, 856.5], trade: "cafe", known: "photo", sign: { on: "#2b3fc0", says: [["NEB'S", WHITE, 1.35], ["CAFE", WHITE, 1.35]], serif: 1, lit: 1, tall: 0.95, bowls: WHITE }, front: "#23262a", piers: "#d9d0ba", open: "shutter", metal: "#33373b", awning: { on: "#26306a", over: [["CAPPUCCINO  LATTE  AMERICANO  MACCHIATO", WHITE]], says: [["CAFE & SANDWICH BAR  BAGUETTES  PANINIS", "#f0c86a"]] } },
   { at: [908, 850], trade: "smoothies", known: "photo", sign: { on: "#46583f", says: [["FAUNA", WHITE, 1.15]] }, front: "#3e5139", open: "glass", panes: 4, door: 2, sill: 0.45, goods: ["#e9c86a", "#c9d8c0"] },
-  { at: [908, 843], trade: "groceries", known: "photo", sign: { on: "#2a2d31", says: [["EUROPEAN MARKET", WHITE]] }, strip: { on: "#f2d02c", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#e6c42a", entry: { wide: 1.7, on: "#33393e", door: "#e6e3da" }, open: "glass", panes: 4, door: 2, sill: 0.35, shelves: 4, goods: [...G.tins, "#8a5fb0", "#e6d06a", "#4f9a6a", "#d96a9a"] },
-  { at: [908, 835.5], trade: "dry cleaners", known: "photo", sign: { on: "#222528", says: [["CATFOLD", GOLD, 1.5]], sub: [["DRY CLEANERS", GOLD]], lamps: 4 }, front: "#26292c", open: "shutter", metal: "#9a8fb0", mural: ["#232a4a", "#f6f1e6", "#eda24a", "#6fa8d6", "#e58f86", "#8f83c4", "#f0c9b4", "#5fb0a8"] },
+  { at: [908, 843], trade: "groceries", known: "photo", enter: 1, glow: "#ffe6bc", sign: { on: "#2a2d31", says: [["EUROPEAN MARKET", WHITE]], badge: "7" }, strip: { on: "#f2d02c", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#e6c42a", entry: { wide: 1.7, on: "#33393e", door: "#e6e3da" }, open: "glass", panes: 4, door: 2, sill: 0.35, shelves: 4, goods: [...G.tins, "#8a5fb0", "#e6d06a", "#4f9a6a", "#d96a9a"], boards: [{ u: 0.43, up: 1.45, wide: 1.05, high: 1.5, on: "#e9e4d6", food: ["parcels", "parcels"], across: 1, lit: 1 }] },
+  { at: [908, 835.5], trade: "dry cleaners", known: "photo", sign: { on: "#222528", says: [["CATFOLD", GOLD, 1.5]], sub: [["DRY CLEANERS", GOLD]], lamps: 4 }, front: "#26292c", open: "shutter", metal: "#9a8fb0", mural: ["#232a4a", "#f6f1e6", "#eda24a", "#6fa8d6", "#e58f86", "#8f83c4", "#f0c9b4", "#5fb0a8"], hang: { u: 0.62, up: 4.85, wide: 0.95, high: 0.75, on: "#222528", says: [["CATFOLD", GOLD], ["DRY CLEANERS", GOLD]] } },
   { at: [908, 831], trade: "barber", known: "photo", sign: { on: "#efece4", says: [["GOOD 'N' MANE", "#c0302c", 1.2]] }, front: "#25292c", entry: { wide: 1.35, on: "#3f454b", door: "#1f2225" }, open: "glass", panes: 2, door: 1, sill: 0.45, goods: ["#e9e4d6", "#33373b"] },
   { at: [908, 826.5], trade: "coffee", known: "photo", sign: { on: "#202326" }, front: "#22262a", open: "glass", panes: 2, door: 1, sill: 0.55, awning: { on: "#26292d", says: [["SWERVESMITHS", WHITE]], size: 0.19, reach: 0.75 } },
   { at: [908, 826.5], side: [917.7, 826.3], trade: "coffee", known: "photo", sign: { on: "#202326" }, front: "#22262a", open: "glass", panes: 2, door: 9, sill: 0.55 },
@@ -85,4 +91,13 @@ export function shops(scene, list = SHOPS) {
     return { ...shop, wall, z: house.z, ...(known === "map" && { guess: 1 }), ...(boards.length && { boards: boards.map(({ side, ...b }) => ({ ...b, ...(side && { wall: wallOf(at, side).wall }) })) }) };
   })];
   return scene.shops.length;
+}
+
+/** Where to stand before the doors of the places somebody may want to go into. */
+export function ways(scene) {
+  for (const shop of scene.shops) if (shop.enter) {
+    const { wall: [ax, ay, bx, by], entry, panes, door } = shop, l = Math.hypot(bx - ax, by - ay), [dx, dy] = [(bx - ax) / l, (by - ay) / l], from = 0.2 + (entry?.wide ?? 0), s = from + ((door + 0.5) / panes) * (l - 0.2 - from), out = 0.6;
+    shop.way = { x: Math.round((ax + dx * s + dy * out) * 100) / 100, y: Math.round((ay + dy * s - dx * out) * 100) / 100, f: (Math.round((Math.atan2(-dy, dx) * 180) / Math.PI) + 360) % 360 };
+    delete shop.enter;
+  }
 }

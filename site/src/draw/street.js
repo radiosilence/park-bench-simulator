@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { boards } from "./letters.js";
+import { OUTSIDE } from "./takeaway.js";
 
 const c = (hex) => new THREE.Color(hex), BLACK = c("#2b3238"), WHITE = c("#f1ede2"), RED = c("#c8302a"), STEEL = c("#8d979a"), GREEN = c("#6f8c7f"), AMBER = c("#e8b23a");
 const cylinder = (b, r0, r1, h, y, colour, m, sides = 12) => b.add(new THREE.CylinderGeometry(r0, r1, h, sides), colour, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y + h / 2, 0)));
@@ -107,6 +108,8 @@ const KINDS = {
   // For hire, from nobody in particular.
   hire: (b, m) => { bicycle(b, m, { frame: c("#eeeae0"), fork: c("#4fa06a"), guards: 1, basket: c("#4fa06a"), tyre: 0.026 }); for (const s of [-0.03, 0.03]) box(b, s, 0.62, 0.52, 0.012, 0.24, 0.5, BLACK, m); rod(b, [0.05, 0.3, 0.16], [0.17, 0.0, 0.2], 0.012, BLACK, m); },
 };
+
+Object.assign(KINDS, OUTSIDE);
 
 /** The things that stand in the street where the photographs have them, all in one piece. */
 export function createStreet(world, material, casts, ground) {

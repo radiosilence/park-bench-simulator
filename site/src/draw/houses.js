@@ -8,7 +8,7 @@ const BLANK = 0, HOUSE = 1, SHOP = 2, BLOCK = 3, CHURCH = 4, BRICKS = 5; // the 
 /** How wide the wings and the middle are of the house with `hip`, in metres. */
 const SASHES = { wing: 5.6, middle: 6.3 };
 /** How a front from the photographs is laid out, by the names pipeline/street.mjs uses. The first three are windows over a shop, and so is `single`, which has one to a floor. `villa` is all bays and panes, from its look. */
-const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render", "single", "sashes", "villa", "panels", "strips", "fins", "store", "terrace"];
+const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render", "single", "sashes", "villa", "panels", "strips", "fins", "store", "terrace", "fitted"];
 const AROUND = ["flats", "towers", "tower", "render", "panels", "strips", "fins"], GREEN = 938; // those with windows on every side, and how far east the greens are
 /** The roof of a photographed house: along the street, or with its gable to it. */
 function turned(measure, ring, k, own, house) {
@@ -341,7 +341,7 @@ export function createHouses(world, plate, palette) {
     } else if (pitched) for (let n = 0; n < (own.stacks ?? 0); n++) chimney(n ? 0.35 : l - 0.35, Math.abs(roof.box[3] - roof.box[2]) / 2, top, 1.1, 4);
     // A gable of white stone on the edge of the roof, over the middle of the front, with a window in it.
     // A white bay two storeys high, at each of these parts of the way along.
-    for (const part of own.style === "villa" ? [] : own.bays ?? []) {
+    for (const part of ["villa", "fitted"].includes(own.style) ? [] : own.bays ?? []) {
       const m = part * l, front = 0.75, half = 0.85, foot = 1.35, plan = [[m - foot, 0], [m - half, front], [m + half, front], [m + foot, 0]], tall = Math.min(eave - z - 0.25, 6.2);
       for (let k = 0; k < 3; k++) {
         const [[s0, o0], [s1, o1]] = [plan[k], plan[k + 1]], wide = Math.hypot(s1 - s0, o1 - o0), nx = (o1 - o0) / wide, ny = (s1 - s0) / wide, at = (t, h, d = 0) => on(s0 + (s1 - s0) * t - nx * d, z + h, o0 + (o1 - o0) * t + ny * d);
@@ -383,6 +383,27 @@ export function createHouses(world, plate, palette) {
       if (own.attic) { const at = on(own.attic, 0, -1.9); box(at[0], -at[2], eave + 0.5, eave + 2.35, [dx, dy], [0.7, 1.1], TRIM); pane(own.attic, eave + 0.95, 0.95, 1.1, -0.78); }
       // The wall between the two of them comes up through the tiles.
       if (own.party) { const half = (roof.box[3] - roof.box[2]) / 2; for (const m of [-0.14, 0.14]) flat([on(own.party + m, eave - 0.1, 0.1), on(own.party + m, eave + 0.22, 0.1), on(own.party + m, top + 0.22, -half), on(own.party + m, top - 0.1, -half)], new THREE.Color("#7a6457")); flat([on(own.party - 0.14, eave + 0.22, 0.1), on(own.party + 0.14, eave + 0.22, 0.1), on(own.party + 0.14, top + 0.22, -half), on(own.party - 0.14, top + 0.22, -half)], new THREE.Color("#8a7365")); }
+    }
+    if (own.style === "fitted") {
+      // Everything on this front was measured: metres from its left and over the pavement.
+      const slab = (s0, s1, h0, h1, o, paint) => flat([on(s0, z + h0, o), on(s1, z + h0, o), on(s1, z + h1, o), on(s0, z + h1, o)], paint), solid = (s0, s1, h0, h1, o, paint) => { const [x, , y] = on((s0 + s1) / 2, 0, o / 2); box(x, -y, z + h0, z + h1, [dx, dy], [(s1 - s0) / 2, o / 2], paint); };
+      for (const [s0, s1, h0, h1, hex, o = 0.03] of own.panels ?? []) slab(s0, s1, h0, h1, o, new THREE.Color(hex));
+      for (const { at: many, wide, from, to, lights = 1, arch, cill = 1, cross, on: hex, behind, out = 0.05, rail } of own.wins ?? []) for (const s of many) {
+        const FRAME = hex ? new THREE.Color(hex) : TRIM, PANE = behind ? new THREE.Color(behind) : GLASS, s0 = s - wide / 2, round = (r, o, paint) => flat(Array.from({ length: 9 }, (_, q) => on(s + Math.cos((q / 8) * Math.PI) * r, z + to + Math.sin((q / 8) * Math.PI) * r, o)), paint), each = (wide - 0.08) / lights;
+        slab(s0, s0 + wide, from, to, out, FRAME); if (arch) { round(wide / 2, out, FRAME); round(wide / 2 - 0.09, out + 0.02, PANE); }
+        for (let q = 0; q < lights; q++) { const [a, d] = [s0 + 0.04 + q * each + 0.035, s0 + 0.04 + (q + 1) * each - 0.035]; slab(a, d, from + 0.08, arch ? to : to - 0.08, out + 0.02, PANE); if (cross !== 0) slab(a, d, from + (to - from) * (cross ?? 0.52), from + (to - from) * (cross ?? 0.52) + 0.06, out + 0.035, FRAME); }
+        if (cill) solid(s0 - 0.08, s0 + wide + 0.08, from - 0.1, from, 0.14, FRAME);
+        if (rail) { slab(s0 - 0.05, s0 + wide + 0.05, from, from + 1, out + 0.1, new THREE.Color("#a9bcc0")); slab(s0 - 0.05, s0 + wide + 0.05, from + 0.98, from + 1.03, out + 0.12, DARK); }
+      }
+      // A white bay of three lights over the shops, with a slate hood.
+      for (const [s, h0, h1] of own.bows ?? []) {
+        const plan = [[s - 1.35, 0], [s - 0.8, 0.7], [s + 0.8, 0.7], [s + 1.35, 0]], hood = new THREE.Color(own.roof ?? "#6f7580");
+        for (let q = 0; q < 3; q++) { const [[a, o0], [d, o1]] = [plan[q], plan[q + 1]], w = Math.hypot(d - a, o1 - o0), p = (u, h, e = 0) => on(a + (d - a) * u - ((o1 - o0) / w) * e, z + h, o0 + (o1 - o0) * u + ((d - a) / w) * e); flat([p(0, h0 - 0.55), p(1, h0 - 0.55), p(1, h1 + 0.2), p(0, h1 + 0.2)], TRIM); for (let k = 0, n = q === 1 ? 2 : 1; k < n; k++) { const [u0, u1] = [k / n + 0.1 / w, (k + 1) / n - 0.1 / w]; flat([p(u0, h0, 0.02), p(u1, h0, 0.02), p(u1, h1, 0.02), p(u0, h1, 0.02)], GLASS); flat([p(u0, (h0 + h1) / 2, 0.035), p(u1, (h0 + h1) / 2, 0.035), p(u1, (h0 + h1) / 2 + 0.06, 0.035), p(u0, (h0 + h1) / 2 + 0.06, 0.035)], TRIM); } }
+        const peak = [on(s - 0.7, z + h1 + 0.85, 0), on(s + 0.7, z + h1 + 0.85, 0)], rim = plan.map(([a, o]) => on(a, z + h1 + 0.2, o * 1.1)); flat([rim[0], rim[1], peak[0]], hood); flat([rim[1], rim[2], peak[1], peak[0]], hood); flat([rim[2], rim[3], peak[1]], hood); flat(plan.map(([a, o]) => on(a, z + h0 - 0.55, o)).reverse(), TRIM);
+      }
+      // Square piers of brick with bands of another, and the walls between them, which may go up to different heights at their ends.
+      for (const [s0, h0, s1, h1, sag = 0] of own.parapets ?? []) { const n = sag ? 6 : 1, high = (t) => h0 + (h1 - h0) * t - sag * Math.sin(t * Math.PI); for (let q = 0; q < n; q++) { const [a, d] = [q / n, (q + 1) / n], [sa, sd] = [s0 + (s1 - s0) * a, s0 + (s1 - s0) * d]; for (const o of [0.02, -0.3]) flat(o > 0 ? [on(sa, eave - 0.1, o), on(sd, eave - 0.1, o), on(sd, z + high(d), o), on(sa, z + high(a), o)] : [on(sd, eave - 0.1, o), on(sa, eave - 0.1, o), on(sa, z + high(a), o), on(sd, z + high(d), o)], colour); flat([on(sa, z + high(a), 0.09), on(sd, z + high(d), 0.09), on(sd, z + high(d) + 0.09, 0.09), on(sa, z + high(a) + 0.09, 0.09)], DARK); flat([on(sa, z + high(a) + 0.09, 0.09), on(sd, z + high(d) + 0.09, 0.09), on(sd, z + high(d) + 0.09, -0.36), on(sa, z + high(a) + 0.09, -0.36)], DARK); } }
+      for (const s of own.piers?.at ?? []) { const { wide, high, on: hex, bands, out } = own.piers, brick = new THREE.Color(hex); solid(s - wide / 2, s + wide / 2, -0.4, high, out, brick); solid(s - wide / 2 - 0.07, s + wide / 2 + 0.07, high, high + 0.14, out + 0.07, new THREE.Color("#6f6656")); for (let h = 0.75; h < high; h += 0.78) solid(s - wide / 2 - 0.015, s + wide / 2 + 0.015, h, h + 0.17, out + 0.015, new THREE.Color(bands)); }
     }
     if (own.quoins) for (let n = 0, h = z - 0.2; h < eave - 0.3; n++, h += 0.42) { const deep = n % 2 ? 0.34 : 0.62, end = on(l, 0, -deep / 2); box(end[0], -end[2], h, h + 0.39, [dx, dy], [0.03, deep / 2 + 0.01], colour); }
     if (own.masts) {
@@ -444,7 +465,7 @@ export function createHouses(world, plate, palette) {
     ring.forEach(([x, y], k) => {
       const [u, v] = ring[(k + 1) % n], l = Math.hypot(u - x, v - y);
       if (l < 0.05) return;
-      const out = [(v - y) / l, 0, (u - x) / l], front = drawn && STYLES.indexOf(drawn.style) > 3 && drawn.style !== "single" ? ((k === ahead && drawn.style !== "villa") || AROUND.includes(drawn.style) ? HOUSE : BRICKS) : kind === SHOP ? (shops.has(k) ? SHOP : drawn ? BRICKS : l > 2.6 && l < 9 ? HOUSE : BLANK) : kind === HOUSE && l < 2.2 ? BLANK : kind;
+      const out = [(v - y) / l, 0, (u - x) / l], front = drawn && STYLES.indexOf(drawn.style) > 3 && drawn.style !== "single" ? ((k === ahead && !["villa", "fitted"].includes(drawn.style)) || AROUND.includes(drawn.style) ? HOUSE : BRICKS) : kind === SHOP ? (shops.has(k) ? SHOP : drawn ? BRICKS : l > 2.6 && l < 9 ? HOUSE : BLANK) : kind === HOUSE && l < 2.2 ? BLANK : kind;
       const at = (along) => [along, l, eave - z, front ? front + own : 0];
       face([[x, low, -y], [u, low, -v], [u, eave, -v], [x, eave, -y]], out, drawn?.flank && k !== ahead ? new THREE.Color(drawn.flank) : colour, z, [at(0), at(l), at(l), at(0)]);
       const dx = (u - x) / l, dy = (v - y) / l, over = (s, reach, h) => [x + dx * s + dy * reach, h, -(y + dy * s - dx * reach)];

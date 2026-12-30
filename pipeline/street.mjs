@@ -35,8 +35,10 @@ export const LOOKS = [
   { at: [916, 1048], wall: "#2c3644", roof: "#55585e", style: "villa", eave: 6.5, ridge: 9.7, bays: [3.75], sashes: [[0.95, 0.72, 3.95, 5.5]], doors: [0.95], party: 0, stacks: 1 },
   { at: [916, 1053], wall: "#323d4c", style: "plain", flat: 1, eave: 3.2, sign: "#323d4c" },
   // East side, from the south.
-  { at: [968, 830], wall: "#a58a60", roof: SLATE, style: "arch", stacks: 2 },
-  { at: [968, 835], wall: "#a58a60", roof: SLATE, style: "arch", stacks: 2 },
+  // Three bays over the shops by the turning: white windows that stand out under hoods of slate, and pairs of sashes over them.
+  { at: [968, 835], wall: "#8f7650", roof: SLATE, style: "fitted", eave: 9.9, stacks: 2, fore: 960, low: "#c8302a", bows: [[2, 5.5, 7.1]], wins: [{ at: [4.9, 6], wide: 0.8, from: 5.6, to: 7.1 }, { at: [1.2, 2.6, 4.9, 6], wide: 0.85, from: 7.9, to: 9.3 }] },
+  { at: [968, 830], wall: "#8f7650", roof: SLATE, style: "fitted", eave: 9.9, stacks: 1, fore: 960, low: "#cfcdc6", bows: [[2.2, 5.5, 7.1]], wins: [{ at: [4.6], wide: 0.8, from: 5.6, to: 7.1 }, { at: [1.6, 2.8, 4.7], wide: 0.85, from: 7.9, to: 9.3 }] },
+  { at: [968, 823], wall: "#8f7650", roof: SLATE, style: "fitted", eave: 9.9, stacks: 2, fore: 960, low: "#4a5054", bows: [[3.2, 5.5, 7.1]], wins: [{ at: [2.5, 3.9], wide: 0.85, from: 7.9, to: 9.3 }] },
   { at: [965, 860], wall: "#c0a074", style: "flats", flat: 1, top: "#54443c" },
   { at: [966, 885], wall: "#99694f", style: "towers", flat: 1, eave: 16, top: "#8fa3ab", sign: "#2f5aa8" },
   { at: [968, 918], wall: CREAM, roof: SLATE, style: "plain", gable: 1, sign: "#2c3f7a", stacks: 2 },

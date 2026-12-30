@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { boards } from "./letters.js";
+import { bird, menu, painter } from "./takeaway.js";
 
 const c = (hex) => new THREE.Color(hex), GLASS = c("#5f7480"), DIM = c("#46545e"), INK = c("#2b3238"), STEEL = c("#a9b0ae"), LIT = -1;
 export const TOP = 3.7; // metres from the pavement to the ledge over the signs, which belongs to the wall
@@ -47,13 +48,17 @@ export function face(b, [ax, ay, bx, by], ground) {
     }
   };
   /** A sign: its board, and one row of words or a second smaller one under it. */
-  const sign = ({ on, says = [], sub, slant, serif, lit, tight, panel, bowls, rules, border, lamps = 0 }, s0, s1, h0, h1, d, deep = true) => {
+  const sign = ({ on, says = [], sub, slant, serif, lit, tight, panel, bowls, rules, border, cock, badge, lamps = 0 }, s0, s1, h0, h1, d, deep = true) => {
     const h = h1 - h0, l0 = s1 - s0 - 0.12, m = (s0 + s1) / 2, room = (s1 - s0) * 0.9;
     if (on) (deep ? slab : quad)(s0, s1, h0, h1, d, c(on));
     if (panel) quad(s0 + 0.22, s1 - 0.22, h0 + h * 0.13, h1 - h * 0.13, d + 0.02, c(panel));
     const out = d + (panel ? 0.05 : 0.035);
     for (let i = 0; i < lamps; i++) { const s = s0 + ((i + 0.5) / lamps) * (s1 - s0); b.tube([[...at(s, h1 + 0.22, 0), 0.016], [...at(s, h1 + 0.3, 0.3), 0.016], [...at(s, h1 + 0.16, 0.5), 0.016]], INK, { sides: 5 }); b.tube([[...at(s, h1 + 0.2, 0.5), 0.05], [...at(s, h1 + 0.02, 0.48), 0.13]], INK, { sides: 9 }); }
-    if (says.length) words(says, m, h0 + h * (sub ? 0.42 : 0.26), h * (sub ? 0.42 : 0.48), room, out, { slant, serif, lit, tight });
+    const put = (u, v, d1) => at(u, v, d1), left = cock || badge ? h * 1.15 : 0;
+    if (cock) bird(b, put, n, s0 + (s1 - s0) * cock, h0 + h * 0.5, h * 0.92, out, lit ? LIT : 0);
+    if (badge) { const { disc } = painter(b, put, n), u = s0 + h * 0.75; disc(u, h0 + h / 2, h * 0.45, h * 0.45, c("#f3efe4"), out); disc(u, h0 + h / 2, h * 0.38, h * 0.38, INK, out + 0.012); disc(u, h0 + h / 2, h * 0.35, h * 0.35, c("#f3efe4"), out + 0.024); words([[badge, INK.getStyle()]], u, h0 + h * 0.28, h * 0.44, h * 0.5, out + 0.036); }
+    if (cock && says.length > 1) says.forEach((one, i) => words([one], s0 + (s1 - s0) * cock + h * 0.6 + (s1 - s0) * 0.17, h0 + h * (0.54 - i * 0.4), h * 0.32, (s1 - s0) * 0.36, out, { slant, serif, lit, tight }));
+    else if (says.length) words(says, m + left / 2, h0 + h * (sub ? 0.42 : 0.26), h * (sub ? 0.42 : 0.48), room - left, out, { slant, serif, lit, tight });
     // A steaming bowl at either end, on its saucer; or a rule over the words and one under them.
     if (bowls) for (const s of [s0 + h * 0.62, s1 - h * 0.62]) { const r = h * 0.34, y = h0 + h * 0.52, rim = Array.from({ length: 9 }, (_, i) => [s - r * Math.cos((i / 8) * Math.PI), y - r * 0.85 * Math.sin((i / 8) * Math.PI)]), paint = c(bowls); for (let i = 0; i < 4; i++) b.quad(at(...rim[i], out), at(...rim[i + 1], out), at(...rim[7 - i], out), at(...rim[8 - i], out), paint, lit ? LIT : 0, n); quad(s - r * 1.2, s + r * 1.2, y - r * 1.05, y - r * 0.9, out, paint, lit ? LIT : 0); for (const k of [-0.4, 0, 0.4]) quad(s + k * r - 0.012, s + k * r + 0.012, y + r * 0.2, y + r * 0.75, out, paint); }
     if (rules) for (const y of [0.4, 0.94]) quad(m - room * 0.42, m + room * 0.42, h0 + h * y - 0.014, h0 + h * y + 0.014, out, c(rules));
@@ -61,6 +66,15 @@ export function face(b, [ax, ay, bx, by], ground) {
     if (sub) words(sub, m, h0 + h * 0.13, h * 0.17, room, out);
   };
   return { l, at, quad, slab, words, sign };
+}
+
+/** A front of brick with round-headed openings: `arches` are [metres from the left, width, height, whether it is a door]. */
+function arches(shop, { l, at, quad }, b, wood) {
+  const T = shop.top ?? TOP, light = wood.clone().multiplyScalar(1.16);
+  quad(0, l, -0.3, T, DEEP.wood, wood);
+  for (let h = 0.3; h < T; h += 0.3) quad(0, l, h, h + 0.02, DEEP.wood + 0.015, wood.clone().multiplyScalar(0.86));
+  const { area, disc } = painter(b, at);
+  for (const [s, wide, high, way] of shop.arches) for (const [m, colour, d, base] of [[0.16, light, 0.03, 0], [0.06, INK, 0.045, 0], [0, way ? DIM : GLASS, 0.06, LIT]]) { const r0 = wide / 2 + m, foot = way ? 0 : 0.75 - m, spring = high - wide / 2; area([[s - r0, foot], [s + r0, foot], [s + r0, spring], [s - r0, spring]], colour, DEEP.wood + d); if (base) painter(b, at, undefined, base).disc(s, spring, r0, r0, colour, DEEP.wood + d, 0, 1); else disc(s, spring, r0, r0, colour, DEEP.wood + d, 0, 1); }
 }
 
 /** What somebody has painted right across a shutter: ribbons, and a cat that has got in among them. */
@@ -83,11 +97,11 @@ function mural(b, at, [s0, s1, high], [line, white, fur, ...ribbons]) {
 function front(b, shop, ground) {
   const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
   if (open) {
-    const { entry } = shop, wood = c(shop.front), edge = 0.2, s0 = edge + (entry?.wide ?? 0), s1 = l - edge, name = shop.sign ? TOP - (shop.sign.tall ?? SIGN) : TOP, head = name - (shop.strip ? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
-    quad(0.02, l - 0.02, -0.3, TOP, DEEP.wood, wood);
-    for (const s of [0.02, l - 0.02 - edge]) slab(s, s + edge, -0.3, name, DEEP.pier, piers ? c(piers) : wood);
-    if (shop.sign) sign(shop.sign, 0.02, l - 0.02, name, TOP - 0.02, DEEP.sign + 0.03);
-    if (shop.strip) sign(shop.strip, 0.02, l - 0.02, head, name, DEEP.sign);
+    const { entry } = shop, wood = c(shop.front), edge = 0.2, T = shop.top ?? TOP, s0 = edge + (entry?.wide ?? 0), s1 = l - edge, name = shop.sign ? T - (shop.sign.tall ?? SIGN) : T, head = name - (shop.strip ? shop.strip.tall ?? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
+    if (open === "arches") arches(shop, { l, at, quad, slab, words }, b, wood, dark); else quad(0.02, l - 0.02, -0.3, T, DEEP.wood, wood);
+    if (open !== "arches") for (const s of [0.02, l - 0.02 - edge]) slab(s, s + edge, -0.3, name, DEEP.pier, piers ? c(piers) : wood);
+    if (shop.sign) sign(shop.sign, 0.02, l - 0.02, name, T - 0.02, DEEP.sign + 0.03);
+    if (shop.strip) { sign(shop.strip, 0.02, l - 0.02, head, name, DEEP.sign); if (shop.strip.food) menu(b, at, undefined, shop.strip.food, [0.15, head + 0.03, l - 0.3, name - head - 0.06], DEEP.sign + 0.03, { base: LIT }); }
     if (entry) {
       // The way up to the flats.
       const board = c(entry.on), groove = board.clone().multiplyScalar(0.8), leaf = c(entry.door), panel = leaf.clone().multiplyScalar(0.86), e0 = edge, e1 = entry.wide + 0.02, m = (e0 + e1) / 2, half = 0.42;
@@ -117,7 +131,13 @@ function front(b, shop, ground) {
         if (way) {
           slab(p0, p0 + 0.09, 0, transom, DEEP.bar, light); slab(p1 - 0.09, p1, 0, transom, DEEP.bar, light);
           quad(p0, p1, 0, 0.24, DEEP.bar, light); quad(p1 - 0.2, p1 - 0.15, 0.85, 1.35, DEEP.bar + 0.05, STEEL);
-        } else if (goods) {
+        }
+        if (shop.counter) {
+          // The menus over the counter, lit from inside, with a picture under each price, and the counter below them.
+          const many = Math.max(1, Math.round((p1 - p0) / 0.8)), each = (p1 - p0 - 0.06) / many, h1 = transom - bar - 0.08, h0 = h1 - 0.58;
+          for (let k = 0; k < many; k++) { const x = p0 + 0.03 + k * each, on = c(shop.counter[(i + k) % shop.counter.length]); quad(x + 0.02, x + each - 0.02, h0, h1, DEEP.glass + 0.014, on, LIT); menu(b, at, undefined, [["burger", "wings", "chips", "cup", "pizza"][(i * 2 + k) % 5]], [x + 0.03, h0 + 0.2, each * 0.6, 0.36], DEEP.glass + 0.024, { base: LIT }); for (let q = 0; q < 4; q++) quad(x + each * 0.66, x + each * 0.92, h0 + 0.24 + q * 0.08, h0 + 0.27 + q * 0.08, DEEP.glass + 0.03, on.r > 0.6 && on.g > 0.5 ? c("#a83028") : c("#f3efe4"), LIT); quad(x + 0.06, x + each - 0.06, h0 + 0.05, h0 + 0.13, DEEP.glass + 0.03, c("#f0c23a"), LIT); }
+          if (!way) { quad(p0, p1, low, low + 0.5, DEEP.glass + 0.014, c("#c9cdc8"), LIT); quad(p0, p1, low + 0.42, low + 0.5, DEEP.glass + 0.024, c("#b23a30"), LIT); }
+        } else if (goods && !way) {
           // Whatever they sell, in rows behind the glass.
           const many = Math.max(2, Math.round((p1 - p0) / 0.26)), each = (p1 - p0 - 0.1) / many, shelves = shop.shelves ?? 1, apart = (transom - low - 0.1) / shelves;
           for (let j = 0; j < shelves; j++) for (let k = 0; k < many; k++) { const r = (n) => { const v = Math.sin((shop.wall[1] + i * 7.3 + k + j * 3.7) * n) * 43758.5; return v - Math.floor(v); }, x = p0 + 0.05 + k * each; quad(x, x + each * (0.6 + r(3) * 0.32), low + 0.03 + j * apart, low + j * apart + (shelves > 1 ? apart * (0.5 + r(5) * 0.35) : 0.16 + r(5) * 0.3), DEEP.goods, c(goods[Math.floor(r(9) * goods.length)])); }
@@ -140,9 +160,12 @@ function front(b, shop, ground) {
       if (awning.says) words(awning.says, l / 2, lo - drop + 0.1, awning.size ?? 0.16, l * 0.9, reach + 0.035);
       if (awning.over) words(awning.over, l / 2, lo - drop + 0.33, (awning.size ?? 0.16) * 0.9, l * 0.92, reach + 0.035, { slant: 0.2 });
     }
+    // A box on a bracket, to be read from along the road.
+    if (shop.hang) { const { u, up, wide = 0.9, high = 0.8, on, says, lit } = shop.hang, s = l * u; for (const q of [-1, 1]) { const f0 = face(b, [...[0.25, 0.25 + wide].map((d) => at(s + q * 0.1, 0, d)).flatMap(([x, , y]) => [x, -y])], () => at(0, 0, 0)[1]), g0 = q > 0 ? f0 : face(b, [...[0.25 + wide, 0.25].map((d) => at(s - 0.1, 0, d)).flatMap(([x, , y]) => [x, -y])], () => at(0, 0, 0)[1]); g0.sign({ on, says: says.slice(0, 1), sub: says.slice(1), lit }, 0, wide, up - high / 2, up + high / 2, 0, false); } for (const [d, e] of [[0.25 + wide, 0]]) quad(s - 0.1, s + 0.1, up - high / 2, up + high / 2, d + e, c(on)); b.quad(at(s - 0.1, up - high / 2, 0.25), at(s + 0.1, up - high / 2, 0.25), at(s + 0.1, up - high / 2, 0.25 + wide), at(s - 0.1, up - high / 2, 0.25 + wide), c(on)); }
   } else if (shop.sign) sign(shop.sign, 0.1, l - 0.1, TOP - SIGN, TOP, DEEP.sign);
   for (const board of shop.boards ?? []) {
-    const f = board.wall ? face(b, board.wall, ground) : { l, quad, slab, sign }, { u, up, wide, high, out = up > TOP - SIGN ? 0.25 : 0.175 } = board, s0 = f.l * u - wide / 2, h0 = up - high / 2;
+    const f = board.wall ? face(b, board.wall, ground) : { l, at, quad, slab, sign }, { u, up, wide, high, out = up > TOP - SIGN ? 0.25 : 0.175 } = board, s0 = f.l * u - wide / 2, h0 = up - high / 2;
     if (board.glass) { f.slab(s0, s0 + wide, h0, h0 + high, out, c(board.on)); f.quad(s0 + 0.08, s0 + wide / 2 - 0.03, h0 + 0.08, h0 + high - 0.08, out + 0.025, GLASS, LIT); f.quad(s0 + wide / 2 + 0.03, s0 + wide - 0.08, h0 + 0.08, h0 + high - 0.08, out + 0.025, GLASS, LIT); } else f.sign(board, s0, s0 + wide, h0, h0 + high, out);
+    if (board.food) menu(b, f.at, undefined, board.food, [s0 + 0.04, h0 + 0.04, wide - 0.08, high * (board.says ? 0.62 : 1) - 0.08], out + 0.03, { across: board.across, base: board.lit ? LIT : 0 });
   }
 }
