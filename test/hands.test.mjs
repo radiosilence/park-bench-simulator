@@ -1043,10 +1043,12 @@ test("damaged saves and nonsense in the address still open the game", { skip, ti
   for (const save of saves) {
     await chrome.evaluate(`localStorage.setItem("park-bench-simulator", ${JSON.stringify(save(seats.map((s) => s.id)))})`);
     await chrome.go(`${at}?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
+    // To somebody who has never played, the shoebox is offered once it turns out to have cards in it.
+    await h.until("!document.getElementById('box').hidden");
     await h.press("#box");
-    await h.until(`document.querySelectorAll("#shoebox [data-card]").length === 2`, 3000);
+    await h.until(`document.querySelectorAll("#shoebox [data-card]").length === 2`);
     await h.press("#shoebox [data-card='0']");
-    await h.until(`document.querySelectorAll("#shoebox .sides > *").length === 2`, 3000);
+    await h.until(`document.querySelectorAll("#shoebox .sides > *").length === 2`);
     await h.press("#shoebox [data-do=close]");
     await h.press("#other-one");
     await h.until("game.mode === 'opening'", 8000);
