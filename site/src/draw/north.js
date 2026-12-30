@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
-import { LAMPS } from "./vehicles.js";
+import { LAMPS, PRINT } from "./vehicles.js";
 import { face } from "./shopfronts.js";
 import { boards } from "./letters.js";
 import { apart, BARS, BLACK, c, chance, DARKER, DIM, kit, lit, MARKS, mass, mix, PALEST, PANE, SHADED, SPECKLE, STEEL, WHITE, WINDOW } from "./kit.js";
@@ -222,8 +222,8 @@ function shelter(b, { x, y, f }, z, name = "BUS STOP") {
   k.box(0, H + 0.1, -0.25, 2 * L + 0.7, 0.05, 2 * D + 0.5, c("#959da0")); k.box(0, H + 0.06, -0.25, 2 * L + 0.5, 0.03, 2 * D + 0.36, WHITE, -1);
   for (const s of [-1, 1]) {
     const u = s * (L + 0.42), rim = Array.from({ length: 17 }, (_, i) => { const t = -1 + i / 8; return [t, 0.15 * Math.sqrt(Math.max(0, 1 - t ** 4))]; }), at = ([t, h], v = 1) => [u, H + 0.06 + h * v, -0.16 + t * 0.92];
-    for (let i = 0; i < 16; i++) { k.quad(at(rim[i], -1), at(rim[i + 1], -1), at(rim[i + 1]), at(rim[i]), RED_, -1); k.quad(at(rim[i]), at(rim[i + 1]), [u - s * 0.3, H + 0.1, at(rim[i + 1])[2]], [u - s * 0.3, H + 0.1, at(rim[i])[2]], RED_); }
-    const { boards: letters, width } = boards(name.toUpperCase(), 0.13, { solid: 0.7, space: 0.12 }), fit = Math.min(1, 1.35 / width); for (const four of letters) k.quad(...four.map(([a, h]) => [u + s * 0.006, H + 0.065 + (h - 0.065) * fit, -0.16 - s * (a - width / 2) * fit]), PALEST, -1);
+    for (let i = 0; i < 16; i++) { k.quad(at(rim[i], -1), at(rim[i + 1], -1), at(rim[i + 1]), at(rim[i]), RED_, PRINT); k.quad(at(rim[i]), at(rim[i + 1]), [u - s * 0.3, H + 0.1, at(rim[i + 1])[2]], [u - s * 0.3, H + 0.1, at(rim[i])[2]], RED_); }
+    const { boards: letters, width } = boards(name.toUpperCase(), 0.13, { solid: 0.7, space: 0.12 }), fit = Math.min(1, 1.35 / width); for (const four of letters) k.quad(...four.map(([a, h]) => [u + s * 0.006, H + 0.065 + (h - 0.065) * fit, -0.16 - s * (a - width / 2) * fit]), PALEST, PRINT);
   }
   k.rod([0.75, 0.62, D - 0.3], [L - 0.15, 0.62, D - 0.3], 0.05, RED_, 8); k.rod([-1.9, 0.62, D - 0.3], [-0.8, 0.62, D - 0.3], 0.05, RED_, 8);
   for (const u of [0.9, 1.9, -1.7, -1]) k.rod([u, 0.6, D - 0.3], [u, 0.5, D], 0.02, GREY, 5);
