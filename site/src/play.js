@@ -23,7 +23,7 @@ import * as B from "./birdwords.js";
 import * as L from "./speakerwords.js";
 import * as E from "./emptywords.js";
 import { surroundings } from "./sim/acoustics.js";
-import { createWalker, doorBy, seatBy, upFrom, EYE } from "./sim/walk.js";
+import { createWalker, doorBy, minutesOn, seatBy, upFrom, EYE } from "./sim/walk.js";
 import { solidsOf } from "./sim/solid.js";
 import { createListener } from "./sim/taste.js";
 import { speakerSpot } from "./sim/things.js";
@@ -616,7 +616,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function comesTo(bit) { foot.near = { x: foot.x, y: foot.y, f: foot.yaw, kind: "foot", of: world.seats[state.seat] }; stage.settle(foot.near, bit); }
   /** Moves whoever is on foot, and lets the afternoon go on as it does on a bench. */
   function walkOn(dt) {
-    const t = thumb(), ahead = clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = movers();
+    const t = thumb(), ahead = clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = movers(), was = foot.far;
     drawStick(t);
     foot.turn += ((pushed("ArrowRight", "e") - pushed("ArrowLeft", "q")) * 95 - foot.turn) * Math.min(1, dt * 9);
     gaze(foot.turn * dt, (pushed("PageUp") - pushed("PageDown")) * 45 * dt);
@@ -638,7 +638,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (foot.edged > 0.7 && !foot.told) { foot.told = true; say(any(W.FOOT.edge)); } else if (!foot.held && foot.speed > 1) foot.told = false;
     if (foot.hint && ((foot.hint -= dt) <= 0 || foot.far > 5)) { if (foot.far > 1) remember("walked", 1); foot.hint = 0; $("note").hidden = true; }
     unbidden = true;
-    round.pass(dt * PACE.idle);
+    round.pass(minutesOn(foot.far - was, foot.stood, dt));
     if (state.log.length > heard || state.phase === "over") react();
     const left = `${Math.floor(state.t * 2)}`;
     if (left !== counted) { counted = left; drawBag(); }
@@ -1192,10 +1192,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     $("swig").disabled = $("toke").disabled = !handsFree();
     $("open").disabled = !ready;
     $("up").disabled = !(ready || (up && !flight && settled !== null));
-    put($("up").firstChild, up ? "Sit" : "Get up");
+    put($("up").firstChild, up ? "Sit" : W.FOOT.up);
     $("high").disabled = !!flight || !(ready || up || mode === "foot");
     $("high").setAttribute("aria-pressed", up);
-    $("high").title = `${W.FOOT[up ? "down" : "high"]}, H`;
+    put($("high").querySelector("b"), W.FOOT[up ? "down" : "high"]);
     $("high").setAttribute("aria-label", W.FOOT[up ? "down" : "high"]);
     if (tallied !== state.warm) { $("tally").classList.toggle("up", tallied !== null && state.warm > tallied); $("tally").firstChild.textContent = `${(tallied = state.warm)} min`; }
     $("tally").firstChild.hidden = !state.warm;

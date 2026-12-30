@@ -234,8 +234,8 @@ const catford = (seat) => (seat.kind === "front" || seat.kind === "garden" ? `${
 /** On foot. */
 export const FOOT = {
   sit: "Sit down",
-  high: "See it from above", down: "Go back down",
-  how: { mouse: "Walk with W A S D or the arrow keys. Click the picture and the mouse looks round, until Escape.", finger: "The left thumb walks and the right thumb looks. Push it right out to go quicker." },
+  up: "Walk about", high: "From above", down: "Back down",
+  how: { mouse: "Walk with W A S D or the arrow keys, and click the picture to look round with the mouse. H shows it all from above, to pick a bench by.", finger: "The left thumb walks and the right thumb looks. From above shows every bench, to pick one by." },
   edge: ["There's nothing for you down there.", "That way it's all just more of it, with no benches.", "You've gone far enough for somebody who came to sit down."],
   horn: ["Somebody would like the road back.", "A horn. It's you they mean.", "You're standing in the road. It has been pointed out."],
 };

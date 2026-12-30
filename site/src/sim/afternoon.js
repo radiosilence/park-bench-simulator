@@ -5,6 +5,8 @@ import { heightAt, GROUND, SOLID, CROWN, UNDER } from "./world.js";
 import { kindOf, onBench, share, SUNNY, DROPS } from "./weather.js";
 import { SOAKED } from "./things.js";
 
+export const PACES = 80; // metres to a minute on foot
+
 export const LENGTH = 180; // minutes from the start of an afternoon to sunset
 export const ENDS = [-1, 1];
 const UNKNOWN = 255;
@@ -166,7 +168,7 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
     get sunny() { return SUNNY.includes(this.kind); },
     last,
     /** Whole minutes on foot between seats, or from any { x, y }, allowing a quarter extra for paths that wander. */
-    walk: (a, b) => (a === b ? 0 : Math.max(1, Math.round((Math.hypot(place(a).x - place(b).x, place(a).y - place(b).y) * 1.25) / 80))),
+    walk: (a, b) => (a === b ? 0 : Math.max(1, Math.round((Math.hypot(place(a).x - place(b).x, place(a).y - place(b).y) * 1.25) / PACES))),
   };
 }
 

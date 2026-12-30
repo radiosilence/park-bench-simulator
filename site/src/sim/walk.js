@@ -1,5 +1,7 @@
 import { heightAt } from "./world.js";
 import { gap, roomFor } from "./solid.js";
+import { PACES } from "./afternoon.js";
+import { PACE } from "./things.js";
 
 export const WIDE = 0.22, EYE = 1.6; // metres from the middle of somebody on foot to their shoulder, and up to their eyes
 export const SPEED = { walk: 1.5, brisk: 2.5 }; // metres a second
@@ -12,7 +14,7 @@ const EDGE = 14, SOFT = 12; // metres from the end of the scan where nobody gets
  * they have come, and `held` whether it is the edge of the place that keeps them.
  */
 export function createWalker(world, solids, { x, y }) {
-  const { w, h } = world, me = { x, y, z: heightAt(world, x, y), vx: 0, vy: 0, far: 0, held: false, get speed() { return Math.hypot(me.vx, me.vy); } };
+  const { w, h } = world, me = { x, y, z: heightAt(world, x, y), vx: 0, vy: 0, far: 0, stood: 0, held: false, get speed() { return Math.hypot(me.vx, me.vy); } };
   const free = (px, py, movers) => solids.near(px, py).every((s) => gap(s, px, py)[0] > WIDE - 0.02) && movers.every((s) => gap(s, px, py)[0] > WIDE - 0.02);
   /** One short step, and out of whatever it runs into. */
   function step(dt, movers) {
@@ -50,6 +52,7 @@ export function createWalker(world, solids, { x, y }) {
         left -= bit;
       }
       me.z += (heightAt(world, me.x, me.y) - me.z) * (1 - Math.exp(-dt * 12));
+      me.stood = me.speed < 0.2 ? me.stood + dt : 0;
       return me;
     },
     /** Puts them down somewhere else. */
@@ -67,6 +70,12 @@ export function upFrom(solids, seat, end = 1, movers = []) {
   for (let r = 0.8; r < 4; r += 0.2) for (let a = 0; a < 6.28; a += 0.3) { const x = seat.x + Math.sin(f + a) * r, y = seat.y + Math.cos(f + a) * r; if (roomFor(solids, x, y, WIDE)) return { x, y }; }
   return { x: seat.x, y: seat.y };
 }
+
+/**
+ * Minutes of the afternoon that go by in `dt` seconds on foot. A walk takes as long as it would to a bench that is picked from
+ * above, however quickly it is gone through. Whoever has `stood` for a few seconds is back at the pace of a bench.
+ */
+export function minutesOn(metres, stood, dt) { const k = Math.min(1, Math.max(0, (stood - 3) / 4)); return metres / PACES + dt * PACE.idle * k * k * (3 - 2 * k); }
 
 const NEAR = 1.7, SIDEWAYS = 100; // metres from the middle of a bench at which somebody can sit down on it, and how far aside of the eyes it may be
 /** The seat that somebody at a place and looking `yaw` degrees could sit down on, as { seat, side }, or nothing. */
