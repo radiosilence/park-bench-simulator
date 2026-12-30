@@ -170,6 +170,7 @@ test("on a phone the left thumb walks while the right one looks, and the label s
       await touch("touchMove", [x, y + 45], [u - 40, y]);
       await wait(300);
       const moved = await h.read(`[...${afoot}, game.foot.yaw]`);
+      assert.ok(!(await h.read(`document.getElementById("high").getBoundingClientRect().right > innerWidth`)));
       assert.ok(apart(moved, from) > 0.3 && Math.abs(moved[2] - from[2]) > 5, `${w} by ${tall}: both at once`);
       await touch("touchEnd");
       await wait(400);
@@ -367,8 +368,9 @@ test("on a phone, either way up, every button is on the page, uncovered and as b
       await words("play", "Stop");
       await h.until("!document.getElementById('steady').hidden");
       assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}`);
-      await chrome.evaluate(`game.round.open(), document.getElementById("open").click()`);
+      await chrome.evaluate(`game.round.open(), game.stage.seats.hands.smoking = { burnt: 0.1, lit: true, t: 0, act: null }, document.getElementById("open").click()`);
       await wait(200);
+      assert.ok(await h.read(`["swig", "toke", "open", "up", "high"].every((id) => !document.getElementById(id).hidden && (document.getElementById(id).ariaLabel || document.getElementById(id).innerText))`), "with a drink and a rollup out");
       assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}, with the bag open`);
       await chrome.evaluate(`document.querySelector("[data-errand=feed]").click()`);
       await wait(200);

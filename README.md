@@ -29,11 +29,11 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | T | Roll one in the bag, then Toke, or the rollup itself | roll it, smoke it, light it again |
 | S | the empty end of the bench | slide along to it. Its label is out while the light there is better, and otherwise appears under the mouse or the keyboard. While somebody is standing there the label is Budge up, and touching it or them lets them sit down |
 | X | Turn round, or Other side at a table | on a bench without a back, or a picnic table, sit facing the other way. From above, such a bench has a button for each way, and the key changes which it would be |
-| U | Get up | stand up beside the bench and walk about |
+| U | Walk about | get up, and stand beside the bench |
 | W A S D, arrows | the left thumb, on a phone | on foot, walk. The left and right arrows turn, as do Q and E, and Page Up and Page Down look up and down. Shift goes quicker, and so does pushing the thumb further |
 | the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
 | U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
-| H | the map | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. H or Escape goes back to where you were |
+| H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
 | E | the empty itself, or its label | with a bin in reach, pick up what is finished with. Then look at the bin, hold E or the picture, and let go: the longer it is held, the harder it goes. A tap drops it, and Escape or Never mind puts it back |
@@ -71,9 +71,9 @@ A bench without a back and a picnic table can be sat on from both sides. OpenStr
 `openSide` in `sim/sides.js` begins on the other side where that sees a quarter as far again. The end of the bench stays the
 same whichever way one faces, and the light at a table is that of the side sat on.
 
-Time goes on at its usual pace on foot, eighteen minutes to each one of the clock on the wall, so a hundred metres take
-about twenty minutes of the afternoon; a bench picked from above is reached in the minutes the walk would take. Being on foot neither counts as
-comfortable nor costs anything else. What was in hand goes back in the bag, and the bicycle stays where it is until another bench is sat on.
+A walk takes as many minutes on foot as it does to a bench that is picked from above, eighty metres to each, however quickly
+the keys get through it (`minutesOn` in `sim/walk.js`). Whoever stands still for a few seconds is back at the clock's usual pace. Being on foot neither
+counts as comfortable nor costs anything else. What was in hand goes back in the bag, and the bicycle stays where it is until another bench is sat on.
 
 ## What counts
 
@@ -342,8 +342,8 @@ Postcards are kept in the browser's own storage and go nowhere unless they are s
 `checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
 
 The player comes on a bicycle, which is near whichever bench they are on: `sim/bike.js` chooses the place and
-`draw/bike.js` draws it, with its stickers and its rear guard from `draw/bikeart.js`. It is locked to a bicycle stand or a railing if
-there is one within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. It
+`draw/bike.js` draws it, with its stickers and its rear guard from `draw/bikeart.js`. It is locked to a bicycle stand, if there is one in sight or on
+the way, or to a railing within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. It
 is never in a gate, a flowerbed or the road, nor between a sitter and the shade. It changes no walking time and no rule,
 and nobody takes it. A crow or a robin may sit on the saddle.
 
