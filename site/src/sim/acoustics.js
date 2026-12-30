@@ -55,16 +55,21 @@ export function surroundings(world, x, y) {
   return { met, hard, kind, trees, near, facing, close, shore };
 }
 
+const GRAINS = 2 ** 17;
+let noise = null; // made once and read from anywhere, because asking for a fresh number for every sample takes most of the time
+
 /** The same as sound: what comes back to the bench after one clap there, in each ear of somebody facing `yaw`. */
-export function reply({ met, hard, trees }, yaw, rate, random = Math.random) {
+export function reply({ met, hard, trees }, yaw, rate) {
+  noise ??= Float32Array.from({ length: GRAINS }, () => Math.random() * 2 - 1);
+  let g = Math.floor(Math.random() * GRAINS);
   const n = Math.floor(rate * 1.5), ears = [new Float32Array(n), new Float32Array(n)];
   const land = (seconds, a, level, blur) => {
     const side = Math.sin(a - yaw), at = seconds * rate;
     for (const [e, s] of [[0, -1], [1, 1]]) {
       const gain = level * Math.sqrt((1 + s * side * 0.8) / 2), from = Math.round(at - s * side * 0.00027 * rate);
       // Brick answers with a click, and leaves with a breath.
-      const long = Math.max(3, Math.round(blur * rate));
-      for (let i = 0; i < long && from + i < n; i++) if (from + i >= 0) ears[e][from + i] += ((random() * 2 - 1) * gain * (1 - i / long)) / Math.sqrt(long / 3);
+      const long = Math.max(3, Math.round(blur * rate)), ear = ears[e], each = gain / Math.sqrt(long / 3), last = Math.min(long, n - from);
+      for (let i = Math.max(0, -from); i < last; i++) ear[from + i] += noise[g++ & (GRAINS - 1)] * each * (1 - i / long);
     }
   };
   for (const { d, a, soft, size } of met) land((2 * d) / SOUND, a, ((1.5 - 0.95 * soft) * size) / (2 * d) ** 0.85, 0.0012 + 0.021 * soft);
@@ -75,7 +80,7 @@ export function reply({ met, hard, trees }, yaw, rate, random = Math.random) {
     for (let k = 1, d = 2 * (p + q), level = 0.62; k < 9 && d < 480; k++, d += p + q, level *= 0.66) land(d / SOUND, (i / RAYS) * Math.PI * 2 + k * Math.PI, (level * 1.1) / d ** 0.7, 0.004 * k);
   }
   // Trunks pass it round among themselves.
-  if (trees > 0.05) for (let i = Math.floor(rate * 0.02); i < n; i++) { const t = i / rate, level = 0.02 * Math.sqrt(trees) * Math.min(1, (t - 0.02) * 25) * Math.exp(-t * 7.5); for (const ear of ears) ear[i] += (random() * 2 - 1) * level; }
+  if (trees > 0.05) for (let i = Math.floor(rate * 0.02); i < n; i++) { const t = i / rate, level = 0.02 * Math.sqrt(trees) * Math.min(1, (t - 0.02) * 25) * Math.exp(-t * 7.5); for (const ear of ears) ear[i] += noise[g++ & (GRAINS - 1)] * level; }
   // Air keeps the top of whatever has come a long way.
   for (const ear of ears) { let y = 0; for (let i = 0; i < n; i++) { const k = 0.1 + 0.62 * Math.exp((-i / rate) * 6); ear[i] = y += (ear[i] - y) * k; } }
   return ears;

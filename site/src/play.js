@@ -158,7 +158,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (on) { stand(); tunes.play(box.loud); box.title = tunes.title; if (!hush) begins(); } else { tunes.pause(box.loud); say(L.STOPPED); }
   }
   /** Lets the place answer it: every bench has an echo of its own. */
-  function stand() { if (box.where === state.seat) return; box.where = state.seat; tunes.enter(surroundings(world, seat().x, seat().y), seat().f * rad); }
+  function stand(place = surroundings(world, seat().x, seat().y)) { if (box.where === state.seat) return; box.where = state.seat; box.next = null; tunes.enter(place, seat().f * rad); }
   async function speaker(out = !box.out) {
     if (!handsFree()) return;
     box.out = out;
@@ -227,7 +227,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function placeSound(dt, clock, music) {
     const { box: model, sitter } = stage.seats;
     if (!box.out) { model.update(dt); return; }
-    if (box.on && box.where !== state.seat) stand();
+    // A new bench takes a moment to listen to, so it waits until the bench is drawn, and does it in two frames.
+    if (box.on && box.where !== state.seat && !stage.settling) { if (box.next?.seat === state.seat) stand(box.next.place); else box.next = { seat: state.seat, place: surroundings(world, seat().x, seat().y) }; }
     const carried = flight?.path || (march && !march.ends);
     boxAt(eye).sub(stage.camera.position);
     const metres = carried ? 0.6 : eye.length();
@@ -285,7 +286,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     mode = "moving";
     const escort = next !== state.seat && flock.army && walkTo(next) >= LONG_WALK - ESCORT;
     if (next !== state.seat) { round.walkTo(next, { escort: saved(next) }); slide = state.end * 2 - 1; look = { yaw: 0, pitch: -14 }; sound?.play("walk"); }
-    stage.settle(seat());
+    stage.settle(seat(), !calm);
     stage.seats.enlarge(1);
     const waiting = sent.find((s) => s.seat === state.seat)?.id;
     sent = [];

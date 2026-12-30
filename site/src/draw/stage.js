@@ -67,11 +67,12 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   }
 
   const warm = new THREE.Color("#ffc98f");
-  let settled = null, before = 0;
+  let settled = null, before = 0, chores = [];
   return {
     renderer, scene, camera, shade, seats, town, greens, casts, smoke, wind, company: life, flock, plate, leaves, ground, press, twig,
-    /** Draws the surroundings of a seat closely; null when the view leaves the ground. */
-    settle(seat) {
+    get settling() { return chores.length > 0; },
+    /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
+    settle(seat, bit = false) {
       plate.uSeat.value.y = seat ? 1 : 0;
       if (!seat || settled === seat) return;
       settled = seat;
@@ -79,11 +80,9 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       plate.uSeat.value.set(seat.x, 1, -seat.y);
       shade.centre(seat.x, seat.y, z);
       ground.settle(seat.x, seat.y, seat.f);
-      leaves.settle(seat.x, seat.y, sunBeams(seat));
-      trunks.settle(seat.x, seat.y);
-      town?.settle(seat);
-      greens?.settle(seat);
       life.settle(seat);
+      chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => greens?.settle(seat)];
+      if (!bit) for (const chore of chores.splice(0)) chore();
     },
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {
@@ -109,6 +108,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
     },
     /** Draws the scene, `dt` seconds after the last time. Leaves and grass sway on twos, by `clock`; whatever goes from place to place does so in every frame. */
     draw(clock = 0, dt = Math.max(0, clock - before)) {
+      chores.shift()?.();
       plate.uClock.value = clock;
       ground.centre(camera.position.x, -camera.position.z);
       camera.updateMatrixWorld();

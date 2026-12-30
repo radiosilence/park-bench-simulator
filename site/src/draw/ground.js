@@ -5,7 +5,7 @@ import { heightAt, isLeafy } from "../sim/world.js";
 /** Paths in red, water in green, tarmac in blue; the shader cuts each at half strength, so edges stay sharp up close. */
 function drawPlan(world, canvas, x0, y0, span) {
   if (world.town) return drawTown(world, canvas, x0, y0, span);
-  const ctx = canvas.getContext("2d", { willReadFrequently: false }), k = canvas.width / span;
+  const ctx = canvas.getContext("2d"), k = canvas.width / span;
   ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -77,6 +77,7 @@ export const PLAN_SPAN = 140;
 
 export function createGround(world, plate, palette, { cells = 200 } = {}) {
   const farPlan = canvasOf(2048), nearPlan = canvasOf(2048);
+  nearPlan.getContext("2d", { willReadFrequently: true }); // it is read back at every bench, which is slow from the graphics card
   drawPlan(world, farPlan, 0, 0, Math.max(world.w, world.h));
   const uniforms = {
     ...plate,
