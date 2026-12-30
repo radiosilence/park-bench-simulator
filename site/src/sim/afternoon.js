@@ -188,6 +188,8 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
     /** What a clock says at a minute, and the date it is by then. */
     wall: day.wall, dateAt: (t) => (t < 1440 ? date : day.next),
     front, lamplit, litTill, dark: (t) => t >= sunset,
+    /** The weather at a minute, or null where none is known. */
+    air: (t) => now(t) ?? null,
     /** The harm that the cold of the hour does in a minute after dark, to somebody with nothing against it. */
     nip: (t) => (t < sunset ? 0 : nip(now(t)?.temp ?? 12)),
     /** Light on seat number `seat`, end 0 (left) or 1 (right) as it is mapped, at a London minute, on side 0 or 1. */

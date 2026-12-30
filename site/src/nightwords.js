@@ -8,7 +8,12 @@ export const SUNSET = {
   seen: ["That's the sun gone. The bench is still here.", "There goes the sun. Nobody's asked you to go with it.", "And that's the sun. It did what it could."],
   hidden: ["Somewhere behind all that, the sun's gone down.", "It's got dark while you weren't looking."],
 };
-/** The cover and the list, when it is dark out already. */
+/** What goes with it the first time that anybody stays for it. */
+export const FROM_HERE = "Nothing stops. From here the minutes are counted on their own, next to the afternoon's.";
+/** The first time that anybody sits down after dark: what there is to it, by whether the place has lamps. */
+export const FIRST_NIGHT = { park: "The sun's done for today. The minutes count for as long as you're not cold, and the bag's good for that.", catford: "The sun's done for today. The minutes count for as long as you're not cold. The bag's good for that, and so's a bench by a lit shop." };
+/** The cover and the list, when it is dark out already. Whoever has never been before is sent to an afternoon first. */
+export const FIRST_COVER = "It's dark out, but not on this bench: it's three hours till sunset. Tonight's there to be chosen, if you'd sooner.";
 export const COVER = "It's dark out, and the bench is free.";
 export const NO_SUN = "The sun's gone down for today. There's sitting to be had in the dark, too.";
 export const TONIGHT = { name: "Tonight", words: "Tonight, from this minute, with the weather it's got." };
@@ -61,6 +66,15 @@ export const FOX = {
   takes: ["It takes that one with it. No thank you, no nothing.", "The fox goes off with it, like somebody with a train to catch."],
   goes: ["The fox has seen enough.", "The fox goes on with its round. You weren't on it."],
   bolts: ["The fox was there, and then it wasn't."],
+};
+
+/** The four outside the cafe: when they are first noticed, when somebody walks over, when there are two speakers, and once theirs is off. */
+export const FRIENDS = {
+  there: ["Four friends outside the cafe have a speaker the size of a fridge, with lights. They're very proud of it, and they're right."],
+  felt: ["There's bass coming through the bench. It's four friends outside the cafe, and a speaker with lights on."],
+  over: ["The one telling the story puts a hand up to you, and doesn't stop telling it.", "They make room, the way people do when there's plenty. You've missed the start of the story. Everybody has."],
+  ours: ["She looks at your speaker, and then at hers. Then she nods, one owner to another."],
+  goodbyes: ["The music's off. Now there's only the goodbyes, which take longer.", "That's the last tune. They've been leaving for ten minutes, and nobody has moved."],
 };
 
 /** It is light again, and another day, on the same bench. */

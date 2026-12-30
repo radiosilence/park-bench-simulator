@@ -6,9 +6,9 @@ import { reply } from "./sim/acoustics.js";
 import { createWeatherSound } from "./weathersound.js";
 import { awake } from "./sim/hours.js";
 
-/** Everything the page can be heard doing. `source` is what the little speaker plays; see music/tape.js for what one has to be. */
-export function createSound(source) {
-  let ctx = null, on = false, master, speaker, ears, opened = false, tone, dry, room, hiss, beds = {}, weather, mood = {}, timers = {};
+/** Everything the page can be heard doing. `source` is what the little speaker plays, and `party` what somebody else's big one does; see music/tape.js for what one has to be. */
+export function createSound(source, party) {
+  let ctx = null, on = false, master, speaker, stack = null, ears, opened = false, tone, dry, room, hiss, beds = {}, weather, mood = {}, timers = {};
   const now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a), hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
   function build() {
@@ -249,6 +249,23 @@ export function createSound(source) {
       /** Stands it somewhere: `place` is what sim/acoustics.js found round the bench. */
       enter(place, yaw) { speaker?.enter(reply(place, yaw, ctx.sampleRate)); },
       hear(how) { speaker?.hear(how); },
+    },
+    /** The big speaker that other people have brought, which plays whether or not anybody here has asked for sound, and is heard if they have. */
+    party: {
+      get title() { return party.title; },
+      get turning() { return on && party.turning; },
+      beats: () => (on ? party.beats() : null),
+      push: () => (on && stack ? stack.push() : 0),
+      /** Has it going, or not. `place` gives what sim/acoustics.js finds round it, and is asked once. */
+      set(going, place, yaw) {
+        if (!going) { if (stack && party.playing) { party.pause(); stack.set(0, false); } return; }
+        if (!on || party.playing) return;
+        if (!stack) { stack = createSpeaker(ctx, ears, { big: true }); party.open(ctx, stack.input); }
+        if (stack.place !== place) { stack.place = place; stack.enter(reply(place(), yaw, ctx.sampleRate)); }
+        stack.set(0, true);
+        party.play();
+      },
+      hear(how) { stack?.hear(how); },
     },
     play(name, how) { if (on && SOUNDS[name]) SOUNDS[name](how); },
     /** What the place sounds like now. Called every frame; it only turns knobs, and now and then sets off a bird. */

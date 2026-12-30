@@ -70,7 +70,7 @@ function painter(room) {
     fragmentShader: /* glsl */ `
       varying vec2 vAt; varying vec4 vSize; varying vec3 vHue;
       void main() {
-        float level = vSize.w > 0.5 ? 1.0 - length(vAt / vSize.xy) : min(1.0 - vAt.y / vSize.y, 0.22 + (vSize.x + vAt.y * vSize.z - abs(vAt.x)) * 0.5);
+        float level = vSize.w > 0.5 ? vSize.w * (1.0 - length(vAt / vSize.xy)) : min(1.0 - vAt.y / vSize.y, 0.22 + (vSize.x + vAt.y * vSize.z - abs(vAt.x)) * 0.5);
         if (level <= 0.0) discard;
         gl_FragColor = vec4(vHue * level, level);
       }`,
@@ -81,6 +81,7 @@ function painter(room) {
   return {
     set count(k) { n = k; },
     get count() { return n; },
+    /** `round` is 0 for a beam, and for a circle how bright its middle is, from above 0.5 to 1. */
     add({ x, y, out: [e, north], half, deep, spread = 0, hue: colour, round = 0 }) {
       if (n >= room) return;
       lies.setXYZW(n, x, y, e, north); size.setXYZW(n, half, deep, spread, round); tone.set(colour); hue.setXYZ(n, tone.r, tone.g, tone.b);
@@ -140,8 +141,8 @@ export function createNight(renderer, world, plate, palette, town) {
       plate.uStrong.value += strong * power;
       plate.uSunTint.value.lerp(MOON, power);
     },
-    /** Paints the light round the eye, with whatever is driving about in it. */
-    draw(at) {
+    /** Paints the light round the eye, with whatever is driving about in it and whatever else `glows`. */
+    draw(at, glows = []) {
       if (!town || plate.uLamps.value <= 0) return;
       const still = fixed.reduce((n, one) => n + (one.shop && isLit(one.shop, minute) ? 1 : 0), 0);
       if (still !== lit) { lit = still; far.stale = true; }
@@ -156,6 +157,7 @@ export function createNight(renderer, world, plate, palette, town) {
         brush.add({ x: vx - e * tail, y: vy - n * tail, out: [-e, -n], half: 0.8, deep: 3.4, spread: 0.12, hue: TAIL });
         if (bus) for (const s of [-1, 1]) brush.add({ x: vx + n * s * 1.25, y: vy - e * s * 1.25, out: [n * s, -e * s], half: 4.6, deep: 3.2, spread: 0.2, hue: WINDOW });
       }
+      for (const one of glows) brush.add(one);
       brush.paint(renderer, near, plate.uPoolNearBox.value);
       plate.uPools.value = far.target.texture;
       plate.uPoolsNear.value = near.texture;

@@ -1,3 +1,5 @@
+import { bustle, running } from "./routes.js";
+
 const TICK = 1 / 12, CRUISE = 8.5, WAITS = 7, PATIENCE = 5; // seconds, metres a second, seconds at a stop, and the most it adds to them
 const PULL = 1.7, BRAKE = 1.5, JERK = 3.2, LEAN = 2.2; // metres a second a second, how fast either may come on, and the pull to the side in a bend
 const HARD = 9, NOSE = { bus: 5.3, car: 2.1 }, HALF = { bus: 1.27, car: 0.93 }, BERTH = 0.75, SHORT = 1.3, HORN = 2.6; // the most a brake can do, metres to the front and to the side of each, how much room somebody on foot gets beside and before one, and seconds until a driver says something
@@ -16,17 +18,18 @@ function along(points, u) {
  * vehicle is always shown between its last two places, by the time that has gone since. It lives in real seconds, so
  * nothing that hurries the afternoon hurries the street. `routes` are points four metres apart, `height` the road's. Everybody
  * stops for whoever is on foot in the road, and at `crossings`, { a, b, wide } from kerb to kerb, for whoever waits there.
+ * A lane's `traffic` is what is on it, in the order it goes in, and `fleet` everything it has by day.
  */
 export function createTraffic(routes, height, crossings = []) {
   const lanes = routes.map((p, i) => {
     const length = (p.length - 1) * 4, traffic = [];
-    for (let s = 30 + i * 37, k = 0; s < length - 20; s += 95 + hash(i, k) * 90, k++) traffic.push({ s, was: s, bus: k % 3 === 0, speed: 0, pull: 0, wait: 0, done: false, paint: hash(i, k + 50), signal: 0, kneels: false, opens: false, hold: false, held: 0 });
+    for (let s = 30 + i * 37, k = 0; s < length - 20; s += 95 + hash(i, k) * 90, k++) traffic.push({ id: k, way: i, route: ((k / 3) * 2 + i) % 5, s, was: s, bus: k % 3 === 0, speed: 0, pull: 0, wait: 0, done: false, paint: hash(i, k + 50), signal: 0, kneels: false, opens: false, hold: false, held: 0 });
     // The scan's road is rough to the centimetre, so what drives on it takes the height of a few metres at a time.
     const line = p.map(([x, y]) => [x, y, height(x, y)]), level = line.map(([x, y], n) => [x, y, [-1, 0, 1].reduce((sum, k) => sum + (line[n + k] ?? line[n])[2], 0) / 3]);
     // How fast each point may be taken: slower where the road turns, over the eight metres either side.
     const head = (n) => { const [a, b] = [line[Math.max(0, n)], line[Math.min(line.length - 1, n + 2)]]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
     const calm = line.map((_, n) => { const d = head(n) - head(n - 2); return Math.max(2.5, Math.min(CRUISE, Math.sqrt((LEAN * 8) / Math.max(0.01, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))))))); });
-    return { length, traffic, stop: null, kerb: 0, level, calm };
+    return { length, traffic, fleet: [...traffic], stop: null, kerb: 0, level, calm };
   });
   const on = (lane, s) => along(lane.level, s / 4);
   /** How far a bus has pulled in to the left, `s` metres along: all the way at the stop, over the twenty metres before it. */
@@ -106,12 +109,56 @@ export function createTraffic(routes, height, crossings = []) {
       if (v.speed === 0) v.pull = Math.max(0, v.pull);
       v.was = v.s;
       v.s += v.speed * TICK;
-      if (v.s >= length) { v.s -= length; v.was -= length; v.done = false; }
+      if (v.s >= length) { v.s -= length; v.was -= length; v.done = false; v.ended = true; }
     });
+    lanes.forEach(turnOver);
   }
-  let late = 0;
+  let late = 0, minute = null, checked = 0;
+  const wants = (lane, bus) => { const all = lane.fleet.reduce((n, v) => n + (v.bus === bus), 0), { cars, buses } = bustle(minute); return Math.min(all, Math.max(1, Math.round(all * (bus ? buses : cars)))); };
+  const count = (lane, bus) => lane.traffic.reduce((n, v) => n + (v.bus === bus), 0);
+  /** Gives a bus that is setting out a route that runs at this hour: the one it had, while there are only the day's. */
+  function assign(lane, v) {
+    if (!v.bus) return;
+    const now = running(minute, v.way);
+    if (!now.includes(v.route) || now.some((i) => i > 4)) v.route = now[(lane.sent = (lane.sent ?? v.way) + 1) % now.length];
+  }
+  /** At the end of its lane, far outside the map, whatever is no longer wanted at this hour stays away, and whatever is wanted again comes back. */
+  function turnOver(lane) {
+    if (minute === null) return;
+    for (const v of lane.traffic.filter((o) => o.ended)) {
+      v.ended = false;
+      if (count(lane, v.bus) > wants(lane, v.bus)) lane.traffic.splice(lane.traffic.indexOf(v), 1); else assign(lane, v);
+    }
+    const { traffic, length } = lane;
+    if (traffic.length === lane.fleet.length || traffic.some((v) => v.s < 40 || v.s > length - 40)) return;
+    const v = lane.fleet.find((o) => !traffic.includes(o) && count(lane, o.bus) < wants(lane, o.bus));
+    if (!v) return;
+    Object.assign(v, { s: 0, was: 0, speed: CRUISE, pull: 0, wait: 0, held: 0, done: false, signal: 0, kneels: false, opens: false, hold: false, blocked: false, kept: 0 });
+    assign(lane, v);
+    // In front of the one that has come the least far, so that each still has the next one on the road after it.
+    let first = 0;
+    traffic.forEach((o, i) => { if (o.s < traffic[first].s) first = i; });
+    traffic.splice(first, 0, v);
+  }
   return {
     lanes, on,
+    /**
+     * Tells the street the time, in minutes of the day. Whatever is too many for it goes at the end of its lane, or before that where `hidden(v)` says that
+     * nobody can see it. When the time has jumped, as it has on a new page, the street is as it would be by then.
+     */
+    clock(t, hidden = () => false) {
+      const jumped = minute === null || Math.abs(t - minute) > 60;
+      minute = t;
+      if (!jumped && (checked += 1) % 30) return;
+      for (const lane of lanes) {
+        for (const bus of [true, false]) {
+          const extra = count(lane, bus) - wants(lane, bus), list = lane.traffic.filter((v) => v.bus === bus), stays = new Set(list.filter((_, i) => Math.floor(((i + 1) * (list.length - extra)) / list.length) > Math.floor((i * (list.length - extra)) / list.length)));
+          let gone = 0;
+          for (const v of list) if (gone < extra && (jumped ? !stays.has(v) : hidden(this.place(lane, v)))) { lane.traffic.splice(lane.traffic.indexOf(v), 1); gone++; }
+        }
+        if (jumped) for (const v of lane.traffic) assign(lane, v);
+      }
+    },
     /** Tells the drivers who is on foot: { x, y }, or nobody. */
     see(who) { foot = who; if (!who) { stood = 0; for (const lane of lanes) { lane.foot = null; lane.line = undefined; } } },
     /** Whether the road is being kept clear at a crossing. */

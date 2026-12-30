@@ -134,6 +134,13 @@ walks at it. It is never one of the friends that are made. Everything that is sa
 What a shop has over the counter goes into the bag, stays there, through the night as well, and can be had on any bench. Nobody pays, nothing runs
 out, and none of it counts towards anything.
 
+Four friends bring a big speaker to a cafe in Catford on most evenings when it neither pours nor freezes, until half past
+eleven or so, and one in the morning at the end of a week. `sim/friends.js` has when they are out, where they stand and how far
+off they can be heard. The cafe is looked up as the one with an awning that has most late shops around it, so they move with the shops' data. From
+within 19 metres their music keeps the cold off as a sitter's own does. Nobody appears or leaves while they are being looked at, so the
+goodbyes may go on for a while. `draw/friends.js` draws them; `music/street.js` has their two tunes, whose `turns` are the bars in which the
+echo is worked by hand (`feed` in `music/band.js`), and that is when one of them is seen to do it.
+
 An empty can, cup or box, a wrapper, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
 Nothing depends on it and nothing is counted. `sim/lob.js` has the flight, with half of the day's wind in it, and the rim, and says
 which bins can be reached from which end of a bench (`binFor`): within the hardest throw of that thing, no further round
@@ -328,8 +335,13 @@ The ground costs the most to print, so it goes last, where nothing stands in fro
 a sixth of the frames come late, `pace.js` has the world printed on a slightly smaller share of the sheet, down to 55% of
 its width and height, and lets it grow back once they are on time. The canvas and the grain of the paper keep their size.
 
-The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
-(`ROUTES` in `draw/vehicles.js`). The 75 and 185 turn off along Catford Road and are left out.
+The buses are the ones TfL runs along the whole of the drawn road, each showing where it goes in that direction. `ROUTES` in
+`sim/routes.js` has the first and last of each past The Catford Centre, from the timetables of December 2026: five routes by day, and
+the 47, N136 and N199 in the small hours. The 75 and 185 turn off along Catford Road and are left out.
+
+`bustle()` in the same file says how much of the traffic is out at an hour, how many people walk by and how readily somebody turns
+up at a stop. A vehicle that the hour has no use for goes at the end of its lane, or out of sight and at least 60 metres off, and joins again at the start of it.
+Between one and five in the morning that leaves two buses and a car or two on each side of a road that has 19 vehicles by day.
 
 Traffic, people and birds live in real seconds, so hurrying the afternoon does not hurry them. The rules of the street
 and the birds run twelve times a second, and whatever travels is moved between them in every frame. Leaves and grass
@@ -363,7 +375,7 @@ that shop is drawn open while somebody is inside, so the street behind them is t
 room: it takes its width, windows, door and name from each shop's front, its colours from `counter` and `trim` (or `front`), and
 `LOOKS` has somebody else at work in each. A room is made the first time that somebody goes in, so that more of them cost no loading time.
 The door is offered while the front has its lights on (`isLit` in `sim/hours.js`). After that its label says when the shop opens
-again, and does nothing. Whoever is at the counter at closing time is served until they leave.
+again, and does nothing. Whoever is at the counter at closing time is served until they leave, and the shutter, if the shop has one, waits for them.
 
 ### What moves
 
@@ -514,6 +526,8 @@ the light up for each pixel and prints it in two flat steps, so the number of la
 
 Each front opens and shuts at its own hour, and its panes, sign and light on the pavement go with it. Nobody has looked those hours up: `pipeline/hours.mjs` has usual ones
 for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts. `isLit()` is the one question to ask of a front.
+No two within forty metres of each other shut in the same five minutes, so that a row of them can be watched going out from a bench. Those marked `roller` have a shutter,
+which comes down in the last three minutes that the lights are on (`closed()`, and `draw/shutters.js`). Windows upstairs come on until half past seven and go out from ten (`awake()`).
 Minutes go on past midnight, so that 1500 is one in the morning. The signals show green or red with the traffic, and the red or green figure with them.
 
 Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw
@@ -596,4 +610,8 @@ data. `draw/kerb.js` keeps only what the northern footway has and no other.
 - Benches, paths, water and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Weather: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its history rests on ERA5 from
   the Copernicus Climate Change Service.
+- Buses: the first and last times and the spacing of each route come from Transport for London's timetables, under the
+  [terms of its transport data service](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service). Powered by TfL Open Data.
+  Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019.
+  The terms set this wording, years included, and forbid the use of TfL's logos and any suggestion that it endorses the work.
 - three.js: MIT, `site/vendor/THREE-LICENSE`. Cabin: SIL Open Font License, `site/fonts/CABIN-LICENSE`.

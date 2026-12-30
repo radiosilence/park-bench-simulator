@@ -82,7 +82,8 @@ export function createStops({ world, traffic, material, casts, group, ground, lo
     /** Whoever is at a stop and the posts of the stops, as shapes for sim/walk.js. */
     get shapes() { return [...people.filter((one) => one.p.mesh.visible).map(({ p }) => ({ x: p.at[0], y: -p.at[2], r: 0.24 })), ...stops.filter(({ post }) => post.visible).map(({ post: { position: at } }) => ({ x: at.x, y: -at.z, r: 0.08 }))]; },
     get flags() { return stops.filter(({ post }) => post.visible).map(({ post: { position: p } }) => ({ x: p.x, y: -p.z })); },
-    settle(seat) {
+    /** `share` is how many people the hour has at a stop, from 0 to 1 for a day's. */
+    settle(seat, share = 1) {
       for (const one of [...people]) leave(one);
       for (const stop of stops) {
         // A stop is at a shelter where one is near, and a bench between two of them has none in front of it.
@@ -107,12 +108,12 @@ export function createStops({ world, traffic, material, casts, group, ground, lo
           stop.post.position.set(q.x, ground(q.x, q.y), -q.y);
           stop.post.rotation.y = -q.yaw + Math.PI;
           stop.post.visible = !shelter;
-          for (let i = 0, n = Math.floor(Math.random() * 3); i < n; i++) wait(stop, null, true);
+          for (let i = 0, n = Math.floor(Math.random() * 3 * share); i < n; i++) wait(stop, null, true);
           break;
         }
       }
     },
-    move(dt, camera) {
+    move(dt, camera, share = 1) {
       if (dt <= 0) return;
       for (const stop of stops) {
         if (!stop.on) continue;
@@ -120,12 +121,12 @@ export function createStops({ world, traffic, material, casts, group, ground, lo
         if (bus && stop.bus !== bus) {
           stop.bus = bus;
           for (const one of stop.waiting) Object.assign(one, { state: "boards", bus, after: one.n * 0.7, past: false });
-          for (let i = 0, n = Math.floor(Math.random() * 3); i < n; i++) { const one = hire(); if (!one) break; Object.assign(one, { stop, bus, state: "alights", after: 0.7 + i * 1.1, dir: Math.random() < 0.5 ? 1 : -1, wide: 1 + Math.random() * 0.6, floor: floorOf(bus), past: false, shown: false }); people.push(one); }
+          for (let i = 0, n = Math.floor(Math.random() * 3 * (0.4 + 0.6 * share)); i < n; i++) { const one = hire(); if (!one) break; Object.assign(one, { stop, bus, state: "alights", after: 0.7 + i * 1.1, dir: Math.random() < 0.5 ? 1 : -1, wide: 1 + Math.random() * 0.6, floor: floorOf(bus), past: false, shown: false }); people.push(one); }
         }
         if (stop.bus && !stop.bus.opens) stop.bus = null;
         const coming = people.some((o) => o.stop === stop && ((o.state === "boards" && !o.past) || (o.state === "alights" && !o.past)));
         for (const v of lane.traffic) if (v.bus) v.hold = v === bus && coming;
-        if ((stop.due -= dt) < 0) { stop.due = 9 + Math.random() * 25; if (stop.waiting.length < 2 && !stop.bus) wait(stop, camera); }
+        if ((stop.due -= dt) < 0) { stop.due = (9 + Math.random() * 25) / share; if (stop.waiting.length < (share > 0.5 ? 2 : 1) && !stop.bus) wait(stop, camera); }
       }
       for (const one of [...people]) {
         const { p, stop } = one, { lane } = stop, near = (q, d = 0.3) => Math.hypot(p.at[0] - q.x, p.at[2] + q.y) < d, to = (q) => [q.x, -q.y];
