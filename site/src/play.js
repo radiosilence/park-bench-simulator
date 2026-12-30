@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { heightAt, fenced } from "./sim/world.js";
-import { sideOf, twoWay } from "./sim/sides.js";
+import { armed, sideOf, twoWay } from "./sim/sides.js";
 import { createAfternoon, sitterAt, SUN, DAPPLE, SHADE } from "./sim/afternoon.js";
 import { createRound } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
@@ -202,7 +202,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const box = { out: false, on: false, loud: recall("loud", 1), where: null, listener: null, who: null, heard: 0, told: new Set(), title: "", wants: 0 };
   const tunes = sound?.speaker, playing = () => box.out && box.on && (still || tunes.playing), begins = () => { box.title = tunes.title; say(`${tunes.title}. ${L.STARTS[tunes.mood] ?? ""}`); };
   /** Where it stands, or where you are if you have it under your arm. */
-  function boxAt(to) { const [x, z, h] = speakerSpot({ back: seat().back, table: seat().kind === "table" }, Math.sign(slide) || 1), a = seat().f * rad; return to.set(seat().x + Math.cos(a) * x - Math.sin(a) * z, heightAt(world, seat().x, seat().y) + h + 0.07, -(seat().y - Math.sin(a) * x - Math.cos(a) * z)); }
+  function boxAt(to) { const [x, z, h] = speakerSpot({ back: armed(seat()), table: seat().kind === "table" }, Math.sign(slide) || 1), a = seat().f * rad; return to.set(seat().x + Math.cos(a) * x - Math.sin(a) * z, heightAt(world, seat().x, seat().y) + h + 0.07, -(seat().y - Math.sin(a) * x - Math.cos(a) * z)); }
   async function listen1(on = !(playing() && sound.on), hush = false) {
     if (!box.out || mode === "end") return;
     // Pressing play is asking for sound.
@@ -416,7 +416,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
 
   // --- the birds
-  const seatAt = () => ({ x: seat().x, y: seat().y, z: heightAt(world, seat().x, seat().y), yaw: seat().f * rad, end: handOf(), back: !!seat().back && seat().kind !== "table", table: seat().kind === "table" });
+  const seatAt = () => ({ x: seat().x, y: seat().y, z: heightAt(world, seat().x, seat().y), yaw: seat().f * rad, end: handOf(), back: !!seat().back && seat().kind !== "table", arms: armed(seat()), table: seat().kind === "table" });
   const settleBirds = (how) => flock.settle(seatAt(), stage.flock.land(seat()), how);
   /** Minutes on foot, less what an escort saves. */
   const saved = (i) => (flock.army && afternoon.walk(state.seat, i) >= LONG_WALK ? ESCORT : 0), walkTo = (i) => afternoon.walk(state.seat, i) - saved(i);

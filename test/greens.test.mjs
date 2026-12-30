@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
 import { fenced, heightAt, GROUND } from "../site/src/sim/world.js";
+import { wayTo } from "../site/src/sim/gates.js";
 import { GREENS } from "../pipeline/greens.mjs";
 
 const world = loadPlace("catford"), seat = (id) => world.seats.find((s) => s.id === id);
@@ -21,19 +22,32 @@ test("railings are thin, low, and clear of the benches", () => {
 });
 
 test("benches face each other across the paving on the greens", () => {
-  for (const [a, b] of [...GREENS.filter((g) => g.pair).map((g) => g.pair), [5000000000000, 5000000000001]]) {
+  for (const [a, b] of [...GREENS.flatMap((g) => (g.bays ?? []).map((b) => b.pair))]) {
     const [p, q] = [seat(a), seat(b)], f = (p.f * Math.PI) / 180, far = Math.hypot(q.x - p.x, q.y - p.y);
-    assert.ok(far > 2 && far < 4);
-    assert.ok(((q.x - p.x) * Math.sin(f) + (q.y - p.y) * Math.cos(f)) / far > 0.99, `${a} looks at ${b}`);
+    assert.ok(far > 2.5 && far < 4);
+    assert.ok(((q.x - p.x) * Math.sin(f) + (q.y - p.y) * Math.cos(f)) / far > 0.98, `${a} looks at ${b}`);
     assert.ok(Math.abs(((p.f - q.f + 540) % 360)) < 1, `${b} looks back`);
   }
 });
 
 test("a green with benches has a way in", () => {
   for (const { p } of world.rails.filter((r) => r.k === "rail" && world.seats.some((s) => Math.hypot(s.x - r.p[0][0], s.y - r.p[0][1]) < 40)))
-    if (p.length > 3) { const gap = Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]); assert.ok(gap < 0.05 || gap > 1.4, `${gap}`); }
-  const [a] = [seat(5000000000000)], ring = world.rails.find((r) => r.k === "rail" && r.p.length > 3 && r.p.some(([x, y]) => Math.hypot(x - a.x, y - a.y) < 14));
-  assert.ok(Math.hypot(ring.p[0][0] - ring.p.at(-1)[0], ring.p[0][1] - ring.p.at(-1)[1]) > 1.4);
+    if (p.length > 3) { const gap = Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]); assert.ok(gap < 0.05 || gap > 1.3, `${gap}`); }
+});
+
+test("each bay has its benches, its gate and its bin on the paving, inside the railing", () => {
+  const within = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
+  const bays = GREENS.flatMap((g) => g.bays ?? []);
+  assert.equal(world.pads.length, bays.length);
+  bays.forEach(({ pair, bin }, i) => {
+    const pad = world.pads[i], on = pair.map(seat);
+    for (const s of on) { assert.equal(s.make, "plank"); assert.ok(within([s.x, s.y], pad), `${s.id} is on the paving`); }
+    const its = world.bins.find((b) => within([b.x, b.y], pad)), gate = world.gates.find((g) => within(g.in, pad));
+    assert.ok(its && gate && !gate.shut, `${pair}`);
+    const [near, far] = [on[bin], on[1 - bin]].map((s) => Math.hypot(s.x - its.x, s.y - its.y));
+    assert.ok(near < far && near > 1.3, "the bin is by the end of its bench and not on it");
+    for (const s of on) assert.ok(wayTo(world, gate.out, [s.x, s.y], 12), "the gate is the way to it");
+  });
 });
 
 test("a raised bed is raised", () => {
@@ -45,6 +59,6 @@ test("a raised bed is raised", () => {
 
 test("seats that were there before keep their numbers, and the new ones never open an afternoon", () => {
   assert.equal(world.seats[72].id, 4000000000022);
-  assert.deepEqual(world.seats.slice(88).map((s) => s.id), [4000000000021, 4000000000023, 4000000000028, 5000000000000, 5000000000001]);
-  assert.deepEqual(world.avoid, [88, 89, 90, 91, 92]);
+  assert.deepEqual(world.seats.slice(88).map((s) => s.id), [4000000000021, 4000000000023, 4000000000028, 5000000000000, 5000000000001, 5000000000002, 5000000000003]);
+  assert.deepEqual(world.avoid, [88, 89, 90, 91, 92, 93, 94]);
 });

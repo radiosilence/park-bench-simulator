@@ -70,10 +70,11 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     const e = seat.end, at = (name, x, z, h, yaw) => ({ name, ...local(x, z), z: seat.z + h, yaw: seat.yaw + yaw });
     if (seat.table) return [at("arm", e * 0.42 - e * 0.3, -0.88, 0.762, Math.PI + e * 0.5)];
     if (!seat.back) return [];
-    return [at("arm", e * 0.82, -0.235, mood.can ? 0.851 : 0.682, -e * 0.9), at("far", -e * 0.82, -0.16, 0.682, e * 0.5), at("rail1", -e * 0.62, 0.317, 0.9, 0), at("rail2", -e * 0.2, 0.317, 0.9, 0.2), at("rail3", -e * 0.41, 0.317, 0.9, -0.1)];
+    const ends = seat.arms === false ? [at("arm", e * 0.86, -0.1, 0.47, -e * 0.9), at("far", -e * 0.84, -0.1, 0.47, e * 0.5)] : [at("arm", e * 0.82, -0.235, mood.can ? 0.851 : 0.682, -e * 0.9), at("far", -e * 0.82, -0.16, 0.682, e * 0.5)];
+    return [...ends, at("rail1", -e * 0.62, 0.317, 0.9, 0), at("rail2", -e * 0.2, 0.317, 0.9, 0.2), at("rail3", -e * 0.41, 0.317, 0.9, -0.1)];
   }
   /** On top of the little speaker, which a robin takes for a rival. */
-  const topOf = () => { const [x, z, h] = speakerSpot(seat, seat.end); return { name: "speaker", ...local(x, z), z: seat.z + h + 0.144, yaw: seat.yaw + Math.PI + seat.end * 0.6 }; };
+  const topOf = () => { const [x, z, h] = speakerSpot({ back: seat.arms ?? seat.back, table: seat.table }, seat.end); return { name: "speaker", ...local(x, z), z: seat.z + h + 0.144, yaw: seat.yaw + Math.PI + seat.end * 0.6 }; };
   const boot = () => { const [x, z, h] = seat.end > 0 ? [-0.135, -1.13, 0.236] : [0.1, -1.08, 0.236]; return { name: "boot", ...local(seat.end * 0.42 + x, z), z: seat.z + h, yaw: seat.yaw + Math.PI + 0.4 }; };
   const taken = (name) => flock.birds.some((b) => b.spot === name);
   /** A spot of open ground about `far` from the sitter, in front and to one side, that nobody is standing on. */

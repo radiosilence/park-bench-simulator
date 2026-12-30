@@ -44,7 +44,7 @@ export function builder() {
       }
     },
     add(geometry, colour, matrix = new THREE.Matrix4(), base = 0) {
-      const g = (geometry.index ? geometry.toNonIndexed() : geometry).applyMatrix4(matrix), p = g.attributes.position.array, n = g.attributes.normal.array;
+      const g = (geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(matrix), p = g.attributes.position.array, n = g.attributes.normal.array;
       for (let i = 0; i < p.length; i += 9) {
         const at = (a, k) => [a[i + k], a[i + k + 1], a[i + k + 2]];
         api.tri(at(p, 0), at(p, 3), at(p, 6), colour, base, at(n, 0), at(n, 3), at(n, 6));

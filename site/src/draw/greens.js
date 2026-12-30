@@ -6,6 +6,8 @@ import { heightAt } from "../sim/world.js";
 const c = (hex) => new THREE.Color(hex), BRICKS = c("#b9694c"), COPING = c("#c4795a"), M = new THREE.Matrix4();
 const SOIL = 0.42; // metres up to the top of the soil in a raised bed
 
+const within = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
+
 /** The small greens along the main road: raised beds, garden walls and flowers. */
 export function createGreens(world, plate, palette, ground, casts, { month = 6 } = {}) {
   const group = new THREE.Group(), show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return mesh; };
@@ -50,11 +52,65 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
     show(new THREE.Mesh(turf, lawn));
   }
 
+  // --- paved bays: a course of brick round the paving, and a short post that nobody remembers the use of.
+  if (world.edging?.length) {
+    const course = builder(), REDS = ["#a87a64", "#b98f74", "#8f6a5a", "#c1a27c"].map(c), long = 0.215, turn = new THREE.Matrix4();
+    for (const p of world.edging) for (let i = 0; i + 1 < p.length; i++) {
+      const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(l / long)), yaw = Math.atan2(by - ay, bx - ax);
+      for (let k = 0; k < n; k++) { const u = (k + 0.5) / n, x = ax + (bx - ax) * u, y = ay + (by - ay) * u, s = Math.abs(Math.sin(x * 57.3 + y * 91.1) * 437.58) % 1; course.add(new THREE.BoxGeometry(l / n - 0.012, 0.06, 0.1), REDS[Math.floor(s * 4)], turn.makeRotationY(yaw + (s - 0.5) * 0.03).setPosition(x, heightAt(world, x, y) - 0.012 + s * 0.006, -y)); }
+    }
+    for (const [x, y] of world.stubs ?? []) course.add(new THREE.CylinderGeometry(0.032, 0.036, 0.56, 10), c("#2e363c"), turn.identity().setPosition(x, heightAt(world, x, y) + 0.26, -y));
+    casts.add(show(new THREE.Mesh(course.geometry(), solidMaterial(plate, { near: true, settles: true }))));
+  }
+
+  // --- the leaves of the planes, drifted against the railings from the autumn until somebody comes for them.
+  if (world.drifts?.length && (month > 9 || month < 3)) {
+    const leaf = builder(), at = [], rnd = (n) => Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1, BROWNS = ["#a8743f", "#8d5c36", "#c08a4c", "#77503a"].map(c);
+    // Five points and a stalk, curling up at the edge.
+    const rim = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.045 : i === 0 ? 0.03 : 0.085; return [Math.sin(a) * r, i % 2 ? 0.004 : 0.022, Math.cos(a) * r]; });
+    rim.forEach((q, i) => leaf.tri([0, 0.004, 0], q, rim[(i + 1) % 10], c("#ffffff"), 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]));
+    const many = month > 10 || month < 2 ? 15 : 7; // to a metre of railing
+    for (const p of world.drifts) for (let i = 0; i + 1 < p.length; i++) {
+      const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay);
+      for (let k = 0; k < l * many; k++) {
+        const s = k + i * 977, u = rnd(s) * l, heap = 0.5 + 0.5 * Math.sin(u * 0.9 + i * 2), off = 0.08 + rnd(s + 0.3) ** 2 * (0.5 + 1.8 * heap);
+        if (rnd(s + 0.7) > 0.25 + 0.75 * heap) continue;
+        const x = ax + ((bx - ax) * u - (by - ay) * off) / l, y = ay + ((by - ay) * u + (bx - ax) * off) / l;
+        if (!world.pads.some((q) => within([x, y], q))) at.push([x, y, s, heap * Math.max(0, 0.1 - off * 0.06)]);
+      }
+    }
+    const mesh = new THREE.InstancedMesh(leaf.geometry(), solidMaterial(plate, { settles: true }), at.length), spin = new THREE.Euler(), q = new THREE.Quaternion();
+    at.forEach(([x, y, s, up], i) => { const k = 0.8 + rnd(s + 0.1) * 0.7; mesh.setMatrixAt(i, M.compose(new THREE.Vector3(x, heightAt(world, x, y) + 0.012 + up * rnd(s + 0.9), -y), q.setFromEuler(spin.set((rnd(s + 0.4) - 0.5) * 0.7, rnd(s + 0.5) * 6.28, (rnd(s + 0.6) - 0.5) * 0.7)), new THREE.Vector3(k, k, k))); mesh.setColorAt(i, BROWNS[Math.floor(rnd(s + 0.2) * 4)]); });
+    show(mesh);
+  }
+
+  // --- shrubs, all twig in winter, and a young tree between two stakes with a bag of water at its foot.
+  if (world.shrubs?.length || world.saplings?.length) {
+    const b = builder(), rnd = (n) => Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1, TWIG = c("#7a6450"), LEAF = ["#7c8a4a", "#8f9650", "#6b7a42"].map(c), bare = month > 10 || month < 4, at = new THREE.Matrix4();
+    (world.shrubs ?? []).forEach(([x, y], n) => {
+      const z = heightAt(world, x, y), many = 26, tall = 0.75 + rnd(n) * 0.35;
+      for (let i = 0; i < many; i++) {
+        const a = i * 2.4 + n, out = 0.12 + rnd(n * 40 + i) * 0.5, up = tall * (0.7 + 0.3 * rnd(n * 9 + i)), tip = [x + Math.sin(a) * out, z + up, -y + Math.cos(a) * out];
+        b.tube([[x + Math.sin(a) * 0.05, z - 0.05, -y + Math.cos(a) * 0.05, 0.011], [x + Math.sin(a + 0.3) * out * 0.6, z + up * 0.55, -y + Math.cos(a + 0.3) * out * 0.6, 0.007], [...tip, 0.003]], TWIG, { sides: 4 });
+        for (let k = 0; k < (bare ? 1 : 6); k++) { const s = rnd(n * 77 + i * 7 + k), t = 0.55 + 0.5 * rnd(s * 91); b.add(new THREE.SphereGeometry(bare ? 0.016 : 0.055, 5, 3), LEAF[Math.floor(s * 3)], at.makeScale(1, 0.6, 1).setPosition(x + (tip[0] - x) * t + (s - 0.5) * 0.12, z + up * t, -y + (tip[2] + y) * t + (rnd(s * 13) - 0.5) * 0.12)); }
+      }
+    });
+    for (const [x, y] of world.saplings ?? []) {
+      const z = heightAt(world, x, y);
+      b.tube([[x, z, -y, 0.02], [x + 0.03, z + 1.6, -y, 0.017], [x - 0.02, z + 3.4, -y + 0.04, 0.007]], c("#8a6a4c"), { sides: 6 });
+      for (let i = 0; i < 9; i++) { const a = i * 2.4, u = 1.7 + i * 0.17, l = 0.55 - i * 0.035; b.tube([[x, z + u, -y, 0.007], [x + Math.sin(a) * l, z + u + l * 1.1, -y + Math.cos(a) * l, 0.003]], c("#8a6a4c"), { sides: 4 }); }
+      for (const s of [-1, 1]) b.add(new THREE.CylinderGeometry(0.035, 0.035, 1.25, 8), c("#a98a5e"), at.identity().setPosition(x + s * 0.24, z + 0.55, -y));
+      b.box(x, z + 1.04, -y, 0.5, 0.045, 0.012, c("#2e363c"));
+      b.add(new THREE.LatheGeometry([[0.24, 0], [0.25, 0.1], [0.2, 0.34], [0.09, 0.58], [0.03, 0.62]].map(([r, h]) => new THREE.Vector2(r, h)), 12), c("#3f6b4c"), at.identity().setPosition(x, z, -y));
+    }
+    casts.add(show(new THREE.Mesh(b.geometry(), solidMaterial(plate, { near: true, settles: true }))));
+  }
+
   // --- flowerbeds, planted for the season.
-  const plants = [], inside = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
+  const plants = [];
   for (const [n, p] of world.flowers.entries()) {
     const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
-    for (let y = Math.min(...ys), r = 0; y < Math.max(...ys); y += 0.32, r++) for (let x = Math.min(...xs) + (r % 2) * 0.18; x < Math.max(...xs); x += 0.36) { const s = Math.abs(Math.sin(x * 91.7 + y * 47.3) * 437.58) % 1; if (inside([x, y], p)) plants.push({ x: x + (s - 0.5) * 0.3, y: y + (((s * 7) % 1) - 0.5) * 0.3, s, n }); }
+    for (let y = Math.min(...ys), r = 0; y < Math.max(...ys); y += 0.32, r++) for (let x = Math.min(...xs) + (r % 2) * 0.18; x < Math.max(...xs); x += 0.36) { const s = Math.abs(Math.sin(x * 91.7 + y * 47.3) * 437.58) % 1; if (within([x, y], p)) plants.push({ x: x + (s - 0.5) * 0.3, y: y + (((s * 7) % 1) - 0.5) * 0.3, s, n }); }
   }
   if (plants.length) {
     const leaf = builder(), bloom = builder(), paint = solidMaterial(plate), COLOURS = (month < 3 || month > 9 ? ["#e9c13c", "#7d5a9a", "#f2ead6"] : month < 5 ? ["#d6503a", "#f0c23a", "#f2ead6"] : ["#d6503a", "#e58a3a", "#d77f9a"]).map(c);
