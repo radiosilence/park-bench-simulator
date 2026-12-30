@@ -22,11 +22,15 @@ import { createSmoke, createWind } from "./smoke.js";
 import { createSkylight, createWeather, windBelow } from "./weather.js";
 import { madeSky } from "../sim/weather.js";
 import { createNight } from "./night.js";
+import { createAir } from "./air.js";
 import { awake } from "../sim/hours.js";
 import { moonDay, MOONLIT } from "../sim/moon.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
+import { createStir } from "./stir.js";
+import { createVapour } from "./vapour.js";
+import { createMoths } from "./moths.js";
 
 /** One graphics context serves every scene. */
 export function createRenderer(container) {
@@ -62,7 +66,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);
-  const night = createNight(renderer, world, plate, palette, town);
+  const night = createNight(renderer, world, plate, palette, town), air = createAir(renderer, plate);
   press.uniforms.uNight = plate.uNight;
   await step("people");
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
@@ -96,6 +100,10 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   await step("weather");
   const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
   scene.add(weather.group);
+  const vapour = town && createVapour(world, plate, { calm, phone });
+  const moths = town && !calm ? createMoths(world, plate, night.fixed) : null;
+  if (vapour) scene.add(vapour.mesh);
+  if (moths) scene.add(moths.mesh);
   const cells = createCells();
   await cells.sort(scene, casts, (n, of) => step("blocks", n, of));
   let from = afternoon.start;
@@ -113,6 +121,18 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     return beams;
   }
 
+  const stir = createStir(), DRIFTS = 0.05; // what rain, smoke and falling leaves count for, which are seen well enough at half the pace
+  /** Looks how much is going on in the picture that was drawn last. */
+  function notice(dt) {
+    stir.look(camera, dt);
+    for (const mesh of casts.meshes()) if (!mesh.isInstancedMesh && mesh.visible && mesh.parent?.visible) stir.mesh(mesh);
+    if (seats.sitter.visible) seats.sitter.traverseVisible((o) => { if (o.isMesh) stir.mesh(o); });
+    if (pigeons?.mesh.visible) pigeons.crowd.birds.forEach((b, i) => stir.spot(i, b.x, b.y, b.z));
+    if (town) for (const lane of town.lanes) for (const v of lane.traffic) { const { x, y } = town.traffic.place(lane, v); stir.spot(`${v.way}-${v.id}`, x, y, camera.position.y, v.bus ? 5 : 2); }
+    stir.least(skylight.sways);
+    if (weather.falls || vapour?.any || moths?.mesh.visible || life.falls || smoke.any || steam.any) stir.least(DRIFTS);
+  }
+
   const amber = new THREE.Color("#ffc98f"), NOON = new THREE.Vector3(0.3, 0.9, 0.3), LOTS = 8;
   /**
    * Draws everything there is once, seen or not, before anybody looks: a graphics card gets a thing ready when it is first drawn, which would
@@ -122,6 +142,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     await press.ready(scene, camera, () => step("colours", 0, 1));
     casts.ready(renderer);
     night.ready();
+    air.ready();
     const mixes = renderer.info.programs, all = mixes.length, mixed = () => mixes.filter((p) => p.isReady()).length;
     for (let n = mixed(); n < all; n = mixed()) await step("colours", Math.max(1, n), all);
     const was = [], drawn = [];
@@ -274,6 +295,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       chores.shift()?.();
       plate.uClock.value = clock;
       const { x, y, z } = camera.position, up = y - heightAt(world, Math.min(world.w - 2, Math.max(1, x)), Math.min(world.h - 2, Math.max(1, -z)));
+      plate.uEyeUp.value = Math.max(0, up);
       // On the bench a hand comes up to the face. From above nothing is near, and depth is finer for not allowing for it.
       const nearest = Math.max(0.08, (up - 14) * 0.05);
       if (camera.near !== nearest) { camera.near = nearest; camera.updateProjectionMatrix(); }
@@ -282,21 +304,34 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       leaves.ease(dt);
       ground.centre(x, -z);
       camera.updateMatrixWorld();
-      cells.watch(camera, press.height, weather.water);
+      if (!press.shut) cells.watch(camera, press.height, weather.water);
       trunks.watch(camera.position);
       bins.watch(camera.position);
       pigeons?.watch();
       if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now); town.watch(camera, world.seats[afternoon.last.seat]); }
-      casts.look(camera.position);
       before = clock;
+      // Behind closed eyes everything goes on, and nothing is drawn.
+      if (press.shut) {
+        skylight.pass(dt);
+        weather.draw(camera, clock, dt, { walkers: () => life.walkers, blind: true });
+        return void press.pull();
+      }
+      casts.look(camera.position);
       if (near) casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
       skylight.pass(dt);
+      const driving = town?.driving(camera.position.x, -camera.position.z, 70) ?? [];
+      vapour?.move(dt, camera.position, skylight.now, up < 14 ? driving : [], plate.uHour.value);
+      moths?.watch(camera.position, skylight.now, plate.uLamps.value * plate.uNight.value);
       night.draw(near ? plate.uSeat.value : camera.position, life.glows, near ? up : Infinity);
-      weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
+      air.draw(camera);
+      weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [twig.group, ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
+      notice(dt);
     },
+    /** How quickly the quickest thing in the picture goes over it, in radians a second. */
+    get stir() { return press.shut ? 0 : stir.most; },
     dispose() {
       scene.traverse((o) => {
         o.geometry?.dispose();
@@ -306,6 +341,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
       night.dispose();
+      air.dispose();
       weather.dispose();
       skylight.dispose();
       flock.dispose();

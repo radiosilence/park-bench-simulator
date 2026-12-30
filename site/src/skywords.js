@@ -97,6 +97,8 @@ export const WARM = {
   bench: ["The bench has dried. Your trousers have it now.", "You've warmed the bench up. It never said thank you."],
   sun: ["The sun's on you. You steam like a horse.", "Sun, on wet wool. You smell like a school trip, and you don't care."],
 };
+/** The rain leaving off, after a good while of it. */
+export const STOPPED = { town: "The rain's stopped. The pavement smells of pennies.", park: "The rain's stopped. The whole park smells of its own floor." };
 /** Settling in, where there is something to be said for it. */
 export const SETTLED = { dry: "Settled, and dry. You can hear it not landing on you.", rain: "Settled, in the wet.", damp: "Settled, on a damp bench.", still: "Settled. There's no sun to lose, so nothing's going to move you but you." };
 /** What was finished out in the rain with it running down their neck, and a doze with no sun to wake up to. */

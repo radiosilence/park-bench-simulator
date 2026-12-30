@@ -214,6 +214,19 @@ cloud covers, when a shower falls, lightning) is dealt from the date, so it is t
 asking and keeping, `draw/skylight.js` lights the picture, `draw/weather.js` has what falls and blows, and
 `draw/underfoot.js` the wet and the snow on the ground.
 
+The air has depth (`airTo` in `draw/skylight.js`). Mist by the hour's visibility fills it, and mist that a still, damp night or a shower
+leaves behind (`lies`) keeps to the ground, so that somebody sitting looks out over the top of it. Both hide things in washes with cut
+edges. The same maps that shade the grass say where sun comes through, which makes the shafts, and a lamp lights the mist round it.
+Going through the air for that is done once a picture, coarsely and to six depths (`draw/air.js`), and whatever is drawn looks it up.
+Haze thickens with distance by the visibility too (`haze`). `draw/vapour.js` has what hangs for a moment: spray behind wheels on a wet
+road, and in the cold the steam of drains and of kitchens that are open.
+
+A wet road sheds water from its crown and holds it along the kerb (`gutter` in `draw/underfoot.js`). What it shows of the street is drawn
+out towards whoever looks, in strokes that follow the way the eye looks; strokes that kept to the road would lie across it like waves.
+
+The hours in between have colours of their own in `draw/night.js`: `LAST` for the last of the sun, `BLUE` for the dusk, `FIRST` for the light
+before sunrise, `TOWN` for a clear night, `LID` for one under cloud, and `DEEP` for when most of the town is in bed.
+
 The clouds overhead are the ones whose shadows cross the grass: both read one map of the sky, and `through` in
 `sim/weather.js` gives the same light for any spot as `lightHere` in the shader. The two must be kept in step. Cloud
 softens and fades the shade and never moves its edge.
@@ -395,6 +408,13 @@ New work should keep to that: no list of things near a seat, and nothing measure
 Before the first picture everything is drawn once, seen or not, an eighth of it at a time (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
 ready when it is first used, and that would otherwise hold up a later frame.
 
+How often it is drawn follows from what there is to see move. After each picture `draw/stir.js` measures how fast the quickest
+thing went over it, and `createBeat` in `pace.js` draws the next at 60 a second while something hurries, at 30 while things only stir
+(rain, smoke, people a street away) and at 12, the pace at which the leaves change, while nothing else does. A touch or a key brings
+the next picture at once. Behind closed eyes nothing is drawn but the eyelids. Something new that moves is noticed if it is in `casts`;
+if it is not, `notice` in `draw/stage.js` has to be told of it. When pictures come late, `createPace` prints the world on fewer pixels
+before the rate gives way, and takes them back when there is time.
+
 The buses are those of TfL's timetable: the 47, 54, 75, 136, 185, 199, 208, N136 and N199, each on the lane, at the stops and with the destination that it has. A minute in the game is a minute outside, and
 while it is, every bus of the timetable is on the road and at each stop in the minute the timetable gives, within what traffic allows: it drives slower or stands a little when it is early. When the clock is
 hurried, buses keep their speed, one that is due sets out if there is room, and the rest are left out; none is ever made up. When the clock jumps, each is put where the timetable has it, and what
@@ -503,8 +523,8 @@ and nobody takes it. A crow or a robin may sit on the saddle.
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat
 is cleared, because the scan includes the bench itself. Clouds drift at about a fifth of the speed of the wind, because an
-afternoon goes by some twenty times too fast. The record has no fog, so mist is guessed from still, damp hours, and
-thunder from heavy rain on a warm one. The cats keep to the last three hours.
+afternoon goes by some twenty times too fast. Mist comes from the record's visibility where it has any and is
+guessed from still, damp hours where it has none, and thunder from heavy rain on a warm one. The cats keep to the last three hours.
 
 ## Checking it
 

@@ -100,9 +100,12 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
     // The way it blows, turned the short way round from hour to hour.
     const i = Math.min(46, (t / 60) | 0), a = list.from[i], turn = ((((list.from[i + 1] - a) % 360) + 540) % 360) - 180, to = ((a + turn * (t / 60 - i) + 180) * Math.PI) / 180;
     const sight = read("sight", t), damp = smooth(91, 100, humid) * smooth(5.5, 1.5, wind) * 0.75;
+    // A still, damp night lays mist along the ground until the sun is well up, and so does a shower once it is over.
+    const still = smooth(3.6, 0.8, wind), layer = Math.max(still * smooth(88, 98, humid) * (1 - 0.6 * low) * smooth(0.24, 0.06, middle), 0.6 * still * smooth(84, 95, humid) * smooth(150, 30, lastRain) * smooth(0, 15, lastRain));
+    const haze = sight === null ? 0.7 * smooth(68, 98, humid) : smooth(32000, 6000, sight);
     const now = {
       low: Math.max(low, wet ? cover : 0), mid, high, cover, humid, sun: clamp(cover > 0.93 ? share : share / (1 - cover)), rain, snow, temp, wind, gust, east: Math.sin(to), north: Math.cos(to),
-      mist: Math.max(sight === null ? damp : smooth(7000, 700, sight), 0), dark: clamp(0.22 * smooth(0.55, 1, cover) * smooth(0.4, 0.05, share) + 0.12 * mid * smooth(0.5, 1, cover) + 0.66 * smooth(0.4, 5.5, rain)),
+      mist: Math.max(sight === null ? damp : smooth(7000, 700, sight), 0), lies: layer, haze, dark: clamp(0.22 * smooth(0.55, 1, cover) * smooth(0.4, 0.05, share) + 0.12 * mid * smooth(0.5, 1, cover) + 0.66 * smooth(0.4, 5.5, rain)),
       thunder: Math.max(smooth(2.8, 5, rain) * smooth(11, 15, temp), read("thunder", t)), ...ground, drips: 0, ...fixed,
     };
     lastRain = rain > 0.05 ? 0 : lastRain + STEP;

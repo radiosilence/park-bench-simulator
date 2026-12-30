@@ -4,10 +4,11 @@ import { builder } from "./solids.js";
 import { createSkylight, gustNow } from "./skylight.js";
 import { heightAt, CROWN, UNDER } from "../sim/world.js";
 import { gap, solidsOf } from "../sim/solid.js";
+import { openingOf } from "./shopfronts.js";
 
 const { clamp } = THREE.MathUtils, smooth = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const BOX = [26, 15, 26]; // metres of falling rain or snow kept round the viewer
-const PRINTS = 420, STRIDE = 0.37, BLOWN = 170, DRIPS = 90, SPLASHES = 340;
+const PRINTS = 420, STRIDE = 0.37, BLOWN = 170, DRIPS = 240, SPLASHES = 340;
 
 const FLAT = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
 function copies(count, attributes) {
@@ -46,6 +47,13 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       vAt = position.xy;
       vA = smoothstep(0.5, 1.6, d) * mix(smoothstep(13.0, 8.0, d), smoothstep(6.0, 12.0, d) * smoothstep(41.0, 26.0, d) * 0.62, away) * (0.42 + 0.4 * seed.w);
       vTone = mix(uHorizon, vec3(1.0), 0.35);
+      if (uLamps > 0.0) {
+        // After dark it is only where a lamp lights it that rain is seen well.
+        vec4 q = textureLod(uPools, (vec2(p.x, -p.z) - uPoolBox.xy) / uPoolBox.zw, 0.0);
+        float h = p.y - texture(uField, vec2(p.x, -p.z) / uWorld).r, lit = smoothstep(0.08, 0.5, q.a - 0.07 * max(h, 0.0)) * smoothstep(7.5, 6.0, h);
+        vTone = mix(vTone, mix(vTone * 0.8, mix(q.rgb / max(q.a, 0.01), vec3(1.0), 0.25), lit), uLamps);
+        vA *= mix(1.0, mix(0.45, 1.4, lit), uLamps);
+      }
       p += across * position.x * wide + uFall * (0.13 + 0.2 * seed.w) * mix(1.0, 2.6, away) * position.y;
       gl_Position = kept(p, seed.w) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(p, 1.0));
     }`, `${wash} void main() { gl_FragColor = vec4(vTone, vA * smoothstep(1.0, 0.2, abs(vAt.x)) * smoothstep(-1.0, 0.4, vAt.y)); }`), 30);
@@ -92,15 +100,17 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     ${PLATE_GLSL.replaceAll("fwidth", "abs")} ${wash} varying float vPart;
     attribute vec4 seed; attribute float part; uniform float uPixel, uDrip;
     void main() {
-      float ground = texture(uField, vec2(seed.x, -seed.z) / uWorld).r, high = seed.y - ground, falls = sqrt(high / 4.9), wait = 1.2 + 3.5 * seed.w, t = mod(uTime + seed.w * 37.0, falls + wait), k = (t - falls) / 0.45;
+      float ground = texture(uField, vec2(seed.x, -seed.z) / uWorld).r, high = max(0.05, seed.y - ground), falls = sqrt(high / 4.9), wait = 1.2 + 3.5 * seed.w, t = mod(uTime + seed.w * 37.0, falls + wait), k = (t - falls) / 0.45, hangs = smoothstep(falls + 0.4, falls + wait, t);
       vPart = part; vAt = position.xy; vTone = mix(uHorizon, vec3(1.0), 0.45);
       vec3 p = seed.xyz;
       bool on = hash21(seed.xz) < uDrip;
+      if (uLamps > 0.0) { vec4 q = poolAt(vec2(seed.x, -seed.z)); vTone = mix(vTone, mix(vTone * 0.75, q.rgb / max(q.a, 0.01), smoothstep(0.1, 0.4, q.a)), uLamps); }
       if (part < 0.5) {
         p.y -= 4.9 * t * t;
         vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), p - cameraPosition));
         p += across * position.x * max(0.004, distance(p, cameraPosition) * uPixel * 0.8) + vec3(0.0, position.y * (0.02 + 0.03 * t), 0.0);
-        vA = 0.85; on = on && t < falls;
+        if (t > falls) p = seed.xyz + vec3(0.0, -0.004, 0.0) + across * position.x * max(0.0045 * hangs, distance(p, cameraPosition) * uPixel * 0.8 * hangs) + vec3(0.0, position.y * 0.008 * hangs, 0.0);
+        vA = 0.85; on = on && (t < falls || hangs > 0.1);
       } else {
         p.y = ground + 0.014;
         p += vec3(position.x, 0.0, position.y) * (0.02 + 0.09 * k);
@@ -154,9 +164,9 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       if (into < 0) { b.v.x -= into * east; b.v.z += into * north; }
     }
   }
-  function blow(dt, now, seat) {
+  function blow(dt, now, seat, driving) {
     // In summer only a gale has anything to throw about.
-    const hard = now.gust - now.wind, many = Math.round(BLOWN * clamp(litter + smooth(now.gust, 17, 28) * 0.6, 0, 1) * smooth(now.gust, 6, 12) * (1 - smooth(now.lying, 0.5, 2)) * (calm ? 0 : 1) * (phone ? 0.5 : 1));
+    const hard = now.gust - now.wind, many = Math.round(BLOWN * clamp(litter + smooth(now.gust, 17, 28) * 0.6, 0, 1) * smooth(now.gust, 6, 12) * (1 - smooth(now.lying, 0.5, 2)) * (calm ? 0 : 1) * (phone ? 0.5 : 1)) || (world.town && !calm && now.lying < 0.5 ? 26 : 0), wakes = driving.filter((v) => v.bus && v.speed > 4);
     blown.count = many;
     blown.visible = many > 0;
     for (let i = 0; i < many; i++) {
@@ -167,6 +177,8 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
         b.p = new THREE.Vector3(x, at(x, y) + (b.up ? 0.2 + Math.random() * 2.6 : 0.015), -y); b.v.set(0, 0, 0); b.age = 0;
       }
       const g = gustNow(seconds, b.p.x * now.east - b.p.z * now.north), speed = (now.wind + hard * g) * 0.3, low = at(b.p.x, -b.p.z) + 0.015;
+      // What a bus goes by gets up behind it, and lies down again.
+      for (const v of wakes) if (Math.hypot(b.p.x - v.x, b.p.z + v.y) < 5.5 && Math.random() < dt * 6) { b.up = true; b.v.x += Math.sin(v.yaw) * v.speed * 0.32; b.v.z -= Math.cos(v.yaw) * v.speed * 0.32; b.v.y = 0.7 + Math.random() * 0.9; }
       if (!b.up && speed * b.light > 2.1 && Math.random() < dt * 5) { b.up = true; b.v.y = 0.8 + speed * 0.55 * Math.random(); }
       if (b.up) {
         const pull = Math.min(1, dt * 3.2), eddy = Math.sin(seconds * 3 + i) * 0.8;
@@ -229,14 +241,24 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     Object.assign(shed, { x: x0, y: y0 });
     const spots = [];
     for (let y = Math.floor(y0) - 13; y <= y0 + 13; y++) for (let x = Math.floor(x0) - 13; x <= x0 + 13; x++) { const lowest = heightAt(world, x, y, UNDER); if (heightAt(world, x, y, CROWN) - lowest > 0.8 && lowest - at(x, y) > 1.6) spots.push([x, y, lowest]); }
+    // Along a rail and the edge of an awning they gather, and hang before they fall.
+    const edge = [], along = (ax, ay, bx, by, up, reach, apart) => {
+      const l = Math.hypot(bx - ax, by - ay), n = Math.ceil(l / apart);
+      for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, y = ay + ((by - ay) * i) / n; if (Math.hypot(x - x0, y - y0) < reach) edge.push([x, y, typeof up === "number" ? up : at(x, y) + up(), true]); }
+    };
+    for (const { p, h } of world.rails ?? []) for (let i = 0; i + 1 < p.length; i++) along(...p[i], ...p[i + 1], () => h - 0.19, 7, 0.09);
+    for (const { awning, wall: [ax, ay, bx, by], z, ...shop } of world.shops ?? []) if (awning) {
+      const l = Math.hypot(bx - ax, by - ay), out = (awning.reach ?? 1.15) + 0.02, [e, n] = [((by - ay) / l) * out, (-(bx - ax) / l) * out], { name } = openingOf(shop, l);
+      along(ax + e, ay + n, bx + e, by + n, () => name - 0.44 - (awning.over ? 0.52 : 0.34), 30, 0.16);
+    }
     const { seed } = drip.geometry.attributes;
     for (let i = 0; i < DRIPS; i++) {
       if (keep && seed.array[i * 4 + 1] && Math.hypot(seed.array[i * 4] - x0, seed.array[i * 4 + 2] + y0) < keep) continue;
-      const [x, y, high] = spots.length ? spots[Math.floor(Math.random() * spots.length)] : [0, 0, 0], one = [x + Math.random(), high + 0.3, -(y + Math.random()), Math.random()];
+      const from = edge.length && (i % 3 || !spots.length) ? edge : spots, [x, y, high, hung] = from.length ? from[Math.floor(Math.random() * from.length)] : [0, 0, 0], one = hung ? [x, high, -y, Math.random()] : [x + Math.random(), high + 0.3, -(y + Math.random()), Math.random()];
       seed.array.set(one, i * 4);
       seed.array.set(one, (i + DRIPS) * 4);
     }
-    drip.userData.any = spots.length > 0 || !!keep;
+    drip.userData.any = spots.length + edge.length > 0 || !!keep;
     seed.needsUpdate = true;
   }
 
@@ -285,8 +307,10 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       level.y += Math.max(-0.01, Math.min(0.01, to - level.y));
       if (Math.hypot(x - shed.x, y - shed.y) > 4) gather(x, y, 14);
     },
+    /** Whether anything is falling or blown about near by. */
+    get falls() { return group.visible && [rain, splash, snow, drip, blown].some((m) => m.visible); },
     /** Draws the weather `dt` seconds on. `walkers` tells of whoever is going by. */
-    draw(camera, clock, dt, { walkers = () => [], hidden = [] } = {}) {
+    draw(camera, clock, dt, { walkers = () => [], driving = [], hidden = [], blind = false } = {}) {
       const { now } = sky;
       seconds = plate.uTime.value;
       const lift = seat ? camera.position.y - at(camera.position.x, -camera.position.z) : 99, here = seat && lift < 14, slow = calm ? 0.22 : 1;
@@ -302,9 +326,10 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       count(rain, RAIN * raining * clamp(0.2 + now.rain / 5.5, 0, 1) * (calm ? 0.35 : 1));
       count(splash, LAND * raining * clamp(0.25 + now.rain / 4, 0, 1) * (calm ? 0 : 1));
       count(snow, SNOW * white * clamp(0.25 + now.snow / 1.2, 0, 1) * (calm ? 0.4 : 1));
-      uniforms.uDrip.value = now.drips;
-      count(drip, now.drips > 0.03 && drip.userData.any && !calm ? DRIPS * 2 : 0);
-      if (here) blow(dt, now, seat); else blown.visible = false;
+      const drips = Math.max(now.drips, 0.9 * raining);
+      uniforms.uDrip.value = drips;
+      count(drip, drips > 0.03 && drip.userData.any && !calm ? DRIPS * 2 : 0);
+      if (here) blow(dt, now, seat, driving); else blown.visible = false;
 
       // Whoever goes by leaves a print at each step, and falling snow fills them in.
       tracks.visible = !!seat && plate.uGround.value.z > 0.25;
@@ -329,7 +354,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       }
       flash = Math.max(0, flash - dt * 0.7);
       plate.uFlash.value = calm ? 0 : 0.26 * smooth(flash, 1, 0.8) * smooth(flash, 0, 0.75);
-      mirror(camera, clock, [ground.group, group, ...hidden]);
+      if (!blind) mirror(camera, clock, [ground.group, group, ...hidden]);
     },
     resize(width, height) { upside?.setSize(Math.max(2, Math.round(width * 0.4)), Math.max(2, Math.round(height * 0.4))); drawnAt = -1; },
     dispose() { upside?.dispose(); },

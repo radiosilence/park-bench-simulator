@@ -97,6 +97,7 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
   };
   const aim = (material, lamp, to) => { material.uniforms.uLamp.value.set(lamp.x, lamp.y, lamp.z); material.uniforms.uBox.value.copy(to); };
 
+  const sheets = [scratch, mask, out, ...layers.flatMap((l) => [l.rest, l.pair])];
   let front = 0, work = null, stale = true, strength = 0;
   /** What stands still within reach of the map, ready to be pressed. */
   function standing(x, y) {
@@ -132,7 +133,10 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
       const kinds = ["isInstancedMesh", "isSkinnedMesh"], all = casts.meshes(), some = [...kinds.map((k) => all.find((m) => m[k])), all.find((m) => !kinds.some((k) => m[k]))].filter(Boolean);
       for (const [target, meshes] of [[scratch, [quads.pool, ...some.map((m) => twin(m, still))]], [mask, [first, second].flatMap((m) => some.map((one) => twin(one, m)))], [out, [quads.add, quads.join]]]) { scene.children = meshes; renderer.setRenderTarget(target); renderer.compile(scene, eye); }
       renderer.setRenderTarget(null);
+      this.rest();
     },
+    /** Gives back what the maps take up, until there is a lamp lit again. */
+    rest() { for (const t of sheets) t.dispose(); for (const l of layers) l.x = l.y = Infinity; work = null; },
     /** Paints what stands still afresh. */
     again() { stale = true; },
     /**
@@ -167,6 +171,6 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
       plate.uPoolCloseBox.value.copy(to);
       renderer.setRenderTarget(before); renderer.setClearColor(tint, alpha); renderer.autoClear = auto;
     },
-    dispose() { for (const t of [scratch, mask, out, ...layers.flatMap((l) => [l.rest, l.pair])]) t.dispose(); for (const m of [still, first, second, pool, add, join]) m.dispose(); },
+    dispose() { this.rest(); for (const m of [still, first, second, pool, add, join]) m.dispose(); },
   };
 }

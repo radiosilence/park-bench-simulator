@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { NOISE_GLSL, SHADE_GLSL } from "./shade.js";
 import { BARS_GLSL } from "./bars.js";
 import { AIR_GLSL } from "./skylight.js";
+import { throughUniforms } from "./air.js";
 import { nightUniforms } from "./night.js";
 
 THREE.ColorManagement.enabled = false; // Colours are mixed as inks on paper, in the numbers written here.
@@ -45,7 +46,7 @@ export function paletteFor({ m, d }) {
 /** Uniforms every printed thing shares, so changing one changes the whole sheet. */
 export function createPlate(shade, palette, light, hazy = 1) {
   return {
-    ...shade.uniforms, ...light, ...nightUniforms(),
+    ...shade.uniforms, ...light, ...nightUniforms(), ...throughUniforms(),
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uSmallOn: { value: 1 }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uMidFar: { value: 90 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
     uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uAwake: { value: 0 }, uHour: { value: 720 }, uHeld: { value: 0 }, uCoal: { value: 0 },
@@ -66,7 +67,7 @@ uniform float uMidFar; // and how far from the eye it is still looked for
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk, uAwake; // how much has a light on by now, and how many windows of those who may have gone to bed
 uniform float uHour, uHeld; // the minute of the day it is, and whether the traffic is being held at the lights
-uniform float uChalkFar, uAir, uHazy; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
+uniform float uChalkFar, uAir, uHazy, uFar; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
 
 float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
@@ -96,9 +97,10 @@ ${BARS_GLSL}
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.
 float hazeStep(float d) {
-  return uAir * uHazy * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
+  d *= 1.0 + 1.8 * uFar;
+  return min(1.25, uAir * uHazy * (1.0 + 0.75 * uFar)) * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
 }
-float hazeSmooth(float d) { return uAir * uHazy * 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
+float hazeSmooth(float d) { return min(0.93, uAir * uHazy * (1.0 + 0.75 * uFar) * 0.76) * (1.0 - exp(-max(0.0, d - 30.0) * (1.0 + 1.8 * uFar) / 330.0)); }
 
 ${AIR_GLSL}
 `;
@@ -265,7 +267,11 @@ export function createPress(renderer, noise) {
       renderer.setRenderTarget(target);
       renderer.render(world, view);
       renderer.setRenderTarget(null);
-      renderer.render(scene, camera);
+      this.pull();
     },
+    /** Prints what there is on the sheet, through the eyelids. */
+    pull() { renderer.render(scene, camera); },
+    /** Whether the eyelids are shut, so that nothing of the sheet can be seen. */
+    get shut() { return material.uniforms.uLids.value >= 1; },
   };
 }

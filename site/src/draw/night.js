@@ -8,9 +8,16 @@ import { createLamplit, LAMPLIT_GLSL } from "./lamplit.js";
 // which plate() in draw/skylight.js looks at once for each pixel. However many lamps there are, it costs the same look.
 // Once the sun is well down the moon stands in its place, and what drew the shade by day draws it by moonlight.
 
+// These are measured as light and come out darker than they are written, unlike the colours of draw/plate.js.
 const c = (hex) => new THREE.Color(hex), MOON = c("#9aabd8"), GLINT = c("#aeb5a2"), { lerp, smoothstep } = THREE.MathUtils;
 const DARK = { light: c("#66749c"), ink: c("#454f78"), zenith: c("#232e4f"), horizon: c("#56546a"), cloud: c("#4a5069"), shade: c("#333c58"), haze: c("#38425f"), fog: c("#4d5268") };
-const TOWN = { ...DARK, light: c("#75809f"), ink: c("#525a80"), zenith: c("#303a61"), horizon: c("#7d6f78"), cloud: c("#6d6579"), shade: c("#494a68"), haze: c("#474e6b"), fog: c("#5d5d70") }; // where a town lights its own sky
+const TOWN = { ...DARK, light: c("#606d94"), ink: c("#3f4a72"), zenith: c("#19233f"), horizon: c("#4c5878"), cloud: c("#2d3757"), shade: c("#222b47"), haze: c("#38425f"), fog: c("#4b5570") }; // where a town lights its own sky
+const LID = { zenith: c("#3a3b55"), horizon: c("#6a5f69"), cloud: c("#544f63"), shade: c("#3a3a54") }; // and where cloud hands that light back
+const DEEP = { light: c("#4c5a84"), ink: c("#323d63"), horizon: c("#2f3b58"), haze: c("#28324c") }; // with most of the town in bed
+// The hours in between: the blue once the sun is down, the grey rose before it is up, and the last and the first of the sun itself.
+const BLUE = { light: c("#9babd2"), ink: c("#54689c"), zenith: c("#456199"), horizon: c("#a9b8d6"), cloud: c("#8395bd"), shade: c("#6076a8"), haze: c("#8198c2"), fog: c("#96a8cc") };
+const FIRST = { light: c("#b1b3cf"), ink: c("#646f9c"), zenith: c("#6d86b8"), horizon: c("#e6bcbd"), cloud: c("#c3aec2"), shade: c("#8c90b4"), haze: c("#a9a9c6"), fog: c("#c0b8cc") };
+const LAST = { sun: c("#ffcf9c"), ink: c("#b9c3e6"), haze: c("#f8d8bc"), early: c("#ffdcc0") };
 export const SODIUM = "#ffc873", WINDOW = "#ffdf9c", BEAM = "#fff0cf", TAIL = "#ff4a36", COLD = "#dbe6ee";
 const FINE = 512, SPAN = 104; // texels and metres across the map that follows the eye
 
@@ -37,10 +44,10 @@ vec4 groundPoolAt(vec2 at) {
 }
 /** The same paper after dark: \`c\`is how the last of the day leaves it, and lamplight is laid on in flat steps with cut edges. */
 vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
-  c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.86, 0.98, 1.3), 0.42 * uNight);
+  c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.82, 0.98, 1.34), 0.6 * uNight);
   // Dark paper is never black, and where there is no lamp whoever sits there has got used to it and makes out what is close by.
   float close = 1.0 - smoothstep(3.0, 18.0, distance(cameraPosition, world));
-  c = mix(c, c * mix(1.5 + (0.55 + 0.5 * uBlind) * close, 1.72, uTown) + mix(vec3(0.011, 0.0145, 0.027) * (1.0 + (0.6 + 1.1 * uBlind) * close), vec3(0.021, 0.026, 0.046), uTown), uNight);
+  c = mix(c, c * mix(1.5 + (0.55 + 0.5 * uBlind) * close, 1.34, uTown) + mix(vec3(0.011, 0.0145, 0.027) * (1.0 + (0.6 + 1.1 * uBlind) * close), vec3(0.012, 0.016, 0.031), uTown), uNight);
   if (uLamps <= 0.0) return c;
   vec2 at = vec2(world.x, -world.z) + vec2(faces.x, -faces.z) * 0.5;
   vec4 p = dot(faces, faces) > 0.0 ? poolAt(at) : groundPoolAt(at);
@@ -115,10 +122,10 @@ export const nightUniforms = () => ({ uNight: { value: 0 }, uBlind: { value: 0 }
 
 /** Keeps the map of light, and turns the day down. `town` is null where there are no lamps. */
 export function createNight(renderer, world, plate, palette, town) {
-  const NIGHT = town ? TOWN : DARK, ink = palette.ink.clone(), glow = palette.glow.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
+  const NIGHT = town ? TOWN : DARK, tone = new THREE.Color(), ink = palette.ink.clone(), glow = palette.glow.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
   const sheet = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const passing = [];
-  let far = null, near = null, close = null, lit = -1, minute = 0;
+  let far = null, near = null, close = null, shops = -1, burns = false, minute = 0;
   plate.uTown.value = town ? 1 : 0;
   if (town) {
     const xs = fixed.map((l) => l.x), ys = fixed.map((l) => l.y), x0 = Math.min(...xs) - 16, y0 = Math.min(...ys) - 16, w = Math.max(...xs) + 16 - x0, h = Math.max(...ys) + 16 - y0;
@@ -146,10 +153,15 @@ export function createNight(renderer, world, plate, palette, town) {
       plate.uGlow.value.copy(glow);
       plate.uMoon.value = 0;
       plate.uBlind.value = town ? 0 : night;
+      const to = (k, colour, by = night) => plate[k].value.lerp(colour, by), early = (t % 1440) < 720;
+      // As it goes down, what the sun is on turns to embers and what it is off turns blue.
+      const last = (1 - smoothstep(altitude, 0.012, 0.085)) * (1 - 0.6 * plate.uCover.value.x);
+      if (last > 0) { to("uSunTint", early ? LAST.early : LAST.sun, (early ? 0.6 : 0.85) * last); to("uInk", LAST.ink, 0.65 * last); to("uGreyInk", LAST.ink, 0.35 * last); to("uHaze", LAST.haze, 0.45 * last * Math.min(1, strong)); }
       if (!night) return;
-      const to = (k, colour, by = night) => plate[k].value.lerp(colour, by);
-      to("uGrey", NIGHT.light); to("uSunTint", NIGHT.light); to("uGreyInk", NIGHT.ink); to("uInk", NIGHT.ink); to("uGlow", GLINT);
-      to("uZenith", NIGHT.zenith); to("uHorizon", NIGHT.horizon); to("uCloud", NIGHT.cloud); to("uCloudShade", NIGHT.shade); to("uHaze", NIGHT.haze); to("uFog", NIGHT.fog);
+      const between = early ? FIRST : BLUE, dark = 1 - smoothstep(altitude, -0.19, -0.075), lid = town ? smoothstep(plate.uCover.value.x, 0.6, 1) : 0, late = town ? smoothstep(t % 1440, 0, 60) * (1 - smoothstep(t % 1440, 270, 345)) : 0;
+      const hour = (key) => { tone.copy(NIGHT[key]); if (lid && LID[key]) tone.lerp(LID[key], lid); if (late && DEEP[key]) tone.lerp(DEEP[key], late); return tone.lerp(between[key], 1 - dark); };
+      to("uGlow", GLINT);
+      for (const [k, key] of [["uGrey", "light"], ["uSunTint", "light"], ["uGreyInk", "ink"], ["uInk", "ink"], ["uZenith", "zenith"], ["uHorizon", "horizon"], ["uCloud", "cloud"], ["uCloudShade", "shade"], ["uHaze", "haze"], ["uFog", "fog"]]) to(k, hour(key));
       plate.uLow.value = lerp(plate.uLow.value, 0, gone);
       plate.uStrong.value *= 1 - night;
       if (!moon) return;
@@ -162,9 +174,12 @@ export function createNight(renderer, world, plate, palette, town) {
     },
     /** Paints the light round the eye, with whatever is driving about in it and whatever else `glows`. */
     draw(at, glows = [], up = Infinity) {
-      if (!town || plate.uLamps.value <= 0) return;
+      const lit = !!town && plate.uLamps.value > 0;
+      if (burns && !lit) close?.rest();
+      burns = lit;
+      if (!lit) return;
       const still = fixed.reduce((n, one) => n + (one.shop && isLit(one.shop, minute) ? 1 : 0), 0);
-      if (still !== lit) { lit = still; this.again(); }
+      if (still !== shops) { shops = still; this.again(); }
       if (far.stale) { brush.count = 0; for (const one of burning()) brush.add(one); brush.paint(renderer, far.target, plate.uPoolBox.value); far.stale = false; far.count = brush.count; }
       const step = SPAN / FINE, x = Math.round((at.x - SPAN / 2) / step) * step, y = Math.round((-at.z - SPAN / 2) / step) * step;
       plate.uPoolNearBox.value.set(x, y, SPAN, SPAN);

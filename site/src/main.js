@@ -15,7 +15,7 @@ import { createSittings } from "./sittings.js";
 import { skyOf, known, lastSunny } from "./skies.js";
 import { kindOf, SUNNY, MADE } from "./sim/weather.js";
 import { KIND, TODAY, ANY_DAY, NO_SUN, LAST_SUN } from "./skywords.js";
-import { createPace } from "./pace.js";
+import { createPace, createBeat } from "./pace.js";
 import { createMaking } from "./making.js";
 import { shortDate, dateWords, clockWords, escaped, FIRST_COVER, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ELSEWHERE, MAKING } from "./words.js";
 import * as N from "./nightwords.js";
@@ -344,24 +344,28 @@ $("sound").addEventListener("click", () => hear());
 addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "m" && !ev.metaKey && !ev.ctrlKey && !ev.repeat && ev.target.tagName !== "INPUT") hear(); });
 
 const LYING = "(max-height: 480px) and (orientation: landscape)"; // a phone on its side has the picture beside the margin
-const pace = createPace();
+const pace = createPace(), beat = createBeat();
+for (const type of ["pointerdown", "pointermove", "pointerup", "wheel", "keydown", "keyup"]) addEventListener(type, beat.wake, { capture: true, passive: true });
 function resize() {
   const sheet = $("sheet"), box = print.getBoundingClientRect(), { paddingLeft, paddingRight } = getComputedStyle(sheet);
   const wide = document.body.classList.contains("bare") ? box.width : Math.min(sheet.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - (matchMedia(LYING).matches ? 344 : 0), box.height * 1.62);
   sheet.style.setProperty("--wide", `${Math.round(wide)}px`);
   const w = Math.max(200, Math.round(wide)), h = Math.max(200, Math.round(print.clientHeight)), limit = phone ? 1.0e6 : 4.2e6;
   scene?.resize(w, h, Math.min(devicePixelRatio, 2, Math.sqrt(limit / (w * h))));
+  beat.wake(); // a sheet of another size is blank
 }
 for (const el of [document.body, $("margin"), $("ending"), $("choose"), $("cover")]) new ResizeObserver(resize).observe(el);
 
 renderer.setAnimationLoop((now) => {
-  const dt = Math.min(0.1, (now - before) / 1000 || 0);
+  const since = Math.min(0.1, (now - before) / 1000 || 0);
   before = now;
-  // Nothing passes unseen while the browser has taken the graphics away; it gives them back by itself.
-  if (!scene || renderer.getContext().isContextLost()) return;
+  // Nothing passes unseen while the browser has taken the graphics away, which it gives back by itself, or while the page is hidden.
+  if (!scene || document.hidden || renderer.getContext().isContextLost()) return;
+  const dt = Math.min(0.1, beat.next(since, scene.stage.stir));
+  if (!dt) return;
   scene.frame(now, dt);
   if (making.on) making.done();
-  if (document.visibilityState === "visible") scene.stage.press.refine(pace(dt));
+  scene.stage.press.refine(pace(dt, beat.due));
   if (screen === "cover") sound.scene({});
   game.frames = ++frames;
 });
