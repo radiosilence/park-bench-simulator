@@ -17,6 +17,7 @@ uniform vec4 uCover; // share of the sky under cloud: low, middle, high; and how
 uniform float uStrong; // the sun between the clouds
 uniform vec4 uBlow; // the wind: where to (east, south), how hard it leans on a tree, and how much harder in a gust
 uniform float uTime; // seconds
+uniform float uChalk; // how far somebody is looking back or ahead
 float sunned = -1.0; // the sun on this spot, worked out once
 vec3 stands = vec3(0.0);
 
@@ -27,7 +28,8 @@ float lightHere(vec3 world) {
   stands = world;
   float line = mix(-0.09, 1.09, uCover.x), n = texture(uClouds, (world.xz + aloft(uSunDir) * ${CEILING.toFixed(1)} - uGone) / ${SPAN.toFixed(1)}).r;
   float under = 1.0 - smoothstep(line - 0.09, line + 0.09, n);
-  sunned = uStrong * (1.0 - 0.92 * mix(uCover.x, under, uCover.w));
+  // Looking for the shade of another hour, the clouds thin, since it is the shade that was asked for.
+  sunned = mix(uStrong * (1.0 - 0.92 * mix(uCover.x, under, uCover.w)), 1.0, uChalk * 0.7);
   return sunned;
 }
 /** A gust goes over the ground as a wave, from 0 to 1. draw/weather.js has the same sum. */

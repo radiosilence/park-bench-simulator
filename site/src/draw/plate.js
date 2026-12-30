@@ -60,7 +60,7 @@ uniform sampler2D uMid; // whatever moves or was never scanned, within a street'
 uniform mat4 uMidMatrix;
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk; // how many windows have a light on
-uniform float uChalk, uChalkFar, uAir; // uAir thins the haze when the view leaves the ground
+uniform float uChalkFar, uAir; // uAir thins the haze when the view leaves the ground
 
 float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
