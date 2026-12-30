@@ -128,3 +128,31 @@ test("on a phone, either way up, every button is on the page, uncovered and as b
     }
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
 });
+
+test("a finger drags the view, and its first tap on a bench names it and its second sits there", { skip, timeout: 60000 }, async () => {
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  const touch = (type, ...at) => chrome.send("Input.dispatchTouchEvent", { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] });
+  const tap = async ([x, y]) => { await touch("touchStart", x, y); await wait(40); await touch("touchEnd"); await wait(500); };
+  try {
+    await chrome.size(390, 844, 2, true);
+    await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&seat=91&t=15:40`, "window.game?.frames > 5 && game.mode === 'seat'");
+    const yaw = await h.read("game.stage.camera.rotation.y");
+    await touch("touchStart", 100, 150);
+    for (let x = 110; x <= 220; x += 10) { await touch("touchMove", x, 150); await wait(16); }
+    await touch("touchEnd");
+    await wait(300);
+    assert.notEqual(await h.read("game.stage.camera.rotation.y"), yaw, "the view turned");
+    await chrome.evaluate(`document.getElementById("up").click()`);
+    await h.until("game.mode === 'up'", 5000);
+    await wait(300);
+    const signs = `[...document.querySelectorAll("#benches button:not(.chosen)")].filter((b) => b.style.visibility !== "hidden").map((b) => [b, b.getBoundingClientRect()]).map(([b, r]) => [r.x + r.width / 2, r.y + r.height / 2, +b.dataset.seat, b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))]).filter((s) => s[3] && s[2] !== game.round.state.seat)`;
+    const [x, y, seat] = (await h.read(signs))[0];
+    await chrome.evaluate(`window.clicks = 0, document.getElementById("benches").addEventListener("click", () => clicks++)`);
+    await tap([x, y]);
+    assert.deepEqual(await h.read(`[game.mode, +document.querySelector("#benches .chosen").dataset.seat, window.clicks]`), ["up", seat, 1], "the first tap only names it");
+    await tap(await h.read(`(() => { const r = document.querySelector("#benches .chosen").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
+    await h.until("game.mode === 'seat'", 8000);
+    assert.equal(await h.read("game.round.state.seat"), seat);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
+});

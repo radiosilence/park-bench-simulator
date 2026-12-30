@@ -697,7 +697,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     pick(+b.dataset.seat, ev.detail && phone);
   });
   listen($("benches"), "pointerover", (ev) => { const b = ev.target.closest("button"); if (b && ev.pointerType === "mouse") choose(+b.dataset.seat); });
-  listen($("benches"), "focusin", (ev) => { const b = ev.target.closest("button"); if (b) choose(+b.dataset.seat); });
+  // Only the keyboard chooses by focus: a finger moves it too, just before its click, and the first tap would then count as the second.
+  listen($("benches"), "focusin", (ev) => { const b = ev.target.closest("button:focus-visible"); if (b) choose(+b.dataset.seat); });
   const spot = new THREE.Vector3();
   function project(x, y, up = 0) {
     spot.set(x, heightAt(world, x, y) + up, -y).project(stage.camera);
