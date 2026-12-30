@@ -1,0 +1,22 @@
+[tools]
+node = "26"
+
+[tasks.data]
+description = "Repack the park from a bpp-sun checkout: mise run data -- ../bpp-sun/site/data"
+run = "node pipeline/repack.mjs"
+
+[tasks.serve]
+description = "Serve the game on http://localhost:8770"
+run = "node tools/serve.mjs"
+
+[tasks.test]
+description = "Test the simulation and the shipped data"
+run = "node --test"
+
+[tasks.players]
+description = "Play the park with simulated players"
+run = "node tools/players.mjs"
+
+[tasks.shots]
+description = "Take the reference screenshots into shots/"
+run = "node tools/shots.mjs"
