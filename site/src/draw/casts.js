@@ -45,6 +45,11 @@ export function createCasts(plate, { size = 2048 } = {}) {
       renderer.render(scene, eye);
       renderer.setRenderTarget(before);
     },
-    dispose() { target.dispose(); target.depthTexture.dispose(); plain.dispose(); },
+    dispose() {
+      for (const [, twin] of twins) { twin.material.dispose(); if (twin.isInstancedMesh) twin.dispose(); }
+      target.dispose();
+      target.depthTexture.dispose();
+      plain.dispose();
+    },
   };
 }

@@ -208,8 +208,18 @@ test("an afternoon is gone on with after the page is opened again, and one can d
   const found = await h.read("(({ t, seat, end, out, units, dog, company }) => ({ t, seat, end, done: out.done, units, dog, who: company.who }))(game.round.state)");
   assert.deepEqual([found.seat, found.end, found.units, found.dog, found.who], [left.seat, left.end, 0.25, true, 2]);
   assert.ok(found.t >= left.t && found.t < left.t + 2 && found.done >= left.done, "no time has gone by");
-  await h.press("#leave");
-  await h.until("game.screen === 'cover' && !document.getElementById('go-on').hidden");
+  const held = [];
+  for (let i = 0; i < 3; i++) {
+    await h.press("#leave");
+    await h.until("game.screen === 'cover' && !document.getElementById('go-on').hidden");
+    if (i === 2) break;
+    await h.press("#go-on");
+    await h.until("game.mode === 'seat'");
+    await wait(300);
+    await chrome.send("HeapProfiler.collectGarbage");
+    held.push((await chrome.send("Runtime.getHeapUsage")).backingStorageSize / 1e6);
+  }
+  assert.ok(held[1] - held[0] < 5, `coming and going leaves ${held} MB behind`);
   await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); s.sitting.round.seats = 9; s.sitting.round.used = []; localStorage[k] = JSON.stringify(s); return 1; })()`);
   await open();
   await h.press("#go-on");
