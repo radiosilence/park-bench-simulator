@@ -29,6 +29,7 @@ import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
 import { createStir } from "./stir.js";
 import { createVapour } from "./vapour.js";
+import { createMoths } from "./moths.js";
 
 /** One graphics context serves every scene. */
 export function createRenderer(container) {
@@ -99,7 +100,9 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
   scene.add(weather.group);
   const vapour = town && createVapour(world, plate, { calm, phone });
+  const moths = town && !calm && createMoths(world, plate, night.fixed);
   if (vapour) scene.add(vapour.mesh);
+  if (moths) scene.add(moths.mesh);
   const cells = createCells();
   await cells.sort(scene, casts, (n, of) => step("blocks", n, of));
   let from = afternoon.start;
@@ -126,7 +129,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     if (pigeons?.mesh.visible) pigeons.crowd.birds.forEach((b, i) => stir.spot(i, b.x, b.y, b.z));
     if (town) for (const lane of town.lanes) for (const v of lane.traffic) { const { x, y } = town.traffic.place(lane, v); stir.spot(`${v.way}-${v.id}`, x, y, camera.position.y, v.bus ? 5 : 2); }
     stir.least(skylight.sways);
-    if (weather.falls || vapour?.any || life.falls || smoke.any || steam.any) stir.least(DRIFTS);
+    if (weather.falls || vapour?.any || moths?.mesh.visible || life.falls || smoke.any || steam.any) stir.least(DRIFTS);
   }
 
   const amber = new THREE.Color("#ffc98f"), NOON = new THREE.Vector3(0.3, 0.9, 0.3), LOTS = 8;
@@ -318,6 +321,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       skylight.pass(dt);
       const driving = town?.driving(camera.position.x, -camera.position.z, 70) ?? [];
       vapour?.move(dt, camera.position, skylight.now, up < 14 ? driving : [], plate.uHour.value);
+      moths?.watch(camera.position, skylight.now, plate.uLamps.value * plate.uNight.value);
       night.draw(near ? plate.uSeat.value : camera.position, life.glows, near ? up : Infinity);
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [twig.group, ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
