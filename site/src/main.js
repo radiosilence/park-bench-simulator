@@ -10,7 +10,8 @@ import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
 import { keep, message, tallyOf } from "./cards.js";
 import { openShoebox, showCard } from "./shoebox.js";
 import { recall, remember } from "./store.js";
-import { shortDate, dateWords } from "./words.js";
+import { shortDate, dateWords, escaped } from "./words.js";
+import { dateIn, numberIn, oneOf } from "./address.js";
 
 const $ = (id) => document.getElementById(id);
 // One exact moment can be fixed from the address: ?place=park&d=2026-10-01&t=16:30&seat=26&end=1&yaw=0&pitch=-12&fov=64
@@ -19,7 +20,7 @@ const params = new URLSearchParams(location.search);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("calm"), phone = matchMedia("(pointer: coarse)").matches;
 document.body.classList.toggle("bare", params.has("bare"));
 
-const at = params.get("d")?.split("-").map(Number), [y, m, d] = at ?? [2026, 10, 1], place = PLACES[params.get("place")] ? params.get("place") : "park";
+const at = dateIn(params, "d"), date = at ?? { y: 2026, m: 10, d: 1 }, named = oneOf(params, "place", Object.keys(PLACES)), place = named ?? "park";
 
 // The speaker plays what it is given here: anything with the methods described in music/tape.js.
 const print = $("print"), renderer = createRenderer(print), sound = createSound(createTape()), worlds = new Map(), loading = new Map();
@@ -66,7 +67,8 @@ function show(name) {
 /** One scene at a time: the last lets go of the page before `make` builds the next. */
 function use(make) {
   scene?.dispose();
-  scene = next;
+  scene = null;
+  scene = make();
   slow = counted = 0;
   resize();
 }
@@ -75,7 +77,7 @@ function title() {
   turn++;
   show("cover");
   $("panel").innerHTML = "";
-  use(() => createHeading(renderer, { date: at ? { y, m, d } : today(), phone, calm, at: params.get("title") ? +params.get("title") : null }));
+  use(() => createHeading(renderer, { date: at ?? today(), phone, calm, at: numberIn(params, "title", null, -1, 59) }));
   $("sit").firstChild.textContent = recall("played", 0) ? "Sit down" : "Sit down for the first time";
   $("cover").querySelector("p").textContent = "Three hours till sunset. Five things in the bag, and the shade coming round.";
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
@@ -116,7 +118,7 @@ async function choose(place = recall("place", "park"), sent = null) {
   offered = list;
   $("list").innerHTML = Object.keys(PLACES).map((p) => `<div role="group" aria-label="${PLACES[p]}"><h2>${PLACES[p]}</h2>${list.filter((a) => a.place === p).map((a) => {
     const best = scores[scoreKey(a.place, a.date, a.options.seat)];
-    return `<button type="button" data-id="${a.id}"><b>${a.name}</b><span>${a.daily ? dateWords(a.date) : shortDate(a.date)}</span>${best ? `<em>${best}</em>` : ""}</button>`;
+    return `<button type="button" data-id="${a.id}"><b>${a.name}</b><span>${a.daily ? dateWords(a.date) : shortDate(a.date)}</span>${best ? `<em>${escaped(best)}</em>` : ""}</button>`;
   }).join("")}</div>`).join("");
   pick(list.find((a) => a.id === picked?.id && a.place === place) ?? list.find((a) => a.place === place));
 }
@@ -182,14 +184,14 @@ const game = (window.game = {
 const moment = ["seat", "t", "view", "thing"].some((k) => params.has(k));
 if (moment) {
   // A fixed moment starts there, with nothing in the way.
-  await lay({ place, date: { y, m, d } });
+  await lay({ place, date });
   show("margin");
   scene.start();
 } else if (params.has("title")) title();
 else if (params.has("choose")) await choose(place);
-else if (at || params.has("place")) {
+else if (at || named) {
   // Somebody sent this: the same afternoon they had, waiting to be begun.
-  picked = at && { id: "sent", name: "Sent to you", place, date: { y, m, d }, words: "Somebody else sat through this one. Same sun, same bag, same cats.", options: {} };
+  picked = at && { id: "sent", name: "Sent to you", place, date, words: "Somebody else sat through this one. Same sun, same bag, same cats.", options: {} };
   await choose(place, picked);
 } else title();
 window.ready = true;

@@ -88,7 +88,7 @@ export const TWIGS = {
   earned: "That's earned you one look ahead.",
 };
 
-const STRANGERS = [
+export const STRANGERS = [
   ["Somebody with three bags for life wants to know if anyone's sitting there.", "Anyone sitting here?"],
   ["A postman with bad knees nods at the other end of the bench.", "Mind if I take the weight off?"],
   ["Somebody holding a very large houseplant asks whether you could budge up.", "It's heavier than it looks."],
@@ -107,6 +107,9 @@ export const TOLD = (place, until) => `“${place} keeps it till ${until},” th
 export const ALONE = "They get up, say “right then”, and go. You can shuffle again.";
 export const CAT = "There's a cat asleep on the other end. You don't move a cat.";
 export const TAKEN = "There's somebody sitting there now.";
+
+/** Words on their way into a page's markup. */
+export const escaped = (words) => String(words).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 export const dateWords = ({ y, m, d }) => LONG.format(Date.UTC(y, m - 1, d));

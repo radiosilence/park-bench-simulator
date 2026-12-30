@@ -43,6 +43,7 @@ right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `v
 far through the lift), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
 (seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
+A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
 ## What counts
 
@@ -124,7 +125,8 @@ railing is lower than a sitter's heart, so the rules ignore it; it does stop any
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 The park's own sounds and the title's tune are made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
 noise and plain waves; there are no recordings. Postcards are kept in the browser's own storage and go nowhere
-unless they are saved or sent.
+unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
+`checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat

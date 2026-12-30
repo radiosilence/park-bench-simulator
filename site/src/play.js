@@ -5,7 +5,7 @@ import { createRound } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
 import { bestRoute } from "./sim/route.js";
 import { lightAt } from "./sim/shade.js";
-import { THINGS, PACE, BACK, AHEAD, CAN, CHILL, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { THINGS, KINDS, PACE, BACK, AHEAD, CAN, CHILL, CLUES as CLUE_COUNT } from "./sim/things.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
 import { ICONS } from "./icons.js";
@@ -19,6 +19,7 @@ import * as L from "./speakerwords.js";
 import { surroundings } from "./sim/acoustics.js";
 import { createListener } from "./sim/taste.js";
 import { speakerSpot } from "./sim/things.js";
+import { numberIn, clockIn, companyIn, oneOf } from "./address.js";
 
 const $ = (id) => document.getElementById(id);
 const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
@@ -29,19 +30,20 @@ const REACH = 9; // metres a twig can be thrown
  * the day, and with `params` one exact moment.
  */
 export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, hear = () => {}, onOver = () => {}, onLeave = () => {} }) {
-  const number = (k, d) => (params.get(k) ? +params.get(k) : d), has = (k) => params.has(k), still = has("still");
+  const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
   const afternoon = createAfternoon(world, date, { start: options.start }), print = $("print");
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
-  if (has("seat")) Object.assign(plan, { seat: clamp(number("seat", 0), 0, world.seats.length - 1), end: number("end", 1) > 0 ? 1 : 0 });
+  const asked = number("seat", null, 0, world.seats.length - 1);
+  if (asked !== null) Object.assign(plan, { seat: Math.round(asked), end: number("end", 1) > 0 ? 1 : 0 });
   const stage = createStage(renderer, afternoon, { phone, seed: plan.seed }), { hands, things } = stage.seats, round = createRound(afternoon, plan), { state } = round;
-  const clockAt = params.get("t")?.split(":").map(Number), startAt = clockAt && clockAt[0] * 60 + (clockAt[1] || 0);
-  if (startAt) state.t = clamp(startAt, afternoon.start, afternoon.sunset - 1);
+  const startAt = clockIn(params, "t");
+  if (startAt !== null) state.t = clamp(startAt, afternoon.start, afternoon.sunset - 1);
   const stop = new AbortController(), listen = (el, type, fn, more = {}) => el.addEventListener(type, fn, { signal: stop.signal, ...more });
   const chance = dice(`words ${plan.seed}`), any = (list) => list[Math.floor(chance() * list.length)];
 
-  let mode = "opening", look = { yaw: number("yaw", 0), pitch: number("pitch", -14) }, slide = state.end * 2 - 1, lids = 0, flight = null, hover = options.hover ? { t: afternoon.start, turn: 0 } : null, wanted = null, picture = null;
+  let mode = "opening", look = { yaw: number("yaw", 0, -180, 180), pitch: number("pitch", -14, -89, 89) }, slide = state.end * 2 - 1, lids = 0, flight = null, hover = options.hover ? { t: afternoon.start, turn: 0 } : null, wanted = null, picture = null;
   // Birds made up for a test or a photograph are not remembered.
-  const pretend = params.get("flock"), birds = pretend ? { known: Object.fromEntries(CAST.filter((b) => b.place === world.place && (pretend === "army" || (pretend === "friends" && b.kind !== "magpie"))).map((b, i) => [b.id, { t: pretend === "army" || i < 2 || b.kind !== "crow" ? 0.9 : 0.35, n: 5, g: 1 }])) } : recall("birds", {});
+  const pretend = oneOf(params, "flock", ["new", "friends", "army"]), birds = pretend ? { known: Object.fromEntries(CAST.filter((b) => b.place === world.place && (pretend === "army" || (pretend === "friends" && b.kind !== "magpie"))).map((b, i) => [b.id, { t: pretend === "army" || i < 2 || b.kind !== "crow" ? 0.9 : 0.35, n: 5, g: 1 }])) } : recall("birds", {});
   const flock = createFlock({ place: world.place, saved: birds, seed: still || pretend ? plan.seed : plan.seed + (Date.now() % 1e6) }), made = [];
   let feeding = null, sent = [], stepped = null, murmured = 0, named = null, march = null;
   const countOf = {};
@@ -54,7 +56,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const pose = (position, yaw, pitch, fov) => ({ position, yaw, pitch, fov });
   /** The print is wider or taller than the view was composed for, so the shorter side keeps its angle. */
   const spread = (fov) => (stage.camera.aspect >= 1.2 ? fov : 2 * Math.atan(Math.tan((fov * rad) / 2) * Math.min(1.35, 1.2 / stage.camera.aspect)) / rad);
-  const seated = () => pose(stage.seats.eye(seat(), slide), seat().f + look.yaw, look.pitch + (calm ? 0 : hands.nod * 17), number("fov", 64));
+  const seated = () => pose(stage.seats.eye(seat(), slide), seat().f + look.yaw, look.pitch + (calm ? 0 : hands.nod * 17), number("fov", 64, 5, 120));
   function above() {
     const { x, y, yaw, high, tilt = 46 } = over, away = high / Math.tan(tilt * rad);
     return pose(new THREE.Vector3(x - Math.sin(yaw * rad) * away, heightAt(world, clamp(x, 1, world.w - 2), clamp(y, 1, world.h - 2)) + high, -(y - Math.cos(yaw * rad) * away)), yaw, -tilt, 50);
@@ -145,7 +147,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   // --- the speaker. It is good for nothing but listening to, and nobody is any worse off for having it on.
   const HALVED = { jungle: 2, daft: 3 }; // beats to a nod, where the tune goes too quickly for a neck
-  const box = { out: false, on: false, loud: clamp(recall("loud", 1), 0, 3), where: null, listener: null, who: null, heard: 0, told: new Set(), title: "", wants: 0 };
+  const box = { out: false, on: false, loud: recall("loud", 1), where: null, listener: null, who: null, heard: 0, told: new Set(), title: "", wants: 0 };
   const tunes = sound?.speaker, playing = () => box.out && box.on && (still || tunes.playing), begins = () => { box.title = tunes.title; say(`${tunes.title}. ${L.STARTS[tunes.mood] ?? ""}`); };
   /** Where it stands, or where you are if you have it under your arm. */
   function boxAt(to) { const [x, z, h] = speakerSpot({ back: seat().back, table: seat().kind === "table" }, Math.sign(slide) || 1), a = seat().f * rad; return to.set(seat().x + Math.cos(a) * x - Math.sin(a) * z, heightAt(world, seat().x, seat().y) + h + 0.07, -(seat().y - Math.sin(a) * x - Math.cos(a) * z)); }
@@ -672,7 +674,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       b.classList.toggle("used", state.used.has(i));
       b.classList.toggle("told", !!told);
       b.classList.toggle("scouted", !!sitting.length);
-      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${sitting.length ? B.SCOUT.on(sitting.join(" and ")) : ""}`}${told ? `<small>sun till ${W.spokenTime(told.until)}, they said</small>` : ""}${note ? `<small>${note}</small>` : ""}`;
+      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${sitting.length ? B.SCOUT.on(sitting.join(" and ")) : ""}`}${told ? `<small>sun till ${W.spokenTime(told.until)}, they said</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
     });
   }
   function choose(i) {
@@ -999,7 +1001,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   $("best").setAttribute("d", "");
   stage.settle(seat());
   say("");
-  const thing = params.get("thing") ?? options.out;
+  const thing = oneOf(params, "thing", KINDS) ?? options.out;
   if (thing) {
     state.bag[thing] ??= 1;
     if (round.takeOut(thing)) state.out.done = number("done", 0) * state.out.minutes;
@@ -1031,14 +1033,14 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       drawBag();
       settleBirds();
       // Birds that have been there for a while already, for a photograph; `fed` throws them something as well.
-      if (pretend) for (let i = 0; i < number("flockfor", 14) * 12; i++) { if (has("fed") && i % 60 === 30) { const f = seat().f * rad + Math.sin(i) * 0.5, d = 2.2 + (i % 7) * 0.25; flock.toss(FOODS[params.get("fed") || 0], seat().x + Math.sin(f) * d, seat().y + Math.cos(f) * d, { x: seat().x, y: seat().y, z: heightAt(world, seat().x, seat().y) + 1 }); } flock.step(1 / 12, birdsKnow(state.t)); }
+      if (pretend) for (let i = 0; i < number("flockfor", 14, 0, 300) * 12; i++) { if (has("fed") && i % 60 === 30) { const f = seat().f * rad + Math.sin(i) * 0.5, d = 2.2 + (i % 7) * 0.25; flock.toss(FOODS[Math.floor(number("fed", 0, 0, FOODS.length - 1))], seat().x + Math.sin(f) * d, seat().y + Math.cos(f) * d, { x: seat().x, y: seat().y, z: heightAt(world, seat().x, seat().y) + 1 }); } flock.step(1 / 12, birdsKnow(state.t)); }
       if (pretend) flock.events.length = 0;
       // One moment of the arms and the smoke, for a photograph.
       if (has("lit")) { round.roll(); hands.smoking = { burnt: number("lit", 0.2), lit: true, act: null }; stage.seats.sit(seat(), slide); aim(seated()); for (let i = 0; i < 160; i++) { if (i === 90 && has("puff")) stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(seat().f * rad), 0.05, -Math.cos(seat().f * rad))); stage.fidget(0.033); } }
-      if (has("swig")) { stage.seats.sit(seat(), slide); hands.swig(state.out?.kind, { left: 1 - number("done", 0) }); for (let k = 0; k < number("swig", 0.5) * 2.7; k += 0.05) stage.fidget(0.05); }
-      if (has("with")) for (const who of params.get("with").split(",")) { const [type, n] = who.split("-"); stage.company.called({ type, who: +n || 0 }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who: +n || 0 }; if (!has("asking")) stage.company.answered({ type }, true); }
+      if (has("swig") && W.HANDS[state.out?.kind]) { stage.seats.sit(seat(), slide); hands.swig(state.out?.kind, { left: 1 - number("done", 0) }); for (let k = 0; k < number("swig", 0.5) * 2.7; k += 0.05) stage.fidget(0.05); }
+      for (const { type, who } of companyIn(params, "with", { dog: W.DOGS.length, stranger: W.STRANGERS.length })) { stage.company.called({ type, who }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who }; if (!has("asking")) stage.company.answered({ type }, true); }
       if (has("with")) for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
-      if (has("speaker")) { box.out = box.on = true; box.loud = clamp(number("speaker", 1), 0, 3); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
+      if (has("speaker")) { box.out = box.on = true; box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
       if (has("back")) { look1("back", true); back = 1; }
       if (params.get("view") === "up") getUp();
       if (params.get("view") === "end") { round.goHome(); finish(); }

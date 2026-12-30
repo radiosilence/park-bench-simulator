@@ -2,6 +2,7 @@ import { paintWord } from "./draw/letters.js";
 import { SUN, DAPPLE } from "./sim/shade.js";
 import { PLACES } from "./afternoons.js";
 import { cardLine } from "./birdwords.js";
+import { isDate } from "./sim/sun.js";
 import { clockWords, dateWords, seatWords, listed, tallyWords } from "./words.js";
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
@@ -115,11 +116,19 @@ export async function bothSides(card) {
   ctx.fillStyle = "#e9e0ca";
   ctx.fillRect(0, 0, W, H * 2 + 40);
   ctx.drawImage(front, 0, 0);
+  front.close();
   ctx.drawImage(paintBack(card), 0, H + 40);
   return blobOf(canvas);
 }
 
 // --- the shoebox: every postcard kept, on this device only
+const strings = (v) => (Array.isArray(v) ? v.filter((s) => typeof s === "string") : []), whole = (n) => (Number.isFinite(n) && n >= 0 ? n : 0);
+/** A card as it was kept, with whatever has been lost of it left out, or null where there is no telling what it was. */
+export function checkedCard(card) {
+  const { id, place, date, front, warm, strip, back, tally } = card ?? {};
+  if (!Number.isFinite(id) || !Object.hasOwn(PLACES, place) || !isDate(date) || !(front instanceof Blob)) return null;
+  return { ...card, warm: whole(warm), strip: Array.isArray(strip) ? strip : [], back: { lines: strings(back?.lines), to: strings(back?.to) }, tally: tally ? { units: whole(tally.units), cans: whole(tally.cans), rollups: whole(tally.rollups) } : undefined };
+}
 let memory = null; // cards of this visit, where the browser keeps nothing
 const open = () => new Promise((done, fail) => { const r = indexedDB.open("park-bench-shoebox", 1); r.onupgradeneeded = () => r.result.createObjectStore("cards", { keyPath: "id" }); r.onsuccess = () => done(r.result); r.onerror = () => fail(r.error); });
 async function ask(kind, work) {
@@ -132,5 +141,5 @@ export async function keep(moment) {
   try { await ask("readwrite", (s) => s.put(card)); } catch { (memory ??= []).push(card); }
   return card;
 }
-export async function shoebox() { let cards = []; try { cards = await ask("readonly", (s) => s.getAll()); } catch { /* A private window: only this visit's cards. */ } return [...cards, ...(memory ?? [])].sort((a, b) => b.id - a.id); }
+export async function shoebox() { let cards = []; try { cards = await ask("readonly", (s) => s.getAll()); } catch { /* A private window: only this visit's cards. */ } return [...cards.map(checkedCard).filter(Boolean), ...(memory ?? [])].sort((a, b) => b.id - a.id); }
 export async function bin(id) { memory = memory?.filter((c) => c.id !== id) ?? null; try { await ask("readwrite", (s) => s.delete(id)); } catch { /* It was never kept. */ } }

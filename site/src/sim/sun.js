@@ -32,6 +32,13 @@ function dayStart({ y, m, d }) {
   return noon - f.minutes * 60000;
 }
 
+/** Whether something is a day there has been or will be, within a couple of centuries. */
+export function isDate(date) {
+  const { y, m, d } = date ?? {};
+  if (![y, m, d].every(Number.isInteger) || y < 1900 || y > 2199) return false;
+  const at = new Date(Date.UTC(y, m - 1, d));
+  return at.getUTCMonth() === m - 1 && at.getUTCDate() === d;
+}
 export const today = () => london(Date.now());
 
 /** The sun over a place on one date: `at(minutes)` takes London wall-clock minutes and may be fractional. */
@@ -43,6 +50,6 @@ export function sunDay(place, date) {
     return { x: Math.sin(a), y: Math.cos(a), rise: Math.tan(altitude), azimuth: a, altitude };
   };
   let sunset = 12 * 60;
-  while (at(sunset).altitude > 0) sunset++;
+  while (sunset < 24 * 60 && at(sunset).altitude > 0) sunset++;
   return { date, at, sunset };
 }
