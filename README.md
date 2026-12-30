@@ -15,8 +15,8 @@ Each has the afternoon of today's date, the same for everybody, and a few picked
 There is no build step. The page is plain ES modules with three.js in `site/vendor`.
 
 On the bench there is the picture, the clock, a closed bag and a way to get up. Whatever else there is to do turns up with
-the reason for it: a swig while there is a can, an answer while somebody is asking, and the other end of the bench when
-there is better light on it. Whatever is out can be touched in the picture as well.
+the reason for it: a swig while there is a can, room for somebody who would like to sit down, and the other end of the
+bench when there is better light on it. Whatever is out can be touched in the picture as well.
 
 | Key | Button, or thing | |
 | --- | --- | --- |
@@ -27,10 +27,10 @@ there is better light on it. Whatever is out can be touched in the picture as we
 | P | the thing itself | put away what is out, to go on with later |
 | W | Swig, or the can itself | opens a can, and then drinks from it. Once the sun has warmed it, the bag opens another |
 | T | Roll one in the bag, then Toke, or the rollup itself | roll it, smoke it, light it again |
-| S | the empty end of the bench | slide along to it. Its label is out while the light there is better, and otherwise appears under the mouse or the keyboard |
+| S | the empty end of the bench | slide along to it. Its label is out while the light there is better, and otherwise appears under the mouse or the keyboard. While somebody is standing there the label is Budge up, and touching it or them lets them sit down |
 | X | Turn round, or Other side at a table | on a bench without a back, or a picnic table, sit facing the other way. From above, such a bench has a button for each way, and the key changes which it would be |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
-| F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile |
+| F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
 | R | the twig by your boots | pick it up, and plant it where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then. One that is right shows the shade half an hour from now, there and then |
 | L | Speaker, in the bag | puts the little speaker on the bench and starts it, or puts it away. Touching it brings back its buttons |
@@ -75,6 +75,11 @@ Which bench is comfortable depends on the weather too, as the next part says. Th
 shuffling along does not. Three minutes of full shade, or six under summer leaves, make a sitter cold, and nothing counts
 while they are. A minute in the sun puts it right. A dog on the feet doubles how long it takes. Under the clock are the
 minutes so far, lit while they are counting, and which of these it is.
+
+People and dogs come to somebody who has settled, one at a time. They stand there for six minutes while the afternoon goes
+on, and nobody has to answer. Making room gives the other end away for as long as they stay, and somebody who sits down says
+where there will be sun later. Doing nothing, getting up, turning round or smoking sends them on their way. Time goes at
+its slowest while somebody waits, whatever is out, so that there is long enough to look up.
 
 A cold can on the bench keeps the shade off for 25 minutes in an afternoon, whether or not anybody drinks it, and further
 cans carry on with whatever is left of them. The sun warms a can in three minutes, and a warm one is only a drink. This is
@@ -209,7 +214,7 @@ stand in view and a way in and out of it that avoids walls, railings, roads, bin
 nobody comes. Mags watches the real buses: her hand goes up when one stops and beckons when it pulls out.
 
 Five of them are also among the strangers who ask to sit down, drawn from dice of their own so that the rest of the day's
-plan is as it was. The browser keeps how often you have seen each, how often they have sat with you, and whether you said no
+plan is as it was. The browser keeps how often you have seen each, how often they have sat with you, and whether you let them go
 last time, and what they say when they ask follows from that. None of it touches the score.
 
 The words are in `regularwords.js`. The person on the bench has the same can as they do, so the jokes are for sharing:

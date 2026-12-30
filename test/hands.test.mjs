@@ -409,18 +409,26 @@ test("an afternoon chosen after another has everything the first had, and leaves
   await chrome.go(`http://127.0.0.1:${PORT}/?title&calm`, "window.game?.frames > 3");
   await chrome.evaluate("localStorage.clear()");
   const from = async (id) => { await h.press(`#list [data-id="${id}"]`); await h.until(`game.mode === "opening" && document.querySelector('#list [data-id="${id}"]').ariaPressed === "true"`); await wait(200); await h.press("#begin"); await h.until("game.mode === 'seat'", 8000); };
-  const asked = async (button) => {
+  const asked = async () => {
     await chrome.evaluate(`(() => { const { state, plan } = game.round; state.settled = 5; plan.callers.forEach((c, i) => { c.t = i ? 1e9 : 0; }); })()`);
-    await h.until(`game.round.state.caller && !document.getElementById("yes").hidden && document.getElementById("open").hidden`, 8000);
-    await h.press(button);
-    await h.until("!game.round.state.caller && document.getElementById('yes').hidden", 2000);
+    await h.until("game.round.state.caller && document.getElementById('tag-end').textContent === 'Budge up' && !document.getElementById('tag-end').matches('.quiet, [hidden]')", 8000);
+    assert.ok(await h.read("!document.getElementById('open').hidden && !document.getElementById('up').disabled"), "nothing else has to wait for it");
   };
   await h.press("#other-one");
   const left = [];
   for (const id of ["first", "gaps", "short"]) {
     await from(id);
-    if (id === "gaps") { await asked("#yes"); assert.ok(await h.read("!!game.round.state.company"), "budging up lets them sit down"); }
-    if (id === "short") { await asked("#no"); assert.equal(await h.read("game.round.state.refused"), 1); }
+    if (id === "gaps") { await asked(); await h.press("#tag-end"); await h.until("!!game.round.state.company", 2000); }
+    if (id === "short") {
+      await asked();
+      const t = await h.read("game.round.state.t");
+      await chrome.evaluate("game.round.pass(1), 1");
+      await wait(300);
+      assert.ok(await h.read(`!!game.round.state.caller && game.round.state.t > ${t}`), "the clock goes on");
+      await chrome.evaluate("(() => { while (game.round.state.caller) game.round.pass(1); })()");
+      await h.until("document.getElementById('says').textContent.startsWith('They give it a while')", 3000);
+      assert.deepEqual(await h.read("[game.round.state.company, document.getElementById('tag-end').textContent]"), [null, "Shuffle along"]);
+    }
     if (id === "first") await h.until(`document.getElementById("near").textContent.startsWith("You are in")`, 6000);
     left.push(await h.read("game.renderer.info.memory.textures"));
     await h.press("#leave");
@@ -512,8 +520,8 @@ test("a result stays to be read, and birds say who they are", { skip, timeout: 6
   await wait(300);
   await chrome.evaluate(`(() => { const { round } = game, { pass, state } = round; round.pass = () => { round.pass = pass; state.caller = { type: "dog", who: 0 }; state.log.push({ type: "caller", who: "dog" }); return 0; }; return 1; })()`);
   await words("says", "A brown dog");
-  await h.press("#no");
-  await words("says", "The dog leaves");
+  await h.press("#tag-dog");
+  await words("says", "Gone in one");
   await h.until(`document.getElementById("says").textContent.startsWith("The shade's there already")`);
   const place = `(() => { const { stage, flock } = game, r = document.getElementById("print").getBoundingClientRect(), v = stage.camera.position.clone(); for (const b of flock.birds) { const p = !b.hidden && !b.fly && stage.flock.find(b.id, v); if (p && p.z < 1 && Math.abs(p.x) < 0.8 && Math.abs(p.y) < 0.7) return { id: b.id, x: r.x + ((p.x + 1) / 2) * r.width, y: r.y + ((1 - p.y) / 2) * r.height }; } return null; })()`;
   await h.until(`${place} !== null`, 15000);
@@ -1040,11 +1048,11 @@ test("a regular of Catford asks, sits down, drinks your health, and knows you an
   await chrome.evaluate("localStorage.clear(), 1");
   await perry(0);
   await words("says", "Perry asks if the bench");
-  await h.press("#no");
+  await chrome.evaluate("game.round.state.caller.until = 0, 1");
   await words("says", "Perry thanks you");
   await perry(1);
   await words("says", "Perry's brought your last answer");
-  await h.press("#yes");
+  await h.press("#tag-end");
   await words("says", "Perry takes his seat");
   await h.until(guest, 1000);
   await wait(5000);
@@ -1065,6 +1073,9 @@ test("damaged saves and nonsense in the address still open the game", { skip, ti
   const { seats } = JSON.parse(fs.readFileSync(new URL("../site/data/park/scene.json", import.meta.url))), markup = "<img src=x onerror=window.hacked=1>", at = `http://127.0.0.1:${PORT}/`;
   const card = { id: 5, place: "park", date: { y: 2026, m: 10, d: 1 }, warm: 40, strip: [], back: { lines: ["x"], to: ["y"] } };
   const cards = [card, { ...card, id: 6, warm: markup, tally: { units: markup, cans: 2 }, back: null }, { ...card, id: 7, place: markup }, { id: 8 }, { ...card, id: 9, date: "yesterday" }];
+  await chrome.go(`${at}?title`, "window.game?.frames > 3");
+  // Tests before this one have ended afternoons, and each of those leaves a card.
+  await chrome.evaluate(`localStorage.clear(), new Promise((r) => { indexedDB.deleteDatabase("park-bench-shoebox").onsuccess = () => r(1); })`);
   await chrome.go(`${at}?title`, "window.game?.frames > 3");
   await chrome.evaluate(`new Promise((done, fail) => { const r = indexedDB.open("park-bench-shoebox", 1); r.onupgradeneeded = () => r.result.createObjectStore("cards", { keyPath: "id" }); r.onerror = fail; r.onsuccess = async () => { const c = document.createElement("canvas"); c.width = c.height = 4; const front = await new Promise((b) => c.toBlob(b)), t = r.result.transaction("cards", "readwrite"); for (const card of ${JSON.stringify(cards)}) t.objectStore("cards").put({ ...card, ...(card.id === 8 ? {} : { front }) }); t.oncomplete = () => { r.result.close(); done(1); }; }; })`);
   const saves = [() => "123", () => `{"place":"nowhere","played":1}`, (ids) => JSON.stringify({ played: 1, place: "park", birds: { known: { keith: { t: 0.6, n: 3 } }, tin: [{ k: "button", by: "nobody" }] }, book: -2, clues: "many", best: { "park 2026-10-1 8": markup }, well: { "park 2026-10-1 8": markup }, notes: { park: Object.fromEntries(ids.map((id) => [id, markup])) } })];

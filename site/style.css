@@ -293,7 +293,7 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #margin { grid-template-columns: 1fr; grid-template-areas: "says" "moment" "moves"; gap: 5px; }
   #moves button { flex: 1 1 auto; }
   #moves svg { width: 24px; margin-right: 4px; }
-  #moves:has(#foods:not([hidden])) button, #moves:has(#yes:not([hidden])) button { padding: 8px 4px; font-size: 15px; }
+  #moves:has(#foods:not([hidden])) button { padding: 8px 4px; font-size: 15px; }
   #moves:has(#foods:not([hidden])) svg { width: 20px; margin: -6px 2px -7px 0; }
   #bag { padding: 6px 4px 0; grid-template-columns: repeat(4, 1fr); }
   #bag button { min-height: 66px; font-size: 14px; }

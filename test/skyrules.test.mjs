@@ -93,6 +93,18 @@ test("the best route in the rain can be played, and earns what it claims", () =>
   assert.ok(Math.abs(state.warm - best.warm) <= 1, `${state.warm} of ${best.warm}`);
 });
 
+test("the clock can be moved while somebody is waiting, or halfway through their story", () => {
+  const round = sit(grey, 8, { callers: stranger(grey) }), { state } = round;
+  for (let i = 0; i < 99 && !state.caller; i++) round.pass(5);
+  const left = state.caller.until - state.t;
+  assert.ok(round.setClock(state.t + 20));
+  assert.equal(state.caller.until - state.t, left);
+  round.answer(true);
+  const next = state.company.next - state.t;
+  assert.ok(round.setClock(state.t - 10));
+  assert.equal(state.company.next - state.t, next);
+});
+
 test("mist hides the far benches, unless somebody has told you of one", () => {
   const round = sit(misty, 8), hidden = seats.filter((s) => !round.knows(s));
   assert.ok(hidden.length > 5 && hidden.length < seats.length - 5, `${hidden.length} hidden`);

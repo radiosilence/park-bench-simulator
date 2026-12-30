@@ -138,14 +138,15 @@ export const DOGS = ["A brown dog sits down in front of you and looks at your sa
 /** Who has shared the bench, as a postcard tells it. */
 export const MET = { cat: ["a cat"], dog: ["a brown dog", "a small white dog", "a long, low dog"], stranger: ["three bags for life", "a postman with bad knees", "a very large houseplant", "a jogger who couldn't speak", "somebody who'd come out to be left alone", "a tartan shopping trolley", ...SITTERS.map((id) => regular[id].name)] };
 export const ASK = {
-  stranger: { yes: "Budge up", no: "Sorry, it's taken", words: (c) => STRANGERS[c.who % STRANGERS.length][0] },
-  dog: { yes: "Share the sandwich", no: "Not today", words: (c) => DOGS[c.who % DOGS.length] },
+  stranger: { yes: "Budge up", words: (c) => STRANGERS[c.who % STRANGERS.length][0] },
+  dog: { yes: "Share the sandwich", words: (c) => DOGS[c.who % DOGS.length] },
 };
-export const NO = { stranger: "They say no problem in a way that means it is one.", dog: "The dog leaves without looking back. You eat the crusts in silence." };
+export const NO = { stranger: "They give it a while, and then say no problem in a way that means it is one.", dog: "The dog leaves without looking back. You eat the crusts in silence." };
 export const FED = "Gone in one. The dog lies down on your feet, and it's like wearing a loaf.";
 export const TOLD = (place, until) => `“${place} keeps it till ${until},” they say. “I've been coming here years.”`;
 export const ALONE = "They get up, say “right then”, and go. You can shuffle again.";
 export const CAT = "There's a cat asleep on the other end. You don't move a cat.";
+export const SHUFFLE = "Shuffle along";
 export const TAKEN = "There's somebody sitting there now.";
 
 /** Words on their way into a page's markup. */
