@@ -9,6 +9,7 @@ import { createCarriers, HAULIERS } from "./carriers.js";
 import { createDog, DOGS } from "./dogs.js";
 import { createRegulars, PHILS, REGULARS } from "./regulars.js";
 import { regularOf } from "../sim/regulars.js";
+import { createUmbrellas } from "./umbrellas.js";
 import { clamp } from "./motion.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p), rad = Math.PI / 180;
@@ -36,10 +37,11 @@ function reachTo(b, spot) { const s = b.chestAt(0, 0.34, 0.05), d = [spot[0] - s
 const CHEERS = { perry: "toasts", doreen: "advises" };
 
 /** Everybody but the sitter: who walks by, who sits down, the dog, the cats, and the leaves coming off the trees. */
-export function createLife({ world, plate, casts, ground, seats, wind, camera, palette, date, lanes, calm = false }) {
+export function createLife({ world, plate, casts, ground, seats, wind, camera, palette, date, lanes, sky, calm = false }) {
   const group = new THREE.Group(), near = new THREE.Group(), material = solidMaterial(plate, { near: true }), at = (x, y) => heightAt(world, Math.min(world.w - 2, Math.max(1, x)), Math.min(world.h - 2, Math.max(1, y)));
   const mesh = (b) => { const m = new THREE.Mesh(b.geometry(), material); m.frustumCulled = false; return m; };
   const free = (x, y) => x > 2 && y > 2 && x < world.w - 2 && y < world.h - 2 && heightAt(world, x, y, SOLID) - at(x, y) < 0.45 && !fenced(world, x, y, 0.45);
+  const umbrellas = createUmbrellas({ material, casts, sky });
   let walks = [];
   let seat = null, lane = null, due = 4, beat = 0, seed = 1, call = null, guest = null, hound = null, turn = Math.floor(Math.random() * PASSERS.length);
 
@@ -86,7 +88,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   }
   // The big things are lit from the map of the whole surroundings; whoever is by the bench is in the small one as well.
   function go(p, dt, want) {
-    p.move(dt, want);
+    p.move(dt, umbrellas.want(p, want));
+    umbrellas.follow(p, dt);
     if (p.things?.dog) heel(p, dt);
     const home = Math.hypot(p.at[0] - seat.x, p.at[2] + seat.y) < 4.5 ? near : group;
     if (p.mesh.parent !== home) home.add(p.mesh);
@@ -173,6 +176,10 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     regulars,
     /** Where people go by: metres in front of the seat, and how far to either side. */
     get lane() { return lane; },
+    /** Points along that line, from one end to the other. */
+    get path() { return lane && Array.from({ length: 41 }, (_, i) => onLane(lane.left + ((lane.right - lane.left) * i) / 40)); },
+    /** Whoever is about on foot, or on paws. */
+    get walkers() { return [...walks, call].flatMap((w) => (w?.p?.body ? [{ who: w.p }, ...(w.p.things?.dog ? [{ who: w.p.things.dog, paws: true }] : [])] : [])).concat(hound ? [{ who: hound.d, paws: true }] : []); },
     /** Sends somebody by from one side or the other, now. */
     send(kind, dir = 1) { if (lane && ![...walks, call, guest].some((o) => o?.kind === kind)) sets(kind, dir, dir > 0 ? lane.left : lane.right); },
     settle(to) {

@@ -3,10 +3,11 @@ const RATE = 0.6; // seconds the tune is written ahead of the clock
 
 import { createSpeaker } from "./speaker.js";
 import { reply } from "./sim/acoustics.js";
+import { createWeatherSound } from "./weathersound.js";
 
 /** Everything the page can be heard doing. `source` is what the little speaker plays; see music/tape.js for what one has to be. */
 export function createSound(source) {
-  let ctx = null, on = false, master, speaker, ears, opened = false, tone, dry, room, hiss, beds = {}, mood = {}, timers = {};
+  let ctx = null, on = false, master, speaker, ears, opened = false, tone, dry, room, hiss, beds = {}, weather, mood = {}, timers = {};
   const now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a), hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
   function build() {
@@ -39,6 +40,7 @@ export function createSound(source) {
     beds.wind = bed({ type: "lowpass", frequency: 260, Q: 0.4 });
     beds.road = bed({ type: "lowpass", frequency: 170, Q: 0.3 });
     beds.crowd = bed({ type: "bandpass", frequency: 1150, Q: 1.6 });
+    weather = createWeatherSound({ now, rnd, glide, bed, puff, note });
   }
   function bed(filter) {
     const from = new AudioBufferSourceNode(ctx, { buffer: hiss, loop: true, loopStart: 0, loopEnd: 4, playbackRate: rnd(0.9, 1.1) }), f = new BiquadFilterNode(ctx, filter), g = new GainNode(ctx, { gain: 0 });
@@ -208,21 +210,25 @@ export function createSound(source) {
     play(name, how) { if (on && SOUNDS[name]) SOUNDS[name](how); },
     /** What the place sounds like now. Called every frame; it only turns knobs, and now and then sets off a bird. */
     scene(m) {
-      if (!on || Math.abs(now() - last) < 0.2) return;
+      if (!on) return;
+      if (m.strike) weather.thunder(m.strike, m.waiting || m.over ? 0.4 : 1);
+      if (Math.abs(now() - last) < 0.2) return;
       last = now();
       mood = m;
       const { light = 2, asleep = 0, above = false, t = 0, sunset = 1e9, place, leaf = 1, water = 0, out = null } = m, town = place === "catford", music = !place || m.waiting || m.over, late = Math.min(1, Math.max(0, (t - sunset + 70) / 60));
+      const still = weather.scene(m.sky ?? {}, { gust: m.gust, loud: music ? 0.35 : 1, above, leaf, town }), dull = m.sky ? Math.min(1, (m.sky.rain ?? 0) / 2 + Math.max(0, m.sky.wind - 8) / 10) : 0;
       const gust = 0.5 + 0.35 * Math.sin(now() * 0.31) + 0.15 * Math.sin(now() * 1.07 + 2), hush = music ? 0.35 : 1;
       glide(ears.frequency, asleep > 0.3 ? 900 : 18000, 0.4);
       glide(tone.frequency, asleep > 0.3 ? 700 : light === 0 ? 8000 : 16000, 0.4);
       glide(beds.leaves.g.gain, hush * (town ? 0.012 : 0.034) * (0.25 + 0.75 * leaf) * gust * (above ? 0.5 : 1));
       glide(beds.wind.g.gain, hush * (above ? 0.5 : 0.16) * gust);
-      if (town && !(now() < beds.road.until)) glide(beds.road.g.gain, hush * (above ? 0.3 : 0.24), 1.5);
-      if (!town) glide(beds.road.g.gain, hush * 0.05, 1.5);
+      if (town && !(now() < beds.road.until)) glide(beds.road.g.gain, hush * still * (above ? 0.3 : 0.24), 1.5);
+      if (!town) glide(beds.road.g.gain, hush * still * 0.05, 1.5);
       glide(beds.crowd.g.gain, out === "radio" ? 0.035 + 0.03 * Math.max(0, Math.sin(now() * 0.7) * Math.sin(now() * 0.23)) : 0, 0.3);
       if (!music || !place) {
-        every("robin", 7, 22, () => robin((town ? 0.014 : 0.032) * (1 - 0.3 * late)));
-        every("pigeon", 16, 45, () => woodPigeon(town ? 0.03 : 0.055));
+        // Birds have less to say in the rain or a gale.
+        if (dull < 0.6) every("robin", 7, 22, () => robin((town ? 0.014 : 0.032) * (1 - 0.3 * late)));
+        if (dull < 0.6) every("pigeon", 16, 45, () => woodPigeon(town ? 0.03 : 0.055));
         if (water > 0.1) every("duck", 9, 30, () => duck(0.09 * water));
         if (town) { every("bus", 16, 34, bus); every("crossing", 22, 60, crossing); }
       }

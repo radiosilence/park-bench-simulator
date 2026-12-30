@@ -81,7 +81,7 @@ export function createGreens(world, plate, palette, ground, casts, near, { month
           float a = railing(vAlong, vUp, 0.016 * (s + lean) / s, 0.012 + 0.04 * tall * s, max(fwidth(vAlong), blur / s), max(fwidth(vUp), blur / length(uSunDir.xz)));
           float ink = shadeInk(vWorld, 0.0), d = distance(vWorld, cameraPosition);
           ink = max(ink, max(midInk(vWorld), smallInk(vWorld)));
-          a *= (1.0 - ink) * (1.0 - hazeSmooth(d));
+          a *= (1.0 - ink) * (1.0 - hazeSmooth(d)) * sunned;
           if (a < 0.004) discard;
           gl_FragColor = vec4(mix(vec3(1.0), uInk / uSunTint, a), 1.0);
         }`,

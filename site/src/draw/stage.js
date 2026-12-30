@@ -13,6 +13,8 @@ import { createTwig } from "./twig.js";
 import { createLife } from "./life.js";
 import { createFlockView } from "./flock.js";
 import { createSmoke, createWind } from "./smoke.js";
+import { createSkylight, createWeather, windBelow } from "./weather.js";
+import { madeSky } from "../sim/weather.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
@@ -26,22 +28,23 @@ export function createRenderer(container) {
 }
 
 /** Draws the park at a moment from a seat or from above. It reads the simulation and never changes it. */
-export function createStage(renderer, afternoon, { phone = false, palette = paletteFor(afternoon.date), seed = 1, calm = false } = {}) {
+export function createStage(renderer, afternoon, { phone = false, palette = paletteFor(afternoon.date), seed = 1, calm = false, still = false, sky: holder = { sky: madeSky(afternoon.date, "clear") } } = {}) {
   const { world, day } = afternoon;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1.5, 0.08, 6000);
 
   const shade = createShade(renderer, world, phone ? { near: 384, far: 512 } : {});
   shade.uniforms.uLeaf.value = afternoon.leaf;
-  const plate = createPlate(shade, palette), press = createPress(renderer);
+  const skylight = createSkylight(palette, holder, { calm, still });
+  const plate = createPlate(shade, palette, skylight.uniforms), press = createPress(renderer);
   const ground = createGround(world, plate, palette, { cells: phone ? 120 : 200 });
   const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf });
   const trunks = createTrunks(world, plate, palette);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
   const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts, { calm }) : null;
-  const wind = createWind(seed), smoke = createSmoke(world, plate, wind), ember = new THREE.Vector3();
+  const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group);
   if (town) scene.add(town.group);
-  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, calm });
+  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
   scene.add(life.group);
   const greens = town && createGreens(world, plate, palette, ground, casts, life.near, { month: afternoon.date.m });
   if (greens) scene.add(greens.group);
@@ -55,7 +58,10 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   sky.renderOrder = 10;
   scene.add(ground.group, leaves.group, trunks.group, (world.town ? createHouses : createBuildings)(world, plate, palette), seats.group, twig.group, sky);
 
+  const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
+  scene.add(weather.group);
   let from = afternoon.start;
+
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
   function sunBeams(seat) {
     const index = world.seats.indexOf(seat), beams = [];
@@ -70,7 +76,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0, chores = [];
   return {
-    renderer, scene, camera, shade, seats, town, greens, casts, smoke, wind, company: life, flock, plate, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, greens, casts, smoke, wind, company: life, flock, plate, skylight, weather, leaves, ground, press, twig,
     get settling() { return chores.length > 0; },
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
     settle(seat, bit = false) {
@@ -82,6 +88,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       shade.centre(seat.x, seat.y, z);
       ground.settle(seat.x, seat.y, seat.f);
       life.settle(seat);
+      weather.settle(seat, life.path);
       chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => greens?.settle(seat)];
       if (!bit) for (const chore of chores.splice(0)) chore();
     },
@@ -95,13 +102,16 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
     light(from, to, blend, next) {
       const drawn = shade.show(day, from, to, blend, next), now = from + (to - from) * blend, altitude = day.at(now).altitude;
       plate.uSunTint.value.copy(palette.sun).lerp(warm, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
-      plate.uDusk.value = THREE.MathUtils.smoothstep(altitude, 0.24, 0.01);
+      skylight.show(now, altitude);
+      // Lamps are lit as the light goes, whether the sun is setting or the sky has shut.
+      plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * skylight.now.dark);
       return drawn;
     },
     resize(width, height, dpr) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height);
       press.resize(Math.round(width * dpr), Math.round(height * dpr), dpr);
+      weather.resize(width * dpr, height * dpr);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     },
@@ -127,6 +137,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       before = clock;
       if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);
       seats.drawSmall(renderer, plate.uSunDir.value, life.near);
+      skylight.pass(dt);
+      weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group] });
       press.print(scene, camera);
     },
     dispose() {
@@ -136,6 +148,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
         o.skeleton?.dispose();
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
+      weather.dispose();
+      skylight.dispose();
       flock.dispose();
       seats.dispose();
       shade.dispose();

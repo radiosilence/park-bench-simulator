@@ -34,6 +34,9 @@ export async function openChrome({ width = 1500, height = 1000, dpr = 1, visible
   });
   await send("Runtime.enable");
   await send("Page.enable");
+  // Weather comes from ?sky= here, so that pictures repeat and nothing asks the service unless told to.
+  await send("Network.enable");
+  if (!process.env.WEATHER) await send("Network.setBlockedURLs", { urls: ["*open-meteo.com*"] });
   const size = (w, h, scale = dpr, mobile = false) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: scale, mobile });
   if (!visible) await size(width, height);
   const evaluate = async (expression) => {
