@@ -1,5 +1,5 @@
 import { SUN, lightAt } from "./shade.js";
-import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, WAITS, HOLD, HELD, CLUE, CLUES, CAN, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
+import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, WAITS, HOLD, HELD, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
 import { twoWay, sideOf } from "./sides.js";
 import { EMPTIES, nook, REACH } from "./lob.js";
 import { planDay, catOn, dice } from "./plan.js";
@@ -20,7 +20,7 @@ export function checkedRound(kept) {
   const side = kept.side === 0 || kept.side === 1 ? { side: kept.side } : {}; // older ones do not say
   const { t, seat, seats, out, can, twig, company } = kept, rules = whole(kept.rules) ? kept.rules : 1;
   if (rules !== RULES) return { rules, t, seat, seats, end: kept.end, ...side, out: null };
-  const begun = (v, kind = v?.kind) => (Object.hasOwn(THINGS, kind) && kind !== "lager" && num(v?.minutes, THINGS[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: v.minutes, done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0 } : null);
+  const begun = (v, kind = v?.kind) => (Object.hasOwn(THINGS, kind) && kind !== "lager" && num(v?.minutes, THINGS[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: v.minutes, done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0, ...(kind === "coffee" ? { got: num(v.got, 1e5) ? v.got : 0 } : null) } : null);
   return {
     rules, t, seat, seats, end: kept.end, ...side,
     litter: list(kept.litter).filter((l) => Object.hasOwn(EMPTIES, l?.k) && num(l.x, 1e5) && num(l.y, 1e5) && num(l.up, 5)).map((l) => ({ k: l.k, x: l.x, y: l.y, up: l.up, turn: num(l.turn, 10) ? l.turn : 0, on: bench(l.on) ? l.on : null })).slice(-MOST),
@@ -94,6 +94,15 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     state.out = null;
     note("packed", { kind: out.kind, why });
   }
+  /** A new one of anything. A coffee has the minute it was got, since it cools whether or not anybody drinks it. */
+  const fetched = (kind) => ({ kind, minutes: THINGS[kind].minutes, done: 0, solved: 0, ...(kind === "coffee" ? { got: state.gone } : null) });
+  /** Something seen through to the end, wherever it was. */
+  function complete(thing) {
+    state.finished.push({ kind: thing.kind, seat: state.seat, t: state.t });
+    if (thing.kind === "orange") leave("peel");
+    note("finished", { kind: thing.kind });
+    if (state.out === thing) state.out = null; else delete state.bag[thing.kind];
+  }
   /** Stands something finished with on the bench beside the sitter. */
   function leave(k) { state.litter.push({ k, ...nook(sideOf(world.seats[state.seat], state.side), state.litter), turn: Math.round(rnd() * 628) / 100, on: state.seat }); if (state.litter.length > MOST) state.litter.shift(); }
   /** An empty can keeps the place of a full one until another is wanted there. */
@@ -157,7 +166,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       if (state.phase !== "sitting" || state.out?.kind === kind) return false;
       if (kind === "lager") return round.open();
       if (state.out) putAway("swapped");
-      state.out = state.bag[kind] ?? { kind, minutes: THINGS[kind].minutes, done: 0, solved: 0 };
+      state.out = state.bag[kind] ?? fetched(kind);
       delete state.bag[kind];
       if (kind === "doze") state.twig = null;
       note("out", { kind });
@@ -261,6 +270,17 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       note("swig");
       return can;
     },
+    /** How hot the coffee is, wherever it is, from 1 down to 0; nothing if there is none begun. */
+    heat(temp) { const cup = state.out?.kind === "coffee" ? state.out : state.bag.coffee; return cup ? heatOf(state.gone - cup.got, temp) : null; },
+    /** A sip of the coffee, out on the bench or straight from the bag, beginning one if need be. */
+    sip() {
+      if (state.phase !== "sitting") return null;
+      const cup = state.out?.kind === "coffee" ? state.out : (state.bag.coffee ??= fetched("coffee"));
+      cup.done = Math.min(cup.minutes, cup.done + SIP);
+      note("sip");
+      if (cup.done >= cup.minutes - EPS) complete(cup);
+      return cup;
+    },
     /** What can be thrown from here, the last left first: an empty can at hand, then those beside it. A crossword that is out can be given up on. */
     spare() {
       const { litter, can, out, seat } = state;
@@ -350,12 +370,8 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
           if (state.out?.kind === "doze") { state.bag.doze = state.out; state.out = null; }
         } else if (state.cold && (can || state.chill <= limit() - 1 + EPS)) { state.cold = false; note("warm"); }
         const { out } = state;
-        if (out && !peeking && (out.done += step) >= out.minutes - EPS) {
-          state.finished.push({ kind: out.kind, seat: state.seat, t: state.t });
-          if (out.kind === "orange") leave("peel");
-          note("finished", { kind: out.kind });
-          state.out = null;
-        } else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !state.caller && !cat()) {
+        if (out && !peeking && (out.done += step) >= out.minutes - EPS) complete(out);
+        else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !state.caller && !cat()) {
           const caller = callers.shift();
           state.called = state.gone;
           if (caller.type === "stranger" && state.smoking) note("putoff", { who: caller.who });

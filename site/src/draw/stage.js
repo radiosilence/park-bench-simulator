@@ -44,8 +44,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const trunks = createTrunks(world, plate, palette);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
   const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts, { calm }) : null;
-  const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), ember = new THREE.Vector3();
-  scene.add(smoke.group);
+  const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
+  scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
   scene.add(life.group);
@@ -123,13 +123,15 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     },
-    /** Moves the sitter's arms and the smoke, in every frame. */
-    fidget(dt) {
+    /** Moves the sitter's arms and the smoke, in every frame. `hot` is how much a drink steams, from 0 to 1. */
+    fidget(dt, hot = 0) {
       const { hands } = seats;
       hands.update(dt);
       seats.sitter.updateMatrixWorld(true);
       const lit = hands.smoking?.lit && seats.sitter.visible;
       smoke.update(dt, camera, lit ? hands.tip(ember) : null, 1);
+      const from = hot > 0.08 && seats.sitter.visible ? hands.steams ?? seats.things.steams : null;
+      steam.update(dt, camera, from && seats.sitter.localToWorld(from), 0.25 + 0.4 * hot);
     },
     /** Draws the scene, `dt` seconds after the last time. Leaves and grass sway on twos, by `clock`; whatever goes from place to place does so in every frame. */
     draw(clock = 0, dt = Math.max(0, clock - before)) {
@@ -148,7 +150,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near);
       skylight.pass(dt);
-      weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, ...(railings ? [railings.shadow] : [])] });
+      weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
     },
     dispose() {

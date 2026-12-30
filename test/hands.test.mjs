@@ -441,6 +441,26 @@ test("an afternoon chosen after another has everything the first had, and leaves
 
 const says = () => h.read("document.getElementById('says').textContent"), forget = () => chrome.evaluate("localStorage.clear(), 1");
 
+test("a coffee is sipped out on the bench or from the bag, and says where it came from by the cafe's corner", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?calm&place=catford`, "window.game?.frames > 3");
+  const seat = await h.read("game.world.seats.findIndex((s) => /by Hawstead Road$/.test(s.near ?? ''))");
+  assert.ok(seat >= 0);
+  await chrome.go(`http://127.0.0.1:${PORT}/?calm&place=catford&d=2026-12-20&t=11:30&seat=${seat}&sky=frozen`, "window.game?.frames > 3 && game.mode === 'seat'");
+  await key("3");
+  await h.until("game.round.state.out?.kind === 'coffee'");
+  assert.match(await says(), /pavement/);
+  await key("3");
+  await h.until("game.round.state.log.some((e) => e.type === 'sip')");
+  assert.ok(await h.read("game.round.state.out.done >= 2"));
+  await h.until("!game.stage.seats.hands.drinking");
+  await key("6");
+  await h.until("game.round.state.out?.kind === 'crossword'");
+  const had = await h.read("game.round.state.bag.coffee.done");
+  await key("3");
+  await h.until(`game.round.state.bag.coffee.done === ${had} + 2`);
+  assert.equal(await h.read("game.round.state.out.kind"), "crossword", "the crossword stays out");
+});
+
 test("an afternoon is gone on with after the page is opened again, and one can does for the bag and the hand", { skip, timeout: 90000 }, async () => {
   const at = `http://127.0.0.1:${PORT}/?calm`, open = () => chrome.go(at, "window.game?.frames > 3 && game.screen === 'cover'"), hidden = (id) => h.read(`document.getElementById("${id}").hidden`);
   await open();

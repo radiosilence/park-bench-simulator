@@ -129,7 +129,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     round.takeOut(kind);
     line = -1;
     sound?.play(kind);
-    const words = begun ? W.GO_ON[kind] : (W.OUT[kind] ?? "");
+    const words = begun ? W.GO_ON[kind] : kind === "coffee" && W.byCafe(seat()) ? any(W.CORNER) : (W.OUT[kind] ?? "");
     say(words, words ? 2500 : 0);
     snap(THINGS[kind].minutes * 0.6);
     solving = null;
@@ -150,11 +150,23 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     say(!state.cool ? W.ANOTHER : round.light() === SUN ? W.SUNNY : W.OUT.lager);
     drawBag();
   }
+  const temp = () => stage.skylight.now?.temp ?? 12, chilly = () => temp() < 11;
+  /** How much a hot drink steams: more the colder it is, and less as the coffee cools. A flask keeps tea as it was. */
+  const steaming = () => clamp((17 - temp()) / 14, 0, 1) * (state.out?.kind === "tea" ? 1 : round.heat(temp()) ?? 0);
   /** A sip or a bite, from the bench beside you or straight out of the bag. */
   function nip(kind) {
     if (!handsFree() || hands.drinking) return;
     const { out } = state, mine = out?.kind === kind;
-    hands.swig(kind, { left: mine ? 1 - out.done / out.minutes : 0.8, loose: !mine }, (what) => { if (what === "drunk") { sound?.play(kind === "orange" ? "bite" : "swig"); say(any(kind === "tea" ? W.SIPS : W.BITS)); } });
+    const cup = kind === "coffee" ? (mine ? out : state.bag.coffee) : null, left = cup ? 1 - cup.done / cup.minutes : mine ? 1 - out.done / out.minutes : kind === "coffee" ? 1 : 0.8;
+    hands.swig(kind, { left, loose: !mine, cosy: kind === "coffee" && chilly() }, (what) => {
+      if (what !== "drunk") return;
+      sound?.play(kind === "orange" ? "bite" : "swig");
+      if (kind !== "coffee") return say(any(kind === "tea" ? W.SIPS : W.BITS));
+      const hot = round.heat(temp()) ?? 1;
+      // The last of it has its own words, which come with the end of anything.
+      if (round.sip() && round.heat(temp()) !== null) { say(any(hot > 0.5 && chilly() ? W.COFFEE.cold : hot > 0.7 ? W.COFFEE.hot : hot > 0.4 ? W.COFFEE.warm : W.COFFEE.luke)); heard = state.log.length; }
+      drawBag();
+    });
     sound?.play("lift");
   }
   /** A pull at the can, which is opened first if it has to be. */
@@ -583,7 +595,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; mutter(B.ARMY.roost); }
     stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat, still ? 0 : dt);
   }
-  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, air: airNow() });
+  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, air: airNow() });
   /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
   function airNow() {
     const { now, gust: most } = stage.skylight, gust = calm ? 0 : most;
@@ -1269,12 +1281,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (mode === "up" && key === "Home") { ev.preventDefault(); return face(0); }
     if (ARROWS[key]) { ev.preventDefault(); if (mode === "up") choose(nearestTo(ARROWS[key])); else pressed.add(key); return; }
     if (ev.repeat) return void (key === " " && ev.preventDefault());
-    if (setting && key.length === 1 && "12345678owtsrfljkvgpbux ".includes(key) && !onButton) letGo();
+    if (setting && key.length === 1 && "123456789owtsrfljkvgpbux ".includes(key) && !onButton) letGo();
     if (flight?.path && (key === " " || key === "Enter" || key === "Escape")) { ev.preventDefault(); flight.k = 1; return; }
     if (key === "o") return bag(undefined, true);
     if (!$("bag").hidden && key.length === 1 && key !== " ") bag(false);
     if (feeding && key >= "1" && key <= "3") choose1(FOODS[key - 1]);
-    else if (key >= "1" && key <= "8") takeOut(KINDS[key - 1]);
+    else if (key >= "1" && key <= String(KINDS.length)) takeOut(KINDS[key - 1]);
     else if (key === "w") takeOut("lager");
     else if (key === "t") smoke();
     else if (key === "s") shuffle();
@@ -1474,7 +1486,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     hearRegulars(dt);
     moveBirds(clock, t, dt);
     movePigeons(dt, t);
-    stage.fidget(still ? 0 : dt);
+    stage.fidget(still ? 0 : dt, steaming());
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
     if (wanted !== null && mode === "seat" && !flight && !setting && lids < 0.02 && !hands.drinking) {
@@ -1509,7 +1521,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (round.takeOut(thing) && state.out) state.out.done = number("done", 0) * state.out.minutes;
     if (state.can) state.can.left = Math.round((1 - number("done", 0)) * 10) * CAN.swig;
     heard = state.log.length;
-    say(options.says ?? W.OUT[thing] ?? "");
+    say(options.says ?? (thing === "coffee" && W.byCafe(seat()) ? W.CORNER[0] : W.OUT[thing]) ?? "");
     if (thing === "crossword") nextClue();
     snap(1);
   } else if (round.resumed) say(left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
@@ -1544,7 +1556,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (pretend) flock.events.length = 0;
       // One moment of the arms and the smoke, for a photograph.
       if (has("lit")) { round.roll(); hands.smoking = { burnt: number("lit", 0.2), lit: true, act: null }; stage.seats.sit(seat(), slide); aim(seated()); for (let i = 0; i < 160; i++) { if (i === 90 && has("puff")) stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(seat().f * rad), 0.05, -Math.cos(seat().f * rad))); stage.fidget(0.033); } }
-      if (has("swig") && (state.can?.left || W.HANDS[state.out?.kind])) { stage.seats.sit(seat(), slide); hands.swig(state.out?.kind ?? "lager", { left: 1 - number("done", 0) }); for (let k = 0; k < number("swig", 0.5) * 2.7; k += 0.05) stage.fidget(0.05); }
+      if (has("swig") && (state.can?.left || W.HANDS[state.out?.kind])) { stage.seats.sit(seat(), slide); const cosy = state.out?.kind === "coffee" && chilly(); hands.swig(state.out?.kind ?? "lager", { left: 1 - number("done", 0), cosy }); for (let k = 0; k < number("swig", 0.5) * (cosy ? 5.4 : 2.7); k += 0.05) stage.fidget(0.05, steaming()); }
       for (const { type, who } of companyIn(params, "with", { dog: W.DOGS.length, stranger: W.STRANGERS.length })) { stage.company.called({ type, who }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who }; if (!has("asking")) stage.company.answered({ type }, true); }
       if (has("with")) for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
       if (has("speaker")) { box.out = box.on = true; showDeck(); box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
