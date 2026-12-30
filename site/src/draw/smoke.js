@@ -22,7 +22,7 @@ export function createSmoke(world, plate, wind) {
   ribbon.setIndex(index);
   const ribbonMesh = new THREE.Mesh(ribbon, new THREE.ShaderMaterial({
     uniforms: plate, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: "attribute vec2 info; varying vec2 vInfo; varying vec3 vWorld; void main() { vInfo = info; vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
+    vertexShader: "attribute vec2 info; varying vec2 vInfo; varying vec3 vWorld; void main() { vInfo = info; vWorld = position; gl_Position = projectionMatrix * (viewMatrix * vec4(position, 1.0)); }",
     fragmentShader: `${lit} varying vec2 vInfo; varying vec3 vWorld;
       void main() {
         float across = 1.0 - abs(vInfo.x), age = vInfo.y;

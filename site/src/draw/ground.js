@@ -101,7 +101,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         vec2 at = uCentre + sign(s) * (abs(s) * 26.0 + pow(abs(s), vec2(4.0)) * (uReach - 26.0));
         float y = texture2D(uField, clamp(at, vec2(0.5), uWorld - 0.5) / uWorld).r;
         vWorld = vec3(at.x, y, -at.y);
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
       }`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}
@@ -240,7 +240,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         float a = root.w * 40.0, s = 0.55 + fract(root.w * 7.0) * 0.6;
         vec3 p = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a)) * s;
         vRoot = root.xyz; vTip = position.y; vKind = root.w;
-        gl_Position = projectionMatrix * viewMatrix * vec4(root.xyz + p, 1.0);
+        gl_Position = projectionMatrix * (viewMatrix * vec4(root.xyz + p, 1.0));
       }`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}

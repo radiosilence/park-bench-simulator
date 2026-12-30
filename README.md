@@ -130,6 +130,9 @@ The palette follows the date, and trees that lose their leaves do so in the pict
 as well as in the calculation. Trees are not modelled. Sprays of leaves sit on the scanned canopy, so what stands between a sitter and the sun in the
 picture is what the shade was calculated from.
 
+Everything is drawn in the metres of the scan, which run to 1,700 each way, so a shader has to multiply by the view first
+and the projection second. Taking the two together puts depth ten centimetres out at 60 m, and the windows of a bus flicker.
+
 Things that move or were never scanned (people, the bench, buses, lamp posts) cast their shadows from two small depth maps
 drawn from the sun: a sharp one around the seat and a wide one for the street. A new minute of shade is worked out over ten frames,
 because one frame cannot afford it.
