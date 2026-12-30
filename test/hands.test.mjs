@@ -1022,7 +1022,7 @@ test("a regular of Catford asks, sits down, drinks your health, and knows you an
   await words("says", "Perry takes his seat");
   await h.until(guest, 1000);
   await wait(5000);
-  await h.press("[data-kind=lager]");
+  await h.take("lager");
   await h.until(`document.getElementById("says").textContent.startsWith("“Your health,” says Perry")`, 20000);
   await chrome.evaluate("game.round.state.company.until = 0, 1");
   await h.until(`document.getElementById("says").textContent.startsWith("Perry says it's been an honour")`, 12000);
