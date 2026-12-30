@@ -118,6 +118,16 @@ export function createSound(source) {
     "dog-comes"() { for (let i = 0; i < 7; i++) note({ at: i * 0.14, long: 0.1, from: 3900 + (i % 2) * 500, to: 3800, level: 0.02 }); for (let i = 0; i < 6; i++) puff({ at: 1 + i * 0.21, long: 0.15, attack: 0.05, from: i % 2 ? 1500 : 900, Q: 1.6, level: 0.1 }); },
     dog() { crackle(5, 0.35, (at) => puff({ at, long: 0.06, from: 700, to: 300, level: 0.22 })); puff({ at: 1.1, long: 0.9, attack: 0.25, from: 380, to: 240, level: 0.24 }); },
     toss() { puff({ long: 0.16, attack: 0.05, from: 700, to: 2100, level: 0.06 }); },
+    /** Something that has been thrown: `k` is what, and `hard` how fast it met whatever it met, in metres a second. */
+    lob({ k, what, hard = 3, far = 3, side = 0 }) {
+      const into = towards(side, far), much = near(far) * Math.min(1, hard / 6) * 2, metal = k === "can", soft = k === "butt" ? 0.16 : k === "peel" ? 0.5 : 1;
+      const ring = (at, tones, long, level) => { for (const f of tones) note({ at, long: long * rnd(0.8, 1.2), from: f, wave: "triangle", level: level * much, into }); }, knock = (at, from, level, long = 0.05) => puff({ at, long, from, to: from * 0.55, Q: 1.3, level: level * much * soft, into });
+      if (what === "rim") { knock(0, metal ? 3200 : 1500, 0.3, 0.03); if (metal) ring(0, [1870, 2790, 4130], 0.34, 0.07); else ring(0, [410], 0.09, 0.05); }
+      if (what === "side") { knock(0, 900, 0.34, 0.07); ring(0, metal ? [230, 1240] : [210], 0.16, 0.08 * soft); }
+      if (what === "in") { knock(0.02, metal ? 1700 : 900, 0.42, 0.06); ring(0.02, metal ? [176, 640, 1580] : [168], 0.2, 0.09 * soft); if (metal) for (const at of [0.13, 0.21]) { knock(at, 2300, 0.16, 0.03); ring(at, [980], 0.07, 0.03); } }
+      if (what === "ground") { knock(0, metal ? 2100 : 1100, 0.3, 0.05); if (metal) ring(0, [720, 1930], 0.09, 0.045); }
+      if (what === "splash") puff({ long: 0.3, attack: 0.02, from: 1200, to: 500, Q: 0.8, level: 0.3 * much, into });
+    },
     nut() { puff({ long: 0.03, from: 1500, Q: 3, level: 0.26 }); puff({ at: 0.09, long: 0.025, from: 1900, Q: 3, level: 0.12 }); },
     crumbs() { crackle(5, 0.09, (at) => puff({ at, long: 0.018, from: rnd(2600, 4200), Q: 2, level: 0.05 })); },
     peck({ far = 3 } = {}) { puff({ long: 0.02, from: 2100, Q: 4, level: 0.34 * near(far) }); },
