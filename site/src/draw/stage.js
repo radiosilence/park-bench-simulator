@@ -121,9 +121,11 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
     dispose() {
       scene.traverse((o) => {
         o.geometry?.dispose();
+        if (o.isInstancedMesh) o.dispose();
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
       flock.dispose();
+      seats.dispose();
       shade.dispose();
       casts.dispose();
       press.dispose();

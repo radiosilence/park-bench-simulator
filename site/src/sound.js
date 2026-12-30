@@ -39,7 +39,6 @@ export function createSound(source) {
     beds.wind = bed({ type: "lowpass", frequency: 260, Q: 0.4 });
     beds.road = bed({ type: "lowpass", frequency: 170, Q: 0.3 });
     beds.crowd = bed({ type: "bandpass", frequency: 1150, Q: 1.6 });
-    beds.smoke = bed({ type: "highpass", frequency: 5200 });
   }
   function bed(filter) {
     const from = new AudioBufferSourceNode(ctx, { buffer: hiss, loop: true, loopStart: 0, loopEnd: 4, playbackRate: rnd(0.9, 1.1) }), f = new BiquadFilterNode(ctx, filter), g = new GainNode(ctx, { gain: 0 });

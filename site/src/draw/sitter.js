@@ -284,5 +284,7 @@ export function createSeats(world, plate) {
       parent.add(sitter);
       home.add(near);
     },
+    /** What is not in the scene, and so is not found there when that is taken down. */
+    dispose() { target.dispose(); target.depthTexture.dispose(); depthOnly.dispose(); },
   };
 }

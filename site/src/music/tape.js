@@ -45,7 +45,12 @@ export function createTape({ first = 0 } = {}) {
     zero = ctx.currentTime + 0.08 - bar * barOf(tune());
     write();
   }
-  function eject(seconds) { deck?.stop(seconds); deck = null; }
+  function eject(seconds) {
+    if (!deck) return;
+    deck.stop(seconds);
+    deck = null;
+    setTimeout((last) => last.disconnect(), seconds * 1000 + 200, level);
+  }
   function turn() { n++; bar = 0; for (const key of stock.keys()) if (key.includes(" ")) stock.delete(key); }
   function write() {
     if (!playing || ctx.state !== "running") return;

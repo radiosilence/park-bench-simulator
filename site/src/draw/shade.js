@@ -197,6 +197,6 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
       return out;
     },
 
-    dispose() { for (const list of Object.values(slots)) for (const s of list) s.target.dispose(); field.dispose(); material.dispose(); },
+    dispose() { for (const list of Object.values(slots)) for (const s of list) s.target.dispose(); field.dispose(); material.dispose(); quad.geometry.dispose(); },
   };
 }
