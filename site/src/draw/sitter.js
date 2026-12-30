@@ -236,7 +236,7 @@ export function createSeats(world, plate) {
       const beside = !arm && !table && !lap && things.kind === "radio", out = Math.sign(end);
       things.group.position.set(...(beside ? [-Math.sign(end) * 0.34, 0, -0.06] : [arm ? Math.sign(end) * (0.82 - END) : table ? -0.1 : lap ? 0 : 0.12, table ? 0.29 : arm ? 0.211 : lap ? 0.135 : 0.1, table ? -0.5 : arm ? -0.11 : lap ? -0.3 : -0.27]));
       // The can has the front of the arm, or the slats on the empty side, or its own corner of the table.
-      things.aside.position.set(...(table ? [hands.side < 0 ? -0.34 : 0.22, 0.29, -0.44] : seat.back ? [out * (0.82 - END), 0.211, -0.235] : [-out * (things.kind === "radio" ? 0.52 : 0.34), 0, -0.08]));
+      things.aside.position.set(...(table ? [hands.side * 0.22, 0.29, -0.44] : seat.back ? [out * (0.82 - END), 0.211, -0.235] : [-out * (things.kind === "radio" ? 0.52 : 0.34), 0, -0.08]));
       things.aside.rotation.y = -0.17 * Math.sign(things.aside.position.x);
       const [along, ahead, up] = speakerSpot({ back: seat.back, table }, out);
       box.group.position.set(along - end * END, up, ahead);

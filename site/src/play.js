@@ -844,7 +844,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     for (; heard < state.log.length; heard++) {
       const e = state.log[heard];
       if (e.type === "finished") {
-        cut(e.kind === "chapter" ? NOVEL[book % NOVEL.length].at(-1) : (state.cold && W.DONE_COLD[e.kind]) || W.DONE[e.kind]);
+        // Finishing something in the cold waits for what is being said of the cold, which would otherwise be said twice.
+        if (state.cold && W.DONE_COLD[e.kind]) mutter(W.DONE_COLD[e.kind]);
+        else cut(e.kind === "chapter" ? NOVEL[book % NOVEL.length].at(-1) : W.DONE[e.kind]);
         if (e.kind === "chapter") remember("book", book + 1);
         if (e.kind !== "doze") snap(THINGS[e.kind].minutes);
         jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${W.clockWords(e.t)}`);

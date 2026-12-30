@@ -740,6 +740,21 @@ test("what is said goes away once it has been read, and a question or an instruc
   assert.equal(await h.read("document.getElementById('says').className"), "", "what the feeder is told stays while there is food in hand");
 });
 
+test("the first word about the cold is said once, though the tea is finished meanwhile", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?title`, "window.game?.frames > 1");
+  await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k] ?? "{}"); delete s.cold; localStorage[k] = JSON.stringify(s); return 1; })()`);
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=13&t=15:40&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.flock.step = () => {}, game.round.pass = () => 0, game.round.state.cold = true, 1");
+  await chrome.evaluate(`window.told = [], new MutationObserver(() => told.push(document.getElementById("says").textContent)).observe(document.getElementById("says"), { childList: true, characterData: true, subtree: true }), 1`);
+  await chrome.evaluate("game.round.state.log.push({ type: 'cold', kind: 'tea', seat: 13, t: game.round.state.t }), 1");
+  await wait(1000);
+  await chrome.evaluate("game.round.state.log.push({ type: 'finished', kind: 'tea', seat: 13, t: game.round.state.t }), 1");
+  await wait(13500);
+  const told = await h.read("told");
+  assert.equal(told.filter((words) => words.includes("The tea is cold.")).length, 1, JSON.stringify(told));
+  assert.ok(told.some((words) => words.startsWith("You finish the tea cold")), JSON.stringify(told));
+});
+
 test("the light is told as the rules have it, and an edge to reckon is only offered where there is one", { skip, timeout: 60000 }, async () => {
   const near = [], offered = new Set();
   for (const query of ["seat=8&t=15:40", "seat=26&t=16:30", "seat=20&t=16:34", "place=catford&seat=91&t=15:40"]) {
