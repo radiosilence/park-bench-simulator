@@ -285,8 +285,10 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       level.y += Math.max(-0.01, Math.min(0.01, to - level.y));
       if (Math.hypot(x - shed.x, y - shed.y) > 4) gather(x, y, 14);
     },
+    /** Whether anything is falling or blown about near by. */
+    get falls() { return group.visible && [rain, splash, snow, drip, blown].some((m) => m.visible); },
     /** Draws the weather `dt` seconds on. `walkers` tells of whoever is going by. */
-    draw(camera, clock, dt, { walkers = () => [], hidden = [] } = {}) {
+    draw(camera, clock, dt, { walkers = () => [], hidden = [], blind = false } = {}) {
       const { now } = sky;
       seconds = plate.uTime.value;
       const lift = seat ? camera.position.y - at(camera.position.x, -camera.position.z) : 99, here = seat && lift < 14, slow = calm ? 0.22 : 1;
@@ -329,7 +331,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       }
       flash = Math.max(0, flash - dt * 0.7);
       plate.uFlash.value = calm ? 0 : 0.26 * smooth(flash, 1, 0.8) * smooth(flash, 0, 0.75);
-      mirror(camera, clock, [ground.group, group, ...hidden]);
+      if (!blind) mirror(camera, clock, [ground.group, group, ...hidden]);
     },
     resize(width, height) { upside?.setSize(Math.max(2, Math.round(width * 0.4)), Math.max(2, Math.round(height * 0.4))); drawnAt = -1; },
     dispose() { upside?.dispose(); },

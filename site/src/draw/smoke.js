@@ -94,6 +94,7 @@ export function createSmoke(world, plate, wind) {
       where.needsUpdate = how.needsUpdate = true;
       cloudMesh.visible = n > 0;
     },
+    get any() { return ribbonMesh.visible || cloudMesh.visible; },
     clear() { thread.length = puffs.length = 0; },
   };
 }

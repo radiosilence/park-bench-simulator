@@ -239,6 +239,8 @@ export function createSkylight(palette, holder, { calm = false, still = false } 
       put(u.uFog, FAIR.fog, [palette.sun, 0.35], [FAIR.fogGrey, Math.max(closed, 1 - sun)], [u.uHorizon.value, 0.25], [STORM.haze, dark * 0.8], [FAIR.ember, sinks * sun * 0.22]);
       if (still) { u.uCover.value.w = 1; settled = true; }
     },
+    /** How far the wind has the trees go to and fro in a second, in radians as they are seen from near by. */
+    get sways() { return calm || still ? 0 : lean(now?.gust ?? 0) * 0.033; },
     /** Moves on by `dt` real seconds. The faster the afternoon goes, the less each cloud is told from the next. */
     pass(dt) {
       if (turned) turned.k = Math.min(1, turned.k + dt / 3);

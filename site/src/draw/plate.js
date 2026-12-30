@@ -265,7 +265,11 @@ export function createPress(renderer, noise) {
       renderer.setRenderTarget(target);
       renderer.render(world, view);
       renderer.setRenderTarget(null);
-      renderer.render(scene, camera);
+      this.pull();
     },
+    /** Prints what there is on the sheet, through the eyelids. */
+    pull() { renderer.render(scene, camera); },
+    /** Whether the eyelids are shut, so that nothing of the sheet can be seen. */
+    get shut() { return material.uniforms.uLids.value >= 1; },
   };
 }
