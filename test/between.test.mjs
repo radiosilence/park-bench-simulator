@@ -57,3 +57,9 @@ test("the lists of bare numbers say where the guesses begin", () => {
   for (const [k, from] of Object.entries(world.guesses)) assert.ok(from > 0 && from < world[k].length, `${k} from ${from} of ${world[k].length}`);
   assert.ok(world.bins.some((b) => b.guess));
 });
+
+test("no cabinet, bin or board stands in the carriageway", () => {
+  const reach = (x, y, p) => Math.min(...p.slice(1).map(([bx, by], i) => { const [ax, ay] = p[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y); }));
+  for (const { k, x, y } of world.street.filter(({ k }) => ["cabinet", "bin", "wheelie", "board"].includes(k)))
+    for (const { p, w: wide } of world.lines.filter(({ k }) => k === "road")) assert.ok(reach(x, y, p) > wide / 2 - 0.3, `${k} at ${x}, ${y}`);
+});

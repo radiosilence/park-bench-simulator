@@ -526,6 +526,10 @@ a front, a wall or a thing that is added to one of the tables above takes the pl
 - `sides` becomes `sides` in the scene: windows, pipes, doors and vents on the walls that would be bare. `draw/sides.js` draws them.
 - `lanes` has the garden walls, fences, bins and lamps of the side roads, and `footways` what stands on the paving south of the bookshop.
 
+`strolls` in the scene are the lines people walk along on the two footways. `pipeline/strolls.mjs` finds them last of all, from everything that
+stands in the way, so a new thing on the paving only needs the data made again. `sim/strollers.js` moves people along them
+and round each other, and `draw/passers.js` keeps up to seven about, fewer after dark and in the rain.
+
 `beyond` in the scene is not a guess. It is the buildings of the map for 180 m past the eastern edge, which show between the towers.
 
 A thing of the street that is seen in more than one place is drawn once, in `KINDS` in `draw/street.js`, and takes its size and colour from the
