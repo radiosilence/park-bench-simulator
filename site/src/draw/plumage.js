@@ -6,12 +6,12 @@ import { BONE, BirdBody } from "./birdbody.js";
 
 const v3 = (...p) => new THREE.Vector3(...p), data = (r = 0, g = 0, b = 0) => new THREE.Color(r, g, b);
 // What a triangle belongs to, kept in place of the ground's height. The colours are painted by the shader, part by part.
-const BODY = 1, FOLDED = 2, HEAD = 3, BILL = 4, EYE = 5, LEG = 6, TAIL = 7, WING = 8, PRIMARY = 9, COVERT = 10, RING = 11, THIGH = 12, GLINT = 13;
+export const BODY = 1, FOLDED = 2, HEAD = 3, BILL = 4, EYE = 5, LEG = 6, TAIL = 7, WING = 8, PRIMARY = 9, COVERT = 10, RING = 11, THIGH = 12, GLINT = 13;
 
 // Birds are built facing -z, in metres at life size, each part about the joint that moves it.
 
 /** A closed skin over rings [x, y, z, half width, half height], smoothed between them, each ring square to the way it runs. */
-function skin(b, rings, code, { sides = 18, smooth = 3, tint = data() } = {}) {
+export function skin(b, rings, code, { sides = 18, smooth = 3, tint = data() } = {}) {
   const at = (i) => rings[Math.max(0, Math.min(rings.length - 1, i))], fine = [];
   for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < smooth; k++) {
     const t = k / smooth, [p, q, r, s] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
@@ -38,11 +38,10 @@ function skin(b, rings, code, { sides = 18, smooth = 3, tint = data() } = {}) {
 }
 
 /** One flat feather lying in the plane of the wing; `turn` is 0 for straight back and 1.57 for straight out. Its tint holds how far along, how far across and which it is. */
-function feather(b, code, { x, y = 0, z, turn, long, wide, which = 0, point = 0.5, side = 1 }) {
+export function feather(b, code, { x, y = 0, z, turn, long, wide, which = 0, point = 0.5, side = 1, steps = [0, 0.3, 0.6, 0.75, 0.84, 0.91, 0.96, 1] }) {
   const out = [Math.sin(turn) * side, Math.cos(turn)], across = [Math.cos(turn) * side, -Math.sin(turn)], up = [0, 1, 0];
   const at = (u, v) => [x + out[0] * u * long + across[0] * v * wide, y, z + out[1] * u * long + across[1] * v * wide];
   const width = (u) => (u < 0.75 ? 0.36 + 0.14 * Math.min(1, u * 2.5) : 0.5 * Math.sqrt(Math.max(0, 1 - ((u - 0.75) / 0.25) ** (2 / (point + 0.5)))));
-  const steps = [0, 0.3, 0.6, 0.75, 0.84, 0.91, 0.96, 1];
   for (let i = 0; i + 1 < steps.length; i++) {
     const [u, w] = [steps[i], steps[i + 1]], [p, q] = [width(u), width(w)], tone = (s, v) => data(s, v + 0.5, which / 16);
     const tri = (a, c, d) => { b.tri(at(...a), at(...c), at(...d), tone((a[0] + c[0] + d[0]) / 3, (a[1] + c[1] + d[1]) / 3), code, up, up, up); };
@@ -126,16 +125,16 @@ export const SHAPES = {
 };
 export const KINDS = Object.keys(SHAPES), SIZE = Object.fromEntries(KINDS.map((k) => [k, SHAPES[k].size]));
 
-const HEADER = /* glsl */ `
+export const HEADER = /* glsl */ `
   uniform vec4 uMark; // which oddity it has, whether it is one of this year's, and two spare
   uniform vec4 uRing; // a ring on its leg, if the last is not nought
   bool part(float code) { return abs(vBase - code) < 0.5; }
   float edge(float x) { float w = max(fwidth(x), 1e-5); return smoothstep(-w, w, x); }`;
-const COMMON = /* glsl */ `
+export const COMMON = /* glsl */ `
   float close = 1.0 - smoothstep(4.0, 14.0, d);
   bool feathered = part(8.0) || part(9.0) || part(7.0);
   float quill = feathered ? step(abs(vTint.g - 0.5), 0.045) * close : 0.0, rim = feathered ? step(0.86, abs(vTint.g - 0.5) * 2.0) * close : 0.0;`;
-const PAINT = {
+export const PAINT = {
   crow: /* glsl */ `
     vec3 coal = vec3(0.23, 0.27, 0.335), sheen = vec3(0.345, 0.42, 0.525), pale = vec3(0.93, 0.92, 0.88);
     paper = coal;

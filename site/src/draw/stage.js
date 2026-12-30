@@ -12,6 +12,7 @@ import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
 import { createLife } from "./life.js";
+import { createPigeonsView } from "./pigeons.js";
 import { createFlockView } from "./flock.js";
 import { createSmoke, createWind } from "./smoke.js";
 import { createSkylight, createWeather, windBelow } from "./weather.js";
@@ -57,7 +58,10 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   }));
   sky.frustumCulled = false;
   sky.renderOrder = 10;
-  scene.add(ground.group, leaves.group, trunks.group, (world.town ? createHouses : createBuildings)(world, plate, palette), seats.group, twig.group, sky);
+  const buildings = (world.town ? createHouses : createBuildings)(world, plate, palette);
+  scene.add(ground.group, leaves.group, trunks.group, buildings, seats.group, twig.group, sky);
+  const pigeons = createPigeonsView({ world, plate, casts, camera, seed, calm });
+  if (pigeons) scene.add(pigeons.mesh);
 
   const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
   scene.add(weather.group);
@@ -77,7 +81,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0, chores = [];
   return {
-    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, plate, skylight, weather, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, ground, press, twig,
     get settling() { return chores.length > 0; },
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
     settle(seat, bit = false) {
@@ -137,6 +141,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       if (town) { town.drive(dt, camera); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);
+      else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near);
       skylight.pass(dt);
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, ...(railings ? [railings.shadow] : [])] });

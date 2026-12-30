@@ -121,6 +121,15 @@ export function createSound(source) {
     crumbs() { crackle(5, 0.09, (at) => puff({ at, long: 0.018, from: rnd(2600, 4200), Q: 2, level: 0.05 })); },
     peck({ far = 3 } = {}) { puff({ long: 0.02, from: 2100, Q: 4, level: 0.34 * near(far) }); },
     flap({ kind, far = 3 } = {}) { const n = kind === "robin" ? 7 : 5, gap = kind === "crow" ? 0.12 : kind === "magpie" ? 0.095 : 0.045; for (let i = 0; i < n; i++) puff({ at: i * gap, long: gap * 0.9, attack: gap * 0.3, type: "lowpass", from: kind === "robin" ? 1900 : 950, to: 420, level: (kind === "robin" ? 0.07 : 0.26) * near(far) * (1 - i / n) }); },
+    /** A whole crowd of wings going up: claps running through it, over one long rush of air. */
+    clatter({ far = 20, side = 0, long = 2 } = {}) {
+      const into = towards(side, far), much = open(far), at = far / 340;
+      for (let i = 0; i < 46; i++) { const k = Math.random(), t = at + k * long + rnd(0, 0.25); puff({ at: t, long: rnd(0.03, 0.06), from: rnd(900, 2300), to: 700, Q: 1.6, attack: 0.003, level: rnd(0.1, 0.32) * much * (1 - 0.5 * k), into }); }
+      puff({ at, long: long + 2.2, attack: long * 0.6, type: "lowpass", from: 1500, to: 380, Q: 0.5, level: 0.5 * much, into });
+      for (let i = 0; i < 16; i++) puff({ at: at + 0.4 + i * 0.13, long: 0.12, attack: 0.05, type: "lowpass", from: 800, to: 420, level: 0.24 * much * (1 - i / 17), into });
+    },
+    overhead({ far = 20, side = 0 } = {}) { puff({ long: 2.4, attack: 0.9, from: 700, to: 420, Q: 0.6, level: 0.42 * open(far), into: towards(side, far) }); },
+    alights({ far = 20, side = 0 } = {}) { const into = towards(side, far); for (let i = 0; i < 4; i++) puff({ at: i * 0.07, long: 0.06, attack: 0.02, type: "lowpass", from: 1100, to: 500, level: 0.13 * open(far) * (1 - i / 5), into }); },
     caw({ times = 3, far = 5 } = {}) { const base = rnd(0.92, 1.08); for (let i = 0; i < times; i++) caw(i * 0.46, base, 0.2 * near(far)); },
     chatter({ far = 5 } = {}) { for (let i = 0; i < 9; i++) { puff({ at: i * 0.075, long: 0.055, from: 2900, to: 1900, Q: 2.2, level: 0.32 * near(far) }); note({ at: i * 0.075, long: 0.05, from: 1250, to: 900, wave: "sawtooth", level: 0.035 * near(far) }); } },
     song({ far = 2 } = {}) { robin(0.075 * near(far)); },
@@ -133,7 +142,14 @@ export function createSound(source) {
   const tick = (at = 0) => { note({ at, long: 0.03, from: rnd(2300, 2900), to: 1700, wave: "triangle", level: 0.05 }); puff({ at, long: 0.02, from: 5000, Q: 4, level: 0.09 }); };
 
   // --- who else is out
-  const near = (metres) => 1 / (1 + (metres / 6) ** 1.6);
+  const near = (metres) => 1 / (1 + (metres / 6) ** 1.6), open = (metres) => 1 / (1 + (metres / 22) ** 1.7);
+  /** A way in to the ears from one side, duller for being further off. It is let go once whatever used it is over. */
+  function towards(side, metres) {
+    const pan = new StereoPannerNode(ctx, { pan: side }), air = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 9000 / (1 + metres / 30) });
+    air.connect(pan).connect(dry);
+    setTimeout(() => pan.disconnect(), 9000);
+    return air;
+  }
   /** One caw: a rough, reedy voice through a throat that opens and shuts, falling at the end. */
   function caw(at, pitch = 1, level = 0.2) {
     const t = now() + at, long = rnd(0.27, 0.33), g = new GainNode(ctx, { gain: 0 }), rough = new GainNode(ctx, { gain: 0.6 }), wobble = new OscillatorNode(ctx, { type: "square", frequency: 74 * pitch }), depth = new GainNode(ctx, { gain: 0.4 });

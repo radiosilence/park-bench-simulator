@@ -1,5 +1,5 @@
 // What each sheet of tools/strips.mjs shows. `run` is run in the page and gives what to do for every sixtieth of a second.
-const PARK = "seat=26&t=15:44", TOWN = "place=catford&seat=65&t=14:30";
+const PARK = "seat=26&t=15:44", TOWN = "place=catford&seat=65&t=14:30", PIGEONS = "place=catford&seat=69&t=14:30&pigeons=green";
 /** Somebody from people.js crossing in front of the seat, seen from the side, or from `from`. */
 const walker = (kind, more = {}) => ({
   at: PARK, cell: [240, 300], cols: 10, frames: 10, gap: 1 / 10, ...more,
@@ -117,7 +117,29 @@ async function regular({ stage, look, wait, game }, id, { there = true, rain = 0
 const KINDS = ["coat", "stick", "jogger", "pram", "plank", "scooter", "dogwalker", "trolley", "plant", "bags", "post"];
 const regulars = (id, { gap = 1 / 3, ...more } = {}) => ({ at: TOWN, cell: [240, 280], cols: 10, frames: 20, gap, run: regular, args: [id, more] });
 const wet = (id, more) => { const s = regulars(id, { rain: 2, ...more }); return { ...s, at: `${s.at}&sky=rain` }; };
+/** The crowd of pigeons, put down `at` one of their places and perhaps sent up, seen from a `from`, or going along with one or all of them. */
+async function crowd({ stage, look, wait }, { at = "green", up = null, aloft = 0, warm = 1, from = null, to = null, fov = 50, one = null, far = 1.4, high = 0.25, turn = 0.6 } = {}) {
+  const { crowd: all } = stage.pigeons, eye = ([x, y, z], [u, v, w]) => { const { camera } = stage; camera.position.set(x, z, -y); camera.up.set(0, 1, 0); camera.lookAt(u, w, -v); camera.fov = fov; camera.updateProjectionMatrix(); };
+  all.place(at);
+  wait(warm);
+  if (up) { all.lift(up[0], up[1], { home: false }); if (aloft === "settles") { for (let i = 0; i < 1200 && !all.birds.some((b) => b.at === "roof"); i++) wait(0.1); } else wait(aloft); }
+  let mid = null;
+  return (dt) => {
+    const list = one === null ? all.birds : [all.birds[one]], now = ["x", "y", "z"].map((k) => list.reduce((s, b) => s + b[k] / list.length, 0));
+    mid = mid ? mid.map((v, i) => v + (now[i] - v) * Math.min(1, dt * (one === null ? 4 : 14))) : now;
+    if (from) eye(from, to ?? mid); else look([mid[0], mid[2] + high, -mid[1]], { far, from: turn, up: high, fov });
+  };
+}
 export const STRIPS = {
+  "pigeons-green": { at: PIGEONS, cell: [300, 200], cols: 6, frames: 18, gap: 1 / 4, run: crowd, args: [{ from: [928.6, 940.6, 7.1], to: [930.4, 946.8, 5.7], fov: 50 }] },
+  "pigeon-walks": { at: PIGEONS, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 12, run: crowd, args: [{ one: 12, warm: 3, far: 1.3, high: 0.12, fov: 36 }] },
+  "pigeons-rise": { at: PIGEONS, cell: [360, 240], cols: 5, frames: 20, gap: 1 / 6, run: crowd, args: [{ up: [929, 944], from: [922.6, 941.5, 7.2], to: [930.4, 947.5, 7.2], fov: 66 }] },
+  "pigeon-rises": { at: PIGEONS, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 20, run: crowd, args: [{ up: [928, 962], one: 30, far: 2, high: 0.1, fov: 40 }] },
+  "pigeons-wheel": { at: PIGEONS, cell: [360, 240], cols: 5, frames: 25, gap: 1 / 2, run: crowd, args: [{ up: [928, 955], aloft: 6, from: [953.5, 1000, 7.2], fov: 66 }] },
+  "pigeon-wheels": { at: PIGEONS, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 20, run: crowd, args: [{ up: [928, 962], aloft: 6, one: 30, far: 2.2, high: 0.1, fov: 44 }] },
+  "pigeons-land": { at: PIGEONS, cell: [360, 240], cols: 5, frames: 25, gap: 1 / 2, run: crowd, args: [{ up: [928, 955], aloft: "settles", from: [931, 1018.5, 7.4], to: [915.5, 1028, 13], fov: 62 }] },
+  "pigeons-roof": { at: PIGEONS, cell: [360, 160], cols: 5, frames: 15, gap: 1 / 3, run: crowd, args: [{ at: "roof", from: [925, 1016.5, 15.2], to: [916.2, 1021.5, 12.9], fov: 40 }] },
+  "pigeons-above": { at: `${PIGEONS}&view=up`, cell: [360, 300], cols: 5, frames: 15, gap: 1 / 2, run: crowd, args: [{ up: [928, 955], aloft: 1, from: [931, 950, 110], to: [931, 990, 5], fov: 55 }] },
   "dog-walks": { at: PARK, cell: [240, 200], cols: 10, frames: 10, gap: 1 / 12, run: dog, args: [0, [[0, 30, { through: true, speed: 0.8 }]]] },
   "dog-trots": { at: PARK, cell: [240, 200], cols: 10, frames: 10, gap: 1 / 15, run: dog, args: [1, [[0, 30, { through: true }]]] },
   "dog-sits": { at: PARK, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 6, run: dog, args: [0, [[0, 1.2, {}], [1.6, null, { sit: true, keen: 1 }], [3, null, { lie: true }]]] },

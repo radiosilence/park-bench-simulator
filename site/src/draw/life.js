@@ -9,6 +9,7 @@ import { createCarriers, HAULIERS } from "./carriers.js";
 import { createDog, DOGS } from "./dogs.js";
 import { createRegulars, PHILS, REGULARS } from "./regulars.js";
 import { regularOf, WET } from "../sim/regulars.js";
+import { underRoost } from "../sim/pigeons.js";
 import { createUmbrellas } from "./umbrellas.js";
 import { clamp } from "./motion.js";
 
@@ -163,7 +164,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     return back < 0 && lane.d + back < 2 ? Math.max(back, 2 - lane.d) : back;
   }
   const events = [];
-  const regulars = world.place === "catford" ? createRegulars({ date, person, go, free: (x, y) => free(x, y) && !["water", "road"].includes(ground.kind(x, y)), seen, heightOf: at, lanes, plate, casts, ground: (x, z) => at(x, -z), group: near, seats: world.seats, calm }) : null;
+  const regulars = world.place === "catford" ? createRegulars({ date, person, go, free: (x, y) => free(x, y) && !["water", "road"].includes(ground.kind(x, y)) && !underRoost(world, x, y), seen, heightOf: at, lanes, plate, casts, ground: (x, z) => at(x, -z), group: near, seats: world.seats, calm }) : null;
   /** Everybody the callers in words.js may be. */
   const callerOf = (who) => regularOf(who) ?? CALLERS[who % CALLERS.length];
 
@@ -200,6 +201,10 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     },
     /** The dog here puts its head back, if it is the kind that does. */
     sing() { if (hound) hound.sings = 2.2; },
+    /** Where everybody on their feet is. */
+    get folk() { return [...walks, call, guest].filter((o) => o?.p && !o.p.body.seated).map(({ p }) => ({ x: p.at[0], y: -p.at[2] })).concat((regulars?.here ?? []).map(({ p }) => ({ x: p.at[0], y: -p.at[2] }))); },
+    /** Where every dog about is. */
+    get dogs() { return [...walks.map((w) => [w.kind, w.p.things?.dog]), ["caller", hound?.d]].filter(([, d]) => d).map(([id, d]) => ({ id, x: d.at[0], y: -d.at[2] })); },
     get dog() { return hound && hound.state !== "goes" ? hound.who : null; },
     answered(caller, yes) {
       if (caller.type === "dog") { if (hound) hound.state = yes ? "lies" : "goes"; return; }

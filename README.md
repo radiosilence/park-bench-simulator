@@ -49,7 +49,7 @@ right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other wa
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen` or `gale`: made up in place of the
 day's own weather), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
-(seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you; `stranger-6` to `stranger-10` are regulars),
+(seconds the birds have already had), `pigeons` (`green`, `roof` or `up`: where they are) and `aloft` (for `up`, how many seconds they have flown), `with` (`dog-0,stranger-2`: who is beside you; `stranger-6` to `stranger-10` are regulars),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
@@ -132,6 +132,25 @@ pick lower perches in a gale. In the wet they fluff up and shake, and in foul we
 is the same in any weather.
 
 A click counts for a bird within 64 pixels, and also where one was drawn in the last 0.8 s, because they do not wait.
+
+### The pigeons
+
+One green in Catford has 240 pigeons, who are one crowd. `sim/pigeons.js` has them walk, peck, squabble and doze in loose
+knots, one of which stays by the seed that is put down there, and sit along the backs of benches nobody is using. Now and
+then all of them go up, wheel over the road and settle on one roof, and later they come back. How long they stay is drawn
+afresh each time, from half a minute to seven on the grass and up to two on the roof, so there is nothing to learn; a dog, a bus pulling in or something thrown
+on the grass sets them off only seldom. Rain keeps them down longer, and they go to the roof before dark. The game never
+mentions them and they are worth nothing.
+
+A fright spreads from bird to bird. In the air each one keeps its place about a point that flies ahead, later the further
+back it is, so the crowd stretches as it turns; they come down by twos and threes, the last well after the first. They go
+by the seconds that pass, and after a jump of the clock or a reload they are at one place or the other. Reduced motion
+keeps them on foot. All of them are one mesh, posed on the graphics card. In the view from above theirs are the only
+shadows drawn into the wide depth map.
+
+`PIGEONS` in `pipeline/greens.mjs` says which green and roof they have, by a point in each, and where the seed is. The roof
+is drawn from `HIPPED` there by `sim/roofs.js`, which also gives the ridge, hips and gutters they sit along. The regulars
+do not stand about by that house.
 
 ## The speaker
 
@@ -280,6 +299,7 @@ known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into t
 - Confirmed by openly licensed photographs: black railings round the greens by the almshouses, opposite Davenport Road,
   opposite Lewisham Park and by the cat; the two facing benches, their paving and the garden wall at Thackeray's
   Almshouses; and the two raised brick beds by Davenport Road. The scan shows a third bed, and the garden wall.
+- Seen on the spot in December 2026: which green the pigeons live on, where they are fed, which roof they go to and its shape.
 - Guessed: railings round the other greens, every way in, the height of the railings (0.95 m), and which way three pairs of
   benches face.
 

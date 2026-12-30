@@ -3,7 +3,7 @@ import * as THREE from "three";
 const REACH = 42; // metres either side of the seat
 
 /**
- * Shadows of whatever the scan does not hold: people, buses, lamp posts. They are drawn from the sun into one depth map
+ * Shadows of whatever the scan does not hold: people, buses, lamp posts, birds. They are drawn from the sun into one depth map
  * around the seat, from twins of the meshes that share their geometry and their places.
  */
 export function createCasts(plate, { size = 2048 } = {}) {
@@ -11,6 +11,7 @@ export function createCasts(plate, { size = 2048 } = {}) {
   target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.NearestFilter;
   plate.uMid.value = target.depthTexture;
   const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-REACH, REACH, REACH, -REACH, 0.1, 200), plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
+  let wide = REACH;
   const twins = [], mid = new THREE.Vector3(), OFF = new THREE.Matrix4().makeTranslation(9, 9, 9);
   plate.uMidMatrix.value.copy(OFF);
   return {
@@ -24,7 +25,10 @@ export function createCasts(plate, { size = 2048 } = {}) {
       scene.add(twin);
       return mesh;
     },
-    draw(renderer, sun, x, y, z) {
+    /** Draws the shadows within `reach` metres of a place: everybody's, or those of one mesh. */
+    draw(renderer, sun, x, y, z, { reach = REACH, only = null } = {}) {
+      plate.uMidFar.value = only ? 1e4 : 90;
+      if (wide !== reach) { wide = eye.right = eye.top = reach; eye.left = eye.bottom = -reach; eye.updateProjectionMatrix(); }
       if (!twins.length || sun.y <= 0.004) { plate.uMidMatrix.value.copy(OFF); return; }
       // Steps of whole texels, so that a shadow does not shiver as the camera leans.
       mid.set(x, y, z);
@@ -33,7 +37,7 @@ export function createCasts(plate, { size = 2048 } = {}) {
       eye.updateMatrixWorld();
       plate.uMidMatrix.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
       for (const [mesh, twin] of twins) {
-        let seen = true;
+        let seen = !only || only === mesh;
         for (let o = mesh; o; o = o.parent) seen &&= o.visible;
         twin.visible = seen;
         mesh.updateWorldMatrix(true, false);
@@ -46,6 +50,8 @@ export function createCasts(plate, { size = 2048 } = {}) {
       renderer.render(scene, eye);
       renderer.setRenderTarget(before);
     },
+    /** Nobody has a shadow until some are drawn again. */
+    none() { plate.uMidMatrix.value.copy(OFF); },
     dispose() {
       for (const [, twin] of twins) { twin.material.dispose(); if (twin.isInstancedMesh) twin.dispose(); }
       target.dispose();

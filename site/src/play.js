@@ -515,6 +515,24 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     countOf[best.type] = (countOf[best.type] ?? 0) + 1;
     mutter(B.TELL[best.type]({ ...best, kind: byId[best.who]?.kind, known: birds.known, any }));
   }
+  /** The crowd of pigeons, which goes by the seconds that pass on the bench and not by the clock. After a jump of the clock they are wherever they would have got to. */
+  const crowd = stage.pigeons?.crowd, street = { t: startAt ?? afternoon.start, far: 0, near: false };
+  const wished = crowd && oneOf(params, "pigeons", ["green", "roof", "up"]), ROOST = 14; // minutes before the sun is gone
+  if (crowd) { crowd.place(wished ? (wished === "roof" ? "roof" : "green") : undefined, seat()); if (wished === "up") { crowd.lift(...crowd.middle, { home: false }); for (let i = 0; i < number("aloft", 7, 0, 60) * 60; i++) crowd.step(1 / 60); } }
+  function movePigeons(dt, t) {
+    if (!crowd) return;
+    const late = afternoon.sunset - t < ROOST;
+    if (!wished && Math.abs(t - street.t) > 6 && crowd.state === "down") crowd.place(late ? "roof" : undefined, seat());
+    street.t = t;
+    stage.pigeons.move(still ? 0 : dt, { late, air: airNow(), dogs: stage.company.dogs, folk: stage.company.folk, sitter: seat(), buses: stage.town.buses, food: flock.food.filter((f) => f.state === "ground") });
+    // Heard from where it happens, and once more if they come over.
+    const from = (x, y, z) => { eye.set(x, z, -y).sub(stage.camera.position); const far = eye.length(); aside.setFromMatrixColumn(stage.camera.matrixWorld, 0); return { far, side: clamp(aside.dot(eye) / (far || 1), -0.9, 0.9) }; };
+    for (const e of crowd.events.splice(0)) if (e.type === "lift") sound?.play("clatter", { ...from(e.x, e.y, e.z), long: e.long }); else if (sound && Math.random() < 0.3) sound.play("alights", from(e.x, e.y, e.z));
+    const g = crowd.guide, now = g && from(g.x, g.y, g.z);
+    if (now && g.age > 4 && now.far > street.far && !street.near && now.far < 45) { street.near = true; sound?.play("overhead", now); }
+    if (!now || now.far > 50 || now.far < street.far) street.near = false;
+    street.far = now ? now.far : Infinity;
+  }
   /** Moves the birds on, in twelfths of a second, and draws them wherever the view is from. */
   function moveBirds(clock, t, dt) {
     const beat = Math.floor(clock * 12), steps = stepped === null ? 0 : Math.min(3, beat - stepped);
@@ -1371,6 +1389,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode, music: music1, can: !!state.can?.left, crows: flock.birds.filter((b) => b.kind === "crow" && b.at === "ground") });
     hearRegulars(dt);
     moveBirds(clock, t, dt);
+    movePigeons(dt, t);
     stage.fidget(still ? 0 : dt);
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
