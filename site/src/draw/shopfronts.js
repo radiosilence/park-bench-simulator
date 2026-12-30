@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { boards } from "./letters.js";
 import { bird, menu, painter } from "./takeaway.js";
-import { PRINT } from "./vehicles.js";
+import { PRINT, SHOWN } from "./vehicles.js";
 
 const c = (hex) => new THREE.Color(hex), GLASS = c("#5f7480"), DIM = c("#46545e"), INK = c("#2b3238"), STEEL = c("#a9b0ae"), LIT = -1;
 export const TOP = 3.7; // metres from the pavement to the ledge over the signs, which belongs to the wall
@@ -20,9 +20,7 @@ export function row(words, size, style = {}) {
 
 export function createShopfronts(world, material, casts, ground) {
   const b = builder();
-  for (const shop of world.shops) {
-    front(b, shop, ground);
-  }
+  for (const shop of world.shops) front(b, shop.open === "shutter" ? { ...shop, sign: shop.sign && { ...shop.sign, shut: 1 } } : shop, ground);
   const mesh = new THREE.Mesh(b.geometry(), material);
   mesh.frustumCulled = false;
   return casts.add(mesh);
@@ -40,31 +38,31 @@ export function face(b, [ax, ay, bx, by], ground) {
     b.quad(at(s0, h0, from), at(s0, h0, d), at(s0, h1, d), at(s0, h1, from), colour); b.quad(at(s1, h0, d), at(s1, h0, from), at(s1, h1, from), at(s1, h1, d), colour);
   };
   /** A row of words with its middle at `s`, made smaller if it is wider than `room`. */
-  const words = (list, s, h, size, room, d, { slant = 0, serif = 0, lit = 0, tight = 0 } = {}) => {
+  const words = (list, s, h, size, room, d, { slant = 0, serif = 0, lit = 0, tight = 0, shut = 1 } = {}) => {
     const wide = row(list, size, { serif, tight }).width, fit = Math.min(1, room / wide), { cut, gap, width } = row(list, size * fit, { serif, tight }), middle = h + (size * (1 - fit)) / 2;
     let x = s - width / 2;
     for (const { boards: letters, width: w, colour, big } of cut) {
-      for (const four of letters) b.quad(...four.reverse().map(([u, v]) => at(x + u + slant * (v - (size * fit) / 2), middle + v - (big - 1) * size * fit * 0.5, d)), c(colour), lit ? PRINT : 0, n);
+      for (const four of letters) b.quad(...four.reverse().map(([u, v]) => at(x + u + slant * (v - (size * fit) / 2), middle + v - (big - 1) * size * fit * 0.5, d)), c(colour), lit ? PRINT : shut ? 0 : SHOWN, n);
       x += w + gap;
     }
   };
   /** A sign: its board, and one row of words or a second smaller one under it. */
-  const sign = ({ on, says = [], sub, slant, serif, lit, tight, panel, bowls, rules, border, cock, badge, lamps = 0 }, s0, s1, h0, h1, d, deep = true) => {
+  const sign = ({ on, says = [], sub, slant, serif, lit, tight, panel, bowls, rules, border, cock, badge, lamps = 0, shut = 0 }, s0, s1, h0, h1, d, deep = true) => {
     const h = h1 - h0, l0 = s1 - s0 - 0.12, m = (s0 + s1) / 2, room = (s1 - s0) * 0.9;
-    if (on) { (deep ? slab : quad)(s0, s1, h0, h1, d, c(on)); if (lit > 1) quad(s0, s1, h0, h1, d + 0.006, c(on), PRINT); }
-    if (panel) quad(s0 + 0.22, s1 - 0.22, h0 + h * 0.13, h1 - h * 0.13, d + 0.02, c(panel));
+    const base = shut ? 0 : SHOWN; if (on) { if (deep) slab(s0, s1, h0, h1, d, c(on), undefined, base); else quad(s0, s1, h0, h1, d, c(on), base); if (lit > 1) quad(s0, s1, h0, h1, d + 0.006, c(on), PRINT); }
+    if (panel) quad(s0 + 0.22, s1 - 0.22, h0 + h * 0.13, h1 - h * 0.13, d + 0.02, c(panel), base);
     const out = d + (panel ? 0.05 : 0.035);
     for (let i = 0; i < lamps; i++) { const s = s0 + ((i + 0.5) / lamps) * (s1 - s0); b.tube([[...at(s, h1 + 0.22, 0), 0.016], [...at(s, h1 + 0.3, 0.3), 0.016], [...at(s, h1 + 0.16, 0.5), 0.016]], INK, { sides: 5 }); b.tube([[...at(s, h1 + 0.2, 0.5), 0.05], [...at(s, h1 + 0.02, 0.48), 0.13]], INK, { sides: 9 }); }
     const put = (u, v, d1) => at(u, v, d1), left = cock || badge ? h * 1.15 : 0;
     if (cock) bird(b, put, n, s0 + (s1 - s0) * cock, h0 + h * 0.5, h * 0.92, out, lit ? PRINT : 0);
     if (badge) { const { disc } = painter(b, put, n), u = s0 + h * 0.75; disc(u, h0 + h / 2, h * 0.45, h * 0.45, c("#f3efe4"), out); disc(u, h0 + h / 2, h * 0.38, h * 0.38, INK, out + 0.012); disc(u, h0 + h / 2, h * 0.35, h * 0.35, c("#f3efe4"), out + 0.024); words([[badge, INK.getStyle()]], u, h0 + h * 0.28, h * 0.44, h * 0.5, out + 0.036); }
-    if (cock && says.length > 1) says.forEach((one, i) => words([one], s0 + (s1 - s0) * (cock + 0.33), h0 + h * (0.53 - i * 0.4), h * 0.34, (s1 - s0) * 0.38, out, { slant, serif, lit, tight }));
-    else if (says.length) words(says, m + left / 2, h0 + h * (sub ? 0.42 : 0.26), h * (sub ? 0.42 : 0.48), room - left, out, { slant, serif, lit, tight });
+    if (cock && says.length > 1) says.forEach((one, i) => words([one], s0 + (s1 - s0) * (cock + 0.33), h0 + h * (0.53 - i * 0.4), h * 0.34, (s1 - s0) * 0.38, out, { slant, serif, lit, tight, shut }));
+    else if (says.length) words(says, m + left / 2, h0 + h * (sub ? 0.42 : 0.26), h * (sub ? 0.42 : 0.48), room - left, out, { slant, serif, lit, tight, shut });
     // A steaming bowl at either end, on its saucer; or a rule over the words and one under them.
     if (bowls) for (const s of [s0 + h * 0.62, s1 - h * 0.62]) { const r = h * 0.34, y = h0 + h * 0.52, rim = Array.from({ length: 9 }, (_, i) => [s - r * Math.cos((i / 8) * Math.PI), y - r * 0.85 * Math.sin((i / 8) * Math.PI)]), paint = c(bowls); for (let i = 0; i < 4; i++) b.quad(at(...rim[i], out), at(...rim[i + 1], out), at(...rim[7 - i], out), at(...rim[8 - i], out), paint, lit ? LIT : 0, n); quad(s - r * 1.2, s + r * 1.2, y - r * 1.05, y - r * 0.9, out, paint, lit ? LIT : 0); for (const k of [-0.4, 0, 0.4]) quad(s + k * r - 0.012, s + k * r + 0.012, y + r * 0.2, y + r * 0.75, out, paint); }
     if (rules) for (const y of [0.4, 0.94]) quad(m - room * 0.42, m + room * 0.42, h0 + h * y - 0.014, h0 + h * y + 0.014, out, c(rules));
     if (border) for (const [u0, u1, v0, v1] of [[0.12, l0, 0.07, 0.095], [0.12, l0, h - 0.095, h - 0.07], [0.12, 0.145, 0.07, h - 0.07], [l0 - 0.025, l0, 0.07, h - 0.07]]) quad(s0 + u0, s0 + u1, h0 + v0, h0 + v1, out, c(border));
-    if (sub && cock) words(sub, s1 - (s1 - s0) * 0.1, h0 + h * 0.13, h * 0.13, (s1 - s0) * 0.15, out); else if (sub) words(sub, m, h0 + h * 0.13, h * 0.17, room, out);
+    if (sub && cock) words(sub, s1 - (s1 - s0) * 0.1, h0 + h * 0.13, h * 0.13, (s1 - s0) * 0.15, out, { shut }); else if (sub) words(sub, m, h0 + h * 0.13, h * 0.17, room, out, { shut });
   };
   return { l, at, quad, slab, words, sign };
 }

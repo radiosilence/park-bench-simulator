@@ -103,6 +103,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
 
   return {
     group, lanes, traffic,
+    /** Whatever drives within `reach` metres of a place, and which way. */
+    driving: (x, y, reach) => lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus })).filter((v) => Math.hypot(v.x - x, v.y - y) < reach)),
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
     shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes],
     /** Where every bus is. */

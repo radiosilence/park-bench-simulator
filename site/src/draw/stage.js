@@ -22,6 +22,7 @@ import { createFlockView } from "./flock.js";
 import { createSmoke, createWind } from "./smoke.js";
 import { createSkylight, createWeather, windBelow } from "./weather.js";
 import { madeSky } from "../sim/weather.js";
+import { createNight } from "./night.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
@@ -51,6 +52,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);
+  const night = createNight(renderer, world, plate, palette, town);
+  press.uniforms.uNight = plate.uNight;
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
   scene.add(life.group);
   const greens = town && createGreens(world, plate, palette, ground, casts, { month: afternoon.date.m }), railings = town && createRailings(world, plate, ground);
@@ -138,7 +141,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   }
 
   return {
-    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, twig, names, bike, empties,
+    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, night, twig, names, bike, empties,
     get settling() { return chores.length > 0; },
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
     settle(seat, bit = false) {
@@ -206,6 +209,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       }
       // Lamps are lit as the light goes, whether the sun is setting or the sky has shut.
       plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * THREE.MathUtils.smoothstep(skylight.now.dark, 0.3, 0.9));
+      night.light(altitude);
       return drawn;
     },
     resize(width, height, dpr) {
@@ -248,6 +252,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
       skylight.pass(dt);
+      night.draw(near ? plate.uSeat.value : camera.position);
       if (!warm) { warm = true; warmUp(); }
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
@@ -259,6 +264,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
         o.skeleton?.dispose();
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
+      night.dispose();
       weather.dispose();
       skylight.dispose();
       flock.dispose();

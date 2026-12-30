@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { SHADE_GLSL } from "./shade.js";
 import { BARS_GLSL } from "./bars.js";
 import { AIR_GLSL } from "./skylight.js";
+import { nightUniforms } from "./night.js";
 
 THREE.ColorManagement.enabled = false; // Colours are mixed as inks on paper, in the numbers written here.
 const c = (hex) => new THREE.Color(hex);
@@ -44,7 +45,7 @@ export function paletteFor({ m, d }) {
 /** Uniforms every printed thing shares, so changing one changes the whole sheet. */
 export function createPlate(shade, palette, light, hazy = 1) {
   return {
-    ...shade.uniforms, ...light,
+    ...shade.uniforms, ...light, ...nightUniforms(),
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uSmallOn: { value: 1 }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uMidFar: { value: 90 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
     uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uCoal: { value: 0 },
@@ -171,6 +172,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         float ink = max(shadeInk(vWorld + n * 0.03, vWorld.y - ground), smoothstep(0.03, -0.03, facing));
         if (d < uMidFar) ink = max(ink, midInk(vWorld + n * 0.05));
         ${near ? "float across = fineness(vWorld); if (ink < 1.0) ink = max(ink, max(smallInk(vWorld + n * 0.006), railInk(vWorld, across)));" : ""}
+        if (uNight > 0.0) { faces = n; above = vWorld.y - ground; ink = mix(ink, 0.5 - 0.5 * dot(n, vec3(0.42, 0.72, 0.55)), uNight); }
         vec3 paper = vTint;
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
         float dim = max(ink, 1.0 - sunned); // how little sun there is to drown a lamp
@@ -187,12 +189,12 @@ export function createPress(renderer) {
   const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector4(1, 1, 1, 1) }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uSway: { value: 0 } },
+    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector4(1, 1, 1, 1) }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uSway: { value: 0 }, uNight: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: /* glsl */ `
       uniform sampler2D uSheet; uniform vec2 uSize;
       uniform vec4 uFine; // the share of the sheet that is printed on, and the last of it that can be read
-      uniform float uDpr, uLids, uLidLight, uTime, uSway; varying vec2 vUv;
+      uniform float uDpr, uLids, uLidLight, uTime, uSway, uNight; varying vec2 vUv;
       float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -219,7 +221,7 @@ export function createPress(renderer) {
         float dark = 1.0 - dot(c, vec3(0.3, 0.59, 0.11));
         float tooth = 0.55 * n(px * 0.9) + 0.45 * n(px * vec2(0.23, 0.31) + 9.0);
         c += (tooth - 0.5) * mix(0.018, 0.075, smoothstep(0.35, 0.85, dark));
-        c = mix(c, vec3(0.97, 0.93, 0.84), 0.28 * smoothstep(0.84, 0.93, tooth) * smoothstep(0.4, 0.8, dark));
+        c = mix(c, vec3(0.97, 0.93, 0.84), 0.28 * (1.0 - 0.86 * uNight) * smoothstep(0.84, 0.93, tooth) * smoothstep(0.4, 0.8, dark));
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
