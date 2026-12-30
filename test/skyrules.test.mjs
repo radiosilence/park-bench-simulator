@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
-import { createAfternoon } from "../site/src/sim/afternoon.js";
+import { createAfternoon, SUN } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay } from "../site/src/sim/plan.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { scout } from "../site/src/sim/flock.js";
 import { madeSky, kindOf, fine } from "../site/src/sim/weather.js";
-import { STORY, SETTLE, PEACE, CLOUD, RAIN } from "../site/src/sim/things.js";
+import { STORY, SETTLE, PEACE, CLOUD, RAIN, DAMP, KINDS } from "../site/src/sim/things.js";
 import { scoreKey } from "../site/src/afternoons.js";
 import { STORIES } from "../site/src/stories.js";
 import { STRANGERS, MET, COLD } from "../site/src/words.js";
@@ -16,7 +16,7 @@ import * as S from "../site/src/skywords.js";
 
 const world = loadPlace("park"), JUNE = { y: 2026, m: 6, d: 21 }, DECEMBER = { y: 2026, m: 12, d: 21 };
 const under = (sky, date = JUNE) => createAfternoon(world, date, { sky: { sky: madeSky(date, sky) } });
-const wet = under("rain"), bare = under("rain", DECEMBER), grey = under("grey"), broken = under("broken"), misty = under("mist");
+const wet = under("rain"), bare = under("rain", DECEMBER), dewy = under("damp", DECEMBER), grey = under("grey"), broken = under("broken"), misty = under("mist");
 const sit = (afternoon, seat, more = {}) => createRound(afternoon, { ...planDay(afternoon, { name: "test", seat, end: 1 }), naps: [], callers: [], ...more });
 const wait = (round, minutes) => { for (let left = minutes; left > 1e-9 && round.state.phase === "sitting" && !round.state.caller;) left -= round.pass(left); };
 const seats = world.seats.map((_, s) => s), always = (a, seat, is) => [0, 1].every((e) => a.feel(seat, e, a.start) === is);
@@ -95,6 +95,48 @@ test("a wet sitting broken off goes on as if it had not been", () => {
   assert.equal(again.state.warm, through.state.warm);
 });
 
+test("a bench holds water after a damp night, and gives it up first where the sun has been or something is overhead", () => {
+  const wood = (a, s, t = a.start) => a.damp(s, t), sunny = (s) => { let n = 0; for (let t = dewy.sunrise + 1; t < dewy.start; t += 5) for (const e of [0, 1]) n += dewy.at(s, e, t) === SUN; return n; };
+  const lying = seats.filter((s) => world.seats[s].kind !== "table" && !world.seats[s].make && dewy.open(s, 0, dewy.start) > 0.95), byLight = [...lying].sort((p, q) => sunny(p) - sunny(q)), some = Math.floor(lying.length / 4), of = (list) => list.reduce((n, s) => n + wood(dewy, s), 0) / list.length;
+  assert.ok(of(byLight.slice(0, some)) > of(byLight.slice(-some)) + 0.15, `${of(byLight.slice(0, some))} in the shade, ${of(byLight.slice(-some))} in the sun`);
+  assert.ok(seats.some((s) => wood(dewy, s) > 0.4) && seats.every((s) => wood(dewy, s) >= 0 && wood(dewy, s) <= 1));
+  for (const s of seats) if (always(wet, s, "dry")) assert.ok(wood(wet, s) <= DAMP.felt, `${s} is dry overhead and ${wood(wet, s)} underneath`);
+  for (const a of [createAfternoon(world, DECEMBER), under("clear"), under("grey", DECEMBER)]) assert.ok(seats.every((s) => wood(a, s) <= DAMP.felt));
+  assert.deepEqual([dewy, bare, under("after", DECEMBER), under("snow", DECEMBER)].map((a) => a.wetted(a.start)), ["dew", "rain", "rain", "snow"]);
+});
+
+/** The wettest bench of a damp winter afternoon that the sun is on, so that nothing but the bench is felt there. */
+const soggy = seats.filter((s) => dewy.lasts(s, 1, dewy.start) > 45).sort((p, q) => dewy.damp(q, dewy.start) - dewy.damp(p, dewy.start))[0];
+
+test("a wet bench is felt until it has dried under somebody, and a newspaper or a cold can sees to it", () => {
+  const sat = (first = () => {}) => { const round = sit(dewy, soggy); first(round); wait(round, 40); return round; }, count = (round, type) => round.state.log.filter((e) => e.type === type).length;
+  const plain = sat(), papered = sat((r) => r.takeOut("crossword")), canned = sat((r) => r.open());
+  assert.deepEqual(["damp", "cold", "warm"].map((type) => count(plain, type)), [1, 1, 1]);
+  assert.ok(plain.state.log.find((e) => e.type === "cold").damp && plain.state.water < DAMP.felt && !plain.damp);
+  assert.ok(papered.state.paper && !count(papered, "cold") && !count(canned, "cold"));
+  assert.ok(papered.state.warm > plain.state.warm && canned.state.warm > plain.state.warm);
+  const begun = sit(dewy, soggy);
+  wait(begun, 1);
+  assert.ok(begun.mood().damp && begun.mood().left < Infinity);
+  assert.equal(count(sit(grey, open), "damp"), 0);
+});
+
+test("in the winter rain it pays to look at the benches, and the best of it can be played with the paper underneath", () => {
+  const stays = (s) => { const round = sit(bare, s); round.takeOut("crossword"); wait(round, 300); return round.state.warm; }, all = seats.map(stays).sort((p, q) => p - q);
+  assert.ok(all.at(-1) > all[Math.floor(all.length / 2)] + 8, `${all.at(-1)} at the best, ${all[Math.floor(all.length / 2)]} at most of them`);
+  const from = seats.find((s) => always(bare, s, "rain") && bare.open(s, 1, bare.start) === 1), best = bestRoute(bare, from), round = sit(bare, from), { state } = round;
+  for (const step of best.steps) {
+    if (step.seat !== state.seat) assert.ok(round.walkTo(step.seat));
+    round.takeOut("crossword");
+    while (state.t < step.end && state.phase === "sitting") {
+      if (state.t === step.can) round.open();
+      if (bare.harm(state.seat, state.end, state.t) > bare.harm(state.seat, 1 - state.end, state.t)) round.shuffle();
+      wait(round, 1);
+    }
+  }
+  assert.ok(Math.abs(state.warm - best.warm) <= 2, `${state.warm} of ${best.warm}`);
+});
+
 test("the best route in the rain can be played, and earns what it claims", () => {
   const best = bestRoute(wet, open), round = sit(wet, open), { state } = round;
   for (const step of best.steps) {
@@ -166,5 +208,8 @@ test("there is something to say for every kind of day and everybody's story", ()
   for (const parts of STORIES) assert.equal(parts.length, STORY.parts);
   for (const kind of ["clear", "broken", "grey", "mist", "snow", "wet"]) assert.ok(kind in S.KIND && kind in S.BEST_IN && !S.TODAY(kind, false).includes("undefined"));
   for (const is of ["sun", "leaves", "shade", "cloud", "rain", "dry"]) assert.ok(S.SHUFFLED[is]);
-  for (const is of ["cloud", "rain", "dry"]) assert.ok(S.CAN[is] && S.HERE[is]);
+  for (const is of ["cloud", "rain", "dry", "damp"]) assert.ok(S.CAN[is] && S.HERE[is]);
+  for (const why of ["rain", "dew", "frost", "snow"]) assert.ok(S.DAMP[why] && S.WOOD(0.5, why));
+  // Nobody can be cold from the bench with the crossword out, because the rest of the paper is underneath them.
+  for (const kind of KINDS) if (kind !== "lager" && kind !== "crossword") assert.ok(S.DAMP_COLD[kind], kind);
 });

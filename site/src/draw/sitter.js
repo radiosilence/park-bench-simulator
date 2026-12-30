@@ -75,6 +75,13 @@ const GRAIN = /* glsl */ `
     paper = mix(paper, vec3(0.5, 0.56, 0.31), 0.6 * step(0.72 - 0.17 * edge, noise2(vec2(vLocal.x * 4.0 + 7.0, across * 0.2)) * 0.7 + noise2(vLocal.xz * 60.0) * 0.3) * close);
   }`;
 
+/** How near each kind of bench is to an edge that water runs to, from 0 to 1. */
+const EDGES = (() => {
+  const slats = (first, apart, half) => `smoothstep(${(half - 0.016).toFixed(4)}, ${half.toFixed(4)}, abs(fract((vLocal.z - ${first.toFixed(3)}) / ${apart.toFixed(3)} + 0.5) - 0.5) * ${apart.toFixed(3)})`;
+  const bench = slats(-0.2, 0.125, 0.0525);
+  return { bench, stool: bench, table: slats(-0.72, 0.15, 0.0675), plank: "max(smoothstep(0.024, 0.0, abs(abs(vLocal.z + 0.155) - 0.1125)), smoothstep(0.024, 0.0, abs(abs(vLocal.z - 0.085) - 0.1125)))" };
+})();
+
 const CLOTH = /* glsl */ `
   if (vTint.r > 0.82 && vTint.b < 0.5) paper *= mix(1.0, 0.87, step(0.62, fract(vLocal.x * 62.0)));
   if (vBase < -3.5) lamp = vec4(mix(vec3(1.0, 0.62, 0.18), vec3(1.0, 0.95, 0.7), smoothstep(0.0, 0.7, dot(n, normalize(cameraPosition - vWorld)))), 0.95);
@@ -232,7 +239,8 @@ export function createSeats(world, plate) {
   for (const [kind, b] of Object.entries(parts)) {
     const seats = world.seats.filter((s) => kindOf(s) === kind);
     if (!seats.length) continue;
-    const mesh = new THREE.InstancedMesh(b.geometry(), solidMaterial(plate, { near: true, settles: true, marks: GRAIN }), seats.length);
+    const mesh = new THREE.InstancedMesh(b.geometry(), solidMaterial(plate, { near: true, settles: true, marks: GRAIN, soaks: true, edge: EDGES[kind] }), seats.length);
+    mesh.geometry.setAttribute("soaked", new THREE.InstancedBufferAttribute(new Float32Array(seats.length), 1));
     mesh.frustumCulled = false;
     seats.forEach((s, i) => { mesh.setMatrixAt(i, place(s)); slots.set(s, [mesh, i]); });
     group.add(mesh);
@@ -255,9 +263,17 @@ export function createSeats(world, plate) {
   const depthOnly = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
   const smallScene = new THREE.Scene();
   let hero = null, heroBench = null, model = null;
+  const shake = new THREE.Vector3();
 
   return {
     group, sitter, things, hands, place, box,
+    /** How wet each bench is, by its number: from 0 to 1, or as much below nothing when it is frost. */
+    soak(wet) {
+      for (const [seat, [mesh, i]] of slots) mesh.geometry.attributes.soaked.setX(i, wet[world.seats.indexOf(seat)]);
+      for (const mesh of Object.values(meshes)) mesh.geometry.attributes.soaked.needsUpdate = true;
+    },
+    /** Shakes the hands, and whatever is on the lap, by `much` of a shiver. */
+    shiver(much) { shake.set(0.0032 * much, 0.0018 * much, 0); hands.group.position.copy(shake); },
     /** Taps the boot that a robin would not choose, `lift` from 0 to 1. */
     tap(lift, end) { feet.forEach((f, i) => { f.rotation.x = i === (end > 0 ? 1 : 0) ? -0.16 * lift : 0; }); },
     /** Puts the sitter on a seat; `end` is -1 or 1, and may be anything between while shuffling. */
@@ -274,6 +290,7 @@ export function createSeats(world, plate) {
       const beside = !arm && !table && !lap && things.kind === "radio", out = Math.sign(end);
       things.group.position.set(...(beside ? [-Math.sign(end) * 0.34, 0, seat.make === "plank" ? -0.17 : -0.06] : [arm ? Math.sign(end) * (0.82 - END) : table ? -0.1 : lap ? 0 : 0.12, table ? 0.29 : arm ? 0.211 : lap ? 0.135 : 0.1, table ? -0.5 : arm ? -0.11 : lap ? -0.3 : -0.27]));
       // The can has the front of the arm, or the slats on the empty side, or its own corner of the table.
+      if (lap) things.group.position.add(shake);
       things.aside.position.set(...(table ? [hands.side * 0.22, 0.29, -0.44] : armed(seat) ? [out * (0.82 - END), 0.211, -0.235] : [-out * (things.kind === "radio" ? 0.52 : 0.34), 0, seat.make === "plank" ? -0.18 : -0.08]));
       things.aside.rotation.y = -0.17 * Math.sign(things.aside.position.x);
       const [along, ahead, up] = speakerSpot({ back: armed(seat), table }, out);

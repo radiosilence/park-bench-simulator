@@ -19,7 +19,7 @@ import { createSmoke, createWind } from "./smoke.js";
 import { createSkylight, createWeather, windBelow } from "./weather.js";
 import { madeSky } from "../sim/weather.js";
 import { heightAt } from "../sim/world.js";
-import { sitterAt, ENDS, SUN } from "../sim/afternoon.js";
+import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
 
 /** One graphics context serves every scene. */
@@ -38,8 +38,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const shade = createShade(renderer, world, phone ? { near: 384, far: 512 } : {});
   shade.uniforms.uLeaf.value = afternoon.leaf;
   const skylight = createSkylight(palette, holder, { calm, still });
-  const plate = createPlate(shade, palette, skylight.uniforms), press = createPress(renderer);
-  const ground = createGround(world, plate, palette, { cells: phone ? 120 : 200, upside: !!world.town && !phone });
+  const plate = createPlate(shade, palette, skylight.uniforms, world.town ? 0.45 : 1), press = createPress(renderer);
+  const ground = createGround(world, plate, palette, { cells: phone ? 120 : 200, fallen: leavesDown(afternoon.date), upside: !!world.town && !phone });
   const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf });
   const trunks = createTrunks(world, plate, palette);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
@@ -82,7 +82,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   }
 
   const warm = new THREE.Color("#ffc98f");
-  let settled = null, before = 0, chores = [];
+  let settled = null, before = 0, chores = [], soaked = {};
   return {
     renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, ground, press, twig,
     get settling() { return chores.length > 0; },
@@ -111,8 +111,15 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       const drawn = shade.show(day, from, to, blend, next), now = from + (to - from) * blend, altitude = day.at(now).altitude;
       plate.uSunTint.value.copy(palette.sun).lerp(warm, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
       skylight.show(now, altitude);
+      // Benches are looked at every other minute, and again when there is another sky. The title has none that can be wet.
+      const { sky } = skylight, look = Math.floor(now / 2) * 2;
+      if (afternoon.damp && (soaked.sky !== sky || soaked.look !== look)) {
+        soaked = { sky, look };
+        const ice = sky && afternoon.wetted(look) === "frost" ? -1 : 1;
+        seats.soak(world.seats.map((_, i) => ice * afternoon.damp(i, look)));
+      }
       // Lamps are lit as the light goes, whether the sun is setting or the sky has shut.
-      plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * skylight.now.dark);
+      plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * THREE.MathUtils.smoothstep(skylight.now.dark, 0.3, 0.9));
       return drawn;
     },
     resize(width, height, dpr) {

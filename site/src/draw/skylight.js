@@ -68,17 +68,17 @@ float mistTo(vec3 world) {
 /** One flat piece of paper printed with the light on it, \`ink\` where the sun is kept off. */
 vec3 plate(vec3 paper, float ink, float haze) {
   float lit = sunned < 0.0 ? uStrong : sunned;
-  // Without the sun on it the paper itself is duller.
-  paper = mix(paper, vec3(dot(paper, vec3(0.3, 0.55, 0.15))), 0.2 * (1.0 - lit));
-  vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.55, 1.0, lit)) * (1.0 + uFlash * 0.5);
+  // Under cloud there is no yellow light to share, so colours keep to themselves; under a storm they go out.
+  paper = max(vec3(0.0), mix(paper, vec3(dot(paper, vec3(0.3, 0.55, 0.15))), (0.24 * uGloom - 0.08) * (1.0 - lit)));
+  vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.26, 1.0, lit)) * (1.0 + uFlash * 0.5);
   c = mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink * lit), haze);
   return mix(c, uFog, mistTo(stands));
 }
 
 /** What rain and snow do to the top of a thing. \`settles\` is 0 for whatever shakes it off. */
-vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles) {
-  if (uGround.x > 0.0) {
-    float soaked = uGround.x * smoothstep(-0.2, 0.7, n.y);
+vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles, float wet) {
+  if (wet > 0.0) {
+    float soaked = wet * smoothstep(-0.2, 0.7, n.y);
     paper *= 1.0 - 0.26 * soaked;
     // The sky lies along wet slates and slats in strokes.
     vec3 v = normalize(world - cameraPosition);
@@ -91,6 +91,7 @@ vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles) {
   }
   return paper;
 }
+vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles) { return weathered(paper, n, world, settles, uGround.x); }
 
 vec3 skyColour(vec3 dir) {
   vec3 d = normalize(dir);
@@ -129,8 +130,8 @@ vec3 skyColour(vec3 dir) {
     vec2 b = at * vec2(7.0, 17.0);
     float wash = noise2(b + 1.4 * noise2(b * 0.5)) * 0.72 + noise2(b * vec2(3.1, 2.3)) * 0.2 + noise2(b * vec2(9.0, 5.0)) * 0.08, ww = max(fwidth(wash), 0.004);
     float full = smoothstep(0.8, 1.0, uCover.x);
-    vec3 sheet = mix(mix(lit, dark, 0.62), mix(lit, dark, 0.86), smoothstep(0.42 - ww - 0.03, 0.42 + ww + 0.03, wash));
-    sheet = mix(sheet, dark * mix(0.97, 0.86, uGloom), smoothstep(0.56 - ww, 0.56 + ww, wash));
+    vec3 sheet = mix(mix(lit, dark, 0.35), mix(lit, dark, 0.7), smoothstep(0.3, 0.55, wash));
+    sheet = mix(sheet, dark * mix(1.0, 0.86, uGloom), smoothstep(0.54 - ww, 0.68 + ww, wash));
     // In a storm the bellies of it hang down.
     sheet = mix(sheet, dark * 0.72, uGloom * smoothstep(0.66 - ww, 0.66 + ww + 0.04, wash));
     cloud = mix(cloud, sheet, full * smoothstep(0.1, 0.5, deep));
@@ -145,7 +146,7 @@ vec3 skyColour(vec3 dir) {
 }`;
 
 // What the colours of a clear day are mixed towards.
-const GREY = { zenith: c("#a3b0b6"), horizon: c("#dedfd6"), cloud: c("#d3d7d4"), shade: c("#aeb7ba"), haze: c("#c3cccb"), light: c("#e2e6e1"), ink: c("#7b8d98") };
+const GREY = { zenith: c("#cbd3d6"), horizon: c("#e9ebe7"), cloud: c("#e3e7e7"), shade: c("#c3cbcf"), haze: c("#cdd3d0"), light: c("#f3f3ed"), ink: c("#8a949a") };
 const STORM = { zenith: c("#47535f"), horizon: c("#c9c3a4"), cloud: c("#909ba1"), shade: c("#5a6773"), haze: c("#7f8e94"), light: c("#a2b0b7"), ink: c("#566774") };
 const SNOWY = { horizon: c("#e9ebee"), light: c("#e6ebf0"), ink: c("#a0b2c6"), shade: c("#c6ced4"), cloud: c("#e3e7e8") };
 const FAIR = { shade: c("#c3c4bf"), ember: c("#f59a5b"), pink: c("#ee8f82"), dusk: c("#6f7ba0"), fog: c("#e8e6da"), fogGrey: c("#cdd3d1") };
@@ -195,7 +196,8 @@ export function createSkylight(palette, holder, { calm = false, still = false } 
       // A record that comes late takes over by degrees.
       if (turned) { if (turned.k >= 1) turned = null; else for (const k of Object.keys(now)) if (!k.startsWith("gone")) now[k] = lerp(turned.from[k], now[k], turned.k); }
       before = { was: before?.t ?? t, t };
-      const { low, mid, high, cover, sun, dark, mist, rain, snow, lying } = now, sinks = smoothstep(altitude, 0.3, 0.02), closed = clamp(smoothstep(cover, 0.55, 1) * (1 - 0.6 * sun * (1 - cover)) + 0.35 * mid * (1 - sun), 0, 1), white = smoothstep(Math.max(snow * 6, lying * 0.5), 0.1, 2) * (1 - dark * 0.5) * closed;
+      // A plain grey sky lets plenty of light through; only the clouds that bring rain are dark.
+      const { low, mid, high, cover, sun, mist, rain, snow, lying } = now, dark = clamp((now.dark - 0.3) / 0.6, 0, 1), sinks = smoothstep(altitude, 0.3, 0.02), closed = clamp(smoothstep(cover, 0.55, 1) * (1 - 0.6 * sun * (1 - cover)) + 0.35 * mid * (1 - sun), 0, 1), white = smoothstep(Math.max(snow * 6, lying * 0.5), 0.1, 2) * (1 - dark * 0.5) * closed;
       u.uCover.value.set(cover, clamp(mid + 0.05 * (1 - cover), 0, 1), high, u.uCover.value.w);
       u.uStrong.value = sun;
       u.uGone.value.set(now.goneEast, -now.goneNorth);

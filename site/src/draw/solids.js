@@ -109,8 +109,16 @@ export function createBuildings(world, plate, palette) {
   return mesh;
 }
 
+const PLANE = new THREE.Color("#a7a59a"), DARK = new THREE.Color("#3f362f"), SMOOTH = new THREE.Color("#8b8873"), OLD = new THREE.Color("#7f7264");
 const BARK = /* glsl */ `
   float ridge = noise2(vec2(atan(n.x, n.z) * 6.0 + vWorld.y * 0.35, vWorld.y * 1.3));
+  // A plane sheds its bark in plates, cream and olive over grey.
+  if (vTint.b > vTint.r * 0.86) {
+    float plates = noise2(vec2(atan(n.x, n.z) * 2.6 + vWorld.x, vWorld.y * 2.4)) * 0.7 + noise2(vec2(atan(n.x, n.z) * 6.0, vWorld.y * 6.0)) * 0.3, close = 1.0 - smoothstep(25.0, 60.0, d);
+    paper = mix(paper, vec3(0.80, 0.77, 0.63), step(0.58, plates) * close);
+    paper = mix(paper, paper * vec3(0.80, 0.84, 0.70), step(plates, 0.36) * close);
+    ridge = 0.0;
+  }
   paper *= mix(1.0, 0.82, step(0.56, ridge) * (1.0 - smoothstep(12.0, 40.0, d)));
   ink = mix(ink, max(ink, 0.5 * step(0.62, ridge)), 1.0 - smoothstep(8.0, 30.0, d));`;
 
@@ -140,22 +148,52 @@ export function createTrunks(world, plate, palette) {
     settle(sx, sy) {
       const b = builder();
       tips.length = 0;
-      for (const [x, y, height, spread] of trees) {
+      for (const [x, y, height, spread, , kind] of trees) {
         const cx = x + 0.5, cy = y + 0.5;
         if (Math.hypot(cx - sx, cy - sy) > 63) continue;
         let seed = 1 + x * 31 + y * 17;
         const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         rnd();
-        const g = heightAt(world, cx, cy), r = Math.max(0.13, Math.min(0.55, height / 40)), fork = height * (0.3 + 0.1 * rnd());
+        const g = heightAt(world, cx, cy), vase = kind === 5, r = vase ? 0.15 : Math.max(0.13, Math.min(0.55, height / 40)), lime = kind === 6, old = kind === 7 || kind === 10, fork = vase ? 2.3 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = kind === 8 ? OLD : vase || kind === 10 ? palette.bark.clone().lerp(SMOOTH, 0.85) : kind === 2 ? palette.bark.clone().lerp(PLANE, 0.7) : kind === undefined ? palette.bark : palette.bark.clone().lerp(DARK, 0.6), far = Math.hypot(cx - sx, cy - sy);
+        /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
+        const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25]) => {
+          const at = (t) => [from[0] + Math.cos(a) * out * t ** far1 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t ** high, from[2] + Math.sin(a) * out * t ** far1 + Math.cos(a) * bend * Math.sin(t * 3.14)];
+          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.8 * t))]), bark, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
+          if (deep) for (let k = 0, n = deep > 1 ? 3 : 2 + (thick < 0.03); k < n; k++) { const t = 0.32 + (0.5 * (k + rnd() * 0.6)) / n, turn = (k % 2 ? 1 : -1) * (0.45 + 0.5 * rnd()), l = (1 - t * 0.55) * (0.6 + 0.3 * rnd()); bough(at(t), a + turn, out * l * 0.75, up * l * 0.8, thick * (1 - 0.8 * t) * 0.62, deep - 1, (rnd() - 0.5) * out * 0.16); }
+          return at(1);
+        };
+        if (kind === 3) {
+          // Many stems from one stool, most of them leaning out over the paving.
+          for (const [a, out, up, thick, bend] of [[3.35, 0.68, 0.56, 0.17, 0.4], [3.9, 0.6, 0.55, 0.12, -0.4], [0.3, 0.12, 0.82, 0.14, 0.3], [4.5, 0.1, 0.86, 0.15, -0.3], [2.5, 0.32, 0.7, 0.11, 0.4], [5.6, 0.3, 0.66, 0.1, 0.3]])
+            tips.push((([u, v, q]) => [u, -q, v])(bough([cx + Math.cos(a) * 0.16, g + 0.95, -cy + Math.sin(a) * 0.16], a, out * height, up * height, thick, far < 34 ? 3 : 1, bend, out > 0.4 ? [1.35, 0.72] : undefined)));
+          b.tube([[cx, g - 0.3, -cy, 0.6], [cx, g + 0.12, -cy, 0.44], [cx, g + 0.5, -cy, 0.33], [cx, g + 0.95, -cy, 0.33], [cx, g + 1.3, -cy, 0.2]], bark, { sides: 12, ground: g });
+          continue;
+        }
+        if (kind === 9) {
+          // A cedar: one stem to the top, and boughs held out level in tiers.
+          b.tube([[cx, g - 0.4, -cy, r * 1.6], [cx, g + height * 0.5, -cy, r * 0.8], [cx, g + height * 0.96, -cy, 0.04]], bark, { ground: g });
+          for (let k = 0; k < 26; k++) { const t = 0.14 + 0.78 * (k / 26); bough([cx, g + height * t, -cy], k * 2.4 + rnd(), spread * (1.02 - 0.86 * t) * (0.8 + 0.3 * rnd()), 0.35 - 0.3 * rnd(), r * 0.3 * (1.1 - t), 1); }
+          continue;
+        }
         const lean = [(rnd() - 0.5) * 0.09 * height, (rnd() - 0.5) * 0.09 * height], p = (t) => [cx + lean[0] * t * t, g + fork * t, -cy + lean[1] * t * t];
-        b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], palette.bark, { ground: g });
-        const limbs = 3 + Math.floor(rnd() * 3), turn = rnd() * 6.283, top = p(1);
+        if (kind === 8) {
+          // Swollen at the foot and lumpy all the way up, where branches were taken off.
+          const lumps = Array.from({ length: 9 }, (_, i) => { const t = 0.1 + i * 0.1; return [...p(t), r * (1.2 - 0.4 * t) * (1 + (i % 2 ? 0.13 : -0.03) * (1.2 - t))]; });
+          b.tube([[cx, g - 0.4, -cy, r * 2.2], [cx, g + 0.1, -cy, r * 1.7], [cx, g + 0.35, -cy, r * 1.3], ...lumps, [...p(1), r * 0.8]], bark, { sides: 11, ground: g });
+          for (let i = 0; i < 11; i++) { const t = 0.08 + 0.075 * i, a = i * 2.4 + rnd(), [u, v, q] = p(t), d = r * (1.02 - 0.38 * t), size = r * (0.32 + 0.2 * rnd()); b.add(new THREE.SphereGeometry(1, 8, 6), bark, new THREE.Matrix4().makeScale(size, size * 0.75, size).setPosition(u + Math.cos(a) * d, v, q + Math.sin(a) * d)); }
+        }
+        else if (old) b.tube([[cx, g - 0.4, -cy, 1.05], [cx, g + 0.1, -cy, 0.82], [cx, g + 0.5, -cy, 0.66], [...p(0.4), 0.6], [...p(0.55), 0.68], [...p(0.8), 0.5], [...p(1), 0.52]], bark, { sides: 14, ground: g });
+        else b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], bark, { ground: g });
+        // Burrs: knots the size of a fist, or of a head, with a few shoots out of each.
+        if (lime && far < 34) for (let k = 0; k < 26; k++) {
+          const t = 0.14 + 0.9 * rnd(), a = rnd() * 6.283, size = 0.05 + 0.1 * rnd() ** 2, [x, y0, z0] = p(t), out = r * 0.95, c = [x + Math.cos(a) * out, y0, z0 + Math.sin(a) * out];
+          b.add(new THREE.SphereGeometry(1, 6, 4), bark, new THREE.Matrix4().makeScale(size, size * 1.3, size).setPosition(...c), g);
+          for (let q = 0; q < 2; q++) { const s = a + (rnd() - 0.5) * 1.6, l = 0.15 + 0.3 * rnd(); b.tube([[...c, 0.012], [c[0] + Math.cos(s) * l, c[1] + l * 0.9, c[2] + Math.sin(s) * l, 0.004]], bark, { sides: 3, ground: g }); }
+        }
+        const limbs = vase ? 6 : old ? 4 : 3 + Math.floor(rnd() * 3), turn = rnd() * 6.283, top = p(1);
         for (let k = 0; k < limbs; k++) {
-          const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.7, out = Math.min(8, spread) * (0.45 + 0.35 * rnd()), up = height * (0.28 + 0.22 * rnd()) * (k ? 1 : 1.25);
-          const at = (t, bend) => [top[0] + Math.cos(a) * out * t ** 1.25 + bend, top[1] - 0.1 + up * t, top[2] + Math.sin(a) * out * t ** 1.25 - bend];
-          const bend = (rnd() - 0.5) * 0.9;
-          b.tube([[...at(0, 0), r * 0.62], [...at(0.3, bend * 0.6), r * 0.44], [...at(0.65, bend), r * 0.27], [...at(1, 0), r * 0.08]], palette.bark, { sides: 7, ground: g });
-          const [tx, ty, tz] = at(1, 0);
+          const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.7, out = Math.min(8, spread) * (0.45 + 0.35 * rnd()) * (lime ? 0.62 : 1), up = height * (0.28 + 0.22 * rnd()) * (k ? 1 : 1.25) * (lime ? 1.25 : 1);
+          const [tx, ty, tz] = bough([top[0], top[1] - 0.1, top[2]], a, out * (vase ? 1.35 : 1), vase ? (height - 2.3) * (0.45 + 0.5 * rnd()) : up, (old ? 0.42 : r) * (vase ? 0.6 : 0.62), far < 30 ? 3 : far < 45 ? 2 : 1, (rnd() - 0.5) * (vase ? 0.9 : 1.6));
           tips.push([tx, -tz, ty]);
         }
       }

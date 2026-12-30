@@ -30,7 +30,7 @@ const SEASONS = {
   },
   december: {
     ink: c("#4b5f86"), sun: c("#ffeed6"), glow: c("#ffc95c"), zenith: c("#9cbccf"), horizon: c("#f7dfc6"), haze: c("#c9cdd0"), cloud: c("#fbe9d8"),
-    lawn: c("#9db058"), lawnDark: c("#86a04e"), rough: c("#b9a871"), floor: c("#a98a5e"), leaves: [c("#8c7a5c"), c("#7e8a58"), c("#9a8465"), c("#b5793f"), c("#5f7a52"), c("#a5643a")], bark: c("#94806a"),
+    lawn: c("#88a94c"), lawnDark: c("#739445"), rough: c("#b9a871"), floor: c("#a98a5e"), leaves: [c("#8c7a5c"), c("#7e8a58"), c("#9a8465"), c("#b5793f"), c("#5f7a52"), c("#a5643a")], bark: c("#776b60"),
   },
 };
 /** The palette of a day, mixed between the two nearest of four printed ones. */
@@ -42,12 +42,12 @@ export function paletteFor({ m, d }) {
 }
 
 /** Uniforms every printed thing shares, so changing one changes the whole sheet. */
-export function createPlate(shade, palette, light) {
+export function createPlate(shade, palette, light, hazy = 1) {
   return {
     ...shade.uniforms, ...light,
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uMidFar: { value: 90 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
-    uAir: { value: 1 }, uDusk: { value: 0 }, uCoal: { value: 0 },
+    uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uCoal: { value: 0 },
   };
 }
 
@@ -62,7 +62,7 @@ uniform mat4 uMidMatrix;
 uniform float uMidFar; // and how far from the eye it is still looked for
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk; // how many windows have a light on
-uniform float uChalkFar, uAir; // uAir thins the haze when the view leaves the ground
+uniform float uChalkFar, uAir, uHazy; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
 
 float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
@@ -94,24 +94,45 @@ ${BARS_GLSL}
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.
 float hazeStep(float d) {
-  return uAir * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
+  return uAir * uHazy * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
 }
-float hazeSmooth(float d) { return uAir * 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
+float hazeSmooth(float d) { return uAir * uHazy * 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
 
 ${AIR_GLSL}
 `;
 
+/** Water standing on wood in drops, more of them towards an edge, or the rime they have frozen into. */
+const BEADS = /* glsl */ `
+vec3 beaded(vec3 paper, vec3 n, vec3 at, float d, float wet, float edge) {
+  float close = 1.0 - smoothstep(4.0, 9.0, d), up = smoothstep(0.5, 0.9, n.y);
+  if (wet < 0.0) {
+    float rime = mix(0.5, noise2(at.xz * vec2(170.0, 260.0)), close) * 0.6 + noise2(at.xz * vec2(9.0, 40.0)) * 0.4;
+    return mix(paper, SNOW, up * min(0.8, -wet * (0.3 + 0.25 * edge + 0.7 * smoothstep(0.42, 0.72, rime))));
+  }
+  paper *= 1.0 - 0.16 * wet * up;
+  vec2 p = at.xz * 34.0, cell = floor(p), q = fract(p) - 0.5;
+  float r = 0.12 + 0.3 * hash21(cell + 3.7) * hash21(cell + 9.1), there = step(1.0 - wet * (0.12 + 0.88 * edge), hash21(cell));
+  vec2 off = q - (vec2(hash21(cell + 1.3), hash21(cell + 5.9)) - 0.5) * (1.0 - 2.0 * r);
+  float far = length(off) / r, w = max(fwidth(p.x) / r, 0.04), drop = there * up * close * (1.0 - smoothstep(0.0, 0.3, uGround.z)) * smoothstep(1.0 + w, 1.0 - w, far);
+  vec3 c = mix(paper * 0.62, mix(paper, uHorizon, 0.45), smoothstep(-0.5, 0.7, off.y / r));
+  c = mix(c, vec3(1.0), smoothstep(0.34 + w, 0.34 - w, length(off / r - vec2(-0.3, -0.35))));
+  return mix(paper, c, drop);
+}
+`;
+
 /**
  * A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun.
- * Snow `settles` on what stands still, and what `bends` goes over in the wind.
+ * Snow `settles` on what stands still, and what `bends` goes over in the wind. What `soaks` is as wet as each one of it
+ * says, whatever the ground is, and `edge` is how near a place on it is to where drops gather.
  */
-export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false } = {}) {
+export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, soaks = false, edge = "0.0" } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       ${bends ? PLATE_GLSL.replaceAll("fwidth", "abs") : ""}
       attribute vec3 tint;
-      ${wall ? "attribute vec4 wall; varying vec4 vWall;" : ""}
+      ${wall ? "attribute vec4 wall, look; varying vec4 vWall, vLook;" : ""}
+      ${soaks ? "attribute float soaked; varying float vSoaked;" : ""}
       attribute float base; // height of the ground the thing stands on
       #include <skinning_pars_vertex>
       varying vec3 vWorld, vNormal, vTint, vLocal;
@@ -132,15 +153,17 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         #endif
         p = modelMatrix * p;
         ${bends ? "p.xyz += bent(p.xyz, max(0.0, p.y - base - 1.5), 0.3);" : ""}
-        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall;" : ""}
+        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall; vLook = look;" : ""}${soaks ? " vSoaked = soaked;" : ""}
         gl_Position = projectionMatrix * (viewMatrix * p);
       }`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}
       ${head}
+      ${soaks ? BEADS : ""}
       varying vec3 vWorld, vNormal, vTint, vLocal;
       varying float vBase;
       ${wall ? "varying vec4 vWall;" : ""}
+      ${soaks ? "varying float vSoaked; // below nothing when it is frost" : ""}
       void main() {
         vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
         float d = distance(vWorld, cameraPosition), facing = dot(n, uSunDir);
@@ -152,7 +175,8 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
         float dim = max(ink, 1.0 - sunned); // how little sun there is to drown a lamp
         ${marks}
-        paper = weathered(paper, n, vWorld, ${settles ? "1.0" : "0.0"});
+        paper = weathered(paper, n, vWorld, ${settles ? "1.0" : "0.0"}${soaks ? ", max(0.0, vSoaked)" : ""});
+        ${soaks ? `if (vSoaked != 0.0 && uGround.z < 0.3) paper = beaded(paper, n, vLocal, d, vSoaked, ${edge});` : ""}
         gl_FragColor = vec4(mix(plate(paper, ink, hazeSmooth(d)), lamp.rgb, lamp.a), 1.0);
       }`,
   });

@@ -6,7 +6,7 @@ import { createRound } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
 import { bestRoute } from "./sim/route.js";
 import { lightAt } from "./sim/shade.js";
-import { THINGS, KINDS, RULES, PACE, BACK, AHEAD, TWIG, CAN, CHILL, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { THINGS, KINDS, RULES, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
 import { ICONS } from "./icons.js";
@@ -119,7 +119,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const pose = (position, yaw, pitch, fov) => ({ position, yaw, pitch, fov });
   /** The print is wider or taller than the view was composed for, so the shorter side keeps its angle. */
   const spread = (fov) => (stage.camera.aspect >= 1.2 ? fov : 2 * Math.atan(Math.tan((fov * rad) / 2) * Math.min(1.35, 1.2 / stage.camera.aspect)) / rad);
-  const seated = () => pose(stage.seats.eye(seat(), slide), seat().f + look.yaw, look.pitch + (calm ? 0 : hands.nod * 17), number("fov", 64, 5, 120));
+  const seated = () => pose(stage.seats.eye(seat(), slide), seat().f + look.yaw, look.pitch + (calm ? 0 : hands.nod * 17) + (recall("steady") ? 0 : trembles * 0.13), number("fov", 64, 5, 120));
   function above() {
     const { x, y, yaw, high, tilt = 46 } = over, away = high / Math.tan(tilt * rad);
     return pose(new THREE.Vector3(x - Math.sin(yaw * rad) * away, heightAt(world, clamp(x, 1, world.w - 2), clamp(y, 1, world.h - 2)) + high, -(y - Math.cos(yaw * rad) * away)), yaw, -tilt, 50);
@@ -151,11 +151,11 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (kind === "lager") return lager();
     if (state.out && THINGS[kind].endless) return nip(kind);
     if (state.out?.kind === kind) return packUp();
-    const begun = !!state.bag[kind];
+    const begun = !!state.bag[kind], noted = state.log.length;
     round.takeOut(kind);
     line = -1;
     sound?.play(kind);
-    const words = begun ? W.GO_ON[kind] : kind === "coffee" && W.byCafe(seat()) ? any(W.CORNER) : (W.OUT[kind] ?? "");
+    const words = state.log.slice(noted).some((e) => e.type === "paper") ? S.PAPER : begun ? W.GO_ON[kind] : kind === "coffee" && W.byCafe(seat()) ? any(W.CORNER) : (W.OUT[kind] ?? "");
     say(words, words ? 2500 : 0);
     snap(THINGS[kind].minutes * 0.6);
     solving = null;
@@ -173,7 +173,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     round.open();
     heard = state.log.length;
     sound?.play("lager");
-    const is = round.feel();
+    const felt = round.feel(), is = round.damp && felt !== "rain" ? "damp" : felt;
     say(!state.cool ? (S.CAN[is] ? S.ANOTHER : W.ANOTHER) : is === "sun" ? W.SUNNY : S.CAN[is] ?? W.OUT.lager, 2500);
     drawBag();
   }
@@ -218,10 +218,23 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     sound?.play("lift");
     drawBag();
   }
+  function exhale(...how) { const a = (seat().f + look.yaw * 0.7) * rad; stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(a), 0.12 + Math.sin(look.pitch * rad) * 0.4, -Math.cos(a)), ...how); }
+  let shivers = 0, trembles = 0, breath = 2; // how cold the sitter is, from 0 to 1, how far a shiver has the picture just now, and the seconds till a breath shows
+  /** The cold as it shows: breath in cold air, and fits of shivering in the hands and the picture as it gets to somebody. */
+  function shiver(dt, clock) {
+    const temp = stage.skylight.now?.temp ?? 20, here = mode === "seat" && !flight && !still && !calm;
+    shivers += ((here ? (state.cold ? 1 : clamp(state.chill / CHILL, 0, 1) * 0.4) * clamp((13 - temp) / 9, 0, 1) : 0) - shivers) * Math.min(1, dt * 1.5);
+    const fit = clamp(Math.sin(clock * 1.15) + 0.5 * Math.sin(clock * 2.9 + 1) + 0.1, 0, 1), beat = Math.sin(clock * 63) * 0.6 + Math.sin(clock * 81 + 1) * 0.4;
+    trembles = shivers < 0.02 ? 0 : shivers * fit * beat;
+    stage.seats.shiver(trembles);
+    if (!here || temp >= 8 || hands.drinking || hands.smoking?.act || (breath -= dt) > 0) return;
+    breath = 4.4 - 1.8 * shivers + Math.random() * 0.8;
+    exhale(0.3, 0.16 + 0.2 * clamp((8 - temp) / 8, 0, 1));
+  }
   function smoke() {
     const s = hands.smoking;
     if (!handsFree() || s?.act) return;
-    const breathe = () => { const from = hands.mouth(new THREE.Vector3()), a = (seat().f + look.yaw * 0.7) * rad; stage.smoke.breathe(from, new THREE.Vector3(Math.sin(a), 0.12 + Math.sin(look.pitch * rad) * 0.4, -Math.cos(a)), calm ? 0.6 : 1); sound?.play("breathe"); };
+    const breathe = () => { exhale(calm ? 0.6 : 1); sound?.play("breathe"); };
     if (!s) round.roll();
     if (s?.lit) hands.toke((what) => { if (what === "puff") { s.burnt += 0.085; quiet = 0; breathe(); say(any(W.ROLLUP.toke)); } });
     else {
@@ -889,18 +902,19 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const wayOut = (wet) => (wet ? (sunnier() ? S.OTHER_END : S.FIND_DRY) : sunnier() ? W.OTHER_END : W.FIND_SUN);
   /** Says once for each time the shade or the rain comes how long it can be sat in; the margin goes on saying so. */
   function warn() {
-    const { is, left, chilly = left, wet } = round.mood(), felt = round.feel(), back = overcast;
+    const { is, left, chilly = left, wet, damp } = round.mood(), felt = round.feel(), back = overcast;
     overcast = felt === "cloud" || (overcast && felt === "shade" && !state.chill);
     if (is === "cold") shaded = true;
     if (!state.chill) shaded = false;
-    if (shaded || is === "held" || !state.chill || chilly > SOON) return;
+    // A wet bench has been remarked on, and the margin counts it down.
+    if (damp || shaded || is === "held" || !state.chill || chilly > SOON) return;
     shaded = true;
     const knows = wet ? "drenched" : "shaded", words = wet ? S.SHADED_WET : W.SHADED;
     if (!wet && back) cut(S.SHADED_BACK(chilly)); else if (recall(knows)) cut(words.again(chilly)); else say(`${words.first(chilly)} ${wayOut(wet)}`, READ);
     remember(knows, 1);
   }
   function drawBag() {
-    const asleep = state.out?.kind === "doze", ready = mode === "seat" && !aiming, mood = round.mood(), up = mode === "up", proof = afternoon.kind === "wet" || afternoon.rains(state.t) ? S.RAIN_PROOF : afternoon.sunny ? W.BAG.shade : "";
+    const asleep = state.out?.kind === "doze", ready = mode === "seat" && !aiming, mood = round.mood(), up = mode === "up", proof = afternoon.kind === "wet" || afternoon.rains(state.t) ? S.RAIN_PROOF : mood.damp || (round.damp && !afternoon.sunny) ? S.DAMP_PROOF : afternoon.sunny ? W.BAG.shade : "";
     for (const kind of KINDS) {
       const b = bagButtons[kind], can = kind === "lager" && state.can?.left ? state.can : null, thing = state.out?.kind === kind ? state.out : (state.bag[kind] ?? null), isOut = !!can || (!!thing && thing === state.out), warm = can && !round.fresh();
       b.className = isOut ? `out${warm ? " wrong" : ""}` : thing ? "begun" : "";
@@ -964,7 +978,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
 
   const doneWords = (kind) => { const is = round.feel(), wet = state.cold ? state.wet : is === "rain" && state.peace > 0; return (wet && S.DONE_WET[kind]) || (state.cold && !state.wet && W.DONE_COLD[kind]) || (kind === "doze" && is !== "sun" && is !== "leaves" ? S.DOZED : W.DONE[kind]); };
   /** What has made it comfortable again. */
-  const warmWords = ({ wet, is }) => S.WARM[is === "rain" ? (round.fresh() && state.cool > 0 ? "can" : "soaked") : wet && (is === "sun" || is === "leaves") ? "sun" : is === "dry" ? "dry" : is !== "cloud" ? null : wet ? "dried" : "cloud"] ?? W.WARM;
+  const warmWords = ({ wet, is }) => is !== "rain" && !wet && state.log.findLast((e) => e.type === "cold")?.damp ? (round.damp || state.paper ? W.WARM : S.WARM.bench) : S.WARM[is === "rain" ? (round.fresh() && state.cool > 0 ? "can" : "soaked") : wet && (is === "sun" || is === "leaves") ? "sun" : is === "dry" ? "dry" : is !== "cloud" ? null : wet ? "dried" : "cloud"] ?? W.WARM;
   /** Tells the player what has happened since it was last asked. */
   function react() {
     const book = recall("book", 0);
@@ -981,15 +995,16 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         sound?.play("done");
       }
       if (e.type === "packed" && e.why === "early") cut(W.PACKED[e.kind]);
-      if (e.type === "settled") { if (recall("settled")) mutter(S.SETTLED[{ rain: "rain", dry: "dry" }[round.feel()] ?? (afternoon.sunny || afternoon.kind === "wet" ? "" : "still")] ?? any(W.SETTLED.again)); else { remember("settled", 1); (holding() || owing() ? queue : say)(W.SETTLED.first, READ); } }
+      if (e.type === "settled") { if (recall("settled")) mutter(S.SETTLED[{ rain: "rain", dry: "dry" }[round.feel()] ?? (round.damp ? "damp" : afternoon.sunny || afternoon.kind === "wet" ? "" : "still")] ?? any(W.SETTLED.again)); else { remember("settled", 1); (holding() || owing() ? queue : say)(W.SETTLED.first, READ); } }
       if (e.type === "cold") {
-        const words = state.log[heard - 1]?.type === "spent" ? (e.wet ? S.SPENT_WET : W.SPENT) : (e.wet ? S.WET : W.COLD)[e.kind ?? "none"], knows = e.wet ? "soaked" : "cold";
-        if (recall(knows)) cut(words); else { remember(knows, 1); say(`${words} ${e.wet ? S.WET_FIRST : W.COLD_FIRST} ${wayOut(e.wet)}`, READ); }
+        const words = state.log[heard - 1]?.type === "spent" ? (e.wet ? S.SPENT_WET : e.damp ? S.SPENT_DAMP : W.SPENT) : (e.wet ? S.WET : e.damp ? S.DAMP_COLD : W.COLD)[e.kind ?? "none"], knows = e.wet ? "soaked" : "cold";
+        if (recall(knows)) cut(words); else { remember(knows, 1); say(`${words} ${e.wet ? S.WET_FIRST : W.COLD_FIRST} ${e.damp ? S.DRIES : wayOut(e.wet)}`, READ); }
         jot(e.seat, `${knows} by ${W.clockWords(e.t)}`);
         sound?.play("lost");
       }
+      if (e.type === "damp") { cut(`${S.DAMP[round.feel() === "rain" ? "raining" : e.why]}${recall("damp") ? "" : ` ${S.DRIES}`}`); remember("damp", 1); }
       if (e.type === "warm") mutter(any(warmWords(e)));
-      if (e.type === "spent" && state.log[heard + 1]?.type !== "cold") cut(round.feel() === "rain" ? S.SPENT_WET : W.SPENT);
+      if (e.type === "spent" && state.log[heard + 1]?.type !== "cold") cut(round.feel() === "rain" ? S.SPENT_WET : round.mood().damp ? S.SPENT_DAMP : W.SPENT);
       if (e.type === "soup") mutter(W.SOUP);
       if (e.type === "caller") { cut((e.who === "stranger" && talk.asks(state.caller.who)) || W.ASK[e.who].words(state.caller), true); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); unhurried(); }
       if (e.type === "answer" && !e.yes) answer(false, { caller: e.caller });
@@ -1035,12 +1050,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const benchButtons = [...$("benches").children], projected = world.seats.map(() => ({ x: 0, y: 0, shown: false }));
   function drawBenches() {
     $("benches").hidden = false;
-    const notes = recall("notes", {})[world.place] ?? {}, wet = afternoon.rains(state.t), sign = S.SIGN[wet ? "dry" : afternoon.kind === "clear" ? "sun" : "cloud"];
+    const notes = recall("notes", {})[world.place] ?? {}, wet = afternoon.rains(state.t), sign = S.SIGN[wet ? "dry" : afternoon.kind === "clear" ? "sun" : "cloud"], damp = world.seats.map((_, i) => afternoon.damp(i, state.t)), why = Math.max(...damp) > DAMP.felt && afternoon.wetted(state.t);
     benchButtons.forEach((b, i) => {
       const walk = walkTo(i), here = i === state.seat, sitting = sent.filter((s) => s.seat === i).map((s) => byId[s.id].name), told = state.tips.find((t) => t.seat === i && !!t.dry === wet), note = notes[world.seats[i].id];
       b.classList.toggle("told", !!told);
       b.classList.toggle("scouted", !!sitting.length);
-      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${sitting.length ? B.SCOUT.on(sitting.join(" and ")) : ""}`}${told ? `<small>${sign(W.spokenTime(told.until))}</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
+      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${sitting.length ? B.SCOUT.on(sitting.join(" and ")) : ""}`}${told ? `<small>${sign(W.spokenTime(told.until))}</small>` : ""}${why && !here ? `<small>${S.WOOD(damp[i], why)}</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
     });
   }
   /** Marks a bench. One the mouse is only passing over is marked until it leaves the picture. */
@@ -1373,7 +1388,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (mode !== "seat") return;
     // Under cloud there is no edge to tell of, and in the rain it is what is overhead that matters.
     const felt = round.feel(), other = felt === "cloud" && !afternoon.sunny ? S.HERE.still : S.HERE[felt];
-    if (other) { if (told !== other) $("near").textContent = told = other; return; }
+    const bench = round.damp ? ` ${S.HERE.damp}` : "";
+    if (other) { if (told !== other + bench) $("near").textContent = told = other + bench; return; }
     // What the sitter is in is what the rules say, and the ground round about is compared with that.
     const p = sitterAt(seat(), slide), sun = afternoon.day.at(state.t), light = round.light(), here = light === SUN;
     let words = here ? "No shade within ten metres" : "No sun within ten metres";
@@ -1384,7 +1400,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       words = `${here ? "Shade" : "Sun"} ${Math.round(r)} metre${Math.round(r) === 1 ? "" : "s"} ${side}`;
       break search;
     }
-    const full = `${light === SUN ? "You are in the sun." : light === DAPPLE ? "You are in dappled shade." : "You are in the shade."} ${words}.`;
+    const full = `${light === SUN ? "You are in the sun." : light === DAPPLE ? "You are in dappled shade." : "You are in the shade."} ${words}.${bench}`;
     if (full !== told) $("near").textContent = told = full;
   }
 
@@ -1534,6 +1550,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     hearRegulars(dt);
     moveBirds(clock, t, dt);
     movePigeons(dt, t);
+    shiver(dt, clock);
     stage.fidget(still ? 0 : dt, steaming());
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);

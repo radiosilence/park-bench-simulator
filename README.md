@@ -49,7 +49,7 @@ exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
 right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
-far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen` or `gale`: made up in place of the
+far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen`, `damp` or `gale`: made up in place of the
 day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
 (seconds the birds have already had), `pigeons` (`green`, `roof` or `up`: where they are) and `aloft` (for `up`, how many seconds they have flown), `with` (`dog-0,stranger-2`: who is beside you; `stranger-6` to `stranger-10` are regulars),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
@@ -114,9 +114,15 @@ hours in `kindOf`, the same for everybody:
 - On a grey day, or in snow, nothing makes anybody leave. Birds come closer, and whoever sits down has time to finish
   their story (`stories.js`); on other days they go before the end of it.
 - Rain soaks whoever has nothing overhead, the quicker the harder it falls. A roof or a thick crown in leaf keeps them dry,
-  so the benches that lose the sun first are the ones to have, and a bare tree is next to no use. A sitter who has been
-  soaked for 25 minutes stops minding, which keeps a wet afternoon in a street without cover from being worth nothing. A cold can
-  holds the rain off like the shade, and that time counts half towards not minding.
+  so the benches that lose the sun first are the ones to have, and a bare tree, or a wall on the windward side, keeps some of it off. A sitter who has been
+  soaked for 25 minutes stops minding, sooner where less of it lands on them, which keeps a wet afternoon in a street without
+  cover from being worth nothing. A cold can holds the rain off like the shade, and that time counts half towards not minding.
+- A bench holds water after rain, dew, frost or snow (`onBench` in `sim/weather.js`, `damp` in `sim/afternoon.js`), more on
+  planks than on slats, less under a tree, and dries first in the sun. The wood shows it, and so does the bench's sign from
+  above. A wet one chills whoever sits on it until it has dried under them, about 20 minutes at the most. Taking out the
+  crossword puts the rest of the paper underneath, and a cold can holds it off. It is there so that the choice of bench
+  matters on a winter day without sun. The cold itself shows as breath, and as shivering in the hands and the picture,
+  neither of them with reduced motion.
 - Mist hides far benches, which cannot be gone to unless somebody has told of one.
 
 The afternoon begins on the same bench under any sky, with the same callers; only cats look for a dry place in the rain. What is
@@ -328,7 +334,7 @@ other people's memorials and are left out of the data as well as the page; a tes
 `pipeline/greens.mjs` lists the small greens on the A21 from north to south with what stands round each and how that is
 known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into the data.
 
-- Confirmed by first-hand photographs, December 2026, from about y 825 to 1025: a railing right round each green; a
+- Confirmed by first-hand photographs, December 2026, from about y 825 to 1290: a railing right round each green; a
   paved bay let into it from the footway, with one open gate, one bin with a blue liner, a short black post and two
   plank benches face to face; and the pigeons' green, which has a winding path of red brick, two benches side by side
   with a bin between them, shrubs and a young tree between stakes. They are not in the repository.
@@ -347,6 +353,10 @@ benches side by side, `walk` is a brick path, and `ways` are ways in without a b
 is moved to, because saved afternoons and links use the numbers; new benches go at the end of the list. `node
 pipeline/catford.mjs <rushey-sun>` cuts it into the railing. `sim/gates.js` finds the way on foot through them, which
 whoever comes to a bench takes, dogs included.
+
+`pipeline/north.mjs` has what stands north of y 1050 and is like nothing else: the three towers, the petrol station, the
+telephone box, the shelters, and the trees by the road, whose heights and places it corrects in the scan as well, so that
+the shade agrees. `draw/north.js` draws them. Heights are from the scan, shapes and colours from the photographs.
 
 The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
 to places and tags. The photographs were looked at and are not in the game: Geograph

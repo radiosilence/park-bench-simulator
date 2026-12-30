@@ -36,6 +36,19 @@ export function onGround({ lying, wet, pools }, { rain, snow, temp, wind, humid 
   };
 }
 
+/**
+ * How wet the top of a bench is after some hours, from 0 to 1. `open` is the share of the sky over it that rain comes from
+ * and dew falls from, and `holds` the most water that stays on it, less of it the less is open; `sun` is how much sun is
+ * on it. Wood has less in it to dry than the ground has, and the sun gets at it sooner.
+ */
+export function onBench(water, { rain, lying, temp, wind, humid, mist, cover, drips }, hours, { open, holds, sun, night }) {
+  if (lying > 0.3) return Math.max(water, 0.9 * open);
+  const dew = night || mist > 0.3 ? smooth(88, 97, humid) * smooth(5, 1, wind) * (1 - 0.7 * cover) * 0.25 : 0;
+  const dry = (0.05 + 2 * sun + 0.05 * Math.min(wind, 12)) * (1.05 - humid / 100) * clamp((temp + 2) / 14, 0.1, 1.4) * 1.6;
+  const full = Math.max(water, holds * open ** 1.1), next = Math.min(full, water + ((rain * 1.6 + dew) * open - dry) * hours);
+  return clamp(Math.max(next, drips * 0.8 * open * holds), 0, holds);
+}
+
 /** The shapes of the day's clouds, repeating every SPAN metres. The values are ranks, so that a share `c` of them lies below `c`. */
 export function cloudField(name) {
   const rnd = dice(`clouds ${name}`), n = TEXELS, out = new Float32Array(n * n);
@@ -82,7 +95,7 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
     const i = Math.min(22, (t / 60) | 0), a = list.from[i], turn = ((((list.from[i + 1] - a) % 360) + 540) % 360) - 180, to = ((a + turn * (t / 60 - i) + 180) * Math.PI) / 180;
     const sight = read("sight", t), damp = smooth(91, 100, humid) * smooth(5.5, 1.5, wind) * 0.75;
     const now = {
-      low: Math.max(low, wet ? cover : 0), mid, high, cover, sun: clamp(cover > 0.93 ? share : share / (1 - cover)), rain, snow, temp, wind, gust, east: Math.sin(to), north: Math.cos(to),
+      low: Math.max(low, wet ? cover : 0), mid, high, cover, humid, sun: clamp(cover > 0.93 ? share : share / (1 - cover)), rain, snow, temp, wind, gust, east: Math.sin(to), north: Math.cos(to),
       mist: Math.max(sight === null ? damp : smooth(7000, 700, sight), 0), dark: clamp(0.22 * smooth(0.55, 1, cover) * smooth(0.4, 0.05, share) + 0.12 * mid * smooth(0.5, 1, cover) + 0.66 * smooth(0.4, 5.5, rain)),
       thunder: Math.max(smooth(2.8, 5, rain) * smooth(11, 15, temp), read("thunder", t)), ...ground, drips: 0, ...fixed,
     };
@@ -164,6 +177,7 @@ export const MADE = {
   rain: { hours: all({ low: 100, mid: 80, beam: 0, rain: 1.6, wind: 14, gust: 28, temp: 11, humid: 92 }), before: { wet: 1, pools: 0.75 } },
   storm: { hours: all({ low: 100, mid: 100, beam: 0, rain: 7, wind: 32, gust: 66, temp: 18, humid: 94, thunder: 1 }), before: { wet: 1, pools: 1 } },
   after: { hours: all({ low: 42, high: 20, wind: 9, gust: 18, temp: 13, humid: 88 }), before: { wet: 1, pools: 0.8 }, fixed: { wet: 1, pools: 0.8, drips: 1 } },
+  damp: { hours: all({ low: 38, high: 20, wind: 6, gust: 11, temp: 5, humid: 93 }), before: { wet: 0.4 } },
   mist: { hours: all({ low: 25, mid: 10, beam: 210, wind: 3, gust: 5, temp: 6, humid: 99, sight: 900 }), before: { wet: 0.5 } },
   snow: { hours: all({ low: 100, mid: 70, beam: 0, snow: 0.8, wind: 9, gust: 16, temp: -1, humid: 92 }), before: { lying: 7 } },
   frozen: { hours: all({ low: 12, high: 15, wind: 5, gust: 9, temp: -3, humid: 80 }), before: { lying: 9 } },
