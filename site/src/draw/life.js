@@ -3,6 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial, PLATE_GLSL } from "./plate.js";
 import { legs, END } from "./sitter.js";
 import { heightAt, fenced, SOLID } from "../sim/world.js";
+import { passing, WANTS, NEIGHBOURS as TASTES } from "../sim/taste.js";
 import { FIGURES, PASSERS, CALLERS, CELL, drawStride } from "./figures.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p), rad = Math.PI / 180;
@@ -121,7 +122,7 @@ function createCard(plate, casts) {
     mesh, uniforms, kind: null,
     dress(kind) { if (this.kind !== kind) { drawStride(canvas, kind); map.needsUpdate = true; this.kind = kind; } },
     /** Stands the card at a spot, at a point of its stride, or still. `towards` is 1 when it faces the viewer's right. */
-    pose(x, y, z, towards, stride) { mesh.visible = true; uniforms.uFoot.value.set(x, z, -y); uniforms.uFlip.value = towards; const i = stride === null ? 8 : Math.floor(stride * 8) % 8; uniforms.uCell.value.set(i % 4, Math.floor(i / 4)); },
+    pose(x, y, z, towards, stride, dance = null) { mesh.visible = true; uniforms.uFoot.value.set(x, z, -y); uniforms.uFlip.value = towards; const i = dance !== null ? 9 + dance : stride === null ? 8 : Math.floor(stride * 8) % 8; uniforms.uCell.value.set(i % 4, Math.floor(i / 4)); },
     hide() { mesh.visible = false; },
   };
 }
@@ -186,9 +187,41 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   group.add(leaves);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = v3(1, 1, 1);
 
+  /**
+   * What the music does to somebody going by: their steps fall in with it, and some of them stop. Gives how fast they
+   * move, which frame of dancing they are in if any, and whether they are standing.
+   */
+  function listens(w, music, dt) {
+    const f = FIGURES[w.kind], plain = { speed: f.speed * (w.haste ?? 1), cycle: f.cycle / (w.haste ?? 1) };
+    if (!music) { if (w.act) w.act = null; return plain; }
+    if (w.act) {
+      const { act } = w;
+      act.left -= dt;
+      if (act.what === "asks" && music.mood === WANTS[w.kind]) { Object.assign(act, { what: "dances", left: 9 }); events.push({ kind: w.kind, what: "thanks" }); }
+      if (act.left <= 0) w.act = null;
+      else return { speed: 0, still: true, dance: act.what === "dances" || act.what === "sits" ? (music.calm ? 2 : [0, 1, 2, 1][Math.floor(music.steps) & 3]) : null };
+    } else if (!w.heard && Math.abs(w.u) < 2.6 && !(w.done ??= {})[music.title]) {
+      w.done[music.title] = true;
+      const what = Math.random() < 0.8 ? passing(w.kind, music) : null;
+      if (what) {
+        events.push({ kind: w.kind, what });
+        if (what === "leaves") Object.assign(w, { dir: -w.dir, haste: 1.35, heard: true });
+        else w.act = { what, left: { dances: 10, sits: 14, waits: 8, asks: 12 }[what] };
+      }
+    }
+    if (!music.beat) return plain;
+    // Two feet to a stride, so a stride is some doubling of the beat, whichever is nearest their own.
+    const cycle = music.beat * 2 ** Math.round(Math.log2(plain.cycle / music.beat)), want = ((music.steps * music.beat) / cycle) % 1;
+    w.f += ((((want - w.f) % 1) + 1.5) % 1 - 0.5) * Math.min(1, dt * 2);
+    return { speed: (plain.speed * plain.cycle) / cycle, cycle };
+  }
+  const events = [];
+
   group.add(near);
   return {
     group, near,
+    /** What people going by have made of the music since this was last emptied: { kind, what }. */
+    events,
     /** Where people go by: metres in front of the seat, and how far to either side. */
     get lane() { return lane; },
     settle(to) {
@@ -202,10 +235,13 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     },
     /** Somebody has come up and is waiting for an answer. */
     called(caller) {
-      if (caller.type === "dog") { hound = { d: dogOf(caller.who % DOGS.length), state: "comes", x: 4.5 }; return; }
+      if (caller.type === "dog") { hound = { who: caller.who % DOGS.length, d: dogOf(caller.who % DOGS.length), state: "comes", x: 4.5 }; return; }
       visitor.dress(CALLERS[caller.who % CALLERS.length]);
       call = { state: "comes", side: null, u: 5.5, who: caller.who % NEIGHBOURS.length, speed: 2.1 };
     },
+    /** The dog here puts its head back, if it is the kind that does. */
+    sing() { if (hound) hound.sings = 2.2; },
+    get dog() { return hound && hound.state !== "goes" ? hound.who : null; },
     answered(caller, yes) {
       if (caller.type === "dog") { if (hound) hound.state = yes ? "lies" : "goes"; return; }
       if (call) call.state = yes ? "sits" : "goes";
@@ -213,7 +249,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     /** The neighbour has got up. */
     left() { if (guest) { guest.g.visible = false; visitor.dress(CALLERS[guest.who]); call = { state: "goes", side: guest.side, u: 1, who: guest.who, speed: 1.4 }; guest = null; } },
     /** Moves everybody on to the time of `now`, in seconds. Strides change on twos; the places change in every frame. */
-    move(now, { t, seat: where, round, slide, from }) {
+    move(now, { t, seat: where, round, slide, from, music = null }) {
       const dt = Math.min(0.25, now - beat);
       beat = now;
       const about = from === "seat" && !!where;
@@ -247,12 +283,12 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       }
       walks.forEach((w, i) => {
         if (!w) return;
-        const f = FIGURES[w.kind];
-        w.u += w.dir * f.speed * dt;
-        w.f = (w.f + dt / f.cycle) % 1;
+        const { speed, cycle, still, dance = null } = listens(w, music, dt);
+        w.u += w.dir * speed * dt;
+        if (!still) w.f = (w.f + dt / cycle + 1) % 1;
         const [x, y] = onLane(w.u);
         if (w.u < lane.left || w.u > lane.right) { if (!seen(x, y) || w.u ** 2 > 500) { walks[i] = null; cards[i].hide(); return; } w.dir = -w.dir; } // forgot something
-        cards[i].pose(x, y, at(x, y), w.dir, w.f);
+        cards[i].pose(x, y, at(x, y), w.dir, still ? null : w.f, dance);
       });
 
       // Somebody asking.
@@ -271,7 +307,14 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       }
       if (guest) {
         if (!state.company) this.left();
-        else { guest.g.matrix.copy(base).multiply(M.makeTranslation(guest.side * END * 1.08, 0, 0)); guest.g.visible = true; guest.head.rotation.set(0.06 * Math.sin(now * 0.5), 0.5 * Math.sin(now * 0.23) ** 3, 0); }
+        else { guest.g.matrix.copy(base).multiply(M.makeTranslation(guest.side * END * 1.08, 0, 0)); guest.g.visible = true;
+          // Whoever likes it nods, and whoever does not looks at where it is coming from.
+          const likes = music && (!music.mood || TASTES[guest.who].likes.includes(music.mood)), cross = music && !likes && music.loud > 0;
+          guest.nod = (guest.nod ?? 0) + ((likes ? 1 : 0) - (guest.nod ?? 0)) * Math.min(1, dt * 1.5);
+          guest.turn = (guest.turn ?? 0) + ((cross ? 0.9 * guest.side : 0.5 * Math.sin(now * 0.23) ** 3 * (1 - 0.6 * guest.nod)) - (guest.turn ?? 0)) * Math.min(1, dt * 3);
+          guest.head.rotation.set(0.06 * Math.sin(now * 0.5) - 0.2 * guest.nod * (music?.nod ?? 0), guest.turn, 0);
+          if (likes && music.loud > 1) guest.g.matrix.multiply(M.makeRotationZ(0.022 * guest.nod * Math.sin(music.steps * Math.PI)));
+        }
       }
       if (hound) {
         const { d } = hound, side = 1;
@@ -285,7 +328,11 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
         d.g.visible = true;
         d.g.position.set(gx, at(gx, gy) + y, -gy);
         d.g.rotation.y = -(where.f * rad) + yaw;
-        d.poses[name].tail.rotation.set(0, (name === "lie" ? 0.12 : 0.5) * Math.sin(now * (name === "lie" ? 2 : 14)), 0);
+        // A tail keeps time whether or not the dog does. One of them sings.
+        const inTime = music && (name === "sit" || name === "lie") && hound.who !== 2;
+        d.poses[name].tail.rotation.set(0, inTime ? 0.55 * Math.sin(music.steps * Math.PI) : (name === "lie" ? 0.12 : 0.5) * Math.sin(now * (name === "lie" ? 2 : 14)), 0);
+        hound.sings = Math.max(0, (hound.sings ?? 0) - dt);
+        d.g.rotation.x = hound.sings && name === "sit" ? -0.3 * Math.min(1, hound.sings * 3) : 0;
       }
 
       // Leaves, one at a time, going where the smoke goes.

@@ -22,6 +22,11 @@ export const CAST = [
   { id: "landlord", kind: "robin", place: "park", name: "The Landlord", look: {}, seen: "a robin, on its own", habit: "Owns the bench, the path and, on reflection, you." },
   { id: "management", kind: "robin", place: "catford", name: "Management", look: { mark: 7 }, seen: "a robin, a bit faded, on its own", habit: "Comes round to see that everything's all right with your crumbs." },
 ];
+/** The tune each crow comes down for and the one it turns its back on; the others will hear anything out. */
+export const TASTES = {
+  keith: ["dub", "daft"], maureen: ["house", "low"], inspector: ["low", "jungle"], pam: ["jungle", "low"], colin: ["jungle", "dub"], sue: ["dub", "house"],
+  len: ["house", "daft"], duchess: ["low", "house"], halfpast: ["house", "dub"], trolley: ["jungle", "low"], bev: ["daft", "jungle"],
+};
 export const byId = Object.fromEntries(CAST.map((b) => [b.id, b]));
 
 /** What a crow may bring. None of it is worth anything, except that a crow chose it. */

@@ -1,5 +1,6 @@
 import { dice } from "./plan.js";
-import { CAST, GIFT_KINDS, byId } from "./cast.js";
+import { CAST, GIFT_KINDS, TASTES, byId } from "./cast.js";
+import { speakerSpot } from "./things.js";
 
 export const FRIEND = 0.5; // trust at which a bird comes for your company as well as your nuts
 export const ARMY = 5; // friends among the crows that make an army
@@ -69,6 +70,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     if (!seat.back) return [];
     return [at("arm", e * 0.82, -0.235, mood.can ? 0.851 : 0.682, -e * 0.9), at("far", -e * 0.82, -0.16, 0.682, e * 0.5), at("rail1", -e * 0.62, 0.317, 0.9, 0), at("rail2", -e * 0.2, 0.317, 0.9, 0.2), at("rail3", -e * 0.41, 0.317, 0.9, -0.1)];
   }
+  /** On top of the little speaker, which a robin takes for a rival. */
+  const topOf = () => { const [x, z, h] = speakerSpot(seat, seat.end); return { name: "speaker", ...local(x, z), z: seat.z + h + 0.122, yaw: seat.yaw + Math.PI + seat.end * 0.6 }; };
   const boot = () => { const [x, z, h] = seat.end > 0 ? [-0.135, -1.13, 0.236] : [0.1, -1.08, 0.236]; return { name: "boot", ...local(seat.end * 0.42 + x, z), z: seat.z + h, yaw: seat.yaw + Math.PI + 0.4 }; };
   const taken = (name) => flock.birds.some((b) => b.spot === name);
   /** A spot of open ground about `far` from the sitter, in front and to one side, that nobody is standing on. */
@@ -320,12 +323,23 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     if (f && way === "second" && !flock.birds.some((o) => o !== b && o.kind === "crow" && day(o.id).meals)) return yield* rest(b, 1.5);
     if (f) { b.bored = 0; return yield* feed(b, loose(f) ? f : wants(b).f ?? f); }
     if (tempting && loose(tempting) && b.at) { b.bored = 0; return yield* dither(b, tempting); }
+    if (cannot(b) && mood.music.loud > 1 && b.at === "ground" && rnd() < 0.6) { tell("turned", { who: b.id }); return yield* rest(b, between(5, 8), { face: towards(sitter, b), watch: null }); }
     if (isFriend(b)) return yield* company(b);
     b.bored += 1;
     if (b.bored > 7) return yield* away(b);
     if (b.at === "ground" && b.bored > 2) return yield* up(b);
     yield* rest(b, between(2, 4));
   }
+  // --- music. It is something to have an opinion about, and never a reason to trust anybody less or come less near.
+  const cannot = (b) => !!mood.music && TASTES[b.id]?.[1] === mood.music.mood;
+  /** Standing about in time. A bird that likes it says so with its whole neck, and an army all at once. */
+  function sway(b) {
+    if (b.pose === b.swayed || b.at === "air" || b.hidden || b.claim || cannot(b)) return;
+    const keen = TASTES[b.id]?.[0] === mood.music.mood || (b.kind === "crow" && army()), k = (keen ? 1 : 0.35) * mood.music.nod;
+    b.pose = b.swayed = { ...b.pose, nod: (b.pose.nod ?? 0) + 0.3 * k, down: (b.pose.down ?? 0) + 0.055 * KIND[b.kind].wide * k };
+    if (keen && !b.said && b.kind === "crow" && !army() && gap(b, sitter) < 9) { b.said = true; tell("nodding", { who: b.id }); }
+  }
+  let agreed = null;
   const partner = (b) => flock.birds.find((o) => o.id === byId[b.id].pair && o.at === "ground" && !o.hidden);
   /** Nose to nose over a nut that one of them already has. */
   function* squabble(b, o) {
@@ -417,6 +431,13 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     if (tempting) { b.bored = 0; return yield* dither(b, tempting); }
     b.bored += 1;
     if (b.bored > (isFriend(b) ? 30 : 9)) return yield* away(b);
+    if (mood.music && rnd() < 0.3) {
+      const near = mood.speaker && bold > 0.1 && !mood.busy && !taken("speaker");
+      if (near) yield* fly(b, topOf(), { spot: "speaker" });
+      tell("rival", { who: b.id, on: near });
+      yield* caw(b);
+      return yield* rest(b, near ? between(3, 5) : 1);
+    }
     const r = rnd(), arm = benchSpots()[0];
     if (arm && bold > 0.24 && r < 0.4 && !mood.busy && !taken("arm") && !flock.gifts.some((g) => g.on === "arm")) { yield* fly(b, arm, { spot: "arm" }); tell("arm", { who: b.id, can: !!mood.can && !seat.table, table: !!seat.table }); if (rnd() < 0.6) yield* caw(b); for (const end = t + between(4, 8); t < end && !mood.busy;) yield* rest(b, 0.3); if (mood.busy) { const p = clearing(1.6); if (p) yield* fly(b, p); } return; }
     if (bold > 0.14 && r < 0.72 && !seat.table && !taken("boot")) { yield* fly(b, boot(), { spot: "boot" }); tell("boot", { who: b.id }); return yield* rest(b, between(5, 9), { face: seat.yaw + Math.PI + 0.35, lean: 0.62 }); }
@@ -538,7 +559,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     stareAt(p) { for (const b of flock.birds) if (b.kind === "crow" && isFriend(b) && b.at !== "air" && !b.holds) push(b, stare(b, p)); },
     /**
      * Lets `seconds` go by. `now` says what else is going on: the minute of the day, whether a hand is busy with the can,
-     * whether there is a can or a cup on the arm, a dog about, and whether it is time to go home.
+     * whether there is a can or a cup on the arm, a dog about, whether it is time to go home, whether the `speaker` is on the
+     * bench, and if it is playing the `music`: { title, mood, loud, nod }, with `nod` from 0 to 1 and back on every beat.
      */
     step(seconds, now = {}) {
       if (!seat) return;
@@ -563,6 +585,11 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
       if (drill < 0 && t > -drill) { if (flock.birds.filter((b) => b.kind === "crow" && b.at !== "air").length >= ARMY) { drill = t + 2.4; tell("drill"); for (const b of flock.birds) b.glance = 0; } else drill = 0; }
       if (drill > 0 && t > drill) drill = 0;
       for (const b of flock.birds) if (!b.script || b.script.next().done) b.script = BRAIN[b.kind](b);
+      if (mood.music) {
+        for (const b of flock.birds) sway(b);
+        if (army() && agreed !== mood.music.title && flock.birds.filter((b) => b.kind === "crow" && b.at === "ground" && !b.claim).length >= ARMY) { agreed = mood.music.title; tell("agreed"); }
+      }
+      if (!mood.speaker) for (const b of flock.birds) if (b.spot === "speaker") push(b, up(b));
       // Nobody stands in anybody else.
       const down = flock.birds.filter((b) => b.at === "ground" && !b.hidden);
       for (let i = 0; i < down.length; i++) for (let j = i + 1; j < down.length; j++) {

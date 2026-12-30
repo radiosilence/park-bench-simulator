@@ -15,6 +15,10 @@ import { recall, remember } from "./store.js";
 import { createFlock, scout, scouts, ESCORT, LONG_WALK, FOODS, OVER_TABLE } from "./sim/flock.js";
 import { byId, CAST } from "./sim/cast.js";
 import * as B from "./birdwords.js";
+import * as L from "./speakerwords.js";
+import { surroundings } from "./sim/acoustics.js";
+import { createListener } from "./sim/taste.js";
+import { speakerSpot } from "./sim/things.js";
 
 const $ = (id) => document.getElementById(id);
 const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
@@ -24,7 +28,7 @@ const REACH = 9; // metres a twig can be thrown
  * One afternoon at one place, from the first bench to the replay. `options` fixes any part of it: the date, the plan of
  * the day, and with `params` one exact moment.
  */
-export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, onOver = () => {}, onLeave = () => {} }) {
+export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, hear = () => {}, onOver = () => {}, onLeave = () => {} }) {
   const number = (k, d) => (params.get(k) ? +params.get(k) : d), has = (k) => params.has(k), still = has("still");
   const afternoon = createAfternoon(world, date, { start: options.start }), print = $("print");
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
@@ -139,6 +143,102 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if ((quiet += dt) > 24) { s.lit = false; say(W.ROLLUP.out); drawBag(); }
     if (s.burnt > 0.8) { hands.putOut(); say(W.ROLLUP.end); drawBag(); }
   }
+  // --- the speaker. It is good for nothing but listening to, and nobody is any worse off for having it on.
+  const HALVED = { jungle: 2, daft: 3 }; // beats to a nod, where the tune goes too quickly for a neck
+  const box = { out: false, on: false, loud: clamp(recall("loud", 1), 0, 3), where: null, listener: null, who: null, heard: 0, told: new Set(), title: "", wants: 0 };
+  const tunes = sound?.speaker, playing = () => box.out && box.on && (still || tunes.playing), begins = () => { box.title = tunes.title; say(`${tunes.title}. ${L.STARTS[tunes.mood] ?? ""}`); };
+  /** Where it stands, or where you are if you have it under your arm. */
+  function boxAt(to) { const [x, z, h] = speakerSpot({ back: seat().back, table: seat().kind === "table" }, Math.sign(slide) || 1), a = seat().f * rad; return to.set(seat().x + Math.cos(a) * x - Math.sin(a) * z, heightAt(world, seat().x, seat().y) + h + 0.07, -(seat().y - Math.sin(a) * x - Math.cos(a) * z)); }
+  async function listen1(on = !(playing() && sound.on), hush = false) {
+    if (!box.out || mode === "end") return;
+    // Pressing play is asking for sound.
+    if (on && !sound.on) await hear(true);
+    box.on = on;
+    sound.play("button");
+    if (on) { stand(); tunes.play(box.loud); box.title = tunes.title; if (!hush) begins(); } else { tunes.pause(box.loud); say(L.STOPPED); }
+  }
+  /** Lets the place answer it: every bench has an echo of its own. */
+  function stand() { if (box.where === state.seat) return; box.where = state.seat; tunes.enter(surroundings(world, seat().x, seat().y), seat().f * rad); }
+  async function speaker(out = !box.out) {
+    if (!handsFree()) return;
+    box.out = out;
+    stage.seats.box.show(out, calm);
+    if (!out) { sound.play("button"); box.on = false; tunes.pause(box.loud); say(L.AWAY); return drawBag(); }
+    if (!sound.on) await hear(true);
+    sound.play("wake");
+    say(recall("speaker") ? L.TAKEN_OUT.again : L.TAKEN_OUT.first);
+    remember("speaker", 1);
+    // It stands lower than anybody looks, so the first thing is a glance at it.
+    glance = calm ? 0 : 1;
+    drawBag();
+    setTimeout(() => { if (box.out && !box.on && !stop.signal.aborted) listen1(true, true); }, 900);
+  }
+  let glance = 0;
+  function skip() { if (!box.out) return; sound.play("button"); tunes.next(); if (box.on) begins(); }
+  function louder() {
+    if (!box.out) return;
+    box.loud = (box.loud + 1) % 4;
+    remember("loud", box.loud);
+    tunes.set(box.loud);
+    say(L.LOUDER[box.loud]);
+  }
+  for (const [id, act] of [["speaker", () => speaker()], ["play", () => listen1()], ["skip", skip], ["louder", louder]]) listen($(id), "click", act);
+  function drawDeck() {
+    const shown = box.out && mode === "seat", words = `${shown}|${playing()}|${box.loud}|${tunes?.title}`;
+    if ($("deck").dataset.words === words && $("deck").hidden === !shown) return;
+    $("deck").dataset.words = words;
+    if (($("deck").hidden = !shown)) return;
+    $("tune").textContent = tunes.title;
+    $("play").firstChild.textContent = playing() ? "Stop" : "Play";
+    $("louder").firstChild.textContent = box.loud === 3 ? "Turn down" : "Turn up";
+    $("level").setAttribute("aria-label", L.LEVELS[box.loud]);
+    [...$("level").children].forEach((i, k) => i.classList.toggle("on", k <= box.loud));
+  }
+  /** The music as everybody else in the park has it: how loud, and where in the beat, whoever is making it. */
+  function musicNow(clock) {
+    if (!playing()) return null;
+    const { mood, title } = tunes, beats = still ? 0 : tunes.beats(), steps = beats === null ? clock * 1.6 : Math.max(0, beats / (HALVED[mood] ?? 1)), { last } = box, since = clock - (last?.clock ?? 0);
+    // The tempo is read off the beats as they go by, so that nothing plugged in has to know its own.
+    if (last?.title !== title || steps < last.steps || since > 4) box.last = { title, steps, clock, beat: null };
+    else if (since > 1) box.last = { title, steps, clock, beat: beats === null ? null : since / (steps - last.steps) };
+    return { mood, title, loud: box.loud, steps, beat: box.last.beat, nod: calm ? 0 : beats === null ? tunes.push() : (0.5 + 0.5 * Math.cos(steps * Math.PI * 2)) ** 1.5, calm };
+  }
+  /** Who has something to say about it, one at a time and none of them twice. */
+  function hearPark(dt, music) {
+    if (!tunes) return;
+    const passed = stage.company.events.splice(0), room = () => mode === "seat" && !flight && !state.caller && state.out?.kind !== "doze" && performance.now() - murmured > 3800;
+    if (!music || mode !== "seat") { box.listener = null; return; }
+    if (music.title !== box.title && !still) begins();
+    const once = (key, words, after) => { if (!words || box.told.has(key) || !room()) return false; box.told.add(key); say(words); after?.(); return true; };
+    for (const { kind, what } of passed) once(`${kind} ${what}`, L.PASSING[kind]?.[what]);
+    if (state.company && box.who !== state.company) { box.who = state.company; box.listener = createListener(state.company.who); }
+    if (!state.company) box.who = box.listener = null;
+    const what = box.listener?.step(dt, music), words = state.company && L.BESIDE[state.company.who][what];
+    if (what === "leaves") { round.excuse(); heard = state.log.length; stage.company.left(); say(words); drawBag(); } else if (words) { say(words); if (what === "tuts") sound.play("tut"); }
+    box.heard += dt;
+    const dog = stage.company.dog;
+    if (dog === 1 && music.loud > 0 && state.t > 0 && performance.now() > (box.sang ?? 0) && (state.dog || state.caller)) { box.sang = performance.now() + 9000 + Math.random() * 6000; sound.play("howl"); stage.company.sing(); }
+    if (dog !== null && state.dog) once(`dog ${dog}`, L.DOG[dog]);
+    if (round.cat() && music.loud > 1 && box.heard > 9) once("cat", L.CAT);
+    if (box.heard > 26 && !calm) once("foot", L.FOOT);
+  }
+  /** Turns the speaker's sound to where it is from here, and moves its cone. */
+  const eye = new THREE.Vector3(), aside = new THREE.Vector3(), facing = new THREE.Vector3();
+  function placeSound(dt, clock, music) {
+    const { box: model, sitter } = stage.seats;
+    if (!box.out) { model.update(dt); return; }
+    if (box.on && box.where !== state.seat) stand();
+    const carried = flight?.path || (march && !march.ends);
+    boxAt(eye).sub(stage.camera.position);
+    const metres = carried ? 0.6 : eye.length();
+    eye.normalize();
+    aside.setFromMatrixColumn(stage.camera.matrixWorld, 0);
+    model.face(facing).transformDirection(sitter.matrixWorld);
+    tunes.hear({ metres, side: carried ? 0.25 : clamp(aside.dot(eye) * 0.75 * clamp(metres / 0.8, 0, 1), -0.75, 0.75), off: carried ? 0.5 : (1 + facing.dot(eye)) / 2 }, flight ? 0.05 : 0.12);
+    model.update(dt, { push: calm ? 0 : still ? number("push", 0.6) : tunes.push(), on: playing(), loud: calm ? 0 : box.loud }, clock);
+    stage.seats.tap(music && box.heard > 24 && !calm && mode === "seat" ? 1 - music.nod : 0, state.end * 2 - 1);
+  }
+
   /** The labels hang over the can and the rollup until each has been used once. */
   function hangTags() {
     const ready = handsFree() && !state.caller && !still, hang = (tag, on, at) => {
@@ -329,7 +429,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; say(B.ARMY.roost); }
     stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat);
   }
-  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5 });
+  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1 });
+  let music1 = null;
   /** The name of a bird that is being looked at, or has just been given one. */
   function hangNames() {
     const tag = $("tag-bird"), id = pointed ?? (named && performance.now() < named.until ? named.id : null), p = id && mode === "seat" && !flight && !still && stage.flock.find(id, spot);
@@ -455,7 +556,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   // --- the margin
   $("bag").innerHTML = plan.bag.map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b>${W.NAMES[k] ?? ""}</b><span></span></button>`).join("");
   const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind, b]));
-  for (const [id, icon] of [["swig", "lager"], ["toke", "rollup"]]) if (!$(id).querySelector("svg")) $(id).insertAdjacentHTML("afterbegin", ICONS[icon]);
+  for (const [id, icon] of [["swig", "lager"], ["toke", "rollup"], ["speaker", "speaker"]]) if (!$(id).querySelector("svg")) $(id).insertAdjacentHTML("afterbegin", ICONS[icon]);
   function drawBag() {
     const asleep = state.out?.kind === "doze", ready = mode === "seat" && !state.caller && !aiming;
     for (const [kind, b] of Object.entries(bagButtons)) {
@@ -469,7 +570,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const s = hands.smoking;
     $("toke").querySelector("b").textContent = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : "roll"];
     $("swig").querySelector("b").textContent = state.can?.left ? W.HANDS.lager : state.cans ? "Open another" : "Open a can";
-    $("swig").disabled = $("toke").disabled = !handsFree();
+    $("speaker").querySelector("b").textContent = box.out ? "Speaker away" : "Speaker";
+    $("swig").disabled = $("toke").disabled = $("speaker").disabled = !handsFree();
     $("units").textContent = state.units ? W.unitWords(state.units) : "";
     $("shuffle").disabled = !ready || asleep;
     $("feed").disabled = !handsFree() || !!state.caller;
@@ -626,6 +728,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     release();
     mode = "end";
     feed(false);
+    if (box.out) { box.out = box.on = false; tunes.pause(box.loud); stage.seats.box.show(false, true); drawDeck(); }
     aiming = solving = march = null;
     const best = bestRoute(afternoon, plan.seat, { bag: plan.bag }), sits = state.log.filter((e) => e.type === "sit").map((e) => e.seat), places = [plan.seat, ...sits, ...best.steps.map((s) => s.seat)].map((s) => world.seats[s]);
     const mid = (key) => (Math.min(...places.map((p) => p[key])) + Math.max(...places.map((p) => p[key]))) / 2, from = seated();
@@ -696,6 +799,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const stands = (kind) => near(stage.seats.sitter.localToWorld(things.anchor(kind).add(new THREE.Vector3(0, 0.08, 0))));
     if (hands.smoking && near(hands.tip(new THREE.Vector3()))) return smoke;
     if (state.can?.left && stands("lager")) return swig;
+    if (box.out && near(boxAt(new THREE.Vector3()))) return () => listen1();
     const kind = state.out?.kind, id = birdAt(ev);
     if (kind !== "lager" && W.HANDS[kind] && stands(kind)) return () => nip(kind);
     return id && (() => { named = { id, until: performance.now() + 5000 }; say(birds.known[id]?.n ? `${byId[id].name}. ${byId[id].habit}` : `${B.Name(id, birds.known)}: ${byId[id].seen}.`); });
@@ -724,6 +828,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     else if (key === "s") shuffle();
     else if (key === "r") reckon();
     else if (key === "f") feed();
+    else if (key === "l") speaker();
+    else if (key === "j") listen1();
+    else if (key === "k") skip();
+    else if (key === "v") louder();
     else if (key === "g") pickUp();
     else if (key === "p") packUp();
     else if (key === "b") look1("back", true);
@@ -777,6 +885,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       t = flight.clock[0] + (flight.clock[1] - flight.clock[0]) * k;
       if (flight.k === 1) { const { then } = flight; flight = null; then(); }
     } else if (mode === "seat") {
+      if (glance > 0) { glance = Math.max(0, glance - dt / 0.9); if (pressed.size || drag) glance = 0; look.pitch += (Math.min(look.pitch, -27) - look.pitch) * Math.min(1, dt * 5); look.yaw += (clamp(look.yaw, ...(stage.seats.box.group.position.x < 0 ? [-60, -22] : [22, 60])) - look.yaw) * Math.min(1, dt * 5); }
       for (const k of pressed) turn(ARROWS[k][0] * 55 * dt, -ARROWS[k][1] * 40 * dt);
       slide += clamp(state.end * 2 - 1 - slide, -dt * 4, dt * 4);
       const looking = held === "back" || held === "ahead" || (held === null && back > 0.02);
@@ -837,7 +946,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (mode !== "end") stage.seats.sit(seat(), slide);
     if (march && !march.ends) stage.seats.sitter.visible = false;
     const clock = now / 1000;
-    stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode });
+    music1 = tunes ? musicNow(clock) : null;
+    if (tunes) { placeSound(dt, clock, music1); hearPark(dt, music1); drawDeck(); }
+    stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode, music: music1 });
     moveBirds(clock, t);
     stage.fidget(still ? 0 : dt);
     // Strides, leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere glides.
@@ -907,11 +1018,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (has("swig")) { stage.seats.sit(seat(), slide); hands.swig(state.out?.kind, { left: 1 - number("done", 0) }); for (let k = 0; k < number("swig", 0.5) * 2.7; k += 0.05) stage.fidget(0.05); }
       if (has("with")) for (const who of params.get("with").split(",")) { const [type, n] = who.split("-"); stage.company.called({ type, who: +n || 0 }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who: +n || 0 }; if (!has("asking")) stage.company.answered({ type }, true); }
       if (has("with")) for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
+      if (has("speaker")) { box.out = box.on = true; box.loud = clamp(number("speaker", 1), 0, 3); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
       if (has("back")) { look1("back", true); back = 1; }
       if (params.get("view") === "up") getUp();
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },
     resize: (w, h, dpr) => stage.resize(w, h, dpr),
-    dispose() { stop.abort(); print.classList.remove("handy"); for (const id of ["note", "steady", "tag-can", "tag-roll", "tag-gift", "tag-bird"]) $(id).hidden = true; $("yes").onclick = $("no").onclick = null; stage.dispose(); onLeave(); },
+    dispose() { stop.abort(); tunes?.pause(); $("deck").hidden = true; print.classList.remove("handy"); for (const id of ["note", "steady", "tag-can", "tag-roll", "tag-gift", "tag-bird"]) $(id).hidden = true; $("yes").onclick = $("no").onclick = null; stage.dispose(); onLeave(); },
   };
 }

@@ -172,6 +172,14 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
     /** Another rollup made. */
     roll() { state.rollups++; note("rolled"); },
 
+    /** Whoever is beside you goes to sit somewhere else, sooner than they meant to. It costs nobody anything, and the other end is free again. */
+    excuse() {
+      if (!state.company) return false;
+      state.company = null;
+      note("excused");
+      return true;
+    },
+
     /** Yes or no to whoever is standing there. */
     answer(yes) {
       const { caller } = state;

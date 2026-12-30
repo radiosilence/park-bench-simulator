@@ -67,6 +67,19 @@ button.tag:hover { background: var(--red); color: var(--paper); }
 #note { position: absolute; left: 24px; top: 24px; margin: 0; max-width: 400px; background: var(--paper); padding: 13px 18px 15px; font-size: 18px; pointer-events: none; }
 #note[hidden], .tag[hidden] { display: none; }
 
+#deck { position: absolute; right: 18px; top: 18px; background: var(--paper); padding: 8px 10px 10px 12px; }
+#deck[hidden] { display: none; }
+#deck p { margin: 0 0 7px; display: flex; gap: 14px; align-items: flex-end; justify-content: space-between; line-height: 1.2; }
+#deck button { border: 1.5px solid var(--ink); padding: 5px 9px; font-size: 15px; margin-right: 5px; }
+#deck button:last-child { margin-right: 0; }
+#deck button:not(:disabled):hover { background: var(--ink); color: var(--paper); }
+#deck button:disabled { opacity: 0.35; }
+#level { display: flex; gap: 3px; align-items: flex-end; height: 16px; }
+#level i { width: 5px; background: var(--rule); }
+#level i:nth-child(1) { height: 5px; } #level i:nth-child(2) { height: 8px; } #level i:nth-child(3) { height: 12px; } #level i:nth-child(4) { height: 16px; }
+#level i.on { background: var(--ink); }
+#level i.on:nth-child(4) { background: var(--red); }
+
 /* Lies over the whole print, so only what is in it may take the pointer. */
 #panel { position: absolute; inset: 0; display: grid; place-items: end start; padding: 34px; pointer-events: none; }
 #panel > * { pointer-events: auto; }
@@ -186,6 +199,8 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #scrap { left: 10px; bottom: 10px; max-width: calc(100% - 20px); }
   #place { font-size: 13px; }
   #note { left: 10px; top: 10px; max-width: calc(100% - 20px); font-size: 16px; }
+  #deck { right: 10px; top: 10px; padding: 6px 8px 8px 9px; }
+  #deck p { margin-bottom: 5px; font-size: 15px; }
   #panel { padding: 14px; }
   #panel h1 { font-size: 32px; }
   #ending { grid-template-columns: 1fr; }

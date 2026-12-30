@@ -27,5 +27,11 @@ export const TWIG = 10; // minutes ahead a twig is planted for
 export const NEAR_ENOUGH = 2.5; // minutes out it may be and still count
 export const BACK = { seat: 10, above: 30 }, AHEAD = 30; // minutes seen by looking back, and by looking ahead
 
+/**
+ * Where the little speaker stands, from the middle of the bench: along it, ahead of it and above the ground, in metres.
+ * It has the empty side of a bench with a back, the outer end of one without, and the near edge of a table.
+ */
+export const speakerSpot = ({ back, table }, end) => (table ? [end * 0.74, -0.62, 0.761] : back ? [end * -0.07, -0.13, 0.468] : [end * 0.76, -0.12, 0.468]);
+
 /** London minutes that pass in a second of play with each thing out. Time goes quicker in a good book. */
 export const PACE = { idle: 0.3, orange: 0.32, tea: 0.4, lager: 0.42, knitting: 0.45, crossword: 0.45, radio: 0.6, chapter: 0.65, doze: 1.35, hurry: 5 };

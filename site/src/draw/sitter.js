@@ -3,7 +3,9 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { createCan } from "./lager.js";
 import { createHands } from "./hands.js";
+import { createBox } from "./speaker.js";
 import { heightAt } from "../sim/world.js";
+import { speakerSpot } from "../sim/things.js";
 
 const c = (hex) => new THREE.Color(hex);
 const PAINT = c("#7f9a6a"), IRON = c("#8a7f78"), TROUSER = c("#d9b56c"), BOOT = c("#d56a45"), SOLE = c("#f3e3c0"), LACE = c("#f6ead0"), SOCK = c("#d64a3a");
@@ -81,15 +83,17 @@ function boot(b, x, ankle, out, { boot: BOOT, sole: SOLE, lace: LACE }) {
 }
 
 const MINE = { trouser: TROUSER, sock: SOCK, boot: BOOT, sole: SOLE, lace: LACE };
-export function legs(b, wear = MINE) {
+/** Two legs, and a boot on each, which may go into builders of their own as `boots` so that a foot can move. */
+export function legs(b, wear = MINE, boots = [b, b]) {
   const pairs = [{ hip: [-0.09, 0.53, 0.12], knee: [-0.13, 0.515, -0.4], ankle: [-0.135, 0.155, -1.04], out: -0.2 }, { hip: [0.09, 0.53, 0.12], knee: [0.13, 0.53, -0.38], ankle: [0.1, 0.155, -0.99], out: 0.24 }];
-  for (const { hip, knee, ankle, out } of pairs) {
+  for (const [i, { hip, knee, ankle, out }] of pairs.entries()) {
     const mix = (p, q, t, up = 0) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t + up, p[2] + (q[2] - p[2]) * t];
     b.tube([[...hip, 0.085], [...mix(hip, knee, 0.5), 0.078], [...mix(hip, knee, 0.86, 0.004), 0.066], [...mix(hip, knee, 1.0, -0.006), 0.064], [...mix(knee, ankle, 0.12, -0.002), 0.061],
       [...mix(knee, ankle, 0.35), 0.06], [...mix(knee, ankle, 0.7), 0.054], [...mix(knee, ankle, 0.86), 0.06]], wear.trouser, { sides: 18 });
     b.tube([[...mix(knee, ankle, 0.8), 0.042], [...ankle, 0.044]], wear.sock, { sides: 12 });
-    boot(b, ankle[0], ankle, out, wear);
+    boot(boots[i], ankle[0], ankle, out, wear);
   }
+  return pairs.map((p) => p.ankle);
 }
 
 /** The things from the bag, standing on the slats beside the sitter. Each has a `set(progress)`. */
@@ -196,10 +200,10 @@ export function createSeats(world, plate) {
   }
 
   const sitterMaterial = solidMaterial(plate, { near: true, marks: CLOTH });
-  const body = builder();
-  legs(body);
+  const body = builder(), boots = [builder(), builder()], ankles = legs(body, MINE, boots);
   const sitter = new THREE.Group(), legMesh = new THREE.Mesh(body.geometry(), sitterMaterial), things = createThings(sitterMaterial, plate), hands = createHands(sitterMaterial, plate, things);
-  sitter.add(legMesh, things.group, things.aside, hands.group);
+  const feet = boots.map((b, i) => { const m = new THREE.Mesh(b.geometry().translate(...ankles[i].map((k) => -k)), sitterMaterial); m.position.set(...ankles[i]); return m; }), box = createBox(plate);
+  sitter.add(legMesh, ...feet, things.group, things.aside, hands.group, box.group);
   sitter.visible = false;
   group.add(sitter);
 
@@ -213,7 +217,9 @@ export function createSeats(world, plate) {
   let hero = null, heroBench = null, model = null;
 
   return {
-    group, sitter, things, hands, place,
+    group, sitter, things, hands, place, box,
+    /** Taps the boot that a robin would not choose, `lift` from 0 to 1. */
+    tap(lift, end) { feet.forEach((f, i) => { f.rotation.x = i === (end > 0 ? 1 : 0) ? -0.16 * lift : 0; }); },
     /** Puts the sitter on a seat; `end` is -1 or 1, and may be anything between while shuffling. */
     sit(seat, end) {
       sitter.visible = !!seat;
@@ -222,7 +228,7 @@ export function createSeats(world, plate) {
       sitter.matrixAutoUpdate = false;
       sitter.matrix.multiplyMatrices(m, offset);
       if (!hands.drinking) hands.side = (seat.back ? 1 : -1) * (Math.sign(end) || 1);
-      legMesh.visible = seat.kind !== "table";
+      legMesh.visible = feet[0].visible = feet[1].visible = seat.kind !== "table";
       const lap = things.onLap, table = seat.kind === "table", arm = seat.back && !table && !lap;
       // A cup goes on the arm of the bench; anything to read goes across the knees.
       const beside = !arm && !table && !lap && things.kind === "radio", out = Math.sign(end);
@@ -230,6 +236,9 @@ export function createSeats(world, plate) {
       // The can has the front of the arm, or the slats on the empty side, or its own corner of the table.
       things.aside.position.set(...(table ? [hands.side < 0 ? -0.34 : 0.22, 0.29, -0.44] : seat.back ? [out * (0.82 - END), 0.211, -0.235] : [-out * (things.kind === "radio" ? 0.52 : 0.34), 0, -0.08]));
       things.aside.rotation.y = -0.17 * Math.sign(things.aside.position.x);
+      const [along, ahead, up] = speakerSpot({ back: seat.back, table }, out);
+      box.group.position.set(along - end * END, up, ahead);
+      box.group.rotation.y = Math.atan2(-box.group.position.x, 0.12 - ahead) + 0.42 * Math.sign(box.group.position.x);
       things.group.rotation.x = lap && !table ? 0.3 : 0;
       if (arm || table) things.stand(0, 0, 0);
       else things.stand(-Math.sign(end) * 0.36 - 0.12, -0.1, 0.06);

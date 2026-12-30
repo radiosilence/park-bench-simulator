@@ -44,12 +44,16 @@ export const TELL = {
   returned: ({ who, gift }) => `${byId[who].name} puts ${GIFTS[gift].replace(/^an? /, "the ")} back where it was and stands next to it.`,
   lost: ({ gift }) => `That's ${GIFTS[gift].replace(/^an? /, "the ")} gone. Somewhere there's a nest with your things in it.`,
   fetched: ({ who, gift }) => `${byId[who].name} has got ${GIFTS[gift].replace(/^an? /, "your ")} back from the magpies. Nobody's saying how.`,
+  nodding: ({ who, known, any }) => any([`${Name(who, known)} is nodding. It might be the walking.`, `${Name(who, known)} comes closer, head going. It's heard worse.`]),
+  turned: ({ who, known }) => `${Name(who, known)} turns its back on the speaker. That's the review.`,
+  agreed: ({ any }) => any(["Every crow on the grass is nodding. Nobody started it.", "They're all going in time. From the path it must look planned."]),
+  rival: ({ who, on, known }) => (on ? `${Name(who, known)} lands on the speaker and sings over it. It isn't close.` : `${Name(who, known)} is singing against it, from a height, and winning.`),
   drill: ({ any }) => any(["They all look at you, at the same moment. Then they all stop.", "Every crow turns its head to the left. There's nothing to the left.", "It goes quiet. You're being looked at by a committee."]),
 };
 /** What matters most, when several things happen at once; the rest can wait or be missed. */
-export const WEIGHT = { army: 9, friend: 8, named: 7, stolen: 7, seenoff: 7, returned: 6, fetched: 7, gift: 7, lost: 6, seen: 5, again: 4, arm: 3, boot: 3, crack: 3, robbed: 3, stack: 2, round: 2, beg: 3, room: 3, buried: 2, drill: 4, startled: 4, squabble: 2, dither: 1 };
+export const WEIGHT = { army: 9, friend: 8, named: 7, stolen: 7, seenoff: 7, returned: 6, fetched: 7, gift: 7, lost: 6, seen: 5, again: 4, arm: 3, boot: 3, crack: 3, robbed: 3, stack: 2, round: 2, beg: 3, room: 3, buried: 2, drill: 4, startled: 4, squabble: 2, dither: 1, nodding: 3, turned: 4, agreed: 5, rival: 4 };
 /** Things worth saying only the first few times in an afternoon. */
-export const TIMES = { arm: 2, boot: 2, buried: 1, crack: 1, round: 1, beg: 1, room: 1, stack: 2, squabble: 1, robbed: 1, dither: 3, drill: 2, startled: 2, again: 4 };
+export const TIMES = { arm: 2, boot: 2, buried: 1, crack: 1, round: 1, beg: 1, room: 1, stack: 2, squabble: 1, robbed: 1, dither: 3, drill: 2, startled: 2, again: 4, nodding: 2, turned: 2, agreed: 2, rival: 2 };
 
 export const ARMY = {
   walk: ["They walk you there. People step off the path without quite knowing why.", "You've an escort. Nobody asks you for the time.", "A man with a frisbee puts it away as you go by."],
