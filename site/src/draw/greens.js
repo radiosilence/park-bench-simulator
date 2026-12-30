@@ -4,7 +4,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 
-const c = (hex) => new THREE.Color(hex), IRON = c("#2b3238"), BRICKS = c("#b9694c"), COPING = c("#c4795a");
+const c = (hex) => new THREE.Color(hex), IRON = c("#2b3238"), PALE = c("#e9e6da"), BRICKS = c("#b9694c"), COPING = c("#c4795a");
 const SOIL = 0.42; // metres up to the top of the soil in a raised bed
 
 const within = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
@@ -17,7 +17,7 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
   if (world.beds.length) {
     const wall = builder(), top = [];
     // Garden walls, straight on both sides with a pillar at each end, and fences of boards.
-    for (const { p, h, on, rail, board, hedge } of world.walls) if (!hedge) for (let i = 0; i + 1 < p.length; i++) {
+    for (const { p, h, on, rail, board, hedge, lamps } of world.walls) if (!hedge) for (let i = 0; i + 1 < p.length; i++) {
       const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, za = heightAt(world, ax, ay), zb = heightAt(world, bx, by);
       const slab = (u0, u1, half, lo, hi, colour) => { const q = (u, s, up) => [ax + dx * u - dy * s, za + ((zb - za) * u) / l + up, -(ay + dy * u + dx * s)], [a, b, e, f] = [[u0, -half], [u1, -half], [u1, half], [u0, half]]; for (const [m, n] of [[a, b], [b, e], [e, f], [f, a]]) wall.quad(q(...m, lo), q(...n, lo), q(...n, hi), q(...m, hi), colour); wall.quad(q(...a, hi), q(...b, hi), q(...e, hi), q(...f, hi), colour); };
       if (board) {
@@ -31,6 +31,8 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
       if (rail) { slab(0, l, 0.016, h + 0.08, h + 0.12, IRON); slab(0, l, 0.016, h + rail - 0.14, h + rail - 0.1, IRON); for (let u = 0.3; u < l - 0.2; u += 0.125) slab(u - 0.009, u + 0.009, 0.009, h, h + rail, IRON); }
       const ends = i ? [l] : [0, l]; for (let u = 3; rail && u < l - 1.5; u += 3) ends.push(u);
       for (const u of ends) { slab(u - 0.2, u + 0.2, 0.2, -0.4, tall, brick); slab(u - 0.25, u + 0.25, 0.25, tall, tall + 0.09, cope); }
+      // Lanterns on the piers of a gate.
+      for (const u of lamps ?? []) { slab(u - 0.03, u + 0.03, 0.03, tall, tall + 0.2, IRON); slab(u - 0.11, u + 0.11, 0.11, tall + 0.2, tall + 0.46, PALE); for (const [r, y] of [[0.13, 0.18], [0.16, 0.46], [0.07, 0.51]]) slab(u - r, u + r, r, tall + y, tall + y + 0.05, IRON); }
     }
     for (const { p, h } of world.beds) {
       const ring = p.slice(0, -1), turn = ring.reduce((s, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return s + x * v - u * y; }, 0) > 0 ? 1 : -1;

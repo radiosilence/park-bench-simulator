@@ -169,9 +169,9 @@ const FRONTS = /* glsl */ `
         // A church of the nineties in yellow brick: two flat pillars of stone, and a tall window with a round head in the middle.
         float front = step(9.0, len) * step(len, 9.9), x = along - len * 0.5, u = abs(x) < 2.6 ? abs(abs(x) - 1.85) : abs(abs(x) - 3.95), v = mod(up - 0.6, 2.9), level = floor((up - 0.6) / 2.9);
         paper = mix(paper, vec3(0.90, 0.84, 0.72), front * slot(vec2(abs(x), up), vec2(2.85, -1.0), vec2(3.2, eave + 2.0)));
-        float win = slot(vec2(u, v), vec2(-1.0, 0.35), vec2(0.5, 1.95 - 0.3 * step(1.5, level))) * step(up, 9.8) * front * step(1.1, abs(x)), tallest = arched(vec2(x, up), 0.85, 3.9, 9.9) * front;
-        paper = mix(paper, trim, max(slot(vec2(u, v), vec2(-1.0, 0.25), vec2(0.6, 2.2 - 0.3 * step(1.5, level))) * step(up, 9.8) * front * step(1.1, abs(x)), arched(vec2(x, up), 1.0, 3.8, 9.9) * front));
-        glass = max(win, tallest * step(0.12, abs(mod(up - 0.4, 2.9) - 1.5))) * (1.0 - near * step(abs(abs(x) - 1.85), 0.03));
+        float win = slot(vec2(u, v), vec2(-1.0, 0.35), vec2(0.5, 1.95 - 0.3 * step(1.5, level))) * step(up, 9.8) * front * step(1.1, abs(x)), tallest = arched(vec2(x, up), 0.85, 3.9, 9.9) * front, gap = slot(vec2(x, up), vec2(-1.0, 6.45), vec2(1.0, 7.05));
+        paper = mix(paper, trim, max(slot(vec2(u, v), vec2(-1.0, 0.25), vec2(0.6, 2.2 - 0.3 * step(1.5, level))) * step(up, 9.8) * front * step(1.1, abs(x)), arched(vec2(x, up), 1.0, 3.8, 9.9) * front * (1.0 - gap)));
+        glass = max(win, tallest * (1.0 - gap) * step(0.09, abs(up - 9.0)) * step(0.04, abs(up - 8.0))) * (1.0 - near * step(abs(abs(x) - 1.85), 0.03));
         float door = slot(vec2(x, up), vec2(-0.85, 0.0), vec2(0.85, 2.6)) * front; paper = mix(paper, trim, door); glass = max(glass, door * slot(vec2(abs(x), up), vec2(0.08, 0.2), vec2(0.75, 2.45)));
         paper = mix(paper, vec3(0.95, 0.94, 0.91), slot(vec2(x, up), vec2(-1.9, 2.75), vec2(1.9, 3.65)) * front); glass *= 1.0 - slot(vec2(x, up), vec2(-1.9, 2.75), vec2(1.9, 3.65));
         lit = uDusk * 0.6;
@@ -187,6 +187,8 @@ const FRONTS = /* glsl */ `
         paper = mix(paper, stone, on * max((1.0 - upper) * slot(q, vec2(-0.1 - 0.12 * (up - hi), hi), vec2(0.1 + 0.12 * (up - hi), hi + 0.4)), slot(q, vec2(-half_ - 0.12, lo - 0.14), vec2(half_ + 0.12, lo))));
         float frame = on * slot(q, vec2(-half_, lo), vec2(half_, hi)), light = on * slot(q, vec2(-half_ + 0.09, lo + 0.09), vec2(half_ - 0.09, hi - 0.09));
         float cols = half_ > 0.4 ? 3.0 : 2.0; vec2 pane2 = vec2((q.x + half_ - 0.09) / (2.0 * half_ - 0.18) * cols, (up - lo - 0.09) / (hi - lo - 0.18) * 4.0), bar = abs(fract(pane2) - 0.5);
+        // Round lamps by the outer windows of each wing.
+        paper = mix(paper, vec3(0.94), wing * step(length(vec2(abs(x) - 2.42, up - 3.2)), 0.14));
         paper = mix(paper, vec3(0.97), frame);
         glass = light * (1.0 - near * max(step(0.45, bar.x), step(0.46, bar.y))) * (1.0 - step(abs(up - (lo + hi) * 0.5), 0.035));
         // Net curtains, and a dark room over them.
