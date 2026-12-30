@@ -9,6 +9,8 @@ import { createTown } from "./town.js";
 import { createGreens } from "./greens.js";
 import { createRailings } from "./railings.js";
 import { createBins } from "./bins.js";
+import { createNames } from "./names.js";
+import { createBike } from "./bike.js";
 import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
@@ -52,7 +54,10 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const greens = town && createGreens(world, plate, palette, ground, casts, { month: afternoon.date.m }), railings = town && createRailings(world, plate, ground);
   const bins = createBins(world, plate, casts, life.near);
   if (town) scene.add(greens, railings.group);
-  scene.add(bins.group);
+  const bike = createBike(world, plate, casts, ground, life.near);
+  scene.add(bins.group, bike.group);
+  const names = createNames(world);
+  scene.add(names.mesh);
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
@@ -84,7 +89,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0, chores = [], soaked = {};
   return {
-    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, ground, press, twig, names, bike,
     get settling() { return chores.length > 0; },
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
     settle(seat, bit = false) {
@@ -97,7 +102,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       ground.settle(seat.x, seat.y, seat.f);
       life.settle(seat);
       weather.settle(seat, life.path);
-      chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => { railings?.settle(seat); bins.settle(seat); }];
+      chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => { railings?.settle(seat); bins.settle(seat); bike.settle(seat, trunks.stems.filter(([x, y]) => Math.hypot(x - seat.x, y - seat.y) < 24)); }];
       if (!bit) for (const chore of chores.splice(0)) chore();
     },
     /** Makes way for the sun of an hour before the afternoon began: the leaves that would hide it from the seat are trimmed. */
@@ -170,6 +175,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       weather.dispose();
       skylight.dispose();
       flock.dispose();
+      bike.dispose();
       seats.dispose();
       shade.dispose();
       casts.dispose();

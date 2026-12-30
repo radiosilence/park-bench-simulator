@@ -98,8 +98,8 @@ async function gunzip(url, tally) {
 export async function loadWorld(folder, onProgress = () => {}) {
   let total = 0, got = 0;
   const tally = { add: (n) => { total += n; }, got: (n) => { got += n; onProgress(got / Math.max(total, 1)); } };
-  const [scene, ground, above, under] = await Promise.all([
-    fetch(`${folder}/scene.json`).then((r) => r.json()), gunzip(`${folder}/ground.gz`, tally), gunzip(`${folder}/above.gz`, tally), gunzip(`${folder}/under.gz`, tally),
+  const [scene, names, ground, above, under] = await Promise.all([
+    fetch(`${folder}/scene.json`).then((r) => r.json()), fetch(`${folder}/names.json`).then((r) => r.json()).catch(() => null), gunzip(`${folder}/ground.gz`, tally), gunzip(`${folder}/above.gz`, tally), gunzip(`${folder}/under.gz`, tally),
   ]);
-  return buildWorld(scene, ground, above, under);
+  return buildWorld({ ...scene, names }, ground, above, under); // a map whose names went missing is still a map
 }
