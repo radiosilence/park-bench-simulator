@@ -32,6 +32,7 @@ import { dial } from "./dial.js";
 import { message } from "./cards.js";
 import * as N from "./nightwords.js";
 import { createFox } from "./sim/fox.js";
+import { standing, eveningOut, outside, heardFrom, NOD, FAR } from "./sim/friends.js";
 import { sunDay } from "./sim/sun.js";
 import { share } from "./sim/weather.js";
 import { known } from "./skies.js";
@@ -952,6 +953,30 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     stage.company.fox(dt, fox.about ? fox : null, foot ? [x, -z, y] : [seat().x, seat().y, footing(world, seat()) + 1.1]);
     for (const e of fox.events.splice(0)) if (N.FOX[e] && about() && Math.hypot(fox.x - (foot?.x ?? seat().x), fox.y - (foot?.y ?? seat().y)) < 14) { mutter(any(N.FOX[e])); if (e === "looks" && !foot) snap(38); }
   }
+  // --- the friends outside the cafe, who are there whether or not anybody comes
+  const there = standing(world), evening = there && eveningOut(afternoon.date, afternoon.sunset), party = { is: null, metres: Infinity, from: null, told: new Set() };
+  const echoes = () => surroundings(world, there.box.x, there.box.y);
+  function moveFriends(dt, t) {
+    if (!there || mode === "opening") return;
+    const { camera } = stage, { x, y, z } = camera.position, { box: big } = there, high = mode === "up" || mode === "end", heard = sound?.party;
+    party.is = mode === "end" ? null : outside(evening, t, afternoon.air(t));
+    if (!party.from || Math.hypot(party.from[0] - x, party.from[1] + z) > 0.8) { party.from = [x, -z]; party.metres = heardFrom(world, big, x, -z); }
+    const plays = party.is === "music" && !still && party.metres < FAR;
+    heard?.set(plays, echoes, big.yaw);
+    if (plays && heard) {
+      eye.set(big.x, footing(world, seat()) + 1, -big.y).sub(camera.position).setY(0).normalize();
+      aside.setFromMatrixColumn(camera.matrixWorld, 0);
+      heard.hear({ metres: high ? Math.max(40, party.metres) : party.metres, side: clamp(aside.dot(eye) * 0.75, -0.75, 0.75) * clamp(party.metres / 3, 0, 1), off: (1 + Math.sin(big.yaw) * eye.x - Math.cos(big.yaw) * eye.z) / 2 });
+    }
+    stage.company.party(still ? 0 : dt, { is: high ? null : party.is, t, beats: still ? 1.5 : plays ? heard?.beats() ?? null : null, push: still ? 0.5 : heard?.push() ?? 0, turning: !!heard?.turning, foot, eyes: [x, y, z] });
+    const once = (what, words) => { if (party.told.has(what)) return; party.told.add(what); mutter(any(words)); };
+    if (!about() || still || party.metres > 28 || flight || state.caller || state.out?.kind === "doze" || holding() || performance.now() - murmured < 3800) return;
+    if (party.is === "music") {
+      once("there", foot ? N.FRIENDS.there : [...N.FRIENDS.there, ...N.FRIENDS.felt]);
+      if (foot && Math.hypot(foot.x - there.middle.x, foot.y - there.middle.y) < 3.4) once("over", N.FRIENDS.over);
+      if (music1?.loud > 0 && party.metres < NOD) once("ours", N.FRIENDS.ours);
+    } else if (party.is && party.told.has("there")) once("goodbyes", N.FRIENDS.goodbyes);
+  }
   const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5 && t < afternoon.dawn - 25, lamp: dark(t) && lamplit(), speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
   /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
   function airNow() {
@@ -1539,7 +1564,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function goesDown() {
     // Whatever was still waiting to be said of the shade is no longer true.
     if (!later?.asks) later = null;
-    cut(any(N.SUNSET[afternoon.sunny ? "seen" : "hidden"]));
+    cut(`${any(N.SUNSET[afternoon.sunny ? "seen" : "hidden"])}${recall("night") ? "" : ` ${N.FROM_HERE}`}`);
+    remember("night", 1);
     onSunset({ state }, afternoon.kind);
     // The night has a picture of its own to look for.
     taken = wanted = null;
@@ -1938,12 +1964,13 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     else if (mode === "opening" && hover) {
       // Waiting to be chosen: the whole afternoon goes over, again and again.
       if (hover.held === null) {
-        hover.t += dt * ((closes - afternoon.start) / 16);
+        // The hands go round to show what there is of an afternoon, but tonight is from this minute.
+        if (options.now === undefined) hover.t += dt * ((closes - afternoon.start) / 16);
         if (hover.t > closes + 14) hover.t = afternoon.start;
         if (!calm) over.yaw += dt * 1.6;
       }
       aim(above());
-      t = hover.held ?? (calm ? Math.min(closes - 1, afternoon.start + 60) : Math.min(closes - 1, hover.t));
+      t = hover.held ?? (calm && options.now === undefined ? Math.min(closes - 1, afternoon.start + 60) : Math.min(closes - 1, hover.t));
       dial.at(t);
     } else if (mode === "opening") aim(seated());
     else if (mode === "end" && !replay.done) {
@@ -1987,13 +2014,14 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     minds();
     const clock = now / 1000;
     music1 = tunes ? musicNow(clock) : null;
-    round.music = !!music1;
+    round.music = !!music1 || (party.is === "music" && party.metres < NOD);
     if (tunes) { placeSound(dt, clock, music1); hearPark(dt, music1); drawDeck(); }
     stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: flight?.level || mode === "foot" ? "foot" : mode, foot: flight?.level || mode === "foot" ? { x: stage.camera.position.x, y: -stage.camera.position.z, z: stage.camera.position.y - 0.08 } : null, music: music1, can: !!state.can?.left, crows: flock.birds.filter((b) => b.kind === "crow" && b.at === "ground") });
     hearRegulars(dt);
     moveBirds(clock, t, dt);
     movePigeons(dt, t);
     moveFox(dt, t);
+    moveFriends(dt, t);
     shiver(dt, clock);
     fall(still ? 0 : dt);
     stage.fidget(still ? 0 : dt, steaming());
@@ -2037,7 +2065,10 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (thing === "crossword") nextClue();
     snap(1);
   } else if (round.resumed) say(left.moved === "sky" ? (options.sky ? S.CLEARED : S.PUT_BACK) : left.moved === "dawn" ? N.DAWN : left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
-  else say(left && !left.moved ? (left.round.rules === RULES ? W.MOVED : W.AFRESH) : options.says ?? `${seatName(state.seat)}.`);
+  else {
+    const opens = left && !left.moved ? (left.round.rules === RULES ? W.MOVED : W.AFRESH) : options.says ?? `${seatName(state.seat)}.`, first = dark() && !still && !recall("night");
+    say(first ? `${opens} ${N.FIRST_NIGHT[world.place]}` : opens, first ? READ : 0);
+  }
   drawBag();
 
   return {
@@ -2052,13 +2083,14 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       dial.away();
       $("margin").hidden = false;
       mode = "seat";
+      if (dark() && !still) remember("night", 1);
       if (hover) {
         const from = above(), t = hover.held ?? Math.min(closes - 1, hover.t);
         hover = null;
         mode = "moving";
         stage.seats.enlarge(1);
         look.yaw = 0;
-        fly(from, seated(), 2.6, () => { mode = "seat"; drawBag(); print.focus({ preventScroll: true }); }, [t, state.t]);
+        fly(from, seated(), 2.6, () => { mode = "seat"; murmured = performance.now(); drawBag(); print.focus({ preventScroll: true }); }, [t, state.t]);
       }
       if (round.resumed) resume();
       drawBag();
@@ -2085,6 +2117,6 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     clock,
     /** Shows one minute from above while an afternoon is being chosen, or with null all of them in turn again. */
     hold(t) { if (!hover) return; if (t === null && hover.held !== null) hover.t = Math.max(afternoon.start, hover.held); hover.held = t; if (t !== null) stage.morning(t); },
-    dispose() { letGo(); stay(); unlock(); dial.away(); store(); stop.abort(); tunes?.pause(); print.classList.remove("handy"); for (const id of ["deck", "bag", "note", "steady", "tag-gift", "tag-empty", "tag-thing", "tag-end", "tag-dog", "tag-twig", "tag-bird", "tag-foot", "tag-you", "round", "ways", "compass"]) $(id).hidden = true; $("near").textContent = ""; stage.dispose(); onLeave(); },
+    dispose() { letGo(); stay(); unlock(); dial.away(); store(); stop.abort(); tunes?.pause(); sound?.party.set(false); print.classList.remove("handy"); for (const id of ["deck", "bag", "note", "steady", "tag-gift", "tag-empty", "tag-thing", "tag-end", "tag-dog", "tag-twig", "tag-bird", "tag-foot", "tag-you", "round", "ways", "compass"]) $(id).hidden = true; $("near").textContent = ""; stage.dispose(); onLeave(); },
   };
 }

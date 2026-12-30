@@ -290,7 +290,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
       skylight.pass(dt);
-      night.draw(near ? plate.uSeat.value : camera.position);
+      night.draw(near ? plate.uSeat.value : camera.position, life.glows);
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
     },

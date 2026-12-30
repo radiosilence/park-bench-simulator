@@ -1,11 +1,7 @@
 // The tunes, written out as what is played in each bar. Steps are sixteenths, keys are numbered as on a keyboard with 60
 // in the middle, and `b` is whoever is playing: see tape.js for what it can be asked to do.
 
-/** A row of drums as it looks: X loud, x middling, o quiet. */
-const LOUD = { X: 1, x: 0.7, o: 0.38 };
-const row = (b, name, steps, level = 1, how) => { for (let i = 0; i < steps.length; i++) if (LOUD[steps[i]]) b.hit(name, i, LOUD[steps[i]] * level, how); };
-const line = (b, notes, play) => { for (const [step, key, long = 2] of notes) play(step, key, long); };
-const within = (bar, ...spans) => spans.some(([a, z]) => bar >= a && bar < z);
+import { row, line, within } from "./rows.js";
 
 // --- Half Shade: dub, in D minor. The bass has the tune; everybody else drops in, says one thing and leaves.
 const DUB = { Dm: [62, 65, 69], Gm: [62, 67, 70], Am: [60, 64, 69], Bb: [62, 65, 70], C: [60, 64, 67] };
