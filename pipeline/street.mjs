@@ -60,8 +60,36 @@ export const LOOKS = [
 ];
 const inside = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
 
-/** Gives each building of the list its look. */
+/**
+ * What stands on the pavements in the photographs. `f` is the way it looks, clockwise from north. A bicycle is given a
+ * point and leans on the railing nearest to it. The cars are the ones that seem to live there.
+ */
+const THINGS = [
+  { k: "pillar", x: 920.6, y: 851.6, f: 270 }, { k: "bin", x: 921.9, y: 850.4, f: 0 },
+  ...[[916.3, 894.1], [915.4, 893], [916.9, 892.5], [917.6, 896.4], [918.4, 897.6], [915.1, 958.6], [914.4, 960.4]].map(([x, y]) => ({ k: "bollard", x, y, band: 1 })),
+  ...[[922.6, 1019], [921.4, 1019.8], [919.6, 1021.2], [923.4, 1027.2]].map(([x, y]) => ({ k: "bollard", x, y })),
+  { k: "cabinet", x: 936.2, y: 873.4, f: 90, wide: 1.3 }, { k: "cabinet", x: 913.4, y: 935.2, f: 90, wide: 0.8 },
+  { k: "bin", x: 936.6, y: 899.2, f: 0 }, { k: "bin", x: 936.9, y: 960.4, f: 0 },
+  { k: "lights", x: 942.3, y: 1003.4, f: 180 }, { k: "lights", x: 942.4, y: 1006.6, f: 0 }, { k: "lights", x: 952.9, y: 1003.2, f: 180 }, { k: "lights", x: 953.1, y: 1006.8, f: 0 },
+  { k: "lamp", x: 939.6, y: 1013.4, f: 90, lean: -0.11 },
+  { k: "hire", x: 922.3, y: 855.2, f: 183, off: 0.62 }, { k: "bicycle", x: 922.4, y: 857.6, lean: 0.12 }, { k: "bicycle", x: 921.6, y: 885.6, lean: 0.12 }, { k: "bicycle", x: 926.6, y: 1009.6, lean: 0.12 },
+  ...[[905.2, 881.5, 84, 0.95], [905.4, 884.4, 88, 0.15], [904.8, 887.2, 92, 0.5], [911.6, 896.9, 100, 0.15], [900.2, 886.4, 90, 0.8], [917.2, 996.6, 96, 0.55], [917.7, 1000, 96, 0.15], [918.2, 1005.6, 98, 0.8], [910.4, 966.4, 4, 0.55]].map(([x, y, f, paint]) => ({ k: "car", x, y, f, paint })),
+];
+/** Where bands of small bricks cross the footway: from the railing to the shops. */
+const BANDS = [[923, 846.5, 916.9, 846.6], [922.9, 858.9, 914.9, 859.2], [922.4, 884.6, 912.6, 884.9], [922.2, 898.6, 910, 899.1], [922.4, 912.8, 910, 913.3], [921.9, 949.6, 909, 950.4], [922.3, 962.4, 909, 963.4], [923.6, 992, 916.4, 993.4], [927.4, 1009, 918, 1010.6], [929.5, 1024.6, 919, 1026.6]];
+
+/** Gives each building of the list its look, and puts the things in the street. */
 export function street(scene) {
+  scene.bands = BANDS;
+  scene.street = THINGS.map(({ off = 0.24, ...t }) => {
+    if (t.k !== "bicycle" && t.k !== "hire") return t;
+    let best = null;
+    for (const { k, p } of scene.rails) if (k === "rail") for (let i = 0; i + 1 < p.length; i++) {
+      const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, l = Math.hypot(dx, dy), u = Math.max(0, Math.min(1, ((t.x - ax) * dx + (t.y - ay) * dy) / (l * l))), x = ax + dx * u, y = ay + dy * u, d = Math.hypot(t.x - x, t.y - y);
+      if (!best || d < best.d) best = { d, x: x + ((t.x - x) / d) * off, y: y + ((t.y - y) / d) * off, f: (Math.atan2(dx, dy) * 180) / Math.PI, side: Math.sign((t.x - x) * dy - (t.y - y) * dx) };
+    }
+    return { ...t, x: Math.round(best.x * 100) / 100, y: Math.round(best.y * 100) / 100, f: Math.round(best.f), ...(t.lean && { lean: t.lean * best.side }) };
+  });
   for (const { at, corner, ...look } of LOOKS) {
     const house = scene.buildings.find((b) => (corner ? b.p.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < 1) : inside(at, b.p)));
     if (!house) throw new Error(`No building at ${at}`);

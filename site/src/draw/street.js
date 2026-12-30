@@ -1,0 +1,56 @@
+import * as THREE from "three";
+import { builder } from "./solids.js";
+
+const c = (hex) => new THREE.Color(hex), BLACK = c("#2b3238"), WHITE = c("#f1ede2"), RED = c("#c8302a"), STEEL = c("#8d979a"), GREEN = c("#6f8c7f"), AMBER = c("#e8b23a");
+const cylinder = (b, r0, r1, h, y, colour, m, sides = 12) => b.add(new THREE.CylinderGeometry(r0, r1, h, sides), colour, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y + h / 2, 0)));
+/** A rod between two points of a thing. */
+function rod(b, p, q, r, colour, m, sides = 6) {
+  const [a, z] = [p, q].map((v) => new THREE.Vector3(...v)), along = z.clone().sub(a), l = along.length();
+  b.add(new THREE.CylinderGeometry(r, r, l, sides), colour, m.clone().multiply(new THREE.Matrix4().compose(a.add(z).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize()), new THREE.Vector3(1, 1, 1))));
+}
+const box = (b, x, y, z, sx, sy, sz, colour, m) => b.add(new THREE.BoxGeometry(sx, sy, sz), colour, m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)));
+
+/** A bicycle from the side: it points along -z, and stands with its wheels on the ground. */
+function bicycle(b, m, { frame, guards = 0, basket = null, tyre = 0.018 }) {
+  const r = 0.335, wheels = [-0.52, 0.5];
+  for (const z of wheels) {
+    const hub = m.clone().multiply(new THREE.Matrix4().makeTranslation(0, r, z));
+    b.add(new THREE.TorusGeometry(r - tyre, tyre, 5, 26).rotateY(Math.PI / 2), BLACK, hub);
+    b.add(new THREE.CylinderGeometry(0.028, 0.028, 0.08, 7).rotateZ(Math.PI / 2), STEEL, hub);
+    for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; rod(b, [0, 0, 0], [0, Math.sin(a) * (r - 0.03), Math.cos(a) * (r - 0.03)], 0.0022, STEEL, hub, 3); }
+    if (guards) for (let k = 0; k < 8; k++) { const a = 0.15 + (k / 8) * 2.5, e = a + 2.5 / 8; rod(b, [0, Math.sin(a) * (r + 0.025), Math.cos(a) * (r + 0.025)], [0, Math.sin(e) * (r + 0.025), Math.cos(e) * (r + 0.025)], 0.016, BLACK, hub, 5); }
+  }
+  const pedals = [0, 0.29, 0.06], saddle = [0, 0.86, 0.26], head = [0, 0.86, -0.34], fork = [0, 0.7, -0.38], tube = guards ? 0.032 : 0.016;
+  if (guards) { rod(b, fork, [0, 0.36, -0.12], tube * 1.5, frame, m, 8); rod(b, [0, 0.36, -0.12], pedals, tube * 1.5, frame, m, 8); box(b, 0, 0.5, -0.17, 0.09, 0.3, 0.12, STEEL, m); } else { rod(b, head, [0, 0.8, 0.24], tube, frame, m); rod(b, fork, pedals, tube * 1.2, frame, m); }
+  rod(b, pedals, saddle, tube, frame, m); rod(b, pedals, [0, r, wheels[1]], tube * 0.7, frame, m); rod(b, [0, 0.72, 0.21], [0, r, wheels[1]], tube * 0.6, frame, m);
+  rod(b, [0, r, wheels[0]], fork, tube * 0.9, frame, m); rod(b, fork, [0, 0.98, -0.32], tube, frame, m);
+  rod(b, [-0.24, 1.0, -0.3], [0.24, 1.0, -0.3], 0.012, BLACK, m); for (const s of [-1, 1]) rod(b, [s * 0.24, 1.0, -0.3], [s * 0.27, 0.99, -0.16], 0.016, BLACK, m);
+  rod(b, saddle, [0, 0.95, 0.29], 0.013, STEEL, m); b.add(new THREE.SphereGeometry(1, 8, 5), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.97, 0.31)).scale(new THREE.Vector3(0.07, 0.03, 0.14)));
+  b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 14).rotateZ(Math.PI / 2), STEEL, m.clone().multiply(new THREE.Matrix4().makeTranslation(0.05, 0.29, 0.06)));
+  rod(b, [0.07, 0.29, 0.06], [0.07, 0.14, 0.0], 0.01, STEEL, m); rod(b, [-0.05, 0.29, 0.06], [-0.05, 0.44, 0.12], 0.01, STEEL, m); box(b, 0.12, 0.13, 0, 0.09, 0.02, 0.06, BLACK, m); box(b, -0.1, 0.45, 0.12, 0.09, 0.02, 0.06, BLACK, m);
+  if (basket) { box(b, 0, 0.9, -0.55, 0.3, 0.02, 0.24, basket, m); for (const [x, z, sx, sz] of [[0, -0.67, 0.34, 0.02], [0, -0.43, 0.34, 0.02], [-0.16, -0.55, 0.02, 0.24], [0.16, -0.55, 0.02, 0.24]]) box(b, x, 1.0, z, sx, 0.2, sz, basket, m); }
+}
+
+/** What each kind of thing on the pavement is made of. They stand at the origin and look along -z. */
+const KINDS = {
+  bollard: (b, m, { band }) => { cylinder(b, 0.062, 0.078, 0.9, -0.1, BLACK, m); cylinder(b, 0.076, 0.076, 0.035, 0.8, BLACK, m); cylinder(b, 0.045, 0.074, 0.06, 0.835, BLACK, m); if (band) cylinder(b, 0.068, 0.07, 0.15, 0.62, WHITE, m); },
+  pillar: (b, m) => { cylinder(b, 0.25, 0.25, 0.2, -0.1, BLACK, m, 20); cylinder(b, 0.225, 0.225, 1.2, 0.1, RED, m, 20); cylinder(b, 0.265, 0.255, 0.05, 1.3, RED, m, 20); cylinder(b, 0.17, 0.27, 0.12, 1.35, RED, m, 20); box(b, 0, 1.18, -0.225, 0.26, 0.035, 0.02, BLACK, m); box(b, 0, 0.72, -0.222, 0.27, 0.62, 0.016, c("#b52a25"), m); box(b, 0, 0.93, -0.234, 0.13, 0.1, 0.008, WHITE, m); },
+  bin: (b, m) => { box(b, 0, 0.42, 0, 0.5, 0.84, 0.5, BLACK, m); box(b, 0, 1.14, 0, 0.52, 0.12, 0.52, BLACK, m); for (const x of [-0.23, 0.23]) for (const z of [-0.23, 0.23]) box(b, x, 0.95, z, 0.04, 0.3, 0.04, BLACK, m); },
+  cabinet: (b, m, { wide = 1.1 }) => { box(b, 0, 0.62, 0, wide, 1.3, 0.42, GREEN, m); box(b, 0, 1.29, 0, wide + 0.05, 0.05, 0.47, GREEN, m); box(b, 0, 0.66, -0.214, 0.012, 1.1, 0.008, BLACK, m); },
+  lights: (b, m) => {
+    rod(b, [0, -0.2, 0], [0, 3.1, 0], 0.057, BLACK, m, 9);
+    box(b, 0, 2.62, -0.14, 0.24, 0.72, 0.16, BLACK, m); box(b, 0, 2.62, -0.05, 0.5, 0.98, 0.02, BLACK, m); box(b, 0, 1.12, -0.1, 0.1, 0.24, 0.1, AMBER, m);
+    [["#7a3430", 2.85, 0], ["#7a5c30", 2.62, 0], ["#4fd39a", 2.39, -2]].forEach(([hex, y, lit]) => { b.add(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14).rotateX(Math.PI / 2), c(hex), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.227)), lit); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.13, 12, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.28))); });
+  },
+  bicycle: (b, m) => bicycle(b, m, { frame: c("#2b3238") }),
+  // For hire, from nobody in particular.
+  hire: (b, m) => { bicycle(b, m, { frame: c("#e9e4d6"), guards: 1, basket: c("#4a7f8c"), tyre: 0.026 }); rod(b, [0.05, 0.3, 0.16], [0.17, 0.0, 0.2], 0.012, BLACK, m); },
+};
+
+/** The things that stand in the street where the photographs have them, all in one piece. */
+export function createStreet(world, material, casts, ground) {
+  const b = builder(), at = new THREE.Matrix4(), tilt = new THREE.Euler();
+  for (const { k, x, y, f = 0, lean = 0, ...more } of world.street) if (KINDS[k]) KINDS[k](b, at.compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(tilt.set(0, (-f * Math.PI) / 180, lean, "YXZ")), new THREE.Vector3(1, 1, 1)), more);
+  const mesh = new THREE.Mesh(b.geometry(), material);
+  return casts.add(mesh);
+}

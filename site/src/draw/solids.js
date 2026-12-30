@@ -109,8 +109,16 @@ export function createBuildings(world, plate, palette) {
   return mesh;
 }
 
+const PLANE = new THREE.Color("#a7a59a");
 const BARK = /* glsl */ `
   float ridge = noise2(vec2(atan(n.x, n.z) * 6.0 + vWorld.y * 0.35, vWorld.y * 1.3));
+  // A plane sheds its bark in plates, cream and olive over grey.
+  if (vTint.b > vTint.r * 0.86) {
+    float plates = noise2(vec2(atan(n.x, n.z) * 2.6 + vWorld.x, vWorld.y * 2.4)) * 0.7 + noise2(vec2(atan(n.x, n.z) * 6.0, vWorld.y * 6.0)) * 0.3, close = 1.0 - smoothstep(25.0, 60.0, d);
+    paper = mix(paper, vec3(0.80, 0.77, 0.63), step(0.58, plates) * close);
+    paper = mix(paper, paper * vec3(0.80, 0.84, 0.70), step(plates, 0.36) * close);
+    ridge = 0.0;
+  }
   paper *= mix(1.0, 0.82, step(0.56, ridge) * (1.0 - smoothstep(12.0, 40.0, d)));
   ink = mix(ink, max(ink, 0.5 * step(0.62, ridge)), 1.0 - smoothstep(8.0, 30.0, d));`;
 
@@ -140,22 +148,32 @@ export function createTrunks(world, plate, palette) {
     settle(sx, sy) {
       const b = builder();
       tips.length = 0;
-      for (const [x, y, height, spread] of trees) {
+      for (const [x, y, height, spread, , kind] of trees) {
         const cx = x + 0.5, cy = y + 0.5;
         if (Math.hypot(cx - sx, cy - sy) > 63) continue;
         let seed = 1 + x * 31 + y * 17;
         const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         rnd();
-        const g = heightAt(world, cx, cy), r = Math.max(0.13, Math.min(0.55, height / 40)), fork = height * (0.3 + 0.1 * rnd());
+        const g = heightAt(world, cx, cy), r = Math.max(0.13, Math.min(0.55, height / 40)), vase = kind === 5, fork = vase ? 1.5 : height * (0.3 + 0.1 * rnd()), bark = kind === 2 || vase ? palette.bark.clone().lerp(PLANE, 0.7) : palette.bark, far = Math.hypot(cx - sx, cy - sy);
+        /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
+        const bough = (from, a, out, up, thick, deep, bend = 0) => {
+          const at = (t) => [from[0] + Math.cos(a) * out * t ** 1.2 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t, from[2] + Math.sin(a) * out * t ** 1.2 + Math.cos(a) * bend * Math.sin(t * 3.14)];
+          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), thick * (1 - 0.8 * t)]), bark, { sides: deep > 1 ? 7 : 4, ground: g });
+          if (deep) for (let k = 0, n = deep > 1 ? 3 : 2; k < n; k++) { const t = 0.32 + (0.5 * (k + rnd() * 0.6)) / n, turn = (k % 2 ? 1 : -1) * (0.45 + 0.5 * rnd()), l = (1 - t * 0.55) * (0.6 + 0.3 * rnd()); bough(at(t), a + turn, out * l * 0.75, up * l * 0.8, thick * (1 - 0.8 * t) * 0.62, deep - 1, (rnd() - 0.5) * out * 0.16); }
+          return at(1);
+        };
+        if (kind === 3) {
+          // Many stems from one stool, most of them leaning out over the paving.
+          for (let k = 0; k < 7; k++) { const a = 2.5 + (k - 3) * 0.42 + (rnd() - 0.5) * 0.3, lying = k % 3 === 1 ? 0.35 : 1; tips.push((([u, v, q]) => [u, -q, v])(bough([cx + Math.cos(a) * 0.24, g - 0.1, -cy + Math.sin(a) * 0.24], a, (2.2 + 2.6 * rnd()) * lying, height * (0.72 + 0.2 * rnd()), 0.13 + 0.05 * rnd(), 2, (rnd() - 0.5) * 0.9))); }
+          b.tube([[cx, g - 0.3, -cy, 0.52], [cx, g + 0.12, -cy, 0.42], [cx, g + 0.45, -cy, 0.3]], bark, { ground: g });
+          continue;
+        }
         const lean = [(rnd() - 0.5) * 0.09 * height, (rnd() - 0.5) * 0.09 * height], p = (t) => [cx + lean[0] * t * t, g + fork * t, -cy + lean[1] * t * t];
-        b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], palette.bark, { ground: g });
-        const limbs = 3 + Math.floor(rnd() * 3), turn = rnd() * 6.283, top = p(1);
+        b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], bark, { ground: g });
+        const limbs = vase ? 9 : 3 + Math.floor(rnd() * 3), turn = rnd() * 6.283, top = p(1);
         for (let k = 0; k < limbs; k++) {
           const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.7, out = Math.min(8, spread) * (0.45 + 0.35 * rnd()), up = height * (0.28 + 0.22 * rnd()) * (k ? 1 : 1.25);
-          const at = (t, bend) => [top[0] + Math.cos(a) * out * t ** 1.25 + bend, top[1] - 0.1 + up * t, top[2] + Math.sin(a) * out * t ** 1.25 - bend];
-          const bend = (rnd() - 0.5) * 0.9;
-          b.tube([[...at(0, 0), r * 0.62], [...at(0.3, bend * 0.6), r * 0.44], [...at(0.65, bend), r * 0.27], [...at(1, 0), r * 0.08]], palette.bark, { sides: 7, ground: g });
-          const [tx, ty, tz] = at(1, 0);
+          const [tx, ty, tz] = bough([top[0], top[1] - 0.1, top[2]], a, out * (vase ? 1.3 : 1), vase ? (height - 1.5) * (0.75 + 0.2 * rnd()) : up, r * (vase ? 0.42 : 0.62), far < 34 ? 2 : 1, (rnd() - 0.5) * (vase ? 0.3 : 1.2));
           tips.push([tx, -tz, ty]);
         }
       }

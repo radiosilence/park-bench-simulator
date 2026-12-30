@@ -64,8 +64,12 @@ export const GREENS = [
 const RAIL = 0.95, BRICK = 0.45, GUARD = 1.05, WAY_IN = 1.7; // metres
 /** Measured in the photographs from the height of the railing: the paving, how far the benches are from each other and from the railing, and the gate, `up` from the middle towards the second bench. */
 const BAY = { wide: 4.7, deep: 4.5, apart: 3.2, off: 2.6, gate: { kind: "gate", leaves: 1, open: 74, wide: 1.35, up: 0.72 } }, ROW = { apart: 3.1 };
-/** The stretch in the photographs, and the one tree in it that keeps its leaves in winter. */
-const SEEN = [915, 820, 945, 1050], EVERGREEN = [[930.6, 997.3]];
+/** The stretch in the photographs, and what grows there where it is not a lime: 1 an evergreen, 2 a plane, 3 many stems leaning over the paving, 4 a tree hung with pods, 5 a young one like a vase. One the scan has only as a crown is added. */
+const SEEN = [915, 820, 945, 1050], KINDS = [[930.6, 997.3, 1], [928.1, 883.4, 2], [934.4, 1008.2, 2], [931.5, 966.2, 2], [931.2, 1007.1, 3], [932.5, 944.5, 4], [932.6, 1017.8, 4], [921.6, 970.6, 2], [921.9, 951.9, 5]];
+/** The footways along that stretch, which the photographs show without a tree or a bush. The scan has the vans and the stalls of one morning on them. */
+const FOOTWAYS = [[944, 822, 963, 1060, true], [894, 822, 918, 1062, true]];
+/** Trees planted since the scan, as [x, y, height, clear height, spread]. Their shade goes in with them. */
+const GROWN = [[921.9, 951.9, 5.6, 2.2, 2.7]];
 const GUARDS = [767079328, 767079329, 767079330, 767079332, 767079333]; // pedestrian barrier at the Brownhill Road lights
 
 // Thackeray's Almshouses, behind the railings: homes of yellow brick, with a garden wall two metres high and a gate in
@@ -175,8 +179,21 @@ export function greens({ local, scene, w, h, ground, above, under }) {
     kept.push([round(x - 0.5), round(y - 0.5), Math.max(top, ...mates.map((t) => t[2])), Math.max(2, ...mates.map((t) => t[3])), 1]);
   }
   scene.trees = [...scene.trees.filter(([u, v]) => !planted.some(([x, y]) => Math.hypot(u + 0.5 - x, v + 0.5 - y) < 4.5)), ...kept];
-  // Whether a tree is an evergreen comes sixth, where somebody has looked.
-  for (const t of scene.trees) if (t[0] > SEEN[0] && t[1] > SEEN[1] && t[0] < SEEN[2] && t[1] < SEEN[3]) t[4] ??= 0, t[5] = EVERGREEN.some(([x, y]) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5) ? 1 : 0;
+  for (const [x0, y0, x1, y1, crowns] of FOOTWAYS) {
+    for (let y = y0; y < y1; y++) for (let x = Math.floor(x0); x < x1; x++) {
+      const i = (h - 1 - y) * w + x;
+      if ((under[i] ? !crowns : above[i] > 45) || scene.buildings.some((b) => Math.abs(b.p[0][0] - x) < 60 && Math.abs(b.p[0][1] - y) < 60 && [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b1]) => inside([x + a, y + b1], b.p)))) continue;
+      above[i] = under[i] = 0;
+    }
+    if (crowns) scene.trees = scene.trees.filter(([x, y]) => x < x0 || x > x1 || y < y0 || y > y1);
+  }
+  for (const [x, y, top, foot, wide] of GROWN) for (let v = Math.floor(y - wide); v <= y + wide; v++) for (let u = Math.floor(x - wide); u <= x + wide; u++) {
+    const d = Math.hypot(u + 0.5 - x, v + 0.5 - y) / wide, i = (h - 1 - v) * w + u;
+    if (d < 1 && !under[i]) above[i] = Math.round(10 * (top - d * d * 1.2)), under[i] = Math.max(1, Math.round(4 * (foot + d)));
+  }
+  // What a tree is comes sixth, where somebody has looked.
+  for (const [x, y] of KINDS) if (!scene.trees.some((t) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5)) { const i = (h - 1 - Math.floor(y)) * w + Math.floor(x); scene.trees.push([round(x - 0.5), round(y - 0.5), Math.max(5, above[i] / 10), 3.5, 1]); }
+  for (const t of scene.trees) if (t[0] > SEEN[0] && t[1] > SEEN[1] && t[0] < SEEN[2] && t[1] < SEEN[3]) t[4] ??= 0, t[5] = KINDS.find(([x, y]) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5)?.[2] ?? 0;
   const homes = scene.buildings.find((b) => inside(ALMSHOUSES.at, b.p));
   homes.t = "house"; homes.brick = 1; delete homes.s;
   scene.walls = [ALMSHOUSES.wall, ALMSHOUSES.rest];

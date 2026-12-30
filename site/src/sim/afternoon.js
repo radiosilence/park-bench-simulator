@@ -1,4 +1,5 @@
-import { lightAt, SUN, SHADE, DAPPLE } from "./shade.js";
+import { lightAt, evergreen, SUN, SHADE, DAPPLE, HEART } from "./shade.js";
+import { heightAt } from "./world.js";
 import { sunDay } from "./sun.js";
 import { sideOf, openSide } from "./sides.js";
 
@@ -19,6 +20,9 @@ export function leafiness({ m, d }) {
   return day < 200 ? ramp(92, 135) : 1 - ramp(302, 340);
 }
 
+/** How much of it is lying about, from none in summer to all of it at the end of the year. */
+export const leavesDown = ({ m, d }) => { const day = (m - 1) * 30.4 + d; return Math.min(1, Math.max(0, day > 200 ? (day - 265) / 45 : (85 - day) / 50)); };
+
 /**
  * The last hours of one day: the light at both ends of every seat, minute by minute, and how far apart the seats are. The
  * ends are 0 and 1 as the seat is mapped, on whichever side of it one sits, and `sides` is the side each is begun on. It
@@ -32,7 +36,12 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH }
   const apart = world.seats.map((seat) => seat.kind === "table");
   const at = (seat, e, t, side = sides[seat]) => {
     const m = Math.min(span - 1, Math.max(0, Math.floor(t) - sunrise)), k = apart[seat] ? side : 0, i = (seat * 4 + k * 2 + e) * span + m;
-    if (light[i] === UNKNOWN) light[i] = lightAt(world, spots[seat][k][e].x, spots[seat][k][e].y, (suns[m] ??= day.at(sunrise + m)));
+    if (light[i] === UNKNOWN) {
+      const { x, y } = spots[seat][k][e], sun = (suns[m] ??= day.at(sunrise + m));
+      light[i] = lightAt(world, x, y, sun);
+      // When the rest are bare, a tree in leaf is as good as a wall.
+      if (light[i] === DAPPLE && leaf < 0.5 && evergreen(world, x, y, heightAt(world, x, y) + HEART, sun)) light[i] = SHADE;
+    }
     return light[i];
   };
   // Three hours of it are worked out now; what comes before them waits until somebody asks.

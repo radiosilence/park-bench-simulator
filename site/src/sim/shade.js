@@ -2,6 +2,11 @@ import { heightAt, GROUND, SOLID, CROWN, UNDER } from "./world.js";
 
 export const SHADE = 0, DAPPLE = 1, SUN = 2;
 
+/** Whether the sun comes to a point through the crown of a tree that keeps its leaves. The same sum is in draw/shade.js. */
+export function evergreen(world, x, y, z, sun) {
+  return (world.evergreens ?? []).some(({ at: [u, v, w], r }) => { const [a, b, c] = [u - x, v - y, w - z], l = Math.hypot(sun.x, sun.y, sun.rise), on = (a * sun.x + b * sun.y + c * sun.rise) / l; return on > 0 && a * a + b * b + c * c - on * on < r * r; });
+}
+
 // The march, shared with the shader in draw/shade.js, which must be kept in step with it.
 export const FIRST = 1; // metres before anything counts, so a wall does not shade its own face
 export const stride = (t) => (t < 60 ? 1 : t < 160 ? 2 : 5);
