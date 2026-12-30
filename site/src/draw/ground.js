@@ -291,7 +291,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
 
         float ink = max(shadeInk(vWorld, 0.0), d < 25.0 ? smallInk(vWorld) : 0.0);
         if (d < uMidFar) ink = max(ink, midInk(vWorld));
-        vec3 c = plate(paper, ink, hazeSmooth(d));
+        vec3 c = plate(paper, ink, hazeSmooth(d)), printed = c;
 
         if (d < 160.0 && (pool > 0.0 || damp * hard > 0.0) && water < 1.0) {
           vec3 v = normalize(vWorld - cameraPosition);
@@ -323,6 +323,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
             }
           } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far);
           if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);
+          c = mix(c, max(c, printed * 0.9), uLamps); // after dark, what the wet shows is laid over the lamplight and does not hide it
         }
 
         #ifndef TOWN
