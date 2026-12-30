@@ -362,7 +362,7 @@ test("on foot an empty is picked up, carried, dropped, thrown and sat down with,
   await h.press("#tag-empty");
   await up();
   const b = await h.box(), x = b.x + b.w * 0.6, y = b.y + b.h * 0.5;
-  await h.read("(Object.assign(game.foot, { yaw: 180, pitch: -10 }), 1)");
+  await h.read("(Object.assign(game.foot, { yaw: 180, pitch: -10 }), document.getElementById('near').textContent = '', 1)");
   await chrome.mouse.down(x, y); await wait(1000); await chrome.mouse.up(x, y);
   await h.until(`/on the ground/.test(document.getElementById("near").textContent)`);
   assert.ok(await h.read(`Math.hypot(${litter}[0].x - game.foot.x, ${litter}[0].y - game.foot.y)`) > 1.5, "held, it goes further");
