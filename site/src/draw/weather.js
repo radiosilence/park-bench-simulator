@@ -87,7 +87,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       gl_Position = kept(p, seed.w) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;
     }`, `${wash} void main() { float l = length(vAt), w = max(fwidth(l), 0.02); gl_FragColor = vec4(vTone, vA * (1.0 - smoothstep(0.95 - w, 0.95, l))); }`), 30);
   // --- drops off the trees, for a while after the rain
-  const from = new Float32Array(DRIPS * 4), drip = show(copies(DRIPS * 2, [["seed", 4, from], ["part", 1, Float32Array.from({ length: DRIPS * 2 }, (_, i) => +(i >= DRIPS))]]), thin(/* glsl */ `
+  const from = new Float32Array(DRIPS * 8), drip = show(copies(DRIPS * 2, [["seed", 4, from], ["part", 1, Float32Array.from({ length: DRIPS * 2 }, (_, i) => +(i >= DRIPS))]]), thin(/* glsl */ `
     ${PLATE_GLSL.replaceAll("fwidth", "abs")} ${wash} varying float vPart;
     attribute vec4 seed; attribute float part; uniform float uPixel, uDrip;
     void main() {
@@ -212,6 +212,23 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     hidden.forEach((o, i) => { o.visible = was[i]; });
   }
 
+  /** Finds where trees would drip round a place. Drops within `keep` metres of it go on falling where they were. */
+  function gather(x0, y0, keep = 0) {
+    Object.assign(shed, { x: x0, y: y0 });
+    const spots = [];
+    for (let y = Math.floor(y0) - 13; y <= y0 + 13; y++) for (let x = Math.floor(x0) - 13; x <= x0 + 13; x++) { const lowest = heightAt(world, x, y, UNDER); if (heightAt(world, x, y, CROWN) - lowest > 0.8 && lowest - at(x, y) > 1.6) spots.push([x, y, lowest]); }
+    const { seed } = drip.geometry.attributes;
+    for (let i = 0; i < DRIPS; i++) {
+      if (keep && seed.array[i * 4 + 1] && Math.hypot(seed.array[i * 4] - x0, seed.array[i * 4 + 2] + y0) < keep) continue;
+      const [x, y, high] = spots.length ? spots[Math.floor(Math.random() * spots.length)] : [0, 0, 0], one = [x + Math.random(), high + 0.3, -(y + Math.random()), Math.random()];
+      seed.array.set(one, i * 4);
+      seed.array.set(one, (i + DRIPS) * 4);
+    }
+    drip.userData.any = spots.length > 0 || !!keep;
+    seed.needsUpdate = true;
+  }
+
+  const afoot = { x: 0, y: 0, f: 0 }, shed = { x: 0, y: 0 };
   let seconds = 0, seat = null, flash = 0, struck = -1, told = null, trail = null;
   return {
     group,
@@ -221,24 +238,19 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     get water() { return upside && plate.uGround.value.x > 0.12 ? level.y : null; },
     /** Hears of a stroke of lightning as it is seen: { far }, in kilometres. */
     strike() { const s = told; told = null; return s; },
-    /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along. */
-    settle(to, lane) {
+    /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along. Somebody who came on foot finds it as it was. */
+    settle(to, lane, onFoot = false) {
       seat = to;
       const f = (to.f * Math.PI) / 180, z = at(to.x, to.y), table = to.kind === "table";
       uniforms.uHere.value.set(to.x, z, -to.y);
       uniforms.uBench.value.set(Math.cos(f), Math.sin(f), table ? 0.765 : 0.472, table ? 0 : 1);
+      trail = lane;
+      if (onFoot) return;
       level.y = at(to.x + Math.sin(f) * 6, to.y + Math.cos(f) * 6);
-      const spots = [];
-      for (let y = Math.floor(to.y) - 13; y <= to.y + 13; y++) for (let x = Math.floor(to.x) - 13; x <= to.x + 13; x++) { const lowest = heightAt(world, x, y, UNDER); if (heightAt(world, x, y, CROWN) - lowest > 0.8 && lowest - at(x, y) > 1.6) spots.push([x, y, lowest]); }
-      const list = drip.geometry.attributes.seed;
-      drip.userData.any = spots.length > 0;
-      const both = new Float32Array(DRIPS * 8);
-      for (let i = 0; i < DRIPS && spots.length; i++) { const [x, y, high] = spots[Math.floor(Math.random() * spots.length)], one = [x + Math.random(), high + 0.3, -(y + Math.random()), Math.random()]; both.set(one, i * 4); both.set(one, (i + DRIPS) * 4); }
-      if (list.array.length === both.length) list.array.set(both), (list.needsUpdate = true); else drip.geometry.setAttribute("seed", new THREE.InstancedBufferAttribute(both, 4));
+      gather(to.x, to.y);
       for (const b of bits) b.p = null;
       seen.clear();
       fresh.array.fill(0);
-      trail = lane;
       // Somebody has been by already, and so has a dog.
       if (lane) for (const [back, way, paw] of [[0.15, 1, 0], [-0.35, -1, 0], [0.55, 1, 1]]) {
         let side = 1, carry = 0;
@@ -248,6 +260,16 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
           carry -= l;
         }
       }
+    },
+    /** Takes what falls near by along with somebody on foot: `f` is the way they face, and `bench` what they are sitting on, if they are. */
+    follow(x, y, f, bench) {
+      const a = (f * Math.PI) / 180, to = at(x + Math.sin(a) * 6, y + Math.cos(a) * 6);
+      seat = bench ?? Object.assign(afoot, { x, y, f });
+      uniforms.uHere.value.set(x, at(x, y), -y);
+      if (!bench) uniforms.uBench.value.w = 0;
+      // The street upside down is drawn for one height, which follows the ground ahead without a jump.
+      level.y += Math.max(-0.01, Math.min(0.01, to - level.y));
+      if (Math.hypot(x - shed.x, y - shed.y) > 4) gather(x, y, 14);
     },
     /** Draws the weather `dt` seconds on. `walkers` tells of whoever is going by. */
     draw(camera, clock, dt, { walkers = () => [], hidden = [] } = {}) {

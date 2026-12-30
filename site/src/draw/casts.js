@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
-const REACH = 42; // metres either side of the seat
+const REACH = 42, TIED = 60; // metres either side of whoever is there, and how far they go before the texels are counted from somewhere else
 
 /**
  * Shadows of whatever the scan does not hold: people, buses, lamp posts, birds. They are drawn from the sun into one depth map
- * around the seat, from twins of the meshes that share their geometry and their places.
+ * around whoever is there, from twins of the meshes that share their geometry and their places.
  */
 export function createCasts(plate, { size = 2048 } = {}) {
   const target = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
@@ -12,7 +12,8 @@ export function createCasts(plate, { size = 2048 } = {}) {
   target.depthTexture.compareFunction = THREE.GreaterEqualCompare;
   plate.uMid.value = target.depthTexture;
   const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-REACH, REACH, REACH, -REACH, 0.1, 200), plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
-  let wide = REACH;
+  let wide = REACH, tie = null;
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), back = new THREE.Vector3(), off = new THREE.Vector3();
   const twins = [], mid = new THREE.Vector3(), OFF = new THREE.Matrix4().makeTranslation(9, 9, 9);
   plate.uMidMatrix.value.copy(OFF);
   return {
@@ -39,10 +40,17 @@ export function createCasts(plate, { size = 2048 } = {}) {
       plate.uMidFar.value = only ? 1e4 : 90;
       if (wide !== reach) { wide = eye.right = eye.top = reach; eye.left = eye.bottom = -reach; eye.updateProjectionMatrix(); }
       if (!twins.length || sun.y <= 0.004) { plate.uMidMatrix.value.copy(OFF); return; }
-      // Steps of whole texels, so that a shadow does not shiver as the camera leans.
+      // Steps of whole texels, so that a shadow does not shiver as somebody walks.
       mid.set(x, y, z);
-      eye.position.copy(mid).addScaledVector(sun, 100);
-      eye.lookAt(mid);
+      if (!only && (!tie || tie.distanceTo(mid) > TIED)) tie = mid.clone();
+      const from = only ? mid : tie;
+      eye.position.copy(from).addScaledVector(sun, 100);
+      eye.lookAt(from);
+      eye.updateMatrixWorld();
+      eye.matrixWorld.extractBasis(right, up, back);
+      off.subVectors(mid, from);
+      const texel = (2 * reach) / size, whole = (v) => Math.round(v / texel) * texel;
+      eye.position.addScaledVector(right, whole(off.dot(right))).addScaledVector(up, whole(off.dot(up))).addScaledVector(back, off.dot(back));
       eye.updateMatrixWorld();
       plate.uMidMatrix.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
       for (const [mesh, twin] of twins) {
@@ -61,6 +69,8 @@ export function createCasts(plate, { size = 2048 } = {}) {
     },
     /** Nobody has a shadow until some are drawn again. */
     none() { plate.uMidMatrix.value.copy(OFF); },
+    /** Counts the texels from wherever they are wanted next. */
+    untie() { tie = null; },
     dispose() {
       for (const [, twin] of twins) { twin.material.dispose(); if (twin.isInstancedMesh) twin.dispose(); }
       target.dispose();

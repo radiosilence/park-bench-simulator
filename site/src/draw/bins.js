@@ -55,6 +55,7 @@ export function createBins(world, plate, casts, near) {
   });
   return {
     group,
+    /** Has those by a bench in the sharp shadow map. */
     settle(seat) { for (const { bin, mesh } of all) (Math.hypot(bin.x - seat.x, bin.y - seat.y) < NEAR ? near : group).add(mesh); },
     watch(eye) { for (const { mesh } of all) mesh.visible = Math.hypot(mesh.position.x - eye.x, mesh.position.z - eye.z) < FAR; },
   };
