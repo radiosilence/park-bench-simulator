@@ -111,6 +111,8 @@ export function planDay(afternoon, { name = "", seat, end, side, avoid = [], kno
     const dog = late() < (town ? 0.3 : 0.55) && t < 1410, stays = 20 + Math.floor(late() * 16), who = Math.floor(late() * (dog ? 3 : 6));
     callers.push(dog ? { type: "dog", t, who } : { type: "stranger", t, stays, who });
   }
+  // Nobody comes twice running.
+  for (const [type, n] of [["stranger", 6], ["dog", 3]]) callers.filter((c) => c.type === type).forEach((c, i, all) => { if (i && c.who === all[i - 1].who) c.who = (c.who + 1) % n; });
   // In Catford some of the strangers are regulars, if they are out by then. The other dice fall as they would have.
   if (afternoon.world.place === "catford") {
     const again = dice(`regulars ${name} ${y}-${m}-${d}`), asked = [];

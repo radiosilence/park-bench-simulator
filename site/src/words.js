@@ -62,7 +62,7 @@ export const MOOD = { settling: () => "settling in", chilly: (n) => `cold in ${n
 export const SETTLED = { first: "That's you settled. Every comfortable minute counts from here.", again: ["Settled.", "That's you in.", "The bench has got used to you."] };
 export const SHADED = { first: (n) => `There goes the sun. ${some(n, "minute")} before you're cold.`, again: (n) => `Shade. ${some(n, "minute")} before you feel it.` };
 /** What there is to be done about the shade, said until each of them is known. */
-export const OTHER_END = "The other end's still got some.", FIND_SUN = "Open a can, or get up and find some more.";
+export const OTHER_END = "The other end's still got some.", FIND_SUN = "Open a can, or get up and find some more.", FIND_MORE = "Get up and find some more.";
 export const COLD_FIRST = "Nothing counts till you've warmed up.";
 export const WARM = ["There it is. You can feel your hands.", "Warm again. You forgive everybody.", "That's better."];
 export const SPENT = "That's all a can can do about the shade. They're only for drinking now.";
@@ -239,7 +239,7 @@ const catford = (seat) => (seat.kind === "front" || seat.kind === "garden" ? `${
 export const FOOT = {
   sit: "Sit down",
   up: "Walk about", high: "From above", down: "Back down",
-  how: { mouse: "Walk with W A S D or the arrow keys, and click the picture to look round with the mouse. H shows it all from above, to pick a bench by.", finger: "The left thumb walks and the right thumb looks. From above shows every bench, to pick one by." },
+  how: { mouse: "Walk with W A S D or the arrow keys. Click the picture to look round with the mouse.", finger: "The left thumb walks and the right thumb looks." },
   edge: ["There's nothing for you down there.", "That way it's all just more of it, with no benches.", "You've gone far enough for somebody who came to sit down."],
   horn: ["Somebody would like the road back.", "A horn. It's you they mean.", "You're standing in the road. It has been pointed out."],
 };

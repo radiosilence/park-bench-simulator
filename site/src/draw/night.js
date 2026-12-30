@@ -29,7 +29,9 @@ vec4 poolAt(vec2 at) {
 /** The same paper after dark: \`c\` is how the last of the day leaves it, and lamplight is laid on in flat steps with cut edges. */
 vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.86, 0.98, 1.3), 0.42 * uNight);
-  c = mix(c, c * mix(1.3, 1.72, uTown) + mix(vec3(0.007, 0.0095, 0.019), vec3(0.021, 0.026, 0.046), uTown), uNight); // dark paper is never black
+  // Dark paper is never black, and where there is no lamp whoever sits there has got used to it and makes out what is close by.
+  float close = 1.0 - smoothstep(3.0, 18.0, distance(cameraPosition, world));
+  c = mix(c, c * mix(1.5 + 0.55 * close, 1.72, uTown) + mix(vec3(0.011, 0.0145, 0.027) * (1.0 + 0.6 * close), vec3(0.021, 0.026, 0.046), uTown), uNight);
   if (uLamps <= 0.0) return c;
   vec2 at = vec2(world.x, -world.z) + vec2(faces.x, -faces.z) * 0.5;
   vec4 p = poolAt(at);

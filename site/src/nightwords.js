@@ -30,7 +30,7 @@ export const COLD = {
   none: "The cold's got in. It started at the feet.",
 };
 export const COLD_FIRST = "Nothing counts till you've warmed up.";
-export const FIND = "Tea would do it, or a can, or a bench with a lit shop by it.", FIND_PARK = "Tea would do it, or a can.";
+export const FIND = (can, town) => `Tea would do it${can ? ", or a can" : ""}${town ? ", or a bench with a lit shop by it" : ""}.`;
 export const SPENT = "That's all a can can do about the cold. They're only for drinking now.";
 /** Warm again, by what has done it. */
 export const WARM = {

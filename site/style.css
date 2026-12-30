@@ -13,7 +13,7 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #print.handy { cursor: pointer; }
 #print canvas { display: block; position: absolute; inset: 0; z-index: -1; }
 :focus-visible { outline: 3px solid var(--red); }
-#print:focus-visible { outline-width: 2px; }
+#print:focus-visible { outline: 2px solid var(--soft); }
 #ending:focus-visible { outline: none; }
 
 /* The print is only as wide as the height left over allows, so the words below keep a width of their own: at the print's they would grow taller and shrink it again. */
@@ -68,7 +68,7 @@ button:disabled { cursor: default; }
 #moves button, .plain, .line { border: 1.5px solid var(--ink); padding: 7px 11px; white-space: nowrap; }
 #moves button { padding: 9px 12px; font-size: 17px; }
 #moves button.held { background: var(--ink); color: var(--paper); }
-@media (hover: hover) { #moves button:not(:disabled):hover, .plain:hover, .line:hover { background: var(--ink); color: var(--paper); } }
+@media (hover: hover) { #moves button:not(:disabled, [aria-pressed="true"], .held):hover, .line:hover { background: #f0ead9; } }
 #moves button:disabled { opacity: 0.35; }
 #moves #high { flex: 0 0 auto; }
 kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
@@ -121,7 +121,7 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #deck p { margin: 0 0 7px; display: flex; gap: 14px; align-items: flex-end; justify-content: space-between; line-height: 1.2; }
 #deck button { border: 1.5px solid var(--ink); padding: 5px 9px; font-size: 15px; margin-right: 5px; }
 #deck button:last-child { margin-right: 0; }
-@media (hover: hover) { #deck button:not(:disabled):hover { background: var(--ink); color: var(--paper); } }
+@media (hover: hover) { #deck button:not(:disabled):hover { background: #f0ead9; } }
 #deck button:disabled { opacity: 0.35; }
 #level { display: flex; gap: 3px; align-items: flex-end; height: 16px; }
 #level i { width: 5px; background: var(--rule); }
@@ -182,8 +182,8 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #compass svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 #north svg { width: 40px; height: 40px; stroke: none; }
 #north text { font-size: 11px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
-@media (hover: hover) { #compass button:hover { background: #f0ead9; } #compass button:not(#north):hover { background: var(--ink); color: var(--paper); } }
-@media (hover: hover) { #round:hover { background: var(--ink); color: var(--paper); } }
+@media (hover: hover) { #compass button:hover { background: #f0ead9; } }
+@media (hover: hover) { #round:hover { background: #f0ead9; } }
 #benches button small { display: block; font-weight: 500; font-size: 13px; color: var(--soft); }
 #benches button.chosen { z-index: 9999 !important; }
 #benches button.chosen svg circle { fill: var(--ink); }

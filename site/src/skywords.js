@@ -41,7 +41,7 @@ export const SHADED_WET = { first: (n) => `It's raining, and it's landing on you
 /** The sun comes back out, and has gone round behind the cloud in the meantime. */
 export const SHADED_BACK = (n) => `The sun's back, but it's moved on without you. ${some(n, "minute")} before you feel it.`;
 /** What there is to be done about the rain. */
-export const OTHER_END = "The other end's drier.", FIND_DRY = "Open a can, or get up and find somewhere drier.";
+export const OTHER_END = "The other end's drier.", FIND_DRY = "Open a can, or get up and find somewhere drier.", FIND_DRIER = "Get up and find somewhere drier.";
 export const WET = {
   orange: "You're soaked. The orange is having the time of its life.",
   tea: "You're soaked. There's more tea than there was, and less of it is tea.",

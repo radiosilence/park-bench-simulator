@@ -254,7 +254,7 @@ async function begin(afternoon, left = null) {
 }
 
 // --- choosing an afternoon
-let picked = null, offered = [];
+let picked = null, offered = [], usually = null; // `usually` is when the one that is picked begins if nobody sets a time
 async function choose(place = recall("place", "park"), sent = null) {
   const list = afternoons().flatMap((a) => (sent && a.id === `today-${sent.place}` ? [sent, a] : [a])), scores = latest("well", {});
   show("choose");
@@ -279,6 +279,7 @@ async function pick(afternoon) {
   const { start, ...options } = afternoon.options, base = { ...afternoon, options }, typed = ["day", "fair"].find((id) => document.activeElement === $(id)), sky = skyFor(afternoon), cleared = afternoon.options.sky === "clear";
   if (!afternoon.words) picked.words = "";
   dial.away();
+  usually = null;
   setStart(start);
   const laid = await lay(base, { hover: true, plain: true });
   if (!laid || screen !== "choose") return;
@@ -292,6 +293,9 @@ async function pick(afternoon) {
     dial.sky(air());
   };
   const { sunrise, sunset, dawn, wall, start: usual } = laid.afternoon;
+  // The clock goes round over the picture, so the button says what time it will be.
+  usually = afternoon.options.now === undefined ? usual : null;
+  setStart(picked.options.start);
   // The hands go round by themselves until somebody takes hold of them, and stay where they are put.
   dial.show(afternoon.date, { t: usual, sunrise, sunset, dawn, wall }, {
     ...air(),
@@ -311,7 +315,8 @@ async function pick(afternoon) {
 function setStart(start) {
   picked = { ...picked, options: { ...picked.options, start } };
   if (start === undefined) delete picked.options.start;
-  $("begin").textContent = start === undefined ? "Sit down" : `Sit down at ${clockWords(start)}`;
+  const at = start ?? usually;
+  $("begin").textContent = at === null ? "Sit down" : `Sit down at ${clockWords(at)}`;
   const left = sittings.find();
   $("about").textContent = `${start === undefined ? picked.words : BY_HAND}${left ? ` ${GIVES_UP(clockWords(left.round.t))}` : ""}`;
 }
