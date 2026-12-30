@@ -1,0 +1,128 @@
+// What each sheet of tools/strips.mjs shows. `run` is run in the page and gives what to do for every sixtieth of a second.
+const PARK = "seat=26&t=15:44", TOWN = "place=catford&seat=65&t=14:30";
+/** Somebody from people.js crossing in front of the seat, seen from the side, or from `from`. */
+const walker = (kind, more = {}) => ({
+  at: PARK, cell: [240, 300], cols: 10, frames: 10, gap: 1 / 10, ...more,
+  run: passer, args: [kind, more.set ?? {}],
+});
+async function passer({ stage, look, game }, kind, { turn = -Math.PI / 2, far = 4.2, stop = 0, beat = 0, warm = 1.5, high = 0.9 }) {
+  const { createPerson, FIGURES } = await import("/src/draw/people.js"), { solidMaterial } = await import("/src/draw/plate.js"), { heightAt } = await import("/src/sim/world.js");
+  const world = game.world, s = world.seats[game.round.state.seat], material = solidMaterial(stage.plate, { near: true }), ground = (x, z) => heightAt(world, x, -z);
+  const p = createPerson(FIGURES[kind], { material, casts: stage.casts, ground });
+  stage.scene.add(p.mesh); p.show();
+  const f = (s.f * Math.PI) / 180, x = s.x + Math.sin(f) * 3, z = -(s.y + Math.cos(f) * 3), yaw = f + Math.PI / 2, to = [x + Math.sin(yaw) * 30, z - Math.cos(yaw) * 30];
+  p.place(x, z, yaw);
+  let t = 0;
+  if (p.things.dog) { p.things.dog.place(x + Math.sin(yaw) * 0.9, z - Math.cos(yaw) * 0.9, yaw); }
+  const step = (dt) => { t += dt; p.move(dt, stop && t > stop ? {} : beat ? { beat: { steps: t * 1.8, much: 1 } } : { to }); };
+  for (let i = 0; i < warm * 60; i++) step(1 / 60);
+  return (dt) => { step(dt); look([p.at[0], p.at[1] + high, p.at[2]], { far, from: yaw + turn, up: 0.25, fov: 32 }); };
+}
+async function dog({ stage, look, game }, who, script, { turn = -Math.PI / 2, far = 2.2 } = {}) {
+  const { createDog } = await import("/src/draw/dogs.js"), { solidMaterial } = await import("/src/draw/plate.js"), { heightAt } = await import("/src/sim/world.js");
+  const world = game.world, s = world.seats[game.round.state.seat], material = solidMaterial(stage.plate, { near: true }), d = createDog(who, { material, casts: stage.casts, ground: (x, z) => heightAt(world, x, -z) });
+  stage.scene.add(d.mesh); d.show();
+  const f = (s.f * Math.PI) / 180, x = s.x + Math.sin(f) * 3, z = -(s.y + Math.cos(f) * 3), yaw = f + Math.PI / 2;
+  d.place(x, z, yaw);
+  let t = 0;
+  const step = (dt) => { t += dt; const [, n, want] = script.findLast(([from]) => t >= from); d.move(dt, { ...want, to: n === null ? undefined : [x + Math.sin(yaw) * n, z - Math.cos(yaw) * n] }); };
+  for (let i = 0; i < 40; i++) step(1 / 60);
+  return (dt) => { step(dt); look([d.at[0], d.at[1] + 0.25, d.at[2]], { far, from: yaw + turn, up: 0.25, fov: 32 }); };
+}
+/** The sofa: carried along, put down, sat on and carried off. */
+async function carriers({ stage, look, game }, load, { rest = 2, up = 9, turn = 0.4, far = 5.5, warm = 1 } = {}) {
+  const { createCarriers, HAULIERS } = await import("/src/draw/carriers.js"), { solidMaterial } = await import("/src/draw/plate.js"), { heightAt } = await import("/src/sim/world.js");
+  const world = game.world, s = world.seats[game.round.state.seat], p = createCarriers(load, HAULIERS, { material: solidMaterial(stage.plate, { near: true }), casts: stage.casts, ground: (x, z) => heightAt(world, x, -z) });
+  stage.scene.add(p.mesh); p.show();
+  const f = (s.f * Math.PI) / 180, x = s.x + Math.sin(f) * 3, z = -(s.y + Math.cos(f) * 3), yaw = f + Math.PI / 2;
+  p.place(x, z, yaw, f + Math.PI);
+  let t = 0;
+  const step = (dt) => { t += dt; p.move(dt, { to: [x + Math.sin(yaw) * 30, z - Math.cos(yaw) * 30], through: true, rest: t > rest && t < up, beat: { steps: t * 1.8, much: 0.6 } }); };
+  for (let i = 0; i < warm * 60; i++) step(1 / 60);
+  return (dt) => { step(dt); look([p.at[0], p.at[1] + 0.7, p.at[2]], { far, from: f + Math.PI + turn, up: 0.7, fov: 36 }); };
+}
+/** One bird, told what to do: [seconds, what, ...how], with places in metres to the side of and beyond where it starts. */
+async function bird({ stage, look, game }, id, script, { turn = -Math.PI / 2, far = 1.1, up = 0.12, warm = 0.4, follow = true, high = 0.16 } = {}) {
+  const { createFlock } = await import("/src/sim/flock.js"), { heightAt } = await import("/src/sim/world.js"), world = game.world, s = world.seats[game.round.state.seat], f = (s.f * Math.PI) / 180, g = heightAt(world, s.x, s.y);
+  const flock = createFlock({ place: world.place, seed: 3 }), show = stage.flock.show, o = { x: s.x + Math.sin(f) * 3, y: s.y + Math.cos(f) * 3 }, yaw = f + Math.PI / 2;
+  const at = (side, on, z = 0) => { const x = o.x + Math.sin(yaw) * on + Math.cos(yaw) * side, y = o.y + Math.cos(yaw) * on - Math.sin(yaw) * side; return { x, y, z: heightAt(world, x, y) + z }; };
+  stage.flock.show = () => {};
+  flock.settle({ x: s.x, y: s.y, z: g, yaw: f, end: 1, back: s.back }, { height: (x, y) => heightAt(world, x, y), free: () => true, perches: [] });
+  const b = flock.bid(id, "rest", 99);
+  Object.assign(b, at(0, 0), { yaw, at: "ground" });
+  let t = 0, tick = 0, done = 0, was = null;
+  const step = (dt) => {
+    t += dt;
+    while (script[done] && t >= script[done][0]) { const [, what, to, ...rest] = script[done++]; flock.bid(id, what, Array.isArray(to) ? at(...to) : to, ...rest); }
+    while (tick < t) { stage.flock.note(flock); flock.step(1 / 12, { minute: 900 }); flock.birds = flock.birds.filter((x) => x === b); tick += 1 / 12; }
+    show(flock, [], 1, 1 - (tick - t) * 12, dt);
+  };
+  for (let i = 0; i < warm * 60; i++) step(1 / 60);
+  was = [b.x, b.z, -b.y];
+  return (dt) => { step(dt); if (follow) { was = was.map((v, i) => v + ([b.x, b.z, -b.y][i] - v) * 0.2); } look([was[0], was[1] + high, was[2]], { far, from: yaw + turn, up, fov: 30 }); };
+}
+/** Whoever is by the seat in the game itself, from where they are looked at in it. */
+async function company({ stage, wait, game }, script, { from = [-0.45, 1.35, 0.1], at = [1.1, 0.9, -1.4], fov = 60, warm = 0 } = {}) {
+  const { heightAt } = await import("/src/sim/world.js"), { life } = { life: stage.company }, { round, world } = game, s = world.seats[round.state.seat], f = (s.f * Math.PI) / 180, side = round.state.end ? -1 : 1, g = heightAt(world, s.x, s.y);
+  const local = ([x, y, z]) => [s.x + Math.cos(f) * x * side - Math.sin(f) * z, g + y, -(s.y - Math.sin(f) * x * side - Math.cos(f) * z)], eye = local(from), mid = local(at);
+  let t = 0, done = 0;
+  const step = (dt) => {
+    t += dt;
+    while (script[done] && t >= script[done][0]) { const [, what, ...rest] = script[done++]; if (what === "in") round.state.company = { until: 1e9, who: rest[0] }; else if (what === "out") { round.state.company = null; life.left(); } else if (what === "dogin") round.state.dog = true; else if (what === "dogout") round.state.dog = false; else life[what](...rest); }
+    stage.camera.position.set(...eye); stage.camera.lookAt(...mid); stage.camera.fov = fov; stage.camera.updateProjectionMatrix();
+  };
+  for (let i = 0; i < warm * 60; i++) { wait(1 / 60); step(1 / 60); }
+  return step;
+}
+/** A bus coming to the stop, or anything at all going by, seen from the pavement or following it. */
+async function street({ stage, look, wait, game }, { bus = true, from = 40, warm = 0, side = 12, ahead = 6, turn = null, far = 9, up = 2.4, follow = false, at = null, wheels = 0 } = {}) {
+  const { heightAt } = await import("/src/sim/world.js"), world = game.world, lanes = stage.town.lanes, lane = lanes.find((l) => l.kerb && l.stop !== null) ?? lanes[0], v = lane.traffic.find((o) => o.bus === bus);
+  const goal = at ?? lane.stop;
+  // Everybody else keeps out of the way.
+  lane.traffic.filter((o) => o !== v).forEach((o, i) => { o.s = o.was = (goal + 130 + i * 28) % lane.length; o.speed = 0; });
+  Object.assign(v, { s: goal - from, was: goal - from, speed: 8, wait: 0, done: false });
+  for (let i = 0; i < warm * 60; i++) wait(1 / 60);
+  let hold = null;
+  return () => { const p = v.shown, yaw = p.yaw; hold ??= follow ? null : { ...p, x: p.x, y: p.y }; const q = follow ? p : (() => { const c = lane.level[Math.round(goal / 4)], d = lane.level[Math.round(goal / 4) + 1]; return { x: c[0], y: c[1], yaw: Math.atan2(d[0] - c[0], d[1] - c[1]) }; })(); const cx = q.x + Math.sin(q.yaw) * ahead, cy = q.y + Math.cos(q.yaw) * ahead; look([cx, heightAt(world, cx, cy) + (wheels || 1.5), -cy], { far, from: q.yaw + (turn ?? -Math.PI / 2 + 0.5), up, fov: 46 }); };
+}
+/** Somebody comes, stops, turns to face the seat, sits down, sits a while and gets up again. */
+async function sitter({ stage, look, game }, kind, { turn = 0.6, far = 4, warm = 0, seat = 10 } = {}) {
+  const { createPerson, FIGURES } = await import("/src/draw/people.js"), { solidMaterial } = await import("/src/draw/plate.js"), { heightAt } = await import("/src/sim/world.js");
+  const world = game.world, s = world.seats[game.round.state.seat], material = solidMaterial(stage.plate, { near: true }), p = createPerson(FIGURES[kind], { material, casts: stage.casts, ground: (x, z) => heightAt(world, x, -z) });
+  stage.scene.add(p.mesh); p.show();
+  const f = (s.f * Math.PI) / 180, side = 0.42 * (game.round.state.end ? -1 : 1), local = (x, z) => [s.x + Math.cos(f) * x - Math.sin(f) * z, -(s.y - Math.sin(f) * x - Math.cos(f) * z)], stand = local(side, -0.42), hips = local(side, 0.1), g = heightAt(world, s.x, s.y);
+  const [x, z] = local(side * 7, -2.2);
+  p.place(x, z, f + Math.PI / 2 * (side > 0 ? -1 : 1));
+  let t = 0;
+  const step = (dt) => { t += dt; p.move(dt, t < seat ? { to: stand, face: Math.hypot(p.at[0] - stand[0], p.at[2] - stand[1]) < 0.35 ? f : null, sit: { at: [hips[0], g + 0.53, hips[1]], yaw: f, stand } } : { to: local(side * 9, -3) }); };
+  for (let i = 0; i < warm * 60; i++) step(1 / 60);
+  return (dt) => { step(dt); look([(p.at[0] + stand[0]) / 2, p.at[1] + 0.8, (p.at[2] + stand[1]) / 2], { far, from: f + turn, up: 0.35, fov: 36 }); };
+}
+const KINDS = ["coat", "stick", "jogger", "pram", "plank", "scooter", "dogwalker", "trolley", "plant", "bags", "post"];
+export const STRIPS = {
+  "dog-walks": { at: PARK, cell: [240, 200], cols: 10, frames: 10, gap: 1 / 12, run: dog, args: [0, [[0, 30, { through: true, speed: 0.8 }]]] },
+  "dog-trots": { at: PARK, cell: [240, 200], cols: 10, frames: 10, gap: 1 / 15, run: dog, args: [1, [[0, 30, { through: true }]]] },
+  "dog-sits": { at: PARK, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 6, run: dog, args: [0, [[0, 1.2, {}], [1.6, null, { sit: true, keen: 1 }], [3, null, { lie: true }]]] },
+  "dog-long": { at: PARK, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 6, run: dog, args: [2, [[0, 1.2, {}], [1.6, null, { sit: true, keen: 1 }], [3, null, { lie: true }]]] },
+  "bus-stops": { at: TOWN, cell: [300, 220], cols: 8, frames: 48, gap: 1 / 3, run: street, args: [{ warm: 3.2, far: 9, ahead: 1.5 }] },
+  "bus-brakes": { at: TOWN, cell: [300, 200], cols: 8, frames: 16, gap: 1 / 4, run: street, args: [{ warm: 2.6, follow: true, ahead: 0, turn: -Math.PI / 2, far: 12, up: 0.4 }] },
+  "car-bends": { at: TOWN, cell: [300, 200], cols: 8, frames: 16, gap: 1 / 4, run: street, args: [{ bus: false, at: 500, warm: 1, follow: true, ahead: 0, turn: -0.5, far: 6, up: 1, wheels: 0.6 }] },
+  "crow-walks": { at: PARK, cell: [240, 200], cols: 10, frames: 10, gap: 1 / 15, run: bird, args: ["maureen", [[0.1, "go", [0, 4]]], { warm: 1 }] },
+  "crow-pecks": { at: PARK, cell: [240, 200], cols: 10, frames: 10, gap: 1 / 20, run: bird, args: ["maureen", [[0.3, "jab", 0.42]], { warm: 0.3 }] },
+  "crow-flies": { at: PARK, cell: [240, 200], cols: 10, frames: 40, gap: 1 / 20, run: bird, args: ["maureen", [[0.1, "fly", [0, 6]]], { far: 1.9, warm: 0.1 }] },
+  "crow-rows": { at: PARK, cell: [240, 200], cols: 10, frames: 10, gap: 1 / 30, run: bird, args: ["maureen", [[0.1, "fly", [0, 40, 5]]], { far: 2.4, warm: 1.3, turn: -2 }] },
+  "magpie-bounds": { at: PARK, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 20, run: bird, args: ["give", [[0.1, "go", [0, 6]]], { warm: 0.6 }] },
+  "magpie-flies": { at: PARK, cell: [240, 200], cols: 10, frames: 30, gap: 1 / 20, run: bird, args: ["give", [[0.1, "fly", [0, 5]]], { far: 1.9, warm: 0.1 }] },
+  "robin-hops": { at: PARK, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 20, run: bird, args: ["landlord", [[0.1, "go", [0, 2]]], { far: 0.55, warm: 0.3, high: 0.09 }] },
+  "robin-flies": { at: PARK, cell: [240, 200], cols: 10, frames: 20, gap: 1 / 20, run: bird, args: ["landlord", [[0.1, "fly", [0, 2.5]]], { far: 0.8, warm: 0.1, high: 0.09 }] },
+  sofa: { at: PARK, cell: [300, 220], cols: 8, frames: 8, gap: 1 / 6, run: carriers, args: ["sofa", { rest: 99 }] },
+  "sofa-down": { at: PARK, cell: [260, 200], cols: 9, frames: 45, gap: 1 / 3, run: carriers, args: ["sofa", {}] },
+  asks: { at: PARK, cell: [300, 240], cols: 8, frames: 32, gap: 1 / 3, run: company, args: [[[0.1, "called", { type: "stranger", who: 1 }], [4, "in", 1], [4, "answered", { type: "stranger" }, true], [8, "out"]]] },
+  refused: { at: PARK, cell: [300, 240], cols: 8, frames: 24, gap: 1 / 3, run: company, args: [[[0.1, "called", { type: "stranger", who: 4 }], [4, "answered", { type: "stranger" }, false]]] },
+  "dog-asks": { at: PARK, cell: [300, 240], cols: 8, frames: 32, gap: 1 / 3, run: company, args: [[[0.1, "called", { type: "dog", who: 0 }], [4, "dogin"], [4, "answered", { type: "dog" }, true], [7.5, "dogout"]], { at: [0, 0.5, -1.6] }] },
+  passes: { at: PARK, cell: [300, 220], cols: 8, frames: 32, gap: 1 / 4, run: company, args: [[[0.1, "send", "dogwalker", 1], [6, "send", "pram", -1]], { at: [0, 0.8, -2.6], from: [0, 1.3, 0], warm: 23 }] },
+  sits: { at: PARK, cell: [260, 260], cols: 9, frames: 27, gap: 1 / 6, run: sitter, args: ["bags", { warm: 1.6, seat: 99 }] },
+  rises: { at: PARK, cell: [260, 260], cols: 9, frames: 27, gap: 1 / 6, run: sitter, args: ["bags", { warm: 7.8, seat: 8 }] },
+  ...Object.fromEntries(KINDS.map((k) => [k, walker(k)])),
+  ...Object.fromEntries(KINDS.map((k) => [`${k}-front`, walker(k, { set: { turn: 0.7 } })])),
+};

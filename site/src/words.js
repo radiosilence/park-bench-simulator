@@ -58,6 +58,8 @@ export const WARM = ["There it is. You can feel your hands.", "Warm again. You f
 export const SPENT = "The can's done all it can about the shade. They're only for drinking now.";
 /** What stops a thing, in its own words. */
 export const STOP = { knitting: "Put down", crossword: "Fold up", radio: "Turn off", chapter: "Shut it", doze: "Wake up" };
+/** Said before an afternoon is ended early, with what it would come to. */
+export const GOING = (minutes) => `Go home? That's your afternoon, with ${some(minutes, "minute")} well spent. Once more, if you mean it.`;
 /** Said once, as soon as somebody moves the clock's hands. */
 export const BY_HAND = "You've set the clock yourself, so this one won't go down as a best. Nobody minds.";
 export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the sun.`;
@@ -76,6 +78,8 @@ export const LEFT = {
 /** The same, for one begun under rules that have changed since. */
 export const LEFT_BEFORE = (date, place) => `You were half way through ${date}, in ${place}. The bench has different rules now, so it'll start from the top.`;
 export const AFRESH = "Same afternoon, same bench, from the top. It's sitting comfortably that counts now, whatever you do there.";
+/** Said beside the button that begins another. */
+export const GIVES_UP = (time) => `Sitting down gives up the one you left at ${time}.`;
 export const BACK_AGAIN = (place) => `${place}, just as you left it.`;
 export const MOVED = "They've moved the benches about since you were last here. You start again.";
 /** What the hand can do with a thing that is out, and what comes of it. */
@@ -105,7 +109,7 @@ export const TWIGS = {
   ask: "Point at the ground where the edge of the shade will be in ten minutes.",
   first: "You reckon you know where the shade's going. Prove it. Stick a twig in the ground where its edge will be in ten minutes. Get it right and you'll see where it'll be in half an hour.",
   in: "Twig in. Ten minutes, you reckon.",
-  shown: "It's earned you this: the shade in half an hour, and chalk where it is now. Hold Look ahead to see it again.",
+  shown: "It's earned you this: the shade in half an hour, and chalk where it is now. Look ahead shows it again.",
   own: "Too close. That's your own shadow you're guessing at.",
   far: "You can't reach that far. You're not getting up for it.",
   right: ["Ten minutes on the nose. You've got your eye in.", "Bang on. Somebody should have been watching.", "The shade touches the twig as if you'd arranged it."],

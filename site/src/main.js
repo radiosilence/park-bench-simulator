@@ -9,8 +9,8 @@ import { showEnding } from "./ending.js";
 import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
 import { keep, message, tallyOf } from "./cards.js";
 import { openShoebox, showCard } from "./shoebox.js";
-import { recall, remember } from "./store.js";
-import { shortDate, dateWords, clockWords, escaped, LEFT, LEFT_BEFORE, BY_HAND, ANY_DAY } from "./words.js";
+import { recall, remember, latest } from "./store.js";
+import { shortDate, dateWords, clockWords, escaped, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ANY_DAY } from "./words.js";
 import { RULES } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
@@ -63,7 +63,8 @@ function show(name) {
   for (const id of ["cover", "choose", "margin", "ending"]) $(id).hidden = id !== name;
   $("benches").hidden = $("scrap").hidden = true;
   $("leave").hidden = name === "cover";
-  $("leave").textContent = name === "margin" ? "Go home" : "Back to the start";
+  $("leave").textContent = name === "margin" ? "Pause" : "Back to the start";
+  $("home").hidden = name !== "margin";
   if (name !== "ending") for (const id of ["yours", "best"]) $(id).setAttribute("d", "");
 }
 /** One scene at a time: the last lets go of the page before `make` builds the next. */
@@ -84,7 +85,7 @@ function title() {
   $("go-on").hidden = !left;
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : recall("played", 0) ? "Sit down" : "Sit down for the first time";
-  $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]}` : "Three hours till sunset, and everything you like in the bag. Sit where it's comfortable. Every minute that is, counts.";
+  $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh gives it up.` : "Three hours till sunset, and everything you like in the bag. Sit where it's comfortable. Every minute that is, counts.";
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
 }
 
@@ -92,6 +93,7 @@ function title() {
 async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null } = {}) {
   const mine = ++turn, world = await openPlace(place);
   if (mine !== turn) return null;
+  let last = 0;
   use(() => createPlay({
     renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
@@ -104,10 +106,18 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       next.clock(true);
       $("day").focus({ preventScroll: true });
     },
+    // Nor does it count: only what was sat through from its beginning is a score.
+    onScore({ warm, byHand }) {
+      if (!plain) return;
+      const key = scoreKey(place, date, options.seat), scores = latest("well", {});
+      last = byHand ? 0 : (scores[key] ?? 0);
+      if (!byHand) remember("well", { ...scores, [key]: Math.max(last, warm) });
+      remember("played", latest("played", 0) + 1);
+    },
     onOver(result) {
-      const key = scoreKey(place, date, options.seat), scores = recall("well", {}), { warm, byHand } = result.round.state, last = byHand ? 0 : (scores[key] ?? 0);
-      if (!params.has("still")) { if (!byHand) remember("well", { ...scores, [key]: Math.max(last, warm) }); remember("played", recall("played", 0) + 1); }
+      const { warm } = result.round.state;
       $("leave").textContent = "Back to the start";
+      $("home").hidden = true;
       screen = "ending";
       const { picture } = result, card = picture && (async () => { const made = await keep({ place, date, t: picture.t, seat: picture.seat, picture: picture.canvas, warm, strip: [...result.round.state.strip], back: message(result), tally: tallyOf(result.round.state) }); sound.play("pencil"); showCard(made); });
       showEnding(result, { again, other: () => choose(place), card, before: last });
@@ -159,7 +169,8 @@ function setStart(start) {
   picked = { ...picked, options: { ...picked.options, start } };
   if (start === undefined) delete picked.options.start;
   $("begin").textContent = start === undefined ? "Sit down" : `Sit down at ${clockWords(start)}`;
-  $("about").textContent = start === undefined ? picked.words : BY_HAND;
+  const left = recall("sitting");
+  $("about").textContent = `${start === undefined ? picked.words : BY_HAND}${left ? ` ${GIVES_UP(clockWords(left.round.t))}` : ""}`;
 }
 $("list").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && (b.dataset.id !== picked?.id || picked.options.start !== undefined)) pick(offered.find((a) => a.id === b.dataset.id)); });
 $("begin").addEventListener("click", () => {

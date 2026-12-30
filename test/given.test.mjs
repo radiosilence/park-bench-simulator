@@ -1,7 +1,7 @@
 // What the page is given from outside: what was saved on the device, and what the address asks for.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checked } from "../site/src/store.js";
+import { checked, joinBirds } from "../site/src/store.js";
 import { numberIn, oneOf, dateIn, clockIn, companyIn } from "../site/src/address.js";
 import { isDate, sunDay } from "../site/src/sim/sun.js";
 import { escaped } from "../site/src/words.js";
@@ -21,7 +21,7 @@ test("a saved game keeps what is good and loses the rest", () => {
 });
 
 test("an afternoon broken off is kept as far as it makes sense", () => {
-  const f = { kind: "tea", seat: 8, t: 900 }, round = { rules: 2, t: 960.5, gone: 85.5, byHand: false, seat: 8, end: 1, seats: 60, out: { kind: "chapter", minutes: 50, done: 12, solved: 0 }, bag: { doze: { kind: "doze", minutes: 75, done: 30, solved: 0 } }, finished: [f, f], well: 61.5, here: 20, longest: 41.5, settled: 5, chill: 1, cold: false, cool: 12.5, sits: [{ t: 880, seat: 9, end: 0 }, { t: 910, seat: 8, end: 1 }], strip: [0, 1, "walk", 2, 3], tips: [{ seat: 3, until: 1000 }], can: { left: 200, heat: 1.5 }, twig: { x: 1, y: 2, t: 955, lit: true }, company: { who: 2, until: 990 }, ahead: 1, units: 1.5, waiting: 1, cans: 1, rollups: 0, fed: 1, refused: 0, shared: 1, stayed: false, dog: true };
+  const f = { kind: "tea", seat: 8, t: 900 }, round = { rules: 2, t: 960.5, gone: 85.5, byHand: false, seat: 8, end: 1, seats: 60, out: { kind: "chapter", minutes: 50, done: 12, solved: 0 }, bag: { doze: { kind: "doze", minutes: 75, done: 30, solved: 0 } }, finished: [f, f], well: 61.5, here: 20, longest: 41.5, settled: 5, chill: 1, cold: false, cool: 12.5, sits: [{ t: 880, seat: 9, end: 0 }, { t: 910, seat: 8, end: 1 }], strip: [0, 1, "walk", 2, 3], tips: [{ seat: 3, until: 1000 }], can: { left: 200, heat: 1.5 }, twig: { x: 1, y: 2, t: 955, lit: true }, company: { who: 2, until: 990 }, ahead: 1, units: 1.5, waiting: 1, cans: 1, rollups: 0, fed: 1, refused: 0, shared: 1, stayed: false, called: 60, dog: true };
   const good = { place: "park", date: { y: 2026, m: 10, d: 1 }, options: { seat: 9, end: 0, start: 640 }, round, made: ["keith"], speaker: true };
   assert.deepEqual(checked({ sitting: good }).sitting, good);
   const none = (change) => assert.deepEqual(checked({ sitting: { ...good, ...change } }), {}, JSON.stringify(change)), part = (change) => checked({ sitting: { ...good, round: { ...round, ...change } } }).sitting?.round;
@@ -59,6 +59,19 @@ test("the address gets a default for nonsense and a limit for too much", () => {
   assert.equal(oneOf(p, "thing", ["tea"]), null);
   assert.ok(isDate({ y: 2028, m: 2, d: 29 }) && !isDate({ y: 2027, m: 2, d: 29 }) && !isDate(null));
   assert.ok(sunDay({ lat: 80, lon: 0, convergence: 0 }, { y: 2026, m: 6, d: 21 }).sunset <= 24 * 60, "a sun that never sets does not hang the page");
+});
+
+test("what two tabs do for the birds is added up, and what either takes away is gone", () => {
+  const button = { k: "button", by: "keith" }, screw = { k: "screw", by: "pam" }, bead = { k: "bead", by: "keith" };
+  const before = { known: { keith: { t: 0.5, n: 4, g: 1 } }, tin: [button], stolen: [screw] }, birds = structuredClone(before), { known, tin } = birds, keith = known.keith;
+  Object.assign(keith, { t: 0.6, n: 5 });
+  known.colin = { t: 0.2, n: 1, g: 0 };
+  tin.push(bead);
+  birds.stolen.shift();
+  joinBirds(before, birds, { known: { keith: { t: 0.7, n: 7, g: 2 }, pam: { t: 0.1, n: 1, g: 0 }, colin: { t: 0.3, n: 2, g: 0 } }, tin: [button, button], stolen: [screw] });
+  assert.equal(keith.t.toFixed(3), "0.800");
+  assert.deepEqual(birds, { known: { keith: { ...keith, n: 8, g: 2 }, colin: { t: 0.3, n: 3, g: 0 }, pam: { t: 0.1, n: 1, g: 0 } }, tin: [button, button, bead], stolen: [] });
+  assert.ok(birds.tin === tin && birds.known.keith === keith, "in place, for whoever is holding them");
 });
 
 test("words are harmless in the page's markup", () => assert.equal(escaped(`<img src=x onerror="a('b')">&`), "&#60;img src=x onerror=&#34;a(&#39;b&#39;)&#34;&#62;&#38;"));

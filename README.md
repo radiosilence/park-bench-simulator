@@ -19,9 +19,9 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | drag, arrows | | look around |
 | C | the clock | opens a slider for the time and a box for the date. Arrows move it a minute, Page Up and Page Down further; Escape puts it back |
 | 1 to 8 | the bag | take something out, or go on with it from where it was left. Tea and oranges are had alongside whatever is out, and again for a sip or a bite; anything else takes its place. Knitting, the crossword, the football, a book or a doze again puts it away, as does clicking the thing itself |
-| hold B | Look back | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk |
-| R | Reckon | plant a twig where the edge of the shade will be in ten minutes |
-| hold N | Look ahead | the shade half an hour from now; each twig that was right earns one look |
+| hold B | Look back | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk. A click or a tap of the key shows it for a few seconds |
+| R | Reckon | plant a twig where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then |
+| hold N | Look ahead | the shade half an hour from now, held or clicked as above; each twig that was right earns one look |
 | S | Shuffle | slide to the other end of the bench |
 | W | the lager in the bag, or the can itself | opens a can, and then drinks from it. Once the sun has warmed it, the bag opens another |
 | T | Roll one, or the rollup itself | roll it, smoke it, light it again |
@@ -34,6 +34,8 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | P | Pack up | put away what is out, to go on with later |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
 | M | Sound | off until asked for |
+| | Pause | leaves the afternoon where it is and goes back to the title |
+| | Go home | ends the afternoon there, with its postcard; it takes two presses |
 | hold Space, or press and hold the picture | | let time go quickly; the first long sit mentions it |
 | click a bird | | who it is and what it likes |
 
@@ -47,7 +49,7 @@ far through the lift), `flock` (`new`, `friends` or `army`: who knows you, witho
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
-An afternoon that is broken off, by a reload or by Go home, is kept in the browser and offered on the cover until it is
+An afternoon that is broken off, by a reload or by Pause, is kept in the browser and offered on the cover until it is
 finished or another is begun. It holds where and when it was, how far along everything in the bag is, the can, the twig, the speaker and who was there,
 and whether its time was set by hand, but not a lit rollup. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
 whose benches have since changed is begun afresh. So is one begun under other rules: `RULES` in `sim/things.js` goes up
@@ -129,16 +131,31 @@ as well as in the calculation. Trees are not modelled. Sprays of leaves sit on t
 picture is what the shade was calculated from.
 
 Things that move or were never scanned (people, the bench, buses, lamp posts) cast their shadows from two small depth maps
-drawn from the sun: a sharp one around the seat and a wide one for the street. People walking past are flat drawings that
-turn to the viewer in the picture and to the sun in the shadow map. A new minute of shade is worked out over ten frames,
+drawn from the sun: a sharp one around the seat and a wide one for the street. A new minute of shade is worked out over ten frames,
 because one frame cannot afford it.
 
 The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
-(`ROUTES` in `draw/town.js`). The 75 and 185 turn off along Catford Road and are left out.
+(`ROUTES` in `draw/vehicles.js`). The 75 and 185 turn off along Catford Road and are left out.
 
 Traffic, people and birds live in real seconds, so hurrying the afternoon does not hurry them. The rules of the street
-and the birds run twelve times a second and are drawn between their last two places in every frame. Strides, leaves and
-grass change twelve times a second on purpose, as a drawn film does.
+and the birds run twelve times a second, and whatever travels is moved between them in every frame. Leaves and grass
+change twelve times a second on purpose, as a drawn film does.
+
+### What moves
+
+There are no recorded movements. `draw/motion.js` has the springs, the two-boned limbs and the feet; `draw/body.js` makes
+a person of them, `draw/birdbody.js` a bird and `draw/dogs.js` a dog. A foot that is down stays exactly where it was put,
+and the hips, back, arms and head follow from the feet through springs, so walking, stopping, turning and sitting down
+run into one another with no change of pose to hide. Each person in `FIGURES` (`draw/people.js`) is a build, a manner of
+walking and what they carry; `draw/carriers.js` is two people with something between them. These sums know nothing of
+three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted feet and no jumps at any frame rate.
+
+A body is one skinned mesh whose bones are written in the place's own coordinates. People are made the first time they
+are wanted and then kept, because their shadows are twins that cannot be taken away one at a time.
+
+The flock decides what a bird does and counts its hops and pecks; the bird's body decides how that looks. Vehicles lean on
+springs from their own braking and turning. `draw/stops.js` stands a bus stop on clear pavement near the seat, where a bus
+pulls in, kneels, opens its doors and waits up to five seconds longer for whoever is getting on.
 
 Railings are thin panels whose shader works out how much of each pixel the bars cover, so they neither shimmer far off nor
 need a model per bar. Their shadows are the same panels sheared along the ground by the sun, softer the further they fall.
@@ -163,6 +180,7 @@ is cleared, because the scan includes the bench itself. The cats keep to the las
     mise run check      # the drawing against the calculation, at every seat through the afternoon, or through HOURS=6-15: [place] [date]
     mise run frames     # frame times in a visible window; HEADLESS=1 if the screen is locked
     mise run shots      # reference pictures into shots/
+    mise run strips     # successive frames of whatever moves, side by side, into shots/strips/: [folder] [name ...]
 
 The Chrome that these start is always muted. Nothing here drives Safari or Firefox, so try those by hand after a change to the
 layout or the sound.

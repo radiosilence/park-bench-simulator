@@ -4,6 +4,7 @@ import { planDay, catOn, dice } from "./plan.js";
 
 const EPS = 1e-9;
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
+const APART = 12; // minutes between one caller and the next, however late the next is
 
 const num = (v, most = 24 * 60, least = 0) => Number.isFinite(v) && v >= least && v <= most, whole = (v, most = 1e4) => Number.isInteger(v) && num(v, most), list = (v) => (Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined) : []);
 /**
@@ -29,7 +30,7 @@ export function checkedRound(kept) {
     twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
     company: company && whole(company.who, 5) && num(company.until) ? { who: company.who, until: company.until } : null,
     ahead: whole(kept.ahead, 3) ? kept.ahead : 0, units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
-    gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
+    called: num(kept.called, 1e5) ? kept.called : null, gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
     ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
     stayed: !!kept.stayed, dog: !!kept.dog,
   };
@@ -53,7 +54,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     get warm() { return Math.floor(state.well + 1e-6); },
     settled: 0, chill: 0, cold: false, cool: HOLD, // how long on this bench, the shade felt there, and the shade a can will still keep off
     twig: null, ahead: 0, reckoned: [], // the twig in the ground, the looks ahead it has earned, and how each twig did
-    caller: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0,
+    caller: null, called: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0, // `called` is how many minutes had gone when somebody last asked
     can: null, cans: 0, units: 0, rollups: 0, // the open can and what is left in it, and what has been had so far
     smoking: false, // a lit rollup, which keeps strangers off the bench
     // `gone` is how many minutes have been spent. It is what the clock says less what it said at the start, until somebody moves its hands.
@@ -126,7 +127,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     keep() {
       if (state.phase !== "sitting") return null;
       const { phase, over, caller, warm, reckoned, smoking, log, ...rest } = state;
-      return { ...rest, rules: RULES, seats: afternoon.seats, sits: log.filter((e) => e.type === "sit").map(({ t, seat, end }) => ({ t, seat, end })), waiting: callers.length + (caller ? 1 : 0) };
+      return { ...rest, called: caller ? null : state.called, rules: RULES, seats: afternoon.seats, sits: log.filter((e) => e.type === "sit").map(({ t, seat, end }) => ({ t, seat, end })), waiting: callers.length + (caller ? 1 : 0) };
     },
     /** How it is to sit here now, and the minutes until that changes if the light does not. */
     mood() {
@@ -302,8 +303,9 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
           state.finished.push({ kind: out.kind, seat: state.seat, t: state.t });
           note("finished", { kind: out.kind });
           state.out = null;
-        } else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= callers[0].t - afternoon.start - EPS && !state.company && !cat()) {
+        } else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !cat()) {
           const caller = callers.shift();
+          state.called = state.gone;
           if (caller.type === "stranger" && state.smoking) note("putoff", { who: caller.who });
           else if (caller.type !== "dog" || !state.dog) { state.caller = caller; note("caller", { who: caller.type }); }
         }
