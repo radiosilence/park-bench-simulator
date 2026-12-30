@@ -16,6 +16,8 @@ export function createFox({ free, rnd = Math.random }) {
   const fox = { doing: "away", x: 0, y: 0, to: null, speed: 0, sniffs: false, has: null, events, get about() { return fox.doing !== "away"; } };
   let due = between(70, 200), left = 0, eaten = 0, stops = 0, seat = null, food = null, stuck = 0;
   const clear = (a, b) => { const d = far(a, b), n = Math.max(1, Math.ceil(d / 0.5)); for (let i = 1; i <= n; i++) if (!free(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n)) return false; return true; };
+  /** Whether a way goes past the bench closer than it need, for somebody who is leaving. */
+  const past = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, k = Math.min(1, Math.max(0, ((seat.x - a.x) * dx + (seat.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return far({ x: a.x + dx * k, y: a.y + dy * k }, seat) < Math.min(5, far(a, seat) - 0.2); };
   const round = (bearing, d) => { const a = ((seat.f + bearing) * Math.PI) / 180; return { x: seat.x + Math.sin(a) * d, y: seat.y + Math.cos(a) * d }; };
   /** Somewhere in front of the bench to stop, and somewhere out to the side to come from, with nothing in the way between them. */
   function way() {
@@ -27,7 +29,7 @@ export function createFox({ free, rnd = Math.random }) {
   }
   function leaves(speed = TROT) {
     let to = null;
-    for (let i = 0; i < 30 && !to; i++) { const a = rnd() * Math.PI * 2, p = { x: fox.x + Math.sin(a) * 22, y: fox.y + Math.cos(a) * 22 }; if (far(p, seat) > 16 && clear(fox, p)) to = p; }
+    for (let i = 0; i < 30 && !to; i++) { const a = rnd() * Math.PI * 2, p = { x: fox.x + Math.sin(a) * 22, y: fox.y + Math.cos(a) * 22 }; if (far(p, seat) > 16 && !past(fox, p) && clear(fox, p)) to = p; }
     Object.assign(fox, { doing: "goes", to: to ?? { x: 2 * fox.x - seat.x, y: 2 * fox.y - seat.y }, speed, sniffs: false });
     if (food?.by === fox) food.by = null;
     food = null;
@@ -38,8 +40,8 @@ export function createFox({ free, rnd = Math.random }) {
   const arrives = () => { const to = fox.to, d = far(fox, to); return d < 0.12; };
 
   Object.assign(fox, {
-    /** The sitter has gone to another bench. */
-    settle(at) { seat = at; if (food?.by === fox) food.by = null; food = null; if (fox.doing !== "away") hides(); due = Math.min(due, between(60, 160)); },
+    /** The sitter has sat down, there or somewhere else. */
+    settle(at) { if (seat && far(at, seat) < 1.6) return; seat = at; if (fox.doing !== "away") leaves(BOLT); due = Math.min(due, between(60, 160)); },
     /** It comes now, if there is a way for it to. */
     calls() { due = 0; },
     /**

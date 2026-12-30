@@ -31,6 +31,7 @@ import { speakerSpot } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { message } from "./cards.js";
 import * as N from "./nightwords.js";
+import { createFox } from "./sim/fox.js";
 import { sunDay } from "./sim/sun.js";
 import { share } from "./sim/weather.js";
 import { known } from "./skies.js";
@@ -692,7 +693,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
 
   // --- the birds
   const seatAt = () => ({ x: seat().x, y: seat().y, z: footing(world, seat()), yaw: seat().f * rad, end: handOf(), back: !!seat().back && seat().kind !== "table", arms: armed(seat()), table: seat().kind === "table", bike: () => stage.bike.perch });
-  const settleBirds = (how) => flock.settle(seatAt(), stage.flock.land(seat()), how);
+  const settleBirds = (how) => { fox.settle(seat()); flock.settle(seatAt(), stage.flock.land(seat()), how); };
   /** Minutes on foot, less what an escort saves. */
   const saved = (i) => (flock.army && afternoon.walk(state.afoot ?? state.seat, i) >= LONG_WALK ? ESCORT : 0), walkTo = (i) => afternoon.walk(state.afoot ?? state.seat, i) - saved(i);
   /** Friends go and find a bench with sun left in it while you are looking for one. */
@@ -941,6 +942,15 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (afternoon.sunset - t > 30) countOf.roost = 0;
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; mutter(B.ARMY.roost); }
     stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat, still ? 0 : dt);
+  }
+  // --- the fox, once it is dark
+  const fox = createFox({ free: stage.company.open });
+  function moveFox(dt, t) {
+    if (still || mode === "end" || mode === "opening") return;
+    fox.step(dt, { night: dark(t) && t > afternoon.sunset + 45 && t < afternoon.dawn - 40, food: flock.food, dog: !!state.dog || state.caller?.type === "dog", stir: Math.max(flock.alarm, music1?.loud > 2 ? 1 : 0), foot });
+    const { x, y, z } = stage.camera.position;
+    stage.company.fox(dt, fox.about ? fox : null, foot ? [x, -z, y] : [seat().x, seat().y, footing(world, seat()) + 1.1]);
+    for (const e of fox.events.splice(0)) if (N.FOX[e] && about() && Math.hypot(fox.x - (foot?.x ?? seat().x), fox.y - (foot?.y ?? seat().y)) < 14) mutter(any(N.FOX[e]));
   }
   const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
   /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
@@ -1978,6 +1988,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     hearRegulars(dt);
     moveBirds(clock, t, dt);
     movePigeons(dt, t);
+    moveFox(dt, t);
     shiver(dt, clock);
     fall(still ? 0 : dt);
     stage.fidget(still ? 0 : dt, steaming());
@@ -2025,7 +2036,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   drawBag();
 
   return {
-    stage, afternoon, world, round, plan, frame, flock,
+    stage, afternoon, world, round, plan, frame, flock, fox,
     get mode() { return mode; },
     /** Whoever is up and about, or nothing. */
     get foot() { return foot; },

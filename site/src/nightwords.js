@@ -51,6 +51,15 @@ export const NO_LIGHT = { chapter: "You can't see the page. You remember roughly
 /** Where somebody is, for whoever cannot see it. */
 export const HERE = { dark: "The sun has set, and it is dark here.", lamp: "The sun has set. You are in the light of a lamp.", window: "The sun has set. There is a lit shop close by." };
 
+/** The fox, by what it has just done. */
+export const FOX = {
+  looks: ["A fox has stopped to look at you. It isn't sure what you're for.", "There's a fox. It's looking at you as if you're on its bench."],
+  eats: ["It eats that without taking its eyes off you.", "Gone. The fox looks at your hands, to see if they do that again."],
+  takes: ["It takes that one with it. No thank you, no nothing.", "The fox goes off with it, like somebody with a train to catch."],
+  goes: ["The fox has seen enough.", "The fox goes on with its round. You weren't on it."],
+  bolts: ["The fox was there, and then it wasn't."],
+};
+
 /** It is light again, and another day, on the same bench. */
 export const DAWN = "It's got light. Same bench, new day, and everything's where you left it.";
 export const GOING = (warm, after) => `Home, with ${warm ? `${some(warm, "minute")} well spent, and ${after} after dark` : `${some(after, "minute")} well spent in the dark`}? Press it again if you mean it.`;
