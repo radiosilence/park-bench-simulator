@@ -27,7 +27,7 @@ import { numberIn, clockIn, companyIn, oneOf } from "./address.js";
 const $ = (id) => document.getElementById(id);
 const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
 const REACH = 9; // metres a twig can be thrown
-const GLIMPSE = 4.5; // seconds a click on Look back or Look ahead lasts
+const GLIMPSE = 4.5; // seconds that a tap shows another time for
 
 /**
  * One afternoon at one place, from the first bench to the replay. `options` fixes any part of it: the date, the plan of
@@ -56,7 +56,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const flock = createFlock({ place: world.place, saved: birds, seed: still || pretend ? plan.seed : plan.seed + (Date.now() % 1e6) }), made = [];
   let feeding = null, sent = [], stepped = null, murmured = 0, named = null, march = null;
   const countOf = {};
-  let setting = null, going = 0, touching = false; // the clock's hands while they are held, and whether the mouse is on something that can be stopped
+  let setting = null, going = 0, touching = null; // the clock's hands while they are held, and what the mouse is on that a hand could use
   let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
   const seat = () => world.seats[state.seat], seatName = (i) => W.seatWords(world, world.seats[i]);
   // What is worth reading is held for a while. Remarks in passing wait for it, and what cannot wait gives it back after.
@@ -70,7 +70,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function hush() {
     if (!said || holding() || still || state.caller || aiming || feeding || held || setting || mode !== "seat") return;
     const old = performance.now() - murmured, needs = 2500 + said.length * 45;
-    if (old < (Math.abs(state.t - saidAt) > 12 ? needs : needs + 7000)) return;
+    if (old < (Math.abs(state.t - saidAt) > 12 ? needs : needs + 4000)) return;
     said = "";
     $("says").classList.add("gone");
   }
@@ -155,7 +155,6 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         const can = round.swig(), heat = can?.heat / CHILL;
         // The afternoon may have ended with the can on its way up.
         if (!can) return;
-        remember("swigged", 1);
         sound?.play("swig");
         const counted = recall("counted");
         if (!counted) remember("counted", 1);
@@ -172,7 +171,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!handsFree() || s?.act) return;
     const breathe = () => { const from = hands.mouth(new THREE.Vector3()), a = (seat().f + look.yaw * 0.7) * rad; stage.smoke.breathe(from, new THREE.Vector3(Math.sin(a), 0.12 + Math.sin(look.pitch * rad) * 0.4, -Math.cos(a)), calm ? 0.6 : 1); sound?.play("breathe"); };
     if (!s) round.roll();
-    if (s?.lit) hands.toke((what) => { if (what === "puff") { s.burnt += 0.085; quiet = 0; remember("toked", 1); breathe(); say(any(W.ROLLUP.toke)); } });
+    if (s?.lit) hands.toke((what) => { if (what === "puff") { s.burnt += 0.085; quiet = 0; breathe(); say(any(W.ROLLUP.toke)); } });
     else {
       const first = !s;
       hands.light((what) => { if (what === "lit") { quiet = 0; sound?.play("lighter"); say(first ? W.ROLLUP.lit[(state.rollups - 1) % W.ROLLUP.lit.length] : W.ROLLUP.relit); drawBag(); } if (what === "puff") breathe(); });
@@ -200,6 +199,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (on && !sound.on) await hear(true);
     if (stop.signal.aborted) return;
     box.on = on;
+    showDeck();
     sound.play("button");
     if (on) { stand(); tunes.play(box.loud); box.title = tunes.title; if (!hush) begins(); } else { tunes.pause(box.loud); say(L.STOPPED); }
   }
@@ -221,17 +221,21 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     setTimeout(() => { if (box.out && !box.on && !stop.signal.aborted) listen1(true, true); }, 900);
   }
   let glance = null;
-  function skip() { if (!box.out) return; sound.play("button"); tunes.next(); if (box.on) begins(); }
+  function skip() { if (!box.out) return; showDeck(); sound.play("button"); tunes.next(); if (box.on) begins(); }
   function louder() {
     if (!box.out) return;
+    showDeck();
     box.loud = (box.loud + 1) % 4;
     remember("loud", box.loud);
     tunes.set(box.loud);
     say(L.LOUDER[box.loud]);
   }
-  for (const [id, act] of [["speaker", () => speaker()], ["play", () => listen1()], ["skip", skip], ["louder", louder]]) listen($(id), "click", act);
+  for (const [id, act] of [["play", () => listen1()], ["skip", skip], ["louder", louder], ["away", () => speaker(false)]]) listen($(id), "click", act);
+  // Its buttons are out for a while after it has been touched, and put themselves away.
+  let decked = 0;
+  const showDeck = () => { decked = performance.now() + 8000; drawDeck(); };
   function drawDeck() {
-    const shown = box.out && mode === "seat", words = `${shown}|${playing()}|${box.loud}|${tunes?.title}`;
+    const shown = box.out && mode === "seat" && $("bag").hidden && (still || performance.now() < decked || $("deck").matches(":hover, :focus-within")), words = `${shown}|${playing()}|${box.loud}|${tunes?.title}`;
     if ($("deck").dataset.words === words && $("deck").hidden === !shown) return;
     $("deck").dataset.words = words;
     if (($("deck").hidden = !shown)) return;
@@ -287,21 +291,34 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     stage.seats.tap(music && box.heard > 24 && !calm && mode === "seat" ? 1 - music.nod : 0, state.end * 2 - 1);
   }
 
-  /** The labels hang over the can and the rollup until each has been used once. */
+  /** Whether the other end of the bench is free to slide along to, and where it is. */
+  const slides = () => mode === "seat" && !flight && !state.caller && !aiming && !state.company && state.out?.kind !== "doze" && !round.cat();
+  const endAt = () => { const { x, y } = sitterAt(seat(), 1 - state.end * 2); return spot.set(x, heightAt(world, x, y) + 0.55, -y); };
+  let better = false;
+  /** Whether there is less harm in the light there. */
+  const sunnier = () => slides() && afternoon.chill(afternoon.at(state.seat, 1 - state.end, state.t)) < afternoon.chill(round.light());
+  const apart = new THREE.Vector3();
+  /** The labels hang over what they name, or at the edge of the picture nearest to it. */
   function hangTags() {
-    const ready = handsFree() && !state.caller && !still, hang = (tag, on, at) => {
-      if ((tag.hidden = !on)) return false;
-      at().project(stage.camera);
-      const wide = print.clientWidth, x = clamp(((spot.x + 1) / 2) * wide, 50, wide - 50), y = clamp(((1 - spot.y) / 2) * print.clientHeight, 74, print.clientHeight - 14);
-      tag.style.transform = `translate(${x.toFixed(1)}px, ${(y - 22).toFixed(1)}px) translate(-50%, -100%)`;
-      return true;
+    const ready = handsFree() && !state.caller && !still && $("bag").hidden, hang = (tag, on, at) => {
+      if ((tag.hidden = !on)) return;
+      at();
+      const wide = print.clientWidth, tall = print.clientHeight, half = tag.offsetWidth / 2, { x: aside, z } = apart.copy(spot).applyMatrix4(stage.camera.matrixWorldInverse);
+      spot.project(stage.camera);
+      const out = z > -0.05 || Math.abs(spot.x) > 0.97, left = aside < 0;
+      tag.classList.toggle("left", out && left);
+      tag.classList.toggle("right", out && !left);
+      const x = out ? (left ? half + 24 : wide - half - 24) : clamp(((spot.x + 1) / 2) * wide, half + 6, wide - half - 6), y = out ? tall * 0.6 : clamp(((1 - spot.y) / 2) * tall, 74, tall - 14) - 22;
+      tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     };
     stage.camera.updateMatrixWorld();
-    hang($("tag-can"), ready && !!state.can?.left && !hands.drinking && !recall("swigged"), () => stage.seats.sitter.localToWorld(spot.copy(things.anchor("lager")).setY(things.anchor("lager").y + 0.18)));
-    hang($("tag-roll"), ready && !!hands.smoking?.lit && !hands.smoking.act && !recall("toked"), () => hands.tip(spot));
+    const on = ready && touching?.words && touching.there() && !hands.drinking;
+    if (on) put($("tag-thing"), touching.words);
+    hang($("tag-thing"), on, () => touching?.at());
+    // Shown while there is something to be had from it. Otherwise it is there for the keyboard, and for whoever points at it.
+    $("tag-end").classList.toggle("quiet", !better && !touching?.end);
+    hang($("tag-end"), ready && !feeding && slides(), endAt);
     const g = flock.gifts[0];
-    const thing = state.out?.kind;
-    if (hang($("tag-thing"), ready && !!W.STOP[thing] && touching, () => stage.seats.sitter.localToWorld(spot.copy(things.anchor(thing))))) put($("tag-thing"), W.STOP[thing]);
     hang($("tag-gift"), ready && !!g, () => spot.set(g.x, g.z + 0.04, -g.y));
   }
   function shuffle() {
@@ -321,12 +338,13 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     over = { x: seat().x, y: seat().y, yaw: seat().f + look.yaw, high: 95 };
     mode = "moving";
     feed(false);
+    bag(false);
     $("note").hidden = true;
     flock.startle(1.2);
     send();
     look.pitch = clamp(look.pitch, -40, 10);
     stage.seats.enlarge(3);
-    fly(seated(), above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say("Every shadow as it is now. Pick a bench; the walk costs daylight."); choose(state.seat); goneAhead(); });
+    fly(seated(), above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(W.PICK); choose(state.seat); goneAhead(); });
     drawBag();
   }
   function sitDown(next) {
@@ -375,8 +393,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function goneAhead() {
     if (!sent.length) return;
     const [{ seat: i, id }] = sent;
-    say(`Every shadow as it is now. ${byId[id].name} is on the ${seatName(i).replace(/^./, (c) => c.toLowerCase())}, ${walkTo(i)} min.`);
-    if (!recall("scouted") && !pretend) { remember("scouted", 1); $("note").hidden = false; $("note").textContent = B.SCOUT.first(byId[sent[0].id].name); }
+    say(`${W.PICK} ${byId[id].name} is on the ${seatName(i).replace(/^./, (c) => c.toLowerCase())}, ${walkTo(i)} min.`);
+    if (!recall("scouted") && !pretend) { remember("scouted", 1); say(B.SCOUT.first(byId[id].name), READ); }
     else if (flock.army && sent.some((s) => s.seat === afternoon.last.seat) && afternoon.sunset - state.t < 50) say(B.ARMY.last);
   }
   /** Birds seen from above: scouts on their benches, and an army round yours. */
@@ -412,11 +430,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function feed(on = !feeding) {
     if (!!on === !!feeding || (on && (mode !== "seat" || flight || aiming || state.out?.kind === "doze"))) return;
     feeding = on ? { u: 0, v: -0.3, spot: null, kind: recall("food", "peanut"), last: 0 } : null;
-    const first = on && !recall("fed");
-    $("foods").hidden = !on;
-    $("note").hidden = !first;
-    if (first) $("note").textContent = B.FEED.first;
-    if (on) say(B.FEED.on);
+    if (on) { bag(false); say(recall("fed") ? B.FEED.on : B.FEED.first); }
     else stage.twig.point(null);
     choice();
     drawBag();
@@ -433,7 +447,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     feeding.last = now;
     const { x, y } = spot;
     hands.toss(() => { const from = stage.seats.sitter.localToWorld(new THREE.Vector3(hands.side * 0.15, 1, -0.45)); flock.toss(kind, x, y, { x: from.x, y: -from.z, z: from.y }); sound?.play("toss"); });
-    if (!recall("fed")) { remember("fed", 1); setTimeout(() => { if (feeding && !stop.signal.aborted) $("note").hidden = true; }, 6000); }
+    remember("fed", 1);
   }
   function pickUp() {
     const g = flock.gifts[0];
@@ -542,6 +556,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (setting || flight || aiming || still || (mode !== "seat" && mode !== "up")) return;
     release();
     feed(false);
+    bag(false);
     setting = { t: null, from: state.t };
     dial.show(date, { t: state.t, sunrise: afternoon.sunrise, sunset: afternoon.sunset }, { turn: turnTo, day: otherDay });
     $("when").setAttribute("aria-expanded", "true");
@@ -585,7 +600,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   listen($("when"), "click", () => clock());
   listen($("let-go"), "click", () => letGo());
   // Whatever else is pressed lets go of the hands first.
-  for (const type of ["pointerdown", "click"]) listen($("margin"), type, (ev) => { if (ev.target.closest("#bag button, #moves button, #ask button, #foods button")) letGo(); }, { capture: true });
+  for (const type of ["pointerdown", "click"]) listen($("margin"), type, (ev) => { if (ev.target.closest("#moves button")) letGo(); }, { capture: true });
 
   // --- looking back, and ahead
   function look1(way, on) {
@@ -608,14 +623,13 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   let lookedAt = 0;
   const press = (way) => { if (showing > 0) { const again = way === (held === "peek" ? "back" : held); release(); if (again) return; } lookedAt = performance.now(); look1(way, true); };
   const unpress = (way) => { if (showing > 0 || !held) return; if (performance.now() - lookedAt < 350) showing = GLIMPSE; else look1(way, false); };
-  for (const way of ["back", "ahead"]) {
-    listen($(way), "pointerdown", (ev) => { $(way).setPointerCapture(ev.pointerId); press(way); });
-    listen($(way), "pointerup", () => unpress(way));
-    listen($(way), "pointercancel", () => look1(way, false));
-    listen($(way), "contextmenu", (ev) => ev.preventDefault());
-    // Assistive technology clicks without a pointer, and a click cannot be held, so there it switches.
-    listen($(way), "click", (ev) => { if (ev.detail === 0) look1(way, !held); });
-  }
+  // On the bench both are keys. Asleep, looking back is opening one eye, which has a button.
+  listen($("back"), "pointerdown", (ev) => { $("back").setPointerCapture(ev.pointerId); press("back"); });
+  listen($("back"), "pointerup", () => unpress("back"));
+  listen($("back"), "pointercancel", () => look1("back", false));
+  listen($("back"), "contextmenu", (ev) => ev.preventDefault());
+  // Assistive technology clicks without a pointer, and a click cannot be held, so there it switches.
+  listen($("back"), "click", (ev) => { if (ev.detail === 0) look1("back", !held); });
 
   // --- reckoning: a twig where the edge will be
   let edge = { key: "", near: false };
@@ -638,6 +652,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function reckon(on = !aiming) {
     if (on && (!free() || state.twig || state.out?.kind === "doze" || !edgeNear())) return;
     feed(false);
+    bag(false);
     aiming = on ? { u: 0, v: -0.35, spot: null } : null;
     const first = on && !recall("reckoned");
     $("note").hidden = !first;
@@ -696,9 +711,20 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
 
   // --- the margin
-  $("bag").innerHTML = KINDS.map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b>${W.NAMES[k] ?? ""}</b><span></span></button>`).join("");
-  const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind, b]));
-  for (const [id, icon] of [["toke", "rollup"], ["speaker", "speaker"]]) if (!$(id).querySelector("svg")) $(id).insertAdjacentHTML("afterbegin", ICONS[icon]);
+  $("bag").innerHTML = [...KINDS.map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b></b><span></span></button>`), ...[["roll", "rollup"], ["speaker", "speaker"], ["feed", "peanut"], ["twig", "twig"]].map(([errand, icon]) => `<button type="button" data-errand="${errand}">${ICONS[icon]}<b>${W.ERRANDS[errand]}</b><span></span></button>`)].join("");
+  const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind ?? b.dataset.errand, b]));
+  for (const [id, icon] of [["swig", "lager"], ["toke", "rollup"], ["open", "bag"]]) if (!$(id).querySelector("svg")) $(id).insertAdjacentHTML("afterbegin", ICONS[icon]);
+  /** Opens the bag over the foot of the picture, or closes it. It closes by itself once something has been chosen. */
+  function bag(open = $("bag").hidden, byKey = false) {
+    if (open === !$("bag").hidden) return;
+    if (open) { if (!free() || state.out?.kind === "doze") return; letGo(); feed(false); }
+    const inside = $("bag").contains(document.activeElement);
+    $("bag").hidden = !open;
+    $("open").setAttribute("aria-expanded", open);
+    drawBag();
+    if (open && byKey) $("bag").querySelector("button:not(:disabled)").focus({ preventScroll: true });
+    if (!open && inside) print.focus({ preventScroll: true });
+  }
   const put = (el, words) => { if (el.textContent !== words) el.textContent = words; };
   const SOON = 8; // minutes off being cold that are worth a warning
   let tallied = null, shaded = false;
@@ -709,60 +735,57 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!state.chill) shaded = false;
     if (shaded || is === "held" || !state.chill || chilly > SOON) return;
     shaded = true;
-    if (recall("shaded")) cut(W.SHADED.again(chilly)); else say(W.SHADED.first(chilly), 5000);
+    if (recall("shaded")) cut(W.SHADED.again(chilly)); else say(`${W.SHADED.first(chilly)} ${sunnier() ? W.OTHER_END : W.FIND_SUN}`, READ);
     remember("shaded", 1);
   }
   function drawBag() {
-    const asleep = state.out?.kind === "doze", ready = mode === "seat" && !state.caller && !aiming, mood = round.mood();
-    for (const [kind, b] of Object.entries(bagButtons)) {
-      const isLager = kind === "lager", can = isLager && state.can?.left ? state.can : null, thing = state.out?.kind === kind ? state.out : (state.bag[kind] ?? null), isOut = !!can || (!!thing && thing === state.out), warm = can && !round.fresh();
-      b.className = isOut ? `out${warm ? " wrong" : ""}` : state.finished.some((f) => f.kind === kind) ? "done" : "";
+    const asleep = state.out?.kind === "doze", ready = mode === "seat" && !state.caller && !aiming, mood = round.mood(), up = mode === "up";
+    if (state.caller) bag(false);
+    for (const kind of KINDS) {
+      const b = bagButtons[kind], can = kind === "lager" && state.can?.left ? state.can : null, thing = state.out?.kind === kind ? state.out : (state.bag[kind] ?? null), isOut = !!can || (!!thing && thing === state.out), warm = can && !round.fresh();
+      b.className = isOut ? `out${warm ? " wrong" : ""}` : thing ? "begun" : "";
       b.disabled = !ready;
       b.style.setProperty("--done", (can ? 1 - can.left / CAN.ml : thing ? thing.done / thing.minutes : 0).toFixed(3));
-      const { BAG } = W, shade = Math.ceil(state.cool);
-      put(b.querySelector("b"), warm ? "Another" : isOut ? (W.HANDS[kind] ?? W.STOP[kind]) : W.NAMES[kind]);
-      put(b.querySelector("span"), warm ? BAG.soup : isLager ? (shade ? BAG.shade(shade) : BAG.drink) : thing ? BAG.going(Math.ceil(thing.minutes - thing.done)) : BAG.takes(THINGS[kind].minutes));
+      const words = warm ? "Another" : isOut ? (W.HANDS[kind] ?? W.STOP[kind]) : W.NAMES[kind];
+      put(b.querySelector("b"), words);
+      put(b.querySelector("span"), kind !== "lager" ? "" : warm ? W.BAG.soup : state.cool > 0 ? W.BAG.shade : "");
+      if (thing) b.setAttribute("aria-label", W.BAG.left(words, Math.ceil(thing.minutes - thing.done))); else b.removeAttribute("aria-label");
     }
-    const s = hands.smoking;
-    $("toke").querySelector("b").textContent = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : "roll"];
-    $("speaker").querySelector("b").textContent = box.out ? "Speaker away" : "Speaker";
-    $("toke").disabled = $("speaker").disabled = !handsFree();
-    if (tallied !== state.warm) { $("tally").classList.toggle("up", tallied !== null && state.warm > tallied); $("tally").firstChild.textContent = tallied = state.warm; }
+    const s = hands.smoking, rolls = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : "roll"];
+    for (const el of [bagButtons.roll, $("toke")]) put(el.querySelector("b"), rolls);
+    bagButtons.speaker.className = box.out ? "out" : "";
+    for (const errand of ["roll", "speaker", "feed"]) bagButtons[errand].disabled = !handsFree() || !!state.caller;
+    bagButtons.twig.disabled = !ready || asleep || !!state.twig || !edgeNear();
+    // The buttons are whatever there is to do about how things are, and otherwise the bag and a way to get up.
+    const now = up ? "up" : state.caller ? "asked" : feeding ? "feeding" : aiming ? "aiming" : asleep ? "asleep" : "rest", rest = now === "rest";
+    const shown = { yes: now === "asked", no: now === "asked", foods: now === "feeding", done: now === "feeding" || now === "aiming", back: now === "asleep", wake: now === "asleep", swig: rest && !!state.can?.left, toke: rest && !!s, open: rest, up: rest || up || now === "asleep" }, was = document.activeElement;
+    for (const [id, on] of Object.entries(shown)) $(id).hidden = !on;
+    if (was?.closest("#moves") && !was.getClientRects().length) print.focus({ preventScroll: true });
+    if (state.caller) { $("yes").textContent = W.ASK[state.caller.type].yes; $("no").textContent = W.ASK[state.caller.type].no; }
+    put($("done"), aiming ? "Never mind" : "Done");
+    $("back").classList.toggle("held", held === "peek");
+    $("swig").disabled = $("toke").disabled = !handsFree();
+    $("open").disabled = !ready;
+    $("up").disabled = !(ready || (up && !flight));
+    put($("up").firstChild, up ? "Sit" : "Get up");
+    if (tallied !== state.warm) { $("tally").classList.toggle("up", tallied !== null && state.warm > tallied); $("tally").firstChild.textContent = `${(tallied = state.warm)} min`; }
+    $("tally").firstChild.hidden = !state.warm;
+    $("tally").classList.toggle("stopped", mood.is === "cold" || mood.is === "settling");
     put($("mood"), mode === "seat" ? W.MOOD[mood.is](mood.left) : "");
     $("mood").className = mood.is === "cold" || (mood.is === "chilly" && mood.left <= SOON) ? "bad" : "";
     $("units").textContent = state.units ? W.unitWords(state.units) : "";
-    $("shuffle").disabled = !ready || asleep;
-    $("feed").disabled = !handsFree() || !!state.caller;
-    $("feed").classList.toggle("held", !!feeding);
-    $("reckon").disabled = !(ready || aiming) || asleep || !!state.twig || (!aiming && !edgeNear());
-    $("reckon").title = aiming || edgeNear() ? "Guess where the edge of the shade will be" : "No edge of shade within reach";
-    $("reckon").classList.toggle("held", !!aiming);
-    $("back").disabled = !(ready || mode === "up");
-    $("back").firstChild.textContent = asleep ? "Open one eye" : "Look back";
-    $("back").classList.toggle("held", held === "back" || held === "peek");
-    // While a twig is out, the look it may earn stands by, out of reach.
-    const hoping = !state.ahead && held !== "ahead" && (!!aiming || !!state.twig);
-    $("ahead").hidden = !state.ahead && held !== "ahead" && !hoping;
-    $("ahead").disabled = hoping || !(ready || mode === "up") || asleep;
-    $("ahead").firstChild.textContent = state.ahead > 1 ? `Look ahead, ${state.ahead}` : "Look ahead";
-    $("ahead").classList.toggle("held", held === "ahead");
-    $("pack").hidden = !state.out;
-    $("pack").disabled = !ready;
-    $("pack").firstChild.textContent = asleep ? "Wake up" : "Pack up";
-    $("up").disabled = !(ready || (mode === "up" && !flight));
-    $("up").firstChild.textContent = mode === "up" ? "Sit" : "Get up";
-    $("ask").hidden = !state.caller;
-    if (state.caller) { $("yes").textContent = W.ASK[state.caller.type].yes; $("no").textContent = W.ASK[state.caller.type].no; }
+    better = sunnier();
     $("scrap").hidden = !solving || state.out?.kind !== "crossword" || mode !== "seat";
     if (!hands.drinking) { things.show(state.out?.kind, state.out ? state.out.done / state.out.minutes : 1); things.can(state.can ? state.can.left / CAN.ml : null); }
   }
-  listen($("bag"), "click", (ev) => { const b = ev.target.closest("button"); if (b) takeOut(b.dataset.kind); });
-  listen($("tag-can"), "click", swig);
-  for (const id of ["toke", "tag-roll"]) listen($(id), "click", smoke);
-  listen($("shuffle"), "click", shuffle);
-  listen($("reckon"), "click", () => reckon());
-  listen($("feed"), "click", () => feed());
-  listen($("pack"), "click", packUp);
+  const errands = { roll: smoke, speaker: () => (box.out ? showDeck() : speaker()), feed: () => feed(true), twig: () => reckon(true) };
+  listen($("open"), "click", (ev) => bag(undefined, ev.detail === 0));
+  listen($("bag"), "click", (ev) => { const b = ev.target.closest("button"); if (!b) return; bag(false); if (b.dataset.kind) takeOut(b.dataset.kind); else errands[b.dataset.errand](); });
+  listen($("swig"), "click", swig);
+  listen($("toke"), "click", smoke);
+  listen($("tag-end"), "click", shuffle);
+  listen($("wake"), "click", packUp);
+  listen($("done"), "click", () => { if (aiming) reckon(false); else feed(false); });
   listen($("up"), "click", () => (mode === "up" ? sitDown(settled) : getUp()));
 
   /** Asks for a photograph of the next clear frame, if this moment is worth more than the one already kept. */
@@ -789,7 +812,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (e.type === "settled") { if (recall("settled")) mutter(any(W.SETTLED.again)); else { remember("settled", 1); say(W.SETTLED.first, READ); } }
       if (e.type === "cold") {
         const words = state.log[heard - 1]?.type === "spent" ? W.SPENT : W.COLD[e.kind ?? "none"];
-        if (recall("cold")) cut(words); else { remember("cold", 1); say(`${words} ${W.COLD_FIRST}`, READ); }
+        if (recall("cold")) cut(words); else { remember("cold", 1); say(`${words} ${W.COLD_FIRST} ${sunnier() ? W.OTHER_END : W.FIND_SUN}`, READ); }
         jot(e.seat, `cold by ${W.clockWords(e.t)}`);
         sound?.play("lost");
       }
@@ -800,12 +823,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (e.type === "putoff") mutter(W.ROLLUP.putoff);
       if (e.type === "alone") { mutter(W.ALONE); stage.company?.left(); }
       if (e.type === "reckoned") {
-        // The first one to come right shows what it has earned, without spending it.
-        const shows = e.right && !recall("shown") && !held && state.phase === "sitting";
+        // One that comes right shows at once what it has earned.
+        const shows = e.right && !held && state.phase === "sitting" && round.lookAhead();
         say(e.right ? `${any(W.TWIGS.right)} ${shows ? W.TWIGS.shown : W.TWIGS.earned}` : e.after === null ? W.TWIGS.late : W.TWIGS.early(Math.max(1, Math.round(e.after))), READ);
         if (e.right) sound?.play("right");
         stage.twig.stand(null);
-        if (shows) { remember("shown", 1); showing = GLIMPSE; held = "ahead"; shift = Math.min(AHEAD, afternoon.sunset - 1 - Math.ceil(state.t)); }
+        if (shows) { showing = GLIMPSE; held = "ahead"; shift = Math.min(AHEAD, afternoon.sunset - 1 - Math.ceil(state.t)); }
       }
     }
     if (!state.twig) stage.twig.stand(null);
@@ -940,6 +963,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (mode === "end") return;
     ended();
     release();
+    bag(false);
     const high = mode === "up";
     mode = "end";
     $("near").textContent = told = "";
@@ -988,8 +1012,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   listen(print, "pointerdown", (ev) => {
     // A bench's sign may be the start of a drag, but the pointer is only taken from it once it has moved, or it would never be clicked.
     const sign = !!ev.target.closest("#benches button");
-    if (!sign && ev.target.closest("button, #panel > *, #scrap, #dial")) return;
-    drag = { x: ev.clientX, y: ev.clientY, far: 0, since: performance.now(), sign };
+    if (!sign && ev.target.closest("button, #panel > *, #scrap, #dial, #bag")) return;
+    // Touching the picture closes the bag, and does nothing more.
+    drag = { x: ev.clientX, y: ev.clientY, far: 0, since: performance.now(), sign, spent: !$("bag").hidden };
+    bag(false);
     const aim1 = aiming ?? feeding;
     if (aim1) [aim1.u, aim1.v] = inPrint(ev);
     if (!sign) print.setPointerCapture(ev.pointerId);
@@ -1001,7 +1027,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     // A release outside the window may never arrive.
     if (drag && ev.pointerType === "mouse" && !(ev.buttons & 1)) drag = null;
     if (mode === "up" && !drag && ev.pointerType === "mouse") { const i = ev.target.closest("button") ? null : benchAt(ev); print.classList.toggle("handy", i !== null); if (i !== null && i !== chosen) choose(i, true); }
-    if (mode === "seat" && !drag && !aiming && ev.pointerType === "mouse") { const act = !feeding && under(ev); touching = act === packUp; print.classList.toggle("handy", !!act); }
+    if (mode === "seat" && !drag && !aiming && ev.pointerType === "mouse") { touching = (!feeding && under(ev)) || null; print.classList.toggle("handy", !!touching); }
     if (!drag) return;
     const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
     Object.assign(drag, { x: ev.clientX, y: ev.clientY, far: drag.far + Math.hypot(dx, dy) });
@@ -1016,16 +1042,16 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const [u, v] = inPrint(ev), id = birdAt(ev), within = id ? birdAt.far : 55;
     // A bird that is nearer to the pointer than a thing is has the better claim to it.
     const near = (p) => { p.project(stage.camera); return p.z < 1 && Math.hypot((p.x - u) * print.clientWidth, (p.y - v) * print.clientHeight) / 2 < within; };
-    const stands = (kind) => near(stage.seats.sitter.localToWorld(things.anchor(kind).add(new THREE.Vector3(0, 0.08, 0))));
-    if (hands.smoking && near(hands.tip(new THREE.Vector3()))) return smoke;
-    if (state.can?.left && stands("lager")) return swig;
-    if (box.out && near(boxAt(new THREE.Vector3()))) return () => listen1();
-    const kind = state.out?.kind;
-    if (W.HANDS[kind] && stands(kind)) return () => nip(kind);
-    if (W.STOP[kind] && stands(kind)) return packUp;
-    return id && (() => { named = { id, until: performance.now() + 5000 }; say(B.about(id, birds.known), READ); });
+    const rests = (kind) => stage.seats.sitter.localToWorld(spot.copy(things.anchor(kind)).add(apart.set(0, 0.08, 0))), stands = (kind) => near(rests(kind)), { can, out } = state;
+    const thing = (kind, act, there) => ({ act, there, words: W.HANDS[kind] ?? W.STOP[kind], at: () => rests(kind) });
+    if (hands.smoking && near(hands.tip(new THREE.Vector3()))) return { act: smoke, words: W.ROLLUP.names[hands.smoking.lit ? "toke" : "relight"], there: () => hands.smoking, at: () => hands.tip(spot) };
+    if (can?.left && stands("lager")) return thing("lager", swig, () => state.can?.left);
+    if (box.out && near(boxAt(new THREE.Vector3()))) return { act: showDeck, words: W.ERRANDS.speaker, there: () => box.out, at: () => boxAt(spot) };
+    if (out && stands(out.kind)) return thing(out.kind, W.HANDS[out.kind] ? () => nip(out.kind) : packUp, () => state.out === out);
+    if (slides() && near(endAt())) return { act: shuffle, end: true };
+    return id && { act: () => { named = { id, until: performance.now() + 5000 }; say(B.about(id, birds.known), READ); } };
   }
-  listen(print, "pointerup", (ev) => { const tap = drag && !drag.sign && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && flight?.path) flight.k = 1; if (tap && feeding && mode === "seat") { stage.camera.updateMatrixWorld(); findSpot(feeding); throwFood(); } else if (tap && !aiming && mode === "seat") { const act = under(ev); if (act) { letGo(); act(); } } if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
+  listen(print, "pointerup", (ev) => { const tap = drag && !drag.sign && !drag.spent && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && flight?.path) flight.k = 1; if (tap && feeding && mode === "seat") { stage.camera.updateMatrixWorld(); findSpot(feeding); throwFood(); } else if (tap && !aiming && mode === "seat") { const on = under(ev); if (on) { touching = null; letGo(); on.act(); } } if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
   for (const type of ["pointercancel", "lostpointercapture"]) listen(print, type, (ev) => { if (ev.target === print) drag = null; });
   listen(print, "wheel", (ev) => { if (mode === "up") { ev.preventDefault(); over.high = clamp(over.high * Math.exp(ev.deltaY * 0.0012), 45, 420); } }, { passive: false });
   const turn = (yaw, pitch) => { look.yaw = clamp(look.yaw + yaw, -125, 125); look.pitch = clamp(look.pitch + pitch, -62, 38); };
@@ -1040,9 +1066,11 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key, onButton = ev.target.closest?.("button");
     if (ARROWS[key]) { ev.preventDefault(); if (mode === "up") choose(nearestTo(ARROWS[key])); else pressed.add(key); return; }
     if (ev.repeat) return void (key === " " && ev.preventDefault());
-    if (setting && key.length === 1 && "12345678wtsrfljkvgpbnuyn ".includes(key) && !onButton) letGo();
+    if (setting && key.length === 1 && "12345678owtsrfljkvgpbnuyn ".includes(key) && !onButton) letGo();
     if (state.caller) { if (key === "y") answer(true); if (key === "n") answer(false); return; }
     if (flight?.path && (key === " " || key === "Enter" || key === "Escape")) { ev.preventDefault(); flight.k = 1; return; }
+    if (key === "o") return bag(undefined, true);
+    if (!$("bag").hidden && key.length === 1 && key !== " ") bag(false);
     if (feeding && key >= "1" && key <= "3") choose1(FOODS[key - 1]);
     else if (key >= "1" && key <= "8") takeOut(KINDS[key - 1]);
     else if (key === "w") takeOut("lager");
@@ -1060,7 +1088,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     else if (key === "n") press("ahead");
     else if (key === "u") { if (mode === "up") sitDown(settled); else getUp(); }
     else if (key === "c") clock();
-    else if (key === "Escape") { if (setting) letGo(true); else if (aiming) reckon(false); else if (feeding) feed(false); else if (mode === "up") sitDown(state.seat); else return; ev.preventDefault(); }
+    else if (key === "Escape") { if (!$("bag").hidden) { bag(false); $("open").focus({ preventScroll: true }); } else if (setting) letGo(true); else if (aiming) reckon(false); else if (feeding) feed(false); else if (mode === "up") sitDown(state.seat); else return; ev.preventDefault(); }
     else if (key === "Enter" && !onButton) { if (aiming) plant(); else if (feeding) throwFood(); else if (mode === "up") sitDown(chosen); }
     else if (key === " " && !onButton) { ev.preventDefault(); hurry = true; }
   });
@@ -1258,7 +1286,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
 
   // --- begin
   if (hover) { over = { x: seat().x, y: seat().y, yaw: seat().f - 25, high: 120, tilt: 40 }; stage.seats.enlarge(3); }
-  $("ending").hidden = $("ask").hidden = $("scrap").hidden = $("note").hidden = $("foods").hidden = true;
+  $("ending").hidden = $("scrap").hidden = $("note").hidden = $("bag").hidden = true;
   const steady = () => { $("steady").textContent = recall("steady") ? "Let the picture swim" : "Hold the picture still"; };
   listen($("steady"), "click", () => { remember("steady", recall("steady") ? 0 : 1); steady(); });
   steady();
@@ -1309,7 +1337,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (has("swig") && (state.can?.left || W.HANDS[state.out?.kind])) { stage.seats.sit(seat(), slide); hands.swig(state.out?.kind ?? "lager", { left: 1 - number("done", 0) }); for (let k = 0; k < number("swig", 0.5) * 2.7; k += 0.05) stage.fidget(0.05); }
       for (const { type, who } of companyIn(params, "with", { dog: W.DOGS.length, stranger: W.STRANGERS.length })) { stage.company.called({ type, who }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who }; if (!has("asking")) stage.company.answered({ type }, true); }
       if (has("with")) for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
-      if (has("speaker")) { box.out = box.on = true; box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
+      if (has("speaker")) { box.out = box.on = true; showDeck(); box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
       if (has("back")) { look1("back", true); back = 1; }
       if (params.get("view") === "up") getUp();
       if (params.get("view") === "end") { round.goHome(); finish(); }
@@ -1319,6 +1347,6 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     clock,
     /** Shows one minute from above while an afternoon is being chosen, or with null all of them in turn again. */
     hold(t) { if (!hover) return; if (t === null && hover.held !== null) hover.t = Math.max(afternoon.start, hover.held); hover.held = t; if (t !== null) stage.morning(t); },
-    dispose() { letGo(); stay(); dial.away(); store(); stop.abort(); tunes?.pause(); $("deck").hidden = true; print.classList.remove("handy"); for (const id of ["note", "steady", "tag-can", "tag-roll", "tag-gift", "tag-thing", "tag-bird"]) $(id).hidden = true; $("near").textContent = ""; stage.dispose(); onLeave(); },
+    dispose() { letGo(); stay(); dial.away(); store(); stop.abort(); tunes?.pause(); print.classList.remove("handy"); for (const id of ["deck", "bag", "note", "steady", "tag-gift", "tag-thing", "tag-end", "tag-bird"]) $(id).hidden = true; $("near").textContent = ""; stage.dispose(); onLeave(); },
   };
 }

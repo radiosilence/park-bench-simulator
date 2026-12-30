@@ -7,10 +7,10 @@ import { createSound } from "./sound.js";
 import { createTape } from "./music/tape.js";
 import { showEnding } from "./ending.js";
 import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
-import { putAside, post, tallyOf } from "./cards.js";
+import { putAside, post, shoebox, tallyOf } from "./cards.js";
 import { openShoebox } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
-import { shortDate, dateWords, clockWords, escaped, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ANY_DAY } from "./words.js";
+import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ANY_DAY } from "./words.js";
 import { RULES, SETTLE } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
@@ -83,9 +83,11 @@ function title() {
   use(() => createHeading(renderer, { date: at ?? today(), phone, calm, at: numberIn(params, "title", null, -1, 59) }));
   const left = recall("sitting");
   $("go-on").hidden = !left;
+  // There is nothing to open the shoebox for on a first visit.
+  if (($("box").hidden = !recall("played", 0) && !recall("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : recall("played", 0) ? "Sit down" : "Sit down for the first time";
-  $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh gives it up.` : "Three hours till sunset, and everything you like in the bag. Sit where it's comfortable. Every minute that is, counts.";
+  $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.` : COVER;
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
 }
 
@@ -203,7 +205,7 @@ $("go-on").addEventListener("click", () => { const left = recall("sitting"); if 
 $("other-one").addEventListener("click", () => choose());
 $("box").addEventListener("click", openShoebox);
 $("leave").addEventListener("click", title);
-async function hear(want) { await sound.toggle(want); $("sound").textContent = sound.on ? "Sound on" : "Sound off"; $("sound").setAttribute("aria-pressed", sound.on); }
+async function hear(want) { await sound.toggle(want); $("sound").textContent = sound.on ? "Turn sound off" : "Turn sound on"; }
 $("sound").addEventListener("click", () => hear());
 addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "m" && !ev.metaKey && !ev.ctrlKey && !ev.repeat && ev.target.tagName !== "INPUT") hear(); });
 

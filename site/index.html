@@ -18,16 +18,16 @@
     <svg id="lines" aria-hidden="true"><path id="best"></path><path id="yours"></path></svg>
     <div id="benches"></div>
     <div id="scrap" hidden><label id="clue" for="letters"></label><input id="letters" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
-    <button class="tag" id="tag-can" type="button" tabindex="-1" hidden>Swig</button>
-    <button class="tag" id="tag-roll" type="button" tabindex="-1" hidden>Toke</button>
     <p class="tag" id="tag-thing" hidden></p>
+    <button class="tag" id="tag-end" type="button" hidden>Shuffle along</button>
     <button class="tag" id="tag-gift" type="button" hidden></button>
     <p class="tag" id="tag-bird" hidden><b></b><small></small></p>
     <p id="note" hidden></p>
     <div id="deck" role="group" aria-label="The speaker" hidden>
       <p><b id="tune"></b><span id="level" role="img"><i></i><i></i><i></i><i></i></span></p>
-      <button id="play" type="button">Play<kbd>J</kbd></button><button id="skip" type="button">Skip<kbd>K</kbd></button><button id="louder" type="button">Turn up<kbd>V</kbd></button>
+      <button id="play" type="button">Play<kbd>J</kbd></button><button id="skip" type="button">Skip<kbd>K</kbd></button><button id="louder" type="button">Turn up<kbd>V</kbd></button><button id="away" type="button">Put away</button>
     </div>
+    <div id="bag" role="group" aria-label="The bag" hidden></div>
     <div id="dial" role="group" aria-label="The clock" hidden>
       <time id="hour"></time>
       <div id="hours"><input id="sweep" type="range" step="1" aria-label="Time of day"><span id="dawn"></span><span id="dusk"></span></div>
@@ -46,19 +46,14 @@
     <div id="chosen"><p id="about" aria-live="polite"></p><button class="plain" id="begin" type="button">Sit down</button></div>
   </section>
   <section id="margin" hidden>
-    <div id="moment"><button id="when" type="button" title="Set the time, or the day" aria-expanded="false" aria-controls="dial"><time id="clock"></time><span id="place"></span></button><span id="units"></span><span id="tally"><b></b> min well spent <i id="mood"></i></span></div>
-    <div id="talk"><p id="says" aria-live="polite"></p><div id="ask" hidden><button class="plain" id="yes" type="button"></button><button class="line" id="no" type="button"></button></div><div id="foods" role="group" aria-label="What to throw" hidden></div></div>
-    <div id="bag" role="group" aria-label="The bag"></div>
+    <div id="moment"><button id="when" type="button" title="Set the time, or the day" aria-expanded="false" aria-controls="dial"><time id="clock"></time><span id="place"></span></button><span id="units"></span><p id="tally"><b></b> <span id="mood"></span></p></div>
+    <p id="says" aria-live="polite"></p>
     <div id="moves" role="group" aria-label="On the bench">
-      <button id="toke" type="button"><b></b><kbd>T</kbd></button>
-      <button id="speaker" type="button"><b></b><kbd>L</kbd></button>
-      <button id="feed" type="button" title="Throw something to the birds">Feed<kbd>F</kbd></button>
-      <button id="back" type="button" title="See the shade as it was, for as long as you hold it">Look back<kbd>B</kbd></button>
-      <button id="ahead" type="button" title="See the shade half an hour from now, for as long as you hold it" hidden>Look ahead<kbd>N</kbd></button>
-      <button id="reckon" type="button" title="Guess where the edge of the shade will be">Reckon<kbd>R</kbd></button>
-      <button id="shuffle" type="button" title="Slide to the other end of the bench">Shuffle<kbd>S</kbd></button>
-      <button id="pack" type="button" title="Put it away till you want it again" hidden><b>Pack up</b><kbd>P</kbd></button>
-      <button id="up" type="button" title="Find another bench">Get up<kbd>U</kbd></button>
+      <button class="plain" id="yes" type="button" hidden></button><button id="no" type="button" hidden></button>
+      <div id="foods" role="group" aria-label="What to throw" hidden></div><button id="done" type="button" hidden></button>
+      <button id="back" type="button" title="Hold it to keep the eye open" hidden>Open one eye</button><button id="wake" type="button" hidden>Wake up</button>
+      <button id="swig" type="button" hidden>Swig<kbd>W</kbd></button><button id="toke" type="button" hidden><b></b><kbd>T</kbd></button>
+      <button id="open" type="button" aria-expanded="false" aria-controls="bag">Bag<kbd>O</kbd></button><button id="up" type="button">Get up<kbd>U</kbd></button>
     </div>
   </section>
   <section id="ending" tabindex="-1" hidden></section>
@@ -66,7 +61,7 @@
 </main>
 <dialog id="shoebox" aria-label="The shoebox"></dialog>
 <footer>
-  <nav><button id="leave" type="button" hidden>Pause</button><button id="home" type="button" title="End the afternoon here, and keep the postcard" hidden>Go home</button><button id="sound" type="button" aria-pressed="false">Sound off</button><button id="steady" type="button" hidden></button></nav>
+  <nav><button id="leave" type="button" hidden>Pause</button><button id="home" type="button" title="End the afternoon here, and keep the postcard" hidden>Go home</button><button id="sound" type="button">Turn sound on</button><button id="steady" type="button" hidden></button></nav>
   <p>
   <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, ODbL. Contains public sector information licensed under the
   <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>: LIDAR © Environment Agency.
