@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
-import { isLit, frontsOf, lightsOf, lightsAt, packed, PACKED } from "../site/src/sim/hours.js";
+import { awake, closed, isLit, frontsOf, lightsOf, lightsAt, packed, PACKED } from "../site/src/sim/hours.js";
 
 const world = loadPlace("catford"), fronts = frontsOf(world), lit = (t) => fronts.filter(({ shop }) => isLit(shop, t)).length;
 
@@ -28,4 +28,24 @@ test("the lamps are where somebody sits under them, and a park has none", () => 
   const { x, y, out: [e, n] } = lightsOf(world).find(({ shop }) => shop), before = (d) => lightsAt(world, x + e * d, y + n * d).some(({ shop }) => shop);
   assert.ok(before(3) && !before(12));
   assert.equal(lightsOf(loadPlace("park")).length, 0);
+});
+
+test("neighbours shut one after another, each shutter comes down before its lights go out, and by day all are up", () => {
+  const shuts = fronts.filter(({ shop }) => shop.hours.shuts);
+  for (const a of shuts) for (const b of shuts) if (a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 39) assert.notEqual(a.shop.hours.shuts, b.shop.hours.shuts);
+  const rollers = fronts.filter(({ shop }) => shop.hours.roller);
+  assert.ok(rollers.length > 40 && rollers.length < fronts.length * 0.7, `${rollers.length}`);
+  for (const { shop } of rollers) {
+    const { opens, shuts: at } = shop.hours;
+    assert.equal(closed(shop, 900), 0);
+    for (const day of [0, 1440]) { assert.ok(closed(shop, at + day - 1) > 0.5 && closed(shop, at + day - 1) < 1); assert.equal(closed(shop, opens + day + 5), 0); }
+    for (let t = 0; t < 2880; t += 5) if (!isLit(shop, t)) assert.equal(closed(shop, t), 1, `${t}`);
+  }
+});
+
+test("windows upstairs come on through the evening, go out from ten, and begin again in the morning", () => {
+  assert.ok(awake(960) < awake(1050) && awake(1050) < awake(1170) && awake(1170) > 1);
+  for (let t = 1320; t < 1520; t += 10) assert.ok(awake(t + 10) < awake(t));
+  assert.ok(awake(1620) < 0.2 && awake(1440 + 420) > 0.4);
+  for (let t = 0; t < 2880; t++) assert.ok(Math.abs(awake(t + 1) - awake(t)) < 0.02 && awake(t) > 0.13, `${t}`);
 });

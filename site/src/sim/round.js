@@ -1,12 +1,12 @@
 import { SUN, lightAt } from "./shade.js";
-import { THINGS, KINDS, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, HOLD, HELD, CLOUD, RAIN, DARK, LAMP, PEACE, STORY, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
+import { ALL, FARES, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, HOLD, HELD, CLOUD, RAIN, DARK, LAMP, PEACE, STORY, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
 import { twoWay, sideOf } from "./sides.js";
 import { EMPTIES, nook } from "./lob.js";
 import { planDay, catOn, dice, goodFrom, keeps } from "./plan.js";
 import { OTHERS, SITTERS, about, regularOf } from "./regulars.js";
 
 const EPS = 1e-9, MOST = 80; // things lying about, at most
-const LEAVES = { orange: "peel", coffee: "cup" }; // what is left of a thing when it is finished
+const LEAVES = { orange: "peel", coffee: "cup", wings: "box", burger: "wrapper", pop: "tin" }; // what is left of a thing when it is finished
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
 const APART = 12; // minutes between one caller and the next, however late the next is
 
@@ -16,17 +16,18 @@ const num = (v, most = 48 * 60, least = 0) => Number.isFinite(v) && v >= least &
  * begun under other rules that is all there is, since it can only be begun again.
  */
 export function checkedRound(kept) {
-  const bench = (s) => whole(s, kept.seats - 1), end = (e) => e === 0 || e === 1, had = (f) => Object.hasOwn(THINGS, f?.kind) && bench(f.seat) && num(f.t);
+  const bench = (s) => whole(s, kept.seats - 1), end = (e) => e === 0 || e === 1, had = (f) => Object.hasOwn(ALL, f?.kind) && bench(f.seat) && num(f.t);
   if (!kept || !whole(kept.seats) || !num(kept.t) || !bench(kept.seat) || !end(kept.end)) return undefined;
   const side = kept.side === 0 || kept.side === 1 ? { side: kept.side } : {}; // older ones do not say
   const { t, seat, seats, out, can, twig, company } = kept, rules = whole(kept.rules) ? kept.rules : 1;
   if (rules !== RULES) return { rules, t, seat, seats, end: kept.end, ...side, out: null };
-  const begun = (v, kind = v?.kind) => (Object.hasOwn(THINGS, kind) && kind !== "lager" && num(v?.minutes, THINGS[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: v.minutes, done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0, ...(kind === "coffee" ? { got: num(v.got, 1e5) ? v.got : 0 } : null) } : null);
+  const begun = (v, kind = v?.kind) => (Object.hasOwn(ALL, kind) && kind !== "lager" && num(v?.minutes, ALL[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: v.minutes, done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0, ...(kind === "coffee" ? { got: num(v.got, 1e5) ? v.got : 0 } : null) } : null);
   return {
     rules, t, seat, seats, end: kept.end, ...side,
     litter: list(kept.litter).filter((l) => Object.hasOwn(EMPTIES, l?.k) && num(l.x, 1e5) && num(l.y, 1e5) && num(l.up, 5)).map((l) => ({ k: l.k, x: l.x, y: l.y, up: l.up, turn: num(l.turn, 10, -10) ? l.turn : 0, ...(num(l.roll, 10) ? { roll: l.roll } : {}), on: bench(l.on) ? l.on : null })).slice(-MOST),
-    out: begun(out), bag: Object.fromEntries(KINDS.map((k) => [k, begun(kept.bag?.[k], k)]).filter(([, v]) => v)),
+    out: begun(out), bag: Object.fromEntries(Object.keys(ALL).map((k) => [k, begun(kept.bag?.[k], k)]).filter(([, v]) => v)),
     finished: list(kept.finished).filter(had).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t })).slice(-200),
+    got: FARES.filter((k) => list(kept.got).includes(k) || out?.kind === k || !!begun(kept.bag?.[k], k)),
     ...Object.fromEntries(["well", "late", "here", "longest"].map((k) => [k, num(kept[k], 1e5) ? kept[k] : 0])),
     settled: num(kept.settled, SETTLE) ? kept.settled : 0, chill: num(kept.chill, CHILL * DOG) ? kept.chill : 0, cold: !!kept.cold, wet: !!kept.wet, water: num(kept.water, 1) ? kept.water : null, paper: !!kept.paper, remarked: !!kept.remarked, peace: num(kept.peace, PEACE) ? kept.peace : 0, cool: num(kept.cool, HOLD) ? kept.cool : HOLD,
     sits: list(kept.sits).filter((s) => bench(s.seat) && end(s.end) && num(s.t)).map((s) => ({ t: s.t, seat: s.seat, end: s.end })),
@@ -60,6 +61,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     t: afternoon.start, gone: 0, byHand, seat: plan.seat, end: plan.end, side: plan.side, phase: "sitting", out: null, over: null,
     // What has been finished with and is lying about, on a bench if it says which, and the best throw of the afternoon.
     litter: [],
+    got: [], // what has been had over a counter, and so is in the bag
     bag: {}, finished: [], log: [], strip: [], stayed: false, // `bag` has whatever is half done, as far as it has got
     // Minutes counted: before sunset, which is what an afternoon is worth, and after it; on this bench, and on the bench that has had the most.
     well: 0, late: 0, here: 0, longest: 0, longestAt: null,
@@ -120,7 +122,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     note("packed", { kind: out.kind, why });
   }
   /** A new one of anything. A coffee has the minute it was got, since it cools whether or not anybody drinks it. */
-  const fetched = (kind) => ({ kind, minutes: THINGS[kind].minutes, done: 0, solved: 0, ...(kind === "coffee" ? { got: state.gone } : null) });
+  const fetched = (kind) => ({ kind, minutes: ALL[kind].minutes, done: 0, solved: 0, ...(kind === "coffee" ? { got: state.gone } : null) });
   /** Something seen through to the end, wherever it was. */
   function complete(thing) {
     state.finished.push({ kind: thing.kind, seat: state.seat, t: state.t });
@@ -211,9 +213,9 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     },
     /** What there is to go on with when the next day begins at a minute: the bench as it is, everything on it and whoever is there, and a count that begins again. */
     tomorrow(t) {
-      const { seat, end, side, litter, out, bag, can, chill, cold, water, paper, company, dog } = state, on = t - state.t;
+      const { seat, end, side, litter, out, bag, got, can, chill, cold, water, paper, company, dog } = state, on = t - state.t;
       return structuredClone({
-        rules: RULES, seats: afternoon.seats, t, seat, end, side, litter, out, bag: Object.fromEntries(Object.entries(bag).map(([k, v]) => [k, k === "coffee" ? { ...v, got: 0 } : v])), can, chill, cold, water, paper, dog, byHand: true, cool: HOLD, gone: 0, settled: SETTLE,
+        rules: RULES, seats: afternoon.seats, t, seat, end, side, litter, out, bag: Object.fromEntries(Object.entries(bag).map(([k, v]) => [k, k === "coffee" ? { ...v, got: 0 } : v])), got, can, chill, cold, water, paper, dog, byHand: true, cool: HOLD, gone: 0, settled: SETTLE,
         ...(out?.kind === "coffee" ? { out: { ...out, got: 0 } } : null), company: company && { ...company, until: Math.max(t, company.until + on), next: Math.max(t, company.next + on) },
         finished: [], strip: [], tips: [], met: [], sits: [{ t, seat, end }], waiting: 40,
       });
@@ -233,7 +235,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
 
     /** Takes something out of the bag, and puts away whatever was out. It goes on from where it was left; a can is stood beside you. */
     takeOut(kind) {
-      if (state.phase !== "sitting" || state.afoot || state.out?.kind === kind) return false;
+      if (state.phase !== "sitting" || state.afoot || state.out?.kind === kind || !round.has(kind)) return false;
       if (kind === "lager") return round.open();
       if (state.out) putAway("swapped");
       state.out = state.bag[kind] ?? fetched(kind);
@@ -242,6 +244,16 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       if (kind === "crossword" && chills()) { state.paper = true; note("paper"); }
       if (kind === "doze") state.twig = null;
       note("out", { kind });
+      return true;
+    },
+
+    /** Whether a thing is in the bag. What is had over a counter has to be fetched once. */
+    has: (kind) => !FARES.includes(kind) || state.got.includes(kind),
+    /** Something handed over a counter, which goes in the bag. It can be asked for as often as wanted. */
+    fetch(kind) {
+      if (state.phase !== "sitting" || !state.afoot || !FARES.includes(kind)) return false;
+      if (!round.has(kind)) state.got.push(kind);
+      note("fetched", { kind });
       return true;
     },
 

@@ -6,6 +6,7 @@ import { serve } from "../tools/serve.mjs";
 import { hands, wait } from "./hands.mjs";
 import { loadPlace } from "./load.mjs";
 import { chances, thrower } from "./lobs.mjs";
+import { spokenTime } from "../site/src/words.js";
 import { SHELTER } from "../site/src/sim/lob.js";
 import { solidsOf, roomFor } from "../site/src/sim/solid.js";
 
@@ -507,6 +508,73 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
   await words("play", "Play");
   await h.press("#away");
   await h.until(`document.getElementById("deck").hidden && document.querySelector("[data-errand=speaker]").className === ""`);
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("a shop is gone into at its door, and what is asked for there by key, mouse or finger is had on a bench", { skip, timeout: 90000 }, async () => {
+  const [one, ...others] = loadPlace("catford").doors.map(({ x, y, f }) => `http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&view=foot&x=${x + Math.sin((f * Math.PI) / 180) * 1.5}&y=${y + Math.cos((f * Math.PI) / 180) * 1.5}&yaw=${(f + 180) % 360}`);
+  const at = (id) => h.read(`(() => { const r = document.querySelector(${JSON.stringify(id)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; })()`), inside = "game.mode === 'foot' && !!game.foot.in";
+  const got = (kind) => h.until(`game.round.state.got.includes("${kind}")`, 2000);
+  await chrome.go(one, "window.game?.frames > 5 && game.mode === 'foot'");
+  await h.until("document.getElementById('tag-foot').textContent.startsWith('Go in')", 2000);
+  const t = await h.read("game.round.state.t");
+  await hold("Enter");
+  await h.until(inside);
+  await hold("1");
+  await got("wings");
+  await h.press("#goods button:nth-child(2)");
+  await got("burger");
+  await h.until(`document.getElementById("says").textContent.startsWith("“Wings and chips.")`, 9000);
+  await hold("Escape");
+  await h.until("game.mode === 'foot' && !game.foot.in");
+  assert.ok(await h.read("game.round.state.t") - t < 3, "at the ordinary pace of the clock");
+  await h.goUp();
+  const sign = (await h.signs()).find((s) => s.clear);
+  await h.click(sign.x, sign.y);
+  await h.seated();
+  await h.take("wings");
+  await h.until("game.round.state.out?.kind === 'wings'");
+  assert.deepEqual(await h.read(`["wings", "burger", "pop"].map((k) => document.querySelector("#bag [data-kind=" + k + "]").hidden)`), [false, false, true], "the bag has what was asked for");
+  assert.equal(await h.read(`getComputedStyle(document.querySelector("#bag [data-kind=pop]")).display`), "none");
+  assert.equal(await h.read("game.round.state.units"), 0);
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  try {
+    for (const [i, [w, tall]] of [[390, 844], [844, 390]].entries()) {
+      await chrome.size(w, tall, 2, true);
+      await chrome.go(others[i % others.length], "window.game?.frames > 5 && game.mode === 'foot'");
+      await h.until("!document.getElementById('tag-foot').hidden", 2000);
+      const tap = async (id) => { const [x, y, high] = await at(id); assert.ok(high > 43.5, `${id} is as big as a finger`); await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await wait(40); await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
+      await tap("#tag-foot");
+      await h.until(inside);
+      await wait(100);
+      for (const [n, kind] of ["wings", "burger", "pop"].entries()) { await tap(`#goods button:nth-child(${n + 1})`); await got(kind); }
+      await tap("#outside");
+      await h.until("game.mode === 'foot' && !game.foot.in");
+    }
+    assert.deepEqual(chrome.messages, []);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
+});
+
+test("a shop that shuts serves whoever is in it, and its door then says when it opens and does nothing", { skip, timeout: 60000 }, async () => {
+  const world = loadPlace("catford"), door = world.doors.at(-1), { hours } = world.shops.findLast((s) => s.room), a = (door.f * Math.PI) / 180, t = hours.shuts - 4, inside = "game.mode === 'foot' && !!game.foot.in";
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=${Math.floor(t / 60)}:${t % 60}&sky=clear&calm&view=foot&x=${door.x + Math.sin(a) * 1.5}&y=${door.y + Math.cos(a) * 1.5}&yaw=${(door.f + 180) % 360}`, "window.game?.frames > 5 && game.mode === 'foot'");
+  await h.until("document.getElementById('tag-foot').textContent.startsWith('Go in')", 2000);
+  await hold("Enter");
+  await h.until(inside);
+  await chrome.evaluate("game.round.pass(20), 1");
+  assert.ok(await h.read("game.round.state.t") > hours.shuts);
+  await hold("3");
+  await h.until("document.getElementById('says').textContent.startsWith('“There you go')", 9000);
+  assert.deepEqual(await h.read(`[game.round.state.got, ${inside}]`), [["pop"], true], "nobody is put out");
+  await hold("Escape");
+  await h.until("game.mode === 'foot' && !game.foot.in");
+  await chrome.evaluate("game.foot.yaw += 180, 1");
+  await h.until("!document.getElementById('tag-foot').matches('.quiet, [hidden]')", 2000);
+  assert.deepEqual(await h.read("(({ textContent, disabled }) => [textContent, disabled])(document.getElementById('tag-foot'))"), [`Shut. Opens again at ${spokenTime(hours.opens)}`, true]);
+  await hold("Enter");
+  await h.click(...(await h.read(`(() => { const r = document.getElementById("tag-foot").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`)));
+  await wait(300);
+  assert.deepEqual(await h.read("[game.mode, game.foot.in]"), ["foot", null]);
   assert.deepEqual(chrome.messages, []);
 });
 

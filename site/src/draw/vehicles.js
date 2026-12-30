@@ -4,6 +4,7 @@ import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 import { Spring, TAU, clamp, smooth } from "./motion.js";
 import { PACKED } from "../sim/hours.js";
+import { ROUTES } from "../sim/routes.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
 const GLASS = c("#56697a"), RED = c("#d2402f"), DARK = c("#33424e"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff"), TYRE = c("#3b434a"), AMBER = c("#ffc65a");
@@ -39,16 +40,6 @@ export function vehicleMaterial(plate) {
   m.fragmentShader = m.fragmentShader.replace("void main() {", "varying vec3 vSignal; void main() {");
   return m;
 }
-
-// The buses that run the whole of the drawn road by day, with where each goes northbound and southbound, from TfL in
-// December 2026. The 75 and the 185 also stop here, but turn off along Catford Road, which carries no buses in the game.
-export const ROUTES = [
-  { number: "54", ends: ["WOOLWICH", "ELMERS END"] },
-  { number: "136", ends: ["ELEPHANT|& CASTLE", "GROVE PARK"] },
-  { number: "199", ends: ["CANADA|WATER", "CATFORD|GARAGE"] },
-  { number: "208", ends: ["LEWISHAM", "ORPINGTON"] },
-  { number: "47", ends: ["SHOREDITCH", "CATFORD|GARAGE"] },
-];
 
 /** Letters standing just off a flat face: `at(u, v)` places a point `u` along and `v` up. */
 export function letter(b, text, size, at, colour, base = 0) {
@@ -159,19 +150,19 @@ class Ride {
 export const PAINTS = ["#8fa7a8", "#e9e2cf", "#5f7f94", "#b8503f", "#4d5a62", "#d7b26a", "#a9b0aa", "#6f8f6a"].map(c);
 /** The buses and cars of the main road, drawn wherever `traffic` in sim/traffic.js says they are. */
 export function createVehicles(traffic, { plate, show, group, calm = false }) {
-  const { lanes } = traffic, material = vehicleMaterial(plate), all = lanes.flatMap((lane) => lane.traffic.map((v) => ({ lane, v, ride: new Ride(v.bus, calm) }))), buses = all.filter(({ v }) => v.bus), cars = all.filter(({ v }) => !v.bus);
+  const { lanes } = traffic, material = vehicleMaterial(plate), all = lanes.flatMap((lane) => lane.fleet.map((v) => ({ lane, v, ride: new Ride(v.bus, calm) }))), buses = all.filter(({ v }) => v.bus), cars = all.filter(({ v }) => !v.bus);
   const make = (fill, n) => { const b = builder(); fill(b); const mesh = new THREE.InstancedMesh(b.geometry(), material, Math.max(1, n)); mesh.count = n; return show(mesh); };
   const signals = (mesh) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3); mesh.geometry.setAttribute("signal", a); return a; };
   const kinds = [[buses, BUS, make(busParts, buses.length)], [cars, CAR, make((b) => carParts(b, false), cars.length)]].map(([list, size, mesh]) => ({ list, size, mesh, lit: signals(mesh), wheels: make((b) => wheelParts(b, size.wheel), list.length * 4) })), leaves = make(leafParts, buses.length * 4);
   cars.forEach(({ v }, i) => kinds[1].mesh.setColorAt(i, PAINTS[Math.floor(v.paint * 7.99)]));
-  // Each lane runs one way, so its buses go to that end of their routes.
+  // Each lane runs one way, so its buses go to that end of their routes. Those of the night have the same blinds.
   const blinds = ROUTES.map(({ number, ends }) => ends.map((to) => { const b = builder(); blindParts(b, { number, to }); return b.geometry(); }));
-  lanes.forEach((lane, way) => buses.filter((one) => one.lane === lane).forEach((one, k) => {
-    one.blind = new THREE.Mesh(blinds[(k * 2 + way) % ROUTES.length][way], material);
+  for (const one of buses) {
+    one.blind = new THREE.Mesh(blinds[one.v.route][one.v.way % 2], material);
     one.blind.matrixAutoUpdate = one.blind.frustumCulled = false;
     group.add(one.blind);
-  }));
-  const spin = new THREE.Quaternion(), tip = new THREE.Euler(), one = v3(1, 1, 1), ROAD = new THREE.Matrix4(), HANG = new THREE.Matrix4(), M = new THREE.Matrix4(), P = v3(), blink = { t: 0 };
+  }
+  const spin = new THREE.Quaternion(), tip = new THREE.Euler(), one = v3(1, 1, 1), NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), ROAD = new THREE.Matrix4(), HANG = new THREE.Matrix4(), M = new THREE.Matrix4(), P = v3(), blink = { t: 0 };
   /** `dt` seconds on. A bus kneels to the kerb on its left; its wheels stay where they are. */
   function drive(dt) {
     traffic.advance(dt);
@@ -179,12 +170,14 @@ export function createVehicles(traffic, { plate, show, group, calm = false }) {
     const flash = blink.t % 0.74 < 0.4 ? 1 : 0;
     for (const { list, size, mesh, lit, wheels } of kinds) {
       list.forEach(({ lane, v, ride, blind }, i) => {
+        if (blind) blind.visible = lane.traffic.includes(v);
+        if (!lane.traffic.includes(v)) { mesh.setMatrixAt(i, NOWHERE); for (let w = 0; w < 4; w++) { wheels.setMatrixAt(i * 4 + w, NOWHERE); if (v.bus) leaves.setMatrixAt(i * 4 + w, NOWHERE); } ride.yaw = null; return; }
         const p = traffic.place(lane, v), { pitch, roll, heave, kneel, doors, steer } = (ride.move(dt, p, v), ride);
         v.shown = p;
         ROAD.compose(P.set(p.x, p.z, -p.y), spin.setFromEuler(tip.set(p.slope, -p.yaw, 0, "YXZ")), one);
         HANG.compose(P.set(-0.02 * kneel.x, heave.x - 0.075 * kneel.x, 0), spin.setFromEuler(tip.set(pitch.x + 0.002 * kneel.x, 0, -roll.x + 0.034 * kneel.x, "YXZ")), one).premultiply(ROAD);
         mesh.setMatrixAt(i, HANG);
-        if (blind) blind.matrix.copy(HANG);
+        if (blind) { blind.matrix.copy(HANG); blind.geometry = blinds[v.route][v.way % 2]; }
         lit.setXYZ(i, v.speed < 0.05 || v.pull < -0.35 ? 1 : 0, v.signal < 0 ? flash : 0, v.signal > 0 ? flash : 0);
         for (let w = 0; w < 4; w++) {
           const front = w < 2, side = w % 2 ? 1 : -1;

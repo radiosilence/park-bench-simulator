@@ -38,8 +38,8 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   vec3 hue = p.rgb / p.a;
   float side = 1.0 - smoothstep(0.35, 0.75, faces.y);
   if (side > 0.0 && dot(faces, faces) > 0.0) {
-    // What stands up is lit from the side the light comes from.
-    vec2 to = vec2(poolAt(at + vec2(0.7, 0.0)).a - poolAt(at - vec2(0.7, 0.0)).a, poolAt(at + vec2(0.0, 0.7)).a - poolAt(at - vec2(0.0, 0.7)).a);
+    // What stands up is lit from the side the light comes from. A front's light ends at its wall, so the look either way is long enough to pass it at any angle.
+    vec2 to = vec2(poolAt(at + vec2(1.25, 0.0)).a - poolAt(at - vec2(1.25, 0.0)).a, poolAt(at + vec2(0.0, 1.25)).a - poolAt(at - vec2(0.0, 1.25)).a);
     level *= mix(1.0, smoothstep(-0.25, 0.1, dot(normalize(to + 1e-5), normalize(vec2(faces.x, -faces.z) + 1e-5))), side * smoothstep(0.01, 0.04, length(to)) * (1.0 - 0.85 * body));
   }
   float s = 0.5 * smoothstep(0.22 - w, 0.22 + w, level) + 0.42 * smoothstep(0.56 - w, 0.56 + w, level);

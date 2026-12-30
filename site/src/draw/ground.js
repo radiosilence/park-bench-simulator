@@ -87,7 +87,7 @@ const TUFTS = 15000, PATCH = 3, THICK = 118, FIELD = 21.5;
 const dense = (r) => (r > FIELD ? 0 : Math.min(1, (2 / Math.max(r, 0.1)) ** 0.75));
 
 export function createGround(renderer, world, plate, palette, { cells = 200, fallen = 1, upside = false } = {}) {
-  const farPlan = canvasOf(2048), farTexture = planTexture(farPlan), scratch = canvasOf(1), nearPlan = Object.assign(new THREE.DataTexture(null, PLAN, PLAN), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, flipY: true });
+  const farPlan = canvasOf(2048), farTexture = planTexture(farPlan), scratch = canvasOf(1), nearPlan = Object.assign(new THREE.DataTexture(null, PLAN, PLAN), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   scratch.getContext("2d", { willReadFrequently: true }); // it is read back, which is slow from the graphics card
   nearPlan.needsUpdate = true;
   drawPlan(world, farPlan, 0, 0, Math.max(world.w, world.h));
@@ -424,12 +424,14 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
   function paint(x, y, wide, tall) {
     scratch.width = wide; scratch.height = tall;
     drawPlan(world, scratch, x * TEXEL, y * TEXEL, wide * TEXEL);
-    const { data } = scratch.getContext("2d").getImageData(0, 0, wide, tall), u = wrap(x), v = wrap(y);
+    const { data } = scratch.getContext("2d").getImageData(0, 0, wide, tall), u = wrap(x), v = wrap(y), rows = new Uint8Array(data.length);
+    // The world counts upwards and a canvas down. Firefox takes no part of a texture that it is asked to turn over, so the rows are turned here.
+    for (let r = 0; r < tall; r++) rows.set(data.subarray(r * wide * 4, (r + 1) * wide * 4), (tall - 1 - r) * wide * 4);
     for (let r = 0, i = 0; r < tall; r++) for (let c = 0, to = (v + tall - 1 - r) * PLAN + u; c < wide; c++, i += 4) {
       const red = data[i], green = data[i + 1], blue = data[i + 2];
       marks[to + c] = (red > 127 && RED) | (green > 127 && GREEN) | (blue > (world.town ? 60 : 127) && BLUE) | ((world.town ? Math.min(red, green) >= 200 : red + green + blue <= 90) && LAWN);
     }
-    sheetOf.image = { data: new Uint8Array(data.buffer), width: wide, height: tall };
+    sheetOf.image = { data: rows, width: wide, height: tall };
     renderer.copyTextureToTexture(sheetOf, nearPlan, null, put.set(u, v));
   }
   /** The same for any texels, block by block, now or `later`. */
