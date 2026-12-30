@@ -70,7 +70,7 @@ uniform float uHour, uHeld; // the minute of the day it is, and whether the traf
 uniform float uChalkFar, uAir, uHazy, uFar; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
 
 float smallInk(vec3 world) {
-  if (uStrong <= 0.0) return 0.0; // without a sun nothing is drawn from it
+  if (max(uStrong, uChalk) <= 0.0) return 0.0; // without a sun nothing is drawn from it
   vec4 s = uSmallMatrix * vec4(world, 1.0);
   vec3 q = s.xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
@@ -85,7 +85,7 @@ float smallInk(vec3 world) {
 }
 
 float midInk(vec3 world) {
-  if (uStrong <= 0.0) return 0.0;
+  if (max(uStrong, uChalk) <= 0.0) return 0.0;
   vec3 q = (uMidMatrix * vec4(world, 1.0)).xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
   vec2 size = vec2(textureSize(uMid, 0)), p = q.xy * size - 0.5, f = fract(p), a = 2.0 - f, b = 1.0 + f;

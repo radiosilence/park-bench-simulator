@@ -320,7 +320,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
         return void press.pull();
       }
       casts.look(camera.position);
-      const sunny = plate.uStrong.value > 0;
+      const sunny = plate.uStrong.value > 0 || plate.uChalk.value > 0;
       if (!sunny) casts.none();
       else if (near) casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
