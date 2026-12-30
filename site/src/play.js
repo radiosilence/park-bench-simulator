@@ -437,8 +437,11 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if ((tag.hidden = !p || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1)) return;
     const words = `${B.Name(id, birds.known)}|${birds.known[id]?.n ? B.standing(birds.known[id].t) : byId[id].seen}`;
     if (tag.dataset.words !== words) { tag.dataset.words = words; [tag.firstChild.textContent, tag.lastChild.textContent] = words.split("|"); }
-    const wide = print.clientWidth;
-    tag.style.transform = `translate(${clamp(((p.x + 1) / 2) * wide, 90, wide - 90).toFixed(1)}px, ${Math.max(70, ((1 - p.y) / 2) * print.clientHeight - 30).toFixed(1)}px) translate(-50%, -100%)`;
+    const wide = print.clientWidth, x = clamp(((p.x + 1) / 2) * wide, 90, wide - 90), long = tag.offsetWidth / 2, tall = tag.offsetHeight;
+    let y = Math.max(70, ((1 - p.y) / 2) * print.clientHeight - 30);
+    // It goes under or over whatever else is written on the picture.
+    for (const { hidden, offsetLeft: a, offsetTop: b, offsetWidth: w, offsetHeight: h } of [$("note"), $("deck")]) if (!hidden && x + long > a && x - long < a + w && y > b && y - tall < b + h) y = b < 40 ? b + h + tall + 8 : b - 8;
+    tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
   let pointed = null;
   function birdAt(ev) {
@@ -703,11 +706,18 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const pins = [];
     world.seats.forEach((s, i) => { const p = (projected[i] = project(s.x, s.y, 2)); p.at = [p.x, p.y - 34]; if (p.shown) pins.push(p); });
     // Benches stand in rows, so their signs shuffle apart until each can be read, on a line back to its bench.
-    for (let pass = 0; pass < 24; pass++) for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
-      const a = pins[i].at, b = pins[j].at, dx = b[0] - a[0] || 0.01 * (j - i), dy = b[1] - a[1], l = Math.hypot(dx, dy);
-      if (l >= 31) continue;
-      const push = (31 - l) / 2 / Math.max(l, 0.01), px = dx * push, py = dy * push * 0.6;
-      a[0] -= px; a[1] -= py; b[0] += px; b[1] += py;
+    const wide = print.clientWidth, tall = print.clientHeight;
+    for (let pass = 0, still = false; pass < 48 && !still; pass++) {
+      still = true;
+      for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
+        const a = pins[i].at, b = pins[j].at, dx = b[0] - a[0] || 0.01 * (j - i), dy = b[1] - a[1], l = Math.hypot(dx, dy);
+        if (l >= 30.5) continue;
+        still = false;
+        const push = (31 - l) / 2 / Math.max(l, 0.01), px = dx * push, py = dy * push * 0.6;
+        a[0] -= px; a[1] -= py; b[0] += px; b[1] += py;
+      }
+      // None of them is pushed off the picture.
+      for (const { at } of pins) { at[0] = clamp(at[0], 16, wide - 16); at[1] = clamp(at[1], 16, tall - 16); }
     }
     benchButtons.forEach((b, i) => {
       const p = projected[i];
