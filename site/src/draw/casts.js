@@ -1,0 +1,50 @@
+import * as THREE from "three";
+
+const REACH = 42; // metres either side of the seat
+
+/**
+ * Shadows of whatever the scan does not hold: people, buses, lamp posts. They are drawn from the sun into one depth map
+ * around the seat, from twins of the meshes that share their geometry and their places.
+ */
+export function createCasts(plate, { size = 2048 } = {}) {
+  const target = new THREE.WebGLRenderTarget(size, size, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
+  target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.NearestFilter;
+  plate.uMid.value = target.depthTexture;
+  const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-REACH, REACH, REACH, -REACH, 0.1, 200), plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
+  const twins = [], mid = new THREE.Vector3(), OFF = new THREE.Matrix4().makeTranslation(9, 9, 9);
+  plate.uMidMatrix.value.copy(OFF);
+  return {
+    /** Gives a mesh a shadow; a card brings a material of its own, to turn it towards the sun and cut it out. */
+    add(mesh, material = plain) {
+      const twin = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, material, mesh.count) : new THREE.Mesh(mesh.geometry, material);
+      if (mesh.isInstancedMesh) twin.instanceMatrix = mesh.instanceMatrix;
+      twin.frustumCulled = twin.matrixAutoUpdate = twin.matrixWorldAutoUpdate = false;
+      twins.push([mesh, twin]);
+      scene.add(twin);
+      return mesh;
+    },
+    draw(renderer, sun, x, y, z) {
+      if (!twins.length || sun.y <= 0.004) { plate.uMidMatrix.value.copy(OFF); return; }
+      // Steps of whole texels, so that a shadow does not shiver as the camera leans.
+      mid.set(x, y, z);
+      eye.position.copy(mid).addScaledVector(sun, 100);
+      eye.lookAt(mid);
+      eye.updateMatrixWorld();
+      plate.uMidMatrix.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
+      for (const [mesh, twin] of twins) {
+        let seen = true;
+        for (let o = mesh; o; o = o.parent) seen &&= o.visible;
+        twin.visible = seen;
+        mesh.updateWorldMatrix(true, false);
+        twin.matrixWorld.copy(mesh.matrixWorld);
+        if (mesh.isInstancedMesh) twin.count = mesh.count;
+      }
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(scene, eye);
+      renderer.setRenderTarget(before);
+    },
+    dispose() { target.dispose(); target.depthTexture.dispose(); plain.dispose(); },
+  };
+}

@@ -139,10 +139,20 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
 
   // Whatever is solid but no building is a hedge, a bush or a bin, and casts a shade that needs something to cast it.
   const built = new Uint8Array(w * h);
+  const walls = world.town ? 1.6 : 0; // in a town the footprints lie across the grid and stand close together
+  const within = (x, y, p) => {
+    let odd = false, close = Infinity;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [ax, ay] = p[i], [bx, by] = p[j], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      if (ay > y !== by > y && x < (dx * (y - ay)) / dy + ax) odd = !odd;
+      close = Math.min(close, Math.hypot(ax + dx * t - x, ay + dy * t - y));
+    }
+    return odd || close < walls;
+  };
   for (const { p } of world.buildings) {
     const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
     for (let r = Math.max(0, Math.floor(Math.min(...ys)) - 1); r <= Math.min(h - 1, Math.max(...ys) + 1); r++)
-      for (let c = Math.max(0, Math.floor(Math.min(...xs)) - 1); c <= Math.min(w - 1, Math.max(...xs) + 1); c++) built[r * w + c] = 1;
+      for (let c = Math.max(0, Math.floor(Math.min(...xs)) - 1); c <= Math.min(w - 1, Math.max(...xs) + 1); c++) if (!walls || within(c + 0.5, r + 0.5, p)) built[r * w + c] = 1;
   }
   const scrub = (c, r) => (built[r * w + c] ? 0 : at(c, r, SOLID) - at(c, r, GROUND));
 

@@ -4,6 +4,9 @@ import { createPlate, createPress, OCTOBER, PLATE_GLSL } from "./plate.js";
 import { createGround } from "./ground.js";
 import { createLeaves } from "./leaves.js";
 import { createBuildings, createTrunks } from "./solids.js";
+import { createHouses } from "./houses.js";
+import { createTown } from "./town.js";
+import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
 import { heightAt } from "../sim/world.js";
@@ -29,6 +32,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
   const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6 });
   const trunks = createTrunks(world, plate, palette);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
+  const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts) : null;
+  if (town) scene.add(town.group);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
     vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }",
@@ -36,7 +41,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
   }));
   sky.frustumCulled = false;
   sky.renderOrder = 10;
-  scene.add(ground.group, leaves.group, trunks.group, createBuildings(world, plate, palette), seats.group, twig.group, sky);
+  scene.add(ground.group, leaves.group, trunks.group, (world.town ? createHouses : createBuildings)(world, plate, palette), seats.group, twig.group, sky);
 
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
   function sunBeams(seat) {
@@ -50,9 +55,9 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
   }
 
   const warm = new THREE.Color("#ffc98f");
-  let settled = null;
+  let settled = null, before = 0;
   return {
-    renderer, scene, camera, shade, seats, plate, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, casts, plate, leaves, ground, press, twig,
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. */
     settle(seat) {
       plate.uSeat.value.y = seat ? 1 : 0;
@@ -61,14 +66,16 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
       const z = heightAt(world, seat.x, seat.y);
       plate.uSeat.value.set(seat.x, 1, -seat.y);
       shade.centre(seat.x, seat.y, z);
-      ground.settle(seat.x, seat.y);
+      ground.settle(seat.x, seat.y, seat.f);
       leaves.settle(seat.x, seat.y, sunBeams(seat));
       trunks.settle(seat.x, seat.y);
+      town?.settle(seat);
     },
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {
       const drawn = shade.show(day, from, to, blend, next), now = from + (to - from) * blend, altitude = day.at(now).altitude;
       plate.uSunTint.value.copy(palette.sun).lerp(warm, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
+      plate.uDusk.value = THREE.MathUtils.smoothstep(altitude, 0.24, 0.01);
       return drawn;
     },
     resize(width, height, dpr) {
@@ -82,6 +89,9 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
       plate.uClock.value = clock;
       ground.centre(camera.position.x, -camera.position.z);
       camera.updateMatrixWorld();
+      if (town) { town.drive(Math.min(0.2, Math.max(0, clock - before))); town.watch(camera, world.seats[afternoon.last.seat]); }
+      before = clock;
+      if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);
       seats.drawSmall(renderer, plate.uSunDir.value);
       press.print(scene, camera);
     },
@@ -91,6 +101,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
       shade.dispose();
+      casts.dispose();
       press.dispose();
     },
   };

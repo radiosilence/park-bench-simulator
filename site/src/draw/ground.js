@@ -4,6 +4,7 @@ import { heightAt, isLeafy } from "../sim/world.js";
 
 /** Paths in red, water in green, tarmac in blue; the shader cuts each at half strength, so edges stay sharp up close. */
 function drawPlan(world, canvas, x0, y0, span) {
+  if (world.town) return drawTown(world, canvas, x0, y0, span);
   const ctx = canvas.getContext("2d", { willReadFrequently: false }), k = canvas.width / span;
   ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = "#000";
@@ -28,6 +29,41 @@ function drawPlan(world, canvas, x0, y0, span) {
   for (const pond of world.water) { trace(pond, true); ctx.fill(); }
 }
 
+/**
+ * A town needs two more papers, so its plan is mixed differently: nothing is paving, red and green together are grass,
+ * red alone is a path, and blue climbs from kerb to carriageway to painted line.
+ */
+function drawTown(world, canvas, x0, y0, span) {
+  const ctx = canvas.getContext("2d"), k = canvas.width / span;
+  ctx.globalCompositeOperation = "source-over";
+  const near = (p, rim) => p.some(([x, y]) => x > x0 - rim && x < x0 + span + rim && y > y0 - rim && y < y0 + span + rim) || span > 500;
+  const trace = (pts, close) => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"]((x - x0) * k, canvas.height - (y - y0) * k));
+    if (close) ctx.closePath();
+  };
+  const stroke = (line, colour, width) => { trace(line.p); ctx.strokeStyle = colour; ctx.lineWidth = Math.max(1, width * k); ctx.stroke(); };
+  const lines = world.lines.filter((l) => near(l.p, 200)), areas = world.areas.filter((a) => near(a.p, 300)), of = (...kinds) => lines.filter((l) => kinds.includes(l.k));
+  const GRASS = "#ff0", PAVING = "#000", KERB = "#00005c", ROAD = "#0000b8", PAINT = "#00f";
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.fillStyle = GRASS;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (const l of of("path")) stroke(l, "#f00", l.w);
+  for (const l of of("road")) stroke(l, PAVING, l.w + (l.main ? 15 : 6.5));
+  for (const l of of("service")) stroke(l, PAVING, l.w + 2);
+  ctx.fillStyle = PAVING;
+  for (const b of world.buildings) if (b.t !== "house" && b.t !== "shed" && near(b.p, 60)) { trace(b.p, true); ctx.strokeStyle = PAVING; ctx.lineWidth = (b.t === "shop" ? 16 : 11) * k; ctx.stroke(); ctx.fill(); }
+  for (const l of of("plaza")) { stroke(l, PAVING, l.w + 6); if (l.area) { trace(l.p, true); ctx.fill(); } }
+  for (const a of areas) if (["grass", "garden", "pitch", "meadow", "scrub"].includes(a.k)) { trace(a.p, true); ctx.fillStyle = GRASS; ctx.fill(); }
+  for (const a of areas) if (a.k === "parking") { trace(a.p, true); ctx.fillStyle = ROAD; ctx.fill(); }
+  for (const l of of("rail")) stroke(l, ROAD, l.w);
+  for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.36);
+  for (const l of of("road", "service")) stroke(l, ROAD, l.w);
+  ctx.lineCap = "butt";
+  for (const l of of("road")) if (l.main || !l.one) { ctx.setLineDash(l.main ? [4 * k, 2 * k] : [2 * k, 4 * k]); trace(l.p); ctx.strokeStyle = PAINT; ctx.lineWidth = Math.max(0.6, 0.13 * k); ctx.stroke(); }
+  ctx.setLineDash([]);
+}
+
 const planTexture = (canvas) => {
   const t = new THREE.CanvasTexture(canvas);
   t.anisotropy = 8;
@@ -48,12 +84,13 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
     uLawn: { value: palette.lawn }, uLawnDark: { value: palette.lawnDark }, uRough: { value: palette.rough }, uFloor: { value: palette.floor },
     uPath: { value: palette.path }, uRoad: { value: palette.road }, uWater: { value: palette.water },
     uLeafA: { value: palette.leaves[3] }, uLeafB: { value: palette.leaves[5] },
+    uPaving: { value: palette.paving }, uKerb: { value: palette.kerb }, uSlabs: { value: new THREE.Vector2(1, 0) },
   };
 
   // One square sheet whose cells grow with distance from the viewer, lifted to the scan on the graphics card.
   const sheet = new THREE.PlaneGeometry(2, 2, cells, cells);
   const material = new THREE.ShaderMaterial({
-    uniforms,
+    uniforms, defines: world.town ? { TOWN: 1 } : {},
     vertexShader: /* glsl */ `
       uniform sampler2D uField; uniform vec2 uCentre, uWorld; uniform float uReach;
       varying vec3 vWorld;
@@ -68,7 +105,8 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
       ${PLATE_GLSL}
       uniform sampler2D uFarPlan, uNearPlan;
       uniform vec4 uPlanBox;
-      uniform vec3 uLawn, uLawnDark, uRough, uFloor, uPath, uRoad, uWater, uLeafA, uLeafB;
+      uniform vec3 uLawn, uLawnDark, uRough, uFloor, uPath, uRoad, uWater, uLeafA, uLeafB, uPaving, uKerb;
+      uniform vec2 uSlabs;
       varying vec3 vWorld;
       float cut(float v) { float w = max(fwidth(v), 0.004) * 0.8; return smoothstep(0.5 - w, 0.5 + w, v); }
 
@@ -93,11 +131,18 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         float d = distance(vWorld, cameraPosition);
         // A cutter's hand wanders a few centimetres.
         vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35 + (vec2(noise2(at * 7.0), noise2(at * 7.0 + 9.0)) - 0.5) * 0.08;
+        #ifdef TOWN
+          wander *= 0.3;
+        #endif
         vec2 near = (at - uPlanBox.xy) / uPlanBox.zw;
         bool close = min(min(near.x, near.y), min(1.0 - near.x, 1.0 - near.y)) > 0.01;
         vec3 plan = close ? texture(uNearPlan, near + wander / uPlanBox.zw).rgb : texture(uFarPlan, (at + wander) / max(uWorld.x, uWorld.y)).rgb;
         vec4 f = texture(uField, at / uWorld);
-        float path = cut(plan.r), water = cut(plan.g), road = cut(plan.b);
+        #ifdef TOWN
+          float grass = cut(min(plan.r, plan.g)), path = cut(plan.r) * (1.0 - grass), kerb = cut(plan.b + 0.32), road = cut(plan.b - 0.04), paint = cut(plan.b - 0.36), water = 0.0;
+        #else
+          float path = cut(plan.r), water = cut(plan.g), road = cut(plan.b);
+        #endif
         float wood = f.b - f.a;
         float fine = 1.0 - smoothstep(18.0, 45.0, d);
 
@@ -109,18 +154,34 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         vec2 g = at * vec2(9.0, 5.0); vec2 cell = floor(g); vec2 in1 = fract(g) - 0.5;
         float stroke = step(abs(in1.x + (hash21(cell) - 0.5) * 0.6), 0.07) * step(abs(in1.y), 0.36) * step(0.45, hash21(cell + 3.0));
         paper = mix(paper, paper * 0.86, stroke * fine * smoothstep(3.0, 7.0, d) * (1.0 - litter));
+        #ifdef TOWN
+          // Slabs, laid square to the seat and none of them quite the same.
+          vec2 slab = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.6, 0.75);
+          slab.x += 0.5 * mod(floor(slab.y), 2.0);
+          vec2 joint = abs(fract(slab) - 0.5), jw = fwidth(slab) + 0.012;
+          float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
+          vec3 paving = uPaving * (1.0 + (hash21(floor(slab)) - 0.5) * 0.09 * fine) * (1.0 - 0.17 * line * (1.0 - smoothstep(10.0, 26.0, d)));
+          paper = mix(paving, paper, grass);
+        #endif
         paper = mix(paper, uPath, path);
+        #ifdef TOWN
+          paper = mix(paper, uKerb, kerb);
+        #endif
         paper = mix(paper, uRoad, road);
+        #ifdef TOWN
+          paper = mix(paper, vec3(0.97, 0.95, 0.88), paint * step(0.2, noise2(at * 6.0)));
+        #endif
         // Grit on the path, and fallen leaves over everything.
         vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
         paper = mix(paper, paper * 0.86, path * fine * step(0.955, hash21(grit)) * step(length(gf), 0.14 + 0.3 * hash21(grit + 4.0)));
         vec2 lc = floor(at * 3.2); vec2 lf = fract(at * 3.2) - 0.5; float lr = hash21(lc + 17.0);
         vec2 off = vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 - 0.3; float turn = lr * 6.283;
         vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - off);
-        float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
+        float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (${world.town ? "0.015" : "0.12"} + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
         paper = mix(paper, lr > 0.5 ? uLeafA : uLeafB, leaf);
 
         float ink = max(shadeInk(vWorld, 0.0), d < 25.0 ? smallInk(vWorld) : 0.0);
+        if (d < 90.0) ink = max(ink, midInk(vWorld));
         vec3 c = plate(paper, ink, hazeSmooth(d));
 
         if (water > 0.0) {
@@ -184,7 +245,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
       uniform vec3 uLawn, uLawnDark, uRough;
       varying vec3 vRoot; varying float vTip, vKind;
       void main() {
-        float ink = max(shadeInk(vRoot, 0.05), smallInk(vRoot + vec3(0.0, 0.04, 0.0)));
+        float ink = max(shadeInk(vRoot, 0.05), max(smallInk(vRoot + vec3(0.0, 0.04, 0.0)), midInk(vRoot)));
         vec3 paper = vKind > 0.8 ? uRough : vKind > 0.4 ? uLawn * 1.06 : uLawnDark * 0.93;
         gl_FragColor = vec4(plate(paper, ink, hazeSmooth(distance(vRoot, cameraPosition))), 1.0);
       }`,
@@ -197,7 +258,8 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
     group, uniforms,
     centre(x, y) { uniforms.uCentre.value.set(x, y); },
     /** Redraws the fine plan and regrows the grass around a seat. */
-    settle(x, y) {
+    settle(x, y, f = 0) {
+      uniforms.uSlabs.value.set(Math.cos((f * Math.PI) / 180), -Math.sin((f * Math.PI) / 180));
       const x0 = x - PLAN_SPAN / 2, y0 = y - PLAN_SPAN / 2;
       drawPlan(world, nearPlan, x0, y0, PLAN_SPAN);
       uniforms.uNearPlan.value.needsUpdate = true;
@@ -208,7 +270,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
       for (let tries = 0; tries < TUFTS * 3 && n < TUFTS; tries++) {
         const r = 0.5 + 21 * rnd() ** 0.8, a = rnd() * 6.283, tx = x + Math.cos(a) * r, ty = y + Math.sin(a) * r;
         const i = ((nearPlan.height - 1 - Math.floor((ty - y0) * k)) * nearPlan.width + Math.floor((tx - x0) * k)) * 4;
-        if (px[i] + px[i + 1] + px[i + 2] > 90 || (isLeafy(world, tx, ty) && rnd() < 0.72)) continue;
+        if ((world.town ? Math.min(px[i], px[i + 1]) < 200 : px[i] + px[i + 1] + px[i + 2] > 90) || (isLeafy(world, tx, ty) && rnd() < 0.72)) continue;
         roots.setXYZW(n++, tx, heightAt(world, tx, ty) - 0.01, -ty, rnd());
       }
       tuftGeometry.instanceCount = n;

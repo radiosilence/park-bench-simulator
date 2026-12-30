@@ -1,11 +1,11 @@
-// Holds the drawing to the calculation, seat by seat, in a real browser: node tools/check.mjs [date]
+// Holds the drawing to the calculation, seat by seat, in a real browser: node tools/check.mjs [place] [date]
 //   1. the shade texture against lightAt, at the sitter's heart and on the ground around the seat;
 //   2. the drawn scene against lightAt: looking from the sitter's heart straight at the sun, is there sky or something in the way?
 //   3. the glide: how far the shade's edge moves between one frame and the next.
 import { serve } from "./serve.mjs";
 import { openChrome } from "./chrome.mjs";
 
-const date = process.argv[2] ?? "2026-10-01", port = 8800 + (process.pid % 900);
+const place = process.argv[2] ?? "park", date = process.argv[3] ?? "2026-10-01", port = 8800 + (process.pid % 900);
 const server = await serve(port), chrome = await openChrome({ width: 900, height: 600 });
 
 const inPage = async () => {
@@ -16,6 +16,7 @@ const inPage = async () => {
   const { stage, world, afternoon } = window.game, { renderer, camera, shade } = stage, { day } = afternoon;
   renderer.setAnimationLoop(null);
   stage.seats.group.visible = false;
+  if (stage.town) stage.town.group.visible = false;
   const texture = { heart: [0, 0], ground: [0, 0] }, seats = [], size = 48, target = new THREE.WebGLRenderTarget(size, size), pixels = new Uint8Array(size * size * 4);
   const sky = stage.scene.children.find((c) => c.renderOrder === 10);
   const names = ["shade", "dapple", "sun"], times = [];
@@ -23,7 +24,10 @@ const inPage = async () => {
   const { lightFrom } = { lightFrom: ([r, g, b], z) => (r > z ? SHADE : g + (b - g) * z > 0 ? DAPPLE : SUN) };
   renderer.setClearColor(0, 0);
 
+  // A place with many seats is sampled, to keep this near a minute.
+  const every = Math.ceil(world.seats.length / 55);
   for (const [i, seat] of world.seats.entries()) {
+    if (i % every) continue;
     stage.settle(seat);
     const seen = [];
     for (const t of times) {
@@ -51,9 +55,10 @@ const inPage = async () => {
       for (let k = 3; k < pixels.length; k += 4) if (pixels[k] < 128) open++;
       seen.push([names[truth], open / (size * size)]);
     }
-    seats.push(seen);
+    seats.push([i, seen]);
   }
 
+  if (world.place !== "park") return { texture, seats, line: [], times: times.length };
   // Follow the edge along a line across the path at the first seat, ten frames to the minute.
   const line = [], seat = world.seats[8], a = (seat.f * Math.PI) / 180;
   stage.settle(seat);
@@ -73,19 +78,20 @@ const inPage = async () => {
 };
 
 try {
-  await chrome.go(`http://127.0.0.1:${port}/?still&d=${date}&t=15:40`, "window.game?.frames > 1");
+  await chrome.go(`http://127.0.0.1:${port}/?still&place=${place}&d=${date}&t=15:40`, "window.game?.frames > 1");
   const { texture, seats, line } = await chrome.evaluate(`(${inPage})()`);
   const percent = ([a, b]) => `${a} of ${b} (${((100 * a) / b).toFixed(1)}%)`;
   console.log(`Shade texture agrees with the simulation at the heart ${percent(texture.heart)}, on the ground ${percent(texture.ground)}`);
-  const all = seats.flat(), share = (light, test) => { const of = all.filter(([l]) => l === light); return [of.filter(([, open]) => test(open)).length, of.length]; };
+  const all = seats.flatMap(([, s]) => s), share = (light, test) => { const of = all.filter(([l]) => l === light); return [of.filter(([, open]) => test(open)).length, of.length]; };
   console.log("Looking at the sun from each seat, as drawn:");
   console.log(`  in calculated sun, at least half of it is open sky:   ${percent(share("sun", (o) => o >= 0.5))}`);
   console.log(`  in calculated shade, at most half of it is open sky:  ${percent(share("shade", (o) => o <= 0.5))}`);
   console.log(`  in calculated dapple, at most half of it is open sky: ${percent(share("dapple", (o) => o <= 0.5))}`);
-  const wrong = seats.map((s, i) => [i, s.filter(([l, o]) => (l === "sun" ? o < 0.5 : o > 0.5)).length, s.length]).filter(([, n]) => n);
+  const wrong = seats.map(([i, s]) => [i, s.filter(([l, o]) => (l === "sun" ? o < 0.5 : o > 0.5)).length, s.length]).filter(([, n]) => n);
   console.log(`  seats that contradict it more than a fifth of the time: ${wrong.filter(([, n, of]) => n > of / 5).map(([i, n, of]) => `${i} (${n}/${of})`).join(", ") || "none"}`);
+  for (const [i, s] of seats) if (process.env.SEATS?.split(",").includes(String(i))) console.log(i, s.map(([l, o]) => `${l} ${o.toFixed(2)}`).join(", "));
   const steps = line.slice(1).map((v, i) => (v === null || line[i] === null ? null : Math.abs(v - line[i]))).filter((v) => v !== null).sort((a, b) => a - b);
-  console.log(`Edge of the shade at seat 8 over 20 minutes: ${line[0]?.toFixed(2)} m to ${line.at(-1)?.toFixed(2)} m, by ${(steps[steps.length >> 1] * 100).toFixed(1)} cm a frame, at most ${(steps.at(-1) * 100).toFixed(1)} cm (ten frames a minute)`);
+  if (line.length) console.log(`Edge of the shade at seat 8 over 20 minutes: ${line[0]?.toFixed(2)} m to ${line.at(-1)?.toFixed(2)} m, by ${(steps[steps.length >> 1] * 100).toFixed(1)} cm a frame, at most ${(steps.at(-1) * 100).toFixed(1)} cm (ten frames a minute)`);
   if (chrome.messages.length) console.log([...new Set(chrome.messages)].join("\n"));
 } finally {
   await chrome.close();

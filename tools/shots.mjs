@@ -22,6 +22,7 @@ try {
     const cut = shot.indexOf("="), name = shot.slice(0, cut), query = shot.slice(cut + 1);
     await chrome.go(`http://127.0.0.1:${port}/?still&${query}`, "window.game?.frames > 4");
     if (/view=/.test(query)) await new Promise((r) => setTimeout(r, 3500));
+    if (process.env.RUN) await chrome.evaluate(process.env.RUN), await new Promise((r) => setTimeout(r, 400));
     await chrome.shot(`${folder}/${name}.png`);
   }
   if (chrome.messages.length) console.error([...new Set(chrome.messages)].join("\n"));

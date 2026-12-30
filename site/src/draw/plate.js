@@ -12,6 +12,8 @@ export const OCTOBER = {
   water: c("#8fbfc6"),
   leaves: [c("#8fa53c"), c("#a4ae3f"), c("#7c9a43"), c("#c9a93a"), c("#6f9048"), c("#d08a34")],
   bark: c("#a5835c"), wall: c("#e8d9b8"), roof: c("#b0664a"), slate: c("#8b93a0"), mansion: c("#f7efdc"),
+  paving: c("#dccfb8"), kerb: c("#efe5cf"), bricks: [c("#c98a5e"), c("#d9b98a"), c("#b9694c"), c("#e3cfa4"), c("#cfa071")], render: [c("#efe4cb"), c("#e6d3b4"), c("#dfe0d2")],
+  signs: [c("#d6503a"), c("#2f7f86"), c("#e3a52f"), c("#2c4a63"), c("#5f8a4c"), c("#b2455e"), c("#e9dcb8")],
 };
 
 /** Uniforms every printed thing shares, so changing one changes the whole sheet. */
@@ -20,8 +22,8 @@ export function createPlate(shade, palette) {
     ...shade.uniforms,
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow }, uHaze: { value: palette.haze },
     uZenith: { value: palette.zenith }, uHorizon: { value: palette.horizon }, uCloud: { value: palette.cloud },
-    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
-    uAir: { value: 1 },
+    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
+    uAir: { value: 1 }, uDusk: { value: 0 },
   };
 }
 
@@ -31,6 +33,9 @@ uniform sampler2D uField;
 uniform vec3 uInk, uSunTint, uGlow, uHaze, uZenith, uHorizon, uCloud, uSeat;
 uniform sampler2D uSmall; // the bench and whatever is on it, seen from the sun
 uniform mat4 uSmallMatrix;
+uniform sampler2D uMid; // whatever moves or was never scanned, within a street's width
+uniform mat4 uMidMatrix;
+uniform float uDusk; // how many windows have a light on
 uniform float uChalk, uChalkFar, uClock, uAir; // uAir thins the haze when the view leaves the ground
 
 float smallInk(vec3 world) {
@@ -41,6 +46,15 @@ float smallInk(vec3 world) {
   float sum = 0.0;
   for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) sum += step(texture(uSmall, q.xy + vec2(i, j) * texel * 1.3).r, q.z - 0.0008);
   return smoothstep(0.3, 0.7, sum / 25.0);
+}
+
+float midInk(vec3 world) {
+  vec3 q = (uMidMatrix * vec4(world, 1.0)).xyz * 0.5 + 0.5;
+  if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
+  vec2 texel = 1.0 / vec2(textureSize(uMid, 0));
+  float sum = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sum += step(texture(uMid, q.xy + vec2(i, j) * texel * 1.2).r, q.z - 0.0011);
+  return smoothstep(0.25, 0.75, sum / 9.0);
 }
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.
@@ -71,11 +85,12 @@ vec3 skyColour(vec3 dir) {
 `;
 
 /** A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun. */
-export function solidMaterial(plate, { near = false, marks = "", head = "" } = {}) {
+export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       attribute vec3 tint;
+      ${wall ? "attribute vec4 wall; varying vec4 vWall;" : ""}
       attribute float base; // height of the ground the thing stands on
       varying vec3 vWorld, vNormal, vTint, vLocal;
       varying float vBase;
@@ -85,8 +100,12 @@ export function solidMaterial(plate, { near = false, marks = "", head = "" } = {
         #ifdef USE_INSTANCING
           p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
         #endif
+        vTint = tint;
+        #ifdef USE_INSTANCING_COLOR
+          vTint *= instanceColor;
+        #endif
         p = modelMatrix * p;
-        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vTint = tint; vLocal = position; vBase = base;
+        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall;" : ""}
         gl_Position = projectionMatrix * viewMatrix * p;
       }`,
     fragmentShader: /* glsl */ `
@@ -94,15 +113,18 @@ export function solidMaterial(plate, { near = false, marks = "", head = "" } = {
       ${head}
       varying vec3 vWorld, vNormal, vTint, vLocal;
       varying float vBase;
+      ${wall ? "varying vec4 vWall;" : ""}
       void main() {
         vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
         float d = distance(vWorld, cameraPosition), facing = dot(n, uSunDir);
         float ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
         float ink = max(shadeInk(vWorld + n * 0.03, vWorld.y - ground), smoothstep(0.03, -0.03, facing));
+        if (d < 90.0) ink = max(ink, midInk(vWorld + n * 0.05));
         ${near ? "ink = max(ink, smallInk(vWorld + n * 0.006));" : ""}
         vec3 paper = vTint;
+        vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
         ${marks}
-        gl_FragColor = vec4(plate(paper, ink, hazeSmooth(d)), 1.0);
+        gl_FragColor = vec4(mix(plate(paper, ink, hazeSmooth(d)), lamp.rgb, lamp.a), 1.0);
       }`,
   });
 }

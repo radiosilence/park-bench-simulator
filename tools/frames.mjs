@@ -1,9 +1,9 @@
-// Times real frames in a visible window: node tools/frames.mjs [seconds per scene]
+// Times real frames in a visible window: node tools/frames.mjs [seconds per scene] [place]
 // HEADLESS=1 times a page nobody sees, for a locked screen. Its draw cost is real; its rhythm is not a display's.
 import { serve } from "./serve.mjs";
 import { openChrome } from "./chrome.mjs";
 
-const seconds = +(process.argv[2] ?? 4), port = 8800 + (process.pid % 900), server = await serve(port);
+const seconds = +(process.argv[2] ?? 4), town = process.argv[3] === "catford", port = 8800 + (process.pid % 900), server = await serve(port);
 const chrome = await openChrome({ width: 1512, height: 945, dpr: 2, visible: !process.env.HEADLESS });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const key = async (k, type) => chrome.evaluate(`dispatchEvent(new KeyboardEvent("${type}", { key: "${k}", bubbles: true })), 0`);
@@ -35,13 +35,13 @@ async function time(name) {
 try {
   await chrome.send("Page.bringToFront");
   const open = (query) => chrome.go(`http://127.0.0.1:${port}/?${query}`, "window.ready");
-  await open("t=15:42&seat=26&end=0&thing=tea");
+  await open(town ? "place=catford&t=16:20&seat=69&thing=tea" : "t=15:42&seat=26&end=0&thing=tea");
   await shown("new Promise((r) => requestAnimationFrame(() => r(true)))", 4000);
   await wait(600);
   const info = await chrome.evaluate(`(() => { const c = game.stage.renderer.domElement, gl = game.stage.renderer.getContext(), e = gl.getExtension("WEBGL_debug_renderer_info"); return [document.visibilityState, c.width + "x" + c.height, "dpr " + devicePixelRatio, gl.getParameter(e.UNMASKED_RENDERER_WEBGL)].join(", "); })()`);
   console.log(info);
   console.log(`${"milliseconds a frame".padEnd(34)} median    95%    99%   worst  late frames    draw`);
-  await time("sitting by the lake, tea out");
+  await time(town ? "on the high street, tea out" : "sitting by the lake, tea out");
   const march = await chrome.evaluate(`(() => {
     const { stage, afternoon } = game, gl = stage.renderer.getContext(), px = new Uint16Array(4), out = [];
     const near = () => stage.shade.read(stage.camera.position.x, -stage.camera.position.z);
@@ -52,7 +52,7 @@ try {
   await key("ArrowRight", "keydown");
   await time("looking round");
   await key("ArrowRight", "keyup");
-  await open("t=15:42&seat=26&end=0");
+  await open(town ? "place=catford&t=16:20&seat=60" : "t=15:42&seat=26&end=0");
   await key("b", "keydown");
   await time("looking back");
   await key("b", "keyup");
@@ -60,9 +60,9 @@ try {
   await key("u", "keydown");
   await wait(2600);
   await time("above the trees, picking a bench");
-  await open("t=15:40&seat=13&thing=doze");
+  await open(`${town ? "place=catford&" : ""}t=15:40&seat=13&thing=doze`);
   await time("dozing, four minutes a second");
-  await open("t=17:00&seat=31&view=end");
+  await open(`${town ? "place=catford&" : ""}t=17:00&seat=31&view=end`);
   await wait(2600);
   await time("the replay, fifteen minutes a second");
 } finally {

@@ -1,9 +1,13 @@
 [tools]
 node = "26"
 
-[tasks.data]
-description = "Repack the park from a bpp-sun checkout: mise run data -- ../bpp-sun/site/data"
-run = "node pipeline/repack.mjs"
+[tasks.park]
+description = "Repack the park from a bpp-sun checkout: mise run park -- ../bpp-sun/site/data"
+run = "node pipeline/park.mjs"
+
+[tasks.catford]
+description = "Cut Catford out of a rushey-sun checkout: mise run catford -- ../rushey-sun"
+run = "node pipeline/catford.mjs"
 
 [tasks.serve]
 description = "Serve the game on http://localhost:8770"
