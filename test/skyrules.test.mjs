@@ -107,6 +107,12 @@ test("whoever sits down speaks of the sun, or of the dry, or of neither, and fin
   const { tip } = met(wet);
   assert.ok(tip.dry && [0, 1].some((e) => wet.feel(tip.seat, e, tip.until - 5) === "dry"));
   assert.equal(met(createAfternoon(world, JUNE)).tip.dry, false);
+  for (let seat = 0; seat < bare.seats; seat += 4) {
+    const round = sit(bare, seat, { callers: stranger(bare) });
+    for (let i = 0; i < 99 && !round.state.caller; i++) round.pass(5);
+    const { tip } = round.answer(true);
+    assert.ok(!tip || [0, 1].some((e) => bare.feel(tip.seat, e, tip.until - 5) !== "rain"), `from ${seat}, somebody calls ${tip?.seat} dry`);
+  }
   const told = (a) => { const { round } = met(a); wait(round, 60); return round.state.log.filter((e) => e.type === "story"); };
   assert.deepEqual(told(grey).map((e) => e.part), [0, 1, 2, 3]);
   assert.ok(told(createAfternoon(world, JUNE)).length < STORY.parts);

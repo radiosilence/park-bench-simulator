@@ -121,7 +121,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     if (!dry && !afternoon.sunny) return null;
     for (let s = 0; s < afternoon.seats; s++) {
       const walk = afternoon.walk(state.seat, s), t = Math.ceil(state.t) + walk + 10;
-      if (s === state.seat || walk > 9 || t >= afternoon.sunset) continue;
+      if (s === state.seat || walk > 9 || t >= afternoon.sunset || (dry && [0, 1].every((e) => afternoon.feel(s, e, t) === "rain"))) continue;
       good.push([keeps(s, t) + 10, s, t]);
     }
     if (!good.length) return null;

@@ -629,7 +629,7 @@ export function scout(afternoon, { seat, t, used, n, roll = Math.random }) {
   if (!wet && !afternoon.sunny) return [];
   for (let s = 0; s < afternoon.seats; s++) {
     const walk = afternoon.walk(seat, s), at = Math.ceil(t) + walk;
-    if (s === seat || used.has(s) || walk > 9 || at >= afternoon.sunset || !afternoon.sees(seat, s, t)) continue;
+    if (s === seat || used.has(s) || walk > 9 || at >= afternoon.sunset || !afternoon.sees(seat, s, t) || (wet && [0, 1].some((e) => afternoon.feel(s, e, at) === "rain"))) continue;
     if (Math.min(afternoon.lasts(s, 0, at, how), afternoon.lasts(s, 1, at, how)) >= SCOUTED) good.push([walk + roll() * 2, s]);
   }
   if (!good.length) return n && !wet && afternoon.last.seat !== seat && afternoon.sees(seat, afternoon.last.seat, t) ? [afternoon.last.seat] : [];
