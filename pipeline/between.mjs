@@ -152,6 +152,18 @@ function sides({ scene }) {
       out.push({ wall: [ax, ay, bx, by], z, guess: 1, band: floors.length ? [round(s0), round(s1), round(Math.max(low + 0.2, floors[0] - 0.75))] : undefined, on });
     }
   }
+  // A front that has nothing but windows gets its pipes, at the joints between the shops, and a box or a dish over some of the signs.
+  for (const { p, z, h, look, t, s = [], own } of held) if (!look && !own && t === "shop") {
+    const turn = p.reduce((sum, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return sum + x * v - u * y; }, 0);
+    for (const k of s) {
+      const [[ax, ay], [bx, by]] = turn > 0 ? [p[k], p[(k + 1) % p.length]] : [p[(k + 1) % p.length], p[k]], l = Math.hypot(bx - ax, by - ay), m = [(ax + bx) / 2, (ay + by) / 2], luck = (n) => chance(ax, ay, n), on = [], high = h * 0.9;
+      if (l < 4 || h < 6 || off(m) > 75 || m[1] < 230 || held.some((b) => b.p !== p && inside([m[0] + ((by - ay) / l) * 1.2, m[1] - ((bx - ax) / l) * 1.2], b.p))) continue;
+      if (luck(1) < 0.6) on.push(["pipe", 0.12, 4, round(high - 0.3)]);
+      if (luck(2) < 0.5) on.push(["alarm", round(l * 0.94 - 0.3), 4.05]);
+      if (luck(3) < 0.25) on.push(["dish", round(l * 0.5), round(high - 0.9)]);
+      if (on.length) out.push({ wall: [ax, ay, bx, by], z, guess: 1, on });
+    }
+  }
   scene.sides = out;
   return out.length;
 }
@@ -190,7 +202,7 @@ function lanes({ scene, w, h, above, under }) {
           const q = [ax + dx * carry - dy * side * back, ay + dy * carry + dx * side * back], from = off(q), [x, y] = q;
           since += 0.5;
           const inTown = x > 5 && y > 240 && x < w - 5 && y < 1330 && from > 24 && from < 74, beyond = (d) => [ax + dx * carry - dy * side * (back + d), ay + dy * carry + dx * side * (back + d)];
-          const other = !inTown || roads.some((o) => o !== line && !(o.k === "road" && o.w === line.w && !o.main && reach(q, o.p) > line.w / 2 + 1.9) && reach(q, o.p) < (o.k === "plaza" ? 6 : o.w / 2 + 1.6));
+          const other = !inTown || reach(q, line.p) < back - 0.3 || roads.some((o) => o !== line && !(o.k === "road" && o.w === line.w && !o.main && reach(q, o.p) > line.w / 2 + 1.9) && reach(q, o.p) < (o.k === "plaza" ? 6 : o.w / 2 + 1.6));
           const cell = inTown ? at(x, y) : 0, built = other || near.some((b) => inside(q, b.p) || reach(q, [...b.p, b.p[0]]) < 0.7) || (above[cell] / 10 > 0.9 && !under[cell]) || [2, 4, 6].some((d) => near.some((b) => inside(beyond(d), b.p))); // where a wall is as near as this the footway goes up to it
           const busy = built || doors.some((d) => reach(q, d) < 3.2) || points.some((d) => reach(q, d) < 2) || things.some((o) => Math.hypot(o.x - x, o.y - y) < 2.2) || scene.trees.some((o) => Math.hypot(o[0] - x, o[1] - y) < 1) || scene.gates?.some?.((o) => Math.hypot((o.x ?? o[0]) - x, (o.y ?? o[1]) - y) < 3);
           if (busy) flush(); else run.push(q);

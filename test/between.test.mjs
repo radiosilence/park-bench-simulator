@@ -27,3 +27,21 @@ test("an invented shop is marked as a guess, has words on its board, and stands 
   }
   for (const [i, s] of guesses.entries()) for (const other of guesses.slice(i + 1)) if (s.sign.says[0][0] === other.sign.says[0][0]) assert.ok(Math.hypot(middle(s)[0] - middle(other)[0], middle(s)[1] - middle(other)[1]) > 25, `${s.sign.says[0][0]} twice at ${middle(s)}`);
 });
+
+test("what is put up at the side of a road is a guess, and leaves the road and the benches alone", () => {
+  const reach = ([x, y], p) => Math.min(...p.slice(1).map(([bx, by], i) => { const [ax, ay] = p[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y); }));
+  const roads = world.lines.filter(({ k }) => k === "road" || k === "service"), spots = [...world.walls.filter((q) => q.guess).flatMap(({ p }) => p), ...world.street.filter((q) => q.guess).map(({ x, y }) => [x, y])];
+  assert.ok(spots.length > 100);
+  for (const q of spots) {
+    for (const { p, w: wide } of roads) assert.ok(reach(q, p) > wide / 2 + 0.3, `in the road at ${q}`);
+    for (const s of world.seats) assert.ok(Math.hypot(s.x - q[0], s.y - q[1]) > 3, `by the bench at ${q}`);
+  }
+});
+
+test("a side wall has its things within its length and above the ground", () => {
+  assert.ok(world.sides.length > 100);
+  for (const { wall: [ax, ay, bx, by], guess, on } of world.sides) {
+    assert.equal(guess, 1);
+    for (const [k, s, up] of on) assert.ok(s >= 0 && s <= Math.hypot(bx - ax, by - ay) && up >= 0, `${k} at ${ax}, ${ay}`);
+  }
+});
