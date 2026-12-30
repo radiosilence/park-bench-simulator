@@ -62,7 +62,8 @@ function show(name) {
   for (const id of ["cover", "choose", "margin", "ending"]) $(id).hidden = id !== name;
   $("benches").hidden = $("scrap").hidden = true;
   $("leave").hidden = name === "cover";
-  $("leave").textContent = name === "margin" ? "Go home" : "Back to the start";
+  $("leave").textContent = name === "margin" ? "Pause" : "Back to the start";
+  $("home").hidden = name !== "margin";
   if (name !== "ending") for (const id of ["yours", "best"]) $(id).setAttribute("d", "");
 }
 /** One scene at a time: the last lets go of the page before `make` builds the next. */
@@ -107,6 +108,7 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       const key = scoreKey(place, date, options.seat), scores = recall("best", {}), { warm, byHand } = result.round.state, last = byHand ? 0 : (scores[key] ?? 0);
       if (!params.has("still")) { if (!byHand) remember("best", { ...scores, [key]: Math.max(last, warm) }); remember("played", recall("played", 0) + 1); }
       $("leave").textContent = "Back to the start";
+      $("home").hidden = true;
       screen = "ending";
       const { picture } = result, card = picture && (async () => { const made = await keep({ place, date, t: picture.t, seat: picture.seat, picture: picture.canvas, warm, strip: [...result.round.state.strip], back: message(result), tally: tallyOf(result.round.state) }); sound.play("pencil"); showCard(made); });
       showEnding(result, { again, other: () => choose(place), card, before: last });

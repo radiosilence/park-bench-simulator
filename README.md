@@ -19,9 +19,9 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | drag, arrows | | look around |
 | C | the clock | opens a slider for the time and a box for the date. Arrows move it a minute, Page Up and Page Down further; Escape puts it back |
 | 1 to 5 | the bag | take something out; a bench earns minutes for one thing, and the bag says so afterwards. Tea, oranges and lager again for a sip, a bite or a swig. The football, a book, the crossword or a doze again to stop it, which takes two presses; clicking the thing itself does the same |
-| hold B | Look back | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk |
-| R | Reckon | plant a twig where the edge of the shade will be in ten minutes |
-| hold N | Look ahead | the shade half an hour from now; each twig that was right earns one look |
+| hold B | Look back | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk. A click or a tap of the key shows it for a few seconds |
+| R | Reckon | plant a twig where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then |
+| hold N | Look ahead | the shade half an hour from now, held or clicked as above; each twig that was right earns one look |
 | S | Shuffle | slide to the other end of the bench |
 | W | the lager in the bag, or the can itself | opens a can if there is none, and drinks from it. Opened in the sun it is only a drink, and keeps its minutes for a bench in the shade. With no lager in the bag there is a button for it |
 | T | Roll one, or the rollup itself | roll it, smoke it, light it again |
@@ -34,6 +34,8 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | P | Pack up | stop early and keep half the minutes; the button says how many |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
 | M | Sound | off until asked for |
+| | Pause | leaves the afternoon where it is and goes back to the title |
+| | Go home | ends the afternoon there, with its postcard; it takes two presses |
 | hold Space, or press and hold the picture | | let time go quickly; the first long thing to come out mentions it |
 | click a bird | | who it is and what it likes |
 
@@ -47,7 +49,7 @@ far through the lift), `flock` (`new`, `friends` or `army`: who knows you, witho
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
-An afternoon that is broken off, by a reload or by Go home, is kept in the browser and offered on the cover until it is
+An afternoon that is broken off, by a reload or by Pause, is kept in the browser and offered on the cover until it is
 finished or another is begun. It holds where and when it was, the bag, the can, the twig, the speaker and who was there,
 and whether its time was set by hand, but not a lit rollup. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
 whose benches have since changed is begun afresh. One opened from an address is not kept.
