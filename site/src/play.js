@@ -124,8 +124,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const unread = () => said && performance.now() - murmured < reading(said);
   const mutter = (words) => { if (!holding() && !owing() && !unread()) { bidden = false; show(words, 0, null); } else if (!later) later = { words, by: performance.now() + 12000 }; };
   const cut = (words, asks = false) => {
-    // Whoever comes stays for minutes, and a line that is worth holding would be gone by then.
-    if (waits() || (asks && holding() && !passing && unread())) return queue(words, READ, asks);
+    // Whoever comes asks at once, except that how the minutes count is only ever said the one time.
+    if (waits() || (asks && said === W.SETTLED.first && unread())) return queue(words, READ, asks);
     const owed = holding() && !passing ? { words: said, by: performance.now() + 25000, owed: true, next: owing() } : owing();
     say(words, owed ? 5000 : 0, owed);
     passing = true;
