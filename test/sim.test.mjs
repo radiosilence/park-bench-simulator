@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { loadPlace, DATA } from "./load.mjs";
-import { createAfternoon, SUN, SHADE } from "../site/src/sim/afternoon.js";
+import { createAfternoon, sitterAt, SUN, SHADE } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
 import { KINDS, THINGS, CHILL, unitsIn } from "../site/src/sim/things.js";
@@ -115,6 +115,67 @@ test("an afternoon broken off goes on as if it had not been", () => {
   assert.equal(createRound(october, plan, { ...kept, seats: 5 }).resumed, false, "a place with other benches is begun afresh");
   assert.equal(createRound(october, plan, { ...kept, t: 5 }).resumed, false);
   assert.equal(again.keep(), null, "nothing is kept of one that is over");
+});
+
+test("the clock's hands go either way, and everything that was under way still is", () => {
+  const far = 25, callers = () => [{ type: "stranger", t: october.start + 5, stays: 20, who: 0 }, { type: "dog", t: october.start + far, who: 0 }];
+  for (const to of [october.sunrise, 640, 12 * 60, 1000, 1060]) {
+    const round = sit(13, ["chapter", "lager"], { callers: callers() }), { state } = round;
+    round.takeOut("chapter");
+    round.pass(10);
+    round.answer(true);
+    round.pass(3);
+    round.plant(world.seats[13].x + 4, world.seats[13].y);
+    const { done, chill } = state.out, { left } = { left: state.company.until - state.t }, gone = state.gone, strip = state.strip.length;
+    assert.ok(round.setClock(to));
+    assert.equal(state.t, to);
+    assert.ok(state.byHand, "it was set by hand");
+    assert.deepEqual([state.out.done, state.out.chill, state.gone, state.strip.length], [done, chill, gone, strip], "no time was spent");
+    assert.ok(Math.abs(state.company.until - state.t - left) < 1e-9, "whoever is here stays as long as they would have");
+    assert.equal(state.twig, null);
+    assert.equal(round.warm("lager"), false, "the can is no warmer");
+    // Whoever was coming is as far off as they were, and nobody comes all at once.
+    state.company = null;
+    Object.assign(state.out, { chill: -1e3 });
+    round.pass(far - gone - 1);
+    assert.equal(state.caller, null, `at ${to}`);
+    round.pass(1.5);
+    assert.equal(state.caller?.type, "dog", `at ${to}`);
+    const again = createRound(october, round.plan, checkedRound(JSON.parse(JSON.stringify(round.keep()))));
+    assert.ok(again.resumed && again.state.byHand && again.state.t === state.t && again.state.gone === state.gone, "and it is all kept");
+  }
+  const late = sit(13, ["tea"]);
+  assert.ok(late.setClock(1e6));
+  assert.equal(late.state.t, october.sunset - 1);
+  assert.equal(late.setClock(NaN), false);
+  late.pass(5);
+  assert.equal(late.state.over, "sunset");
+  assert.equal(late.setClock(900), false, "nobody brings back an afternoon that is over");
+});
+
+test("the light is there from sunrise, and an afternoon may begin at any of it", () => {
+  assert.ok(october.sunrise > 6 * 60 + 50 && october.sunrise < 7 * 60 + 15);
+  for (const date of [{ y: 2026, m: 6, d: 21 }, { y: 2026, m: 12, d: 21 }, { y: 1987, m: 3, d: 1 }]) for (const start of [0, 10 * 60, 1430]) {
+    const a = createAfternoon(world, date, { start }), round = createRound(a, planDay(a, { name: "park", avoid: world.avoid }), null, { byHand: true });
+    assert.ok(a.start >= a.sunrise && a.start < a.sunset);
+    assert.ok(a.day.at(a.sunrise).altitude > 0 && a.day.at(a.sunrise - 1).altitude <= 0);
+    assert.equal(round.state.t, a.start);
+    for (const t of [a.sunrise, 720, a.sunset - 1]) assert.equal(a.at(3, 1, t), lightAt(world, ...Object.values(sitterAt(world.seats[3], 1)), a.day.at(t)));
+    assert.ok(round.state.byHand);
+    round.pass(1);
+  }
+  assert.equal(createAfternoon(world, october.date, { start: 600 }).at(8, 1, october.start), october.at(8, 1, october.start));
+});
+
+test("what putting a thing away would keep is what it keeps", () => {
+  const round = sit(13, ["chapter"]);
+  assert.equal(round.keeps(), 0);
+  round.takeOut("chapter");
+  round.pass(13);
+  const would = round.keeps();
+  assert.equal(would, 6);
+  round.packUp();
+  assert.equal(round.state.warm, would);
 });
 
 test("time passes the same in one stride or in many", () => {

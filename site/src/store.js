@@ -26,9 +26,9 @@ const CHECKS = {
   }),
   /** An afternoon broken off: where and when it was, how it was dealt, and how far it had got. */
   sitting: (v) => {
-    const { place, date, options, round, made, speaker } = object(v), checked = checkedRound(round), { seat, end, bag } = object(options);
+    const { place, date, options, round, made, speaker } = object(v), checked = checkedRound(round), { seat, end, bag, start } = object(options);
     if (!oneOf(PLACES)(place) || !isDate(date) || !checked) return undefined;
-    const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1 } : {}), ...(list(bag).length === 5 && bag.every((k) => KINDS.includes(k)) && new Set(bag).size === 5 ? { bag } : {}) };
+    const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1 } : {}), ...(list(bag).length === 5 && bag.every((k) => KINDS.includes(k)) && new Set(bag).size === 5 ? { bag } : {}), ...(count(start) < 24 * 60 ? { start } : {}) };
     return { place, date: { y: date.y, m: date.m, d: date.d }, options: dealt, round: checked, made: list(made).filter(oneOf(byId)), speaker: !!speaker };
   },
 };

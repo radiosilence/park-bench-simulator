@@ -26,6 +26,7 @@ export function checkedRound(kept) {
     twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
     company: company && whole(company.who, 5) && num(company.until) ? { who: company.who, until: company.until } : null,
     ahead: whole(kept.ahead, 3) ? kept.ahead : 0, units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
+    gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
     ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
     sandwich: kept.sandwich !== false, stayed: !!kept.stayed, dog: !!kept.dog,
   };
@@ -34,37 +35,43 @@ export function checkedRound(kept) {
 /**
  * One afternoon played on the benches. It knows nothing of drawing or of real time: a caller moves the clock with `pass`
  * and makes the player's decisions with the other calls, each of which returns whether it was allowed. `kept` is one that
- * was broken off, to go on with; one that no longer fits the afternoon is left aside.
+ * was broken off, to go on with; one that no longer fits the afternoon is left aside. `byHand` says that the time it begins
+ * at was chosen by the player.
  */
-export function createRound(afternoon, plan = planDay(afternoon), kept = null) {
+export function createRound(afternoon, plan = planDay(afternoon), kept = null, { byHand = false } = {}) {
   const { world, day } = afternoon, rnd = dice(`round ${plan.seed}`);
   const state = {
-    t: afternoon.start, seat: plan.seat, end: plan.end, phase: "sitting", out: null, over: null,
+    t: afternoon.start, gone: 0, byHand, seat: plan.seat, end: plan.end, phase: "sitting", out: null, over: null,
     bag: Object.fromEntries(plan.bag.map((k) => [k, 1])), sandwich: true, used: new Set(), warm: 0,
     finished: [], packed: [], spoiled: [], log: [], strip: [], stayed: false,
     twig: null, ahead: 0, reckoned: [], // the twig in the ground, the looks ahead it has earned, and how each twig did
     caller: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0,
     can: null, cans: 0, units: 0, rollups: 0, // the open can and what is left in it, and what has been had so far
     smoking: false, // a lit rollup, which keeps strangers off the bench
+    // `gone` is how many minutes have been spent. It is what the clock says less what it said at the start, until somebody moves its hands.
   };
   const callers = plan.callers.slice();
   const note = (type, more = {}) => state.log.push({ type, t: state.t, seat: state.seat, end: state.end, ...more });
   const light = (t = state.t) => afternoon.at(state.seat, state.end, t);
   const cat = (seat = state.seat, t = state.t) => catOn(plan, seat, t);
   const lit = (x, y, t) => lightAt(world, x, y, day.at(t), 0.05) === SUN;
-  const resumed = !!kept && kept.seats === afternoon.seats && kept.t >= afternoon.start && kept.t < afternoon.sunset - 1;
+  const resumed = !!kept && kept.seats === afternoon.seats && kept.t >= afternoon.sunrise && kept.t < afternoon.sunset;
   if (resumed) {
     const { seats, sits, used, bag, waiting, ...rest } = kept, sum = (all, minutes) => all.reduce((n, f) => n + minutes(f), 0);
     Object.assign(state, structuredClone(rest), { used: new Set(used), log: sits.map((s) => ({ type: "sit", ...s })), warm: sum(rest.finished, (f) => THINGS[f.kind].minutes) + sum(rest.packed, (f) => f.minutes) });
     for (const kind of plan.bag) state.bag[kind] = bag[kind] ?? 1;
     callers.splice(0, callers.length - waiting);
+    state.gone ??= Math.max(0, state.t - afternoon.start);
+    state.byHand ||= byHand;
   }
   if (!state.log.length) note("sit");
   const makeRoom = () => { const c = cat(); if (c && c.end === state.end) state.end = 1 - c.end; };
   makeRoom();
 
+  /** Minutes that putting away what is out would keep. */
+  const keeps = () => (state.out?.earns ? Math.floor(state.out.done * EARLY) : 0);
   function putAway(why) {
-    const { kind, done, earns } = state.out, minutes = earns ? Math.floor(done * EARLY) : 0;
+    const { kind, earns } = state.out, minutes = keeps();
     state.warm += minutes;
     if (earns) state.packed.push({ kind, seat: state.seat, t: state.t, minutes });
     note("packed", { kind, minutes, why });
@@ -103,7 +110,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null) {
   }
 
   const round = {
-    state, afternoon, plan, light, cat, resumed,
+    state, afternoon, plan, light, cat, resumed, keeps,
     /** All that is needed to go on from here another time. Whoever is standing there asking will come back and ask again. */
     keep() {
       if (state.phase !== "sitting") return null;
@@ -113,7 +120,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null) {
     /** Harm the thing that is out can take. A dog on your feet is no use to a can. */
     limit: () => (state.dog && !THINGS[state.out?.kind]?.cold ? CHILL * DOG : CHILL),
     /** Whether a cold thing has sat in the bag too long to be worth opening. */
-    warm: (kind) => state.t - afternoon.start > (THINGS[kind].keeps ?? Infinity),
+    warm: (kind) => state.gone > (THINGS[kind].keeps ?? Infinity),
 
     /** Whether a thing would earn its minutes here and now: each does once, and a bench is good for one of them. */
     earns: (kind) => !!state.bag[kind] && !state.used.has(state.seat) && !round.warm(kind),
@@ -153,10 +160,27 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null) {
       const minutes = Math.max(1, afternoon.walk(state.seat, next) - escort);
       note("leave", { to: next });
       for (let i = 0; i < minutes; i++) state.strip.push("walk");
-      Object.assign(state, { t: state.t + minutes, seat: next, twig: null, caller: null, company: null, dog: false });
+      Object.assign(state, { t: state.t + minutes, gone: state.gone + minutes, seat: next, twig: null, caller: null, company: null, dog: false });
       makeRoom();
       note("sit");
       if (state.t >= afternoon.sunset) finish("sunset");
+      return true;
+    },
+
+    /**
+     * Moves the hands of the clock, either way, to any minute the sun is up. No time is spent: whatever is out stays as
+     * far along as it was, whoever is beside you has as long to stay, and whoever was coming is as far off. A twig is a
+     * guess about ten minutes that will now not happen, so it comes out.
+     */
+    setClock(to) {
+      if (state.phase !== "sitting" || !Number.isFinite(to)) return false;
+      const t = Math.min(afternoon.sunset - 1, Math.max(afternoon.sunrise, Math.floor(to)));
+      if (state.company) state.company.until += t - state.t;
+      Object.assign(state, { t, byHand: true, twig: null });
+      // A cat that is there at that hour has the bench as it has it at any other.
+      if (cat()) state.company = null;
+      makeRoom();
+      note("clock");
       return true;
     },
 
@@ -243,8 +267,9 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null) {
       let left = minutes;
       while (left > EPS && state.phase === "sitting" && !state.caller) {
         const step = Math.min(left, Math.floor(state.t * 2 + 1 + 1e-6) / 2 - state.t), now = light();
-        if (Math.floor(state.t + 1e-6) - afternoon.start >= state.strip.length) state.strip.push(now);
+        if (Math.floor(state.gone + 1e-6) >= state.strip.length) state.strip.push(now);
         state.t += step;
+        state.gone += step;
         left -= step;
         const before = state.log.length;
         watch();
@@ -262,7 +287,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null) {
             if (!free) { state.warm += THINGS[out.kind].minutes; state.finished.push({ kind: out.kind, seat: state.seat, t: state.t }); }
             note("finished", { kind: out.kind, free });
             state.out = null;
-          } else if (out.kind !== "doze" && callers.length && state.t >= callers[0].t && !state.company && !cat()) {
+          } else if (out.kind !== "doze" && callers.length && state.gone >= callers[0].t - afternoon.start - EPS && !state.company && !cat()) {
             const caller = callers.shift();
             // A dog is only interested in a sandwich.
             if (caller.type === "stranger" && state.smoking) note("putoff", { who: caller.who });

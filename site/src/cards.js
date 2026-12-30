@@ -21,7 +21,7 @@ export function message({ round, afternoon, world, best, made = [] }) {
   if (first?.kind === "doze") lines.push("Slept on a bench in broad daylight and nobody rang the council.");
   else if (state.spoiled.length) lines.push(`Lost ${state.spoiled.length === 1 ? "one" : "some"} to the shade, which is quicker than it looks.`);
   if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
-  else if (state.warm >= best.warm * 0.9) lines.push("Couldn't have done it much better, though I'd never say so out loud.");
+  else if (best && state.warm >= best.warm * 0.9) lines.push("Couldn't have done it much better, though I'd never say so out loud.");
   if (cardLine(made)) lines.push(cardLine(made));
   lines.push("Wish you'd been here. There was room, if you'd budged up.");
   return { lines, to: ["Whoever's next", seatWords(world, world.seats[afternoon.last.seat]).replace(/^(\w)/, (c) => c.toUpperCase()), PLACES[world.place]] };

@@ -1,4 +1,5 @@
 // Holds the drawing to the calculation, seat by seat, in a real browser: node tools/check.mjs [place] [date]
+// It looks from three hours before sunset until sunset, or between two hours of the clock: HOURS=6-15.
 // Of a place with many seats it takes every other one; FROM=1 takes the ones between. SEATS=3,4 prints those seats in full.
 //   1. the shade texture against lightAt, at the sitter's heart and on the ground around the seat;
 //   2. the drawn scene against lightAt: looking from the sitter's heart straight at the sun, is there sky or something in the way?
@@ -9,7 +10,7 @@ import { openChrome } from "./chrome.mjs";
 const place = process.argv[2] ?? "park", date = process.argv[3] ?? "2026-10-01", port = 8800 + (process.pid % 900);
 const server = await serve(port), chrome = await openChrome({ width: 900, height: 600 });
 
-const inPage = async (from) => {
+const inPage = async (from, hours) => {
   const { lightAt, SUN, SHADE, DAPPLE } = await import("./sim/shade.js".replace("./", new URL("src/", location.href).href));
   const { sitterAt } = await import(new URL("src/sim/afternoon.js", location.href).href);
   const { heightAt } = await import(new URL("src/sim/world.js", location.href).href);
@@ -21,7 +22,9 @@ const inPage = async (from) => {
   const texture = { heart: [0, 0], ground: [0, 0] }, seats = [], size = 48, target = new THREE.WebGLRenderTarget(size, size), pixels = new Uint8Array(size * size * 4);
   const sky = stage.scene.children.find((c) => c.renderOrder === 10);
   const names = ["shade", "dapple", "sun"], times = [];
-  for (let t = Math.ceil(afternoon.start / 10) * 10; t < afternoon.sunset - 5; t += 10) times.push(t);
+  if (hours) { stage.morning(0); while (stage.settling) stage.draw(0); }
+  const [first, last] = hours ? hours.map((h) => h * 60) : [afternoon.start, afternoon.sunset];
+  for (let t = Math.ceil(Math.max(first, afternoon.sunrise + 5) / 10) * 10; t < Math.min(last, afternoon.sunset - 5); t += 10) times.push(t);
   const { lightFrom } = { lightFrom: ([r, g, b], z) => (r > z ? SHADE : g + (b - g) * z > 0 ? DAPPLE : SUN) };
   renderer.setClearColor(0, 0);
 
@@ -80,7 +83,7 @@ const inPage = async (from) => {
 
 try {
   await chrome.go(`http://127.0.0.1:${port}/?still&place=${place}&d=${date}&t=15:40`, "window.game?.frames > 1");
-  const { texture, seats, line } = await chrome.evaluate(`(${inPage})(${+(process.env.FROM ?? 0)})`);
+  const { texture, seats, line } = await chrome.evaluate(`(${inPage})(${+(process.env.FROM ?? 0)}, ${JSON.stringify(process.env.HOURS?.split("-").map(Number) ?? null)})`);
   const percent = ([a, b]) => `${a} of ${b} (${((100 * a) / b).toFixed(1)}%)`;
   console.log(`Shade texture agrees with the simulation at the heart ${percent(texture.heart)}, on the ground ${percent(texture.ground)}`);
   const all = seats.flatMap(([, s]) => s), share = (light, test) => { const of = all.filter(([l]) => l === light); return [of.filter(([, open]) => test(open)).length, of.length]; };
