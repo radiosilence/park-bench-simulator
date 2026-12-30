@@ -800,14 +800,14 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     round.beside(empty);
     keepEmpty();
   }
-  const RESTS = 300; // milliseconds that a thumb is still on the picture before it is holding and not looking
+  const RESTS = 300; // milliseconds on foot before a press is holding, and not looking round or a click
   /** Draws the arm back for as long as it is held, and shows on the ground where the eyes are. */
   function holdEmpty() {
     if (!foot && (mode !== "seat" || flight || state.out?.kind === "doze")) return keepEmpty();
     const now = performance.now();
     if (!drag && !empty.key && !thumbs.has(empty.thumb)) empty.since = null;
     if (empty.since === null) for (const [id, t] of thumbs) if (!t.walks && t.far < 8 && now - t.since > RESTS) Object.assign(empty, { since: t.since, thumb: id });
-    if (empty.since === null && drag && !drag.spent && drag.far < 8 && now - drag.since > HOLD.least * 1000) empty.since = drag.since;
+    if (empty.since === null && drag && !drag.spent && drag.far < 8 && now - drag.since > (foot ? RESTS : HOLD.least * 1000)) empty.since = drag.since;
     hands.draw(empty.since === null ? 0 : powerOf((now - empty.since) / 1000), foot ? 0 : look.yaw);
     stage.camera.updateMatrixWorld();
     stage.twig.point(groundAlong(world, stage.camera, 0, 0));
