@@ -41,7 +41,7 @@ export function createCasts(plate, { size = 2048 } = {}) {
         if (!mesh.userData.look || !mesh.visible) continue;
         mesh.geometry = twin.geometry = mesh.userData.look(eye);
         twin.boundingSphere = mesh.boundingSphere;
-        twin.frustumCulled = true;
+        mesh.frustumCulled = twin.frustumCulled = true;
       }
     },
     /** Has whatever the shadows are drawn with made ready, without waiting for it. */
