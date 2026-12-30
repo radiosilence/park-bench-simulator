@@ -20,6 +20,7 @@ export function perform(band, tune, bar, at) {
     hold: (name, step, key, steps, level, how) => band.hold(name, when(step), key, long(steps), level, how),
     pad: (step, keys, steps, level, how) => band.pad(when(step), keys, long(steps), level, how),
     dip: (step, depth, seconds) => band.dip(when(step), depth, seconds),
+    feed: (step, much, steps, sink) => band.feed(when(step), much, long(steps), sink),
   }, bar);
 }
 
@@ -34,11 +35,11 @@ export function perform(band, tune, bar, at) {
  *   mood             "dub", "house", "low", "jungle", "daft", or null when nobody can say
  *   beats()          beats since the tune began, for heads to nod to, or null, and then they go by how loud it is
  *
- * This one is a tape of the game's own tunes, one after another and round again.
+ * This one is a tape of the game's own `tunes`, one after another and round again. `turning` is whether somebody has their hand on the echo.
  */
-export function createTape({ first = 0 } = {}) {
+export function createTape({ first = 0, tunes = TUNES } = {}) {
   let ctx = null, out = null, deck = null, n = first, bar = 0, zero = 0, playing = false, timer = null, level = null;
-  const stock = new Map(), tune = () => TUNES[n % TUNES.length];
+  const stock = new Map(), tune = () => tunes[n % tunes.length];
   function load() {
     level = new GainNode(ctx, { gain: tune().trim });
     level.connect(out);
@@ -66,10 +67,11 @@ export function createTape({ first = 0 } = {}) {
     play() { if (playing) return; playing = true; load(); timer = setInterval(write, 200); },
     pause() { if (!playing) return; playing = false; clearInterval(timer); bar = Math.max(0, Math.floor((ctx.currentTime - zero) / barOf(tune())) & ~3); eject(0.08); },
     next() { eject(0.06); turn(); if (playing) load(); },
-    cue(title) { const at = TUNES.findIndex((t) => t.title === title); if (at < 0 || playing) return; turn(); n = at; },
+    cue(title) { const at = tunes.findIndex((t) => t.title === title); if (at < 0 || playing) return; turn(); n = at; },
     get playing() { return playing; },
     get title() { return tune().title; },
     get mood() { return tune().mood; },
+    get turning() { return playing && !!tune().turns?.includes(Math.floor((ctx.currentTime - zero) / barOf(tune()))); },
     beats: () => (playing ? (ctx.currentTime - (ctx.outputLatency || 0) - zero) / beatOf(tune()) : null),
   };
 }

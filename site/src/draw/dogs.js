@@ -22,7 +22,7 @@ function shapeOf(d) {
   const neck = (rest[HEAD] = [0, hip + m.neck[0], -fore - m.neck[1]]);
   rest[JAW] = [0, neck[1] - r(0.022), neck[2] - r(0.045)];
   const spine = ([, y, z]) => { const c = smooth(-z, -back * 0.7, fore * 0.7), h = z < -fore ? smooth((y - hip) / m.neck[0], 0.35, 0.95) : 0; return [REAR, (1 - c) * (1 - h), CHEST, c * (1 - h), HEAD, h]; };
-  b.tube(spine, [[0, hip + r(0.02), back + r(0.085), r(0.035)], [0, hip + r(0.015), back + r(0.05), r(0.08)], [0, hip + r(0.012), back * 0.6, r(0.098)], [0, hip + r(0.012), 0, r(0.096)], [0, hip, -fore * 0.7, r(0.11)], [0, hip + r(0.015), -fore - r(0.03), r(0.104)], [0, hip + r(0.075), -fore - r(0.08), r(0.082)], [0, hip + r(0.14), -fore - r(0.112), r(0.066)], [...neck.slice(0, 2), neck[2] + r(0.01), r(0.05)]], COAT, { sides: 16 });
+  b.tube(spine, [[0, hip + r(0.02), back + r(0.085), r(0.035)], [0, hip + r(0.015), back + r(0.05), r(0.08)], [0, hip + r(0.012), back * 0.6, r(0.098)], [0, hip + r(0.012), 0, r(0.096)], [0, hip, -fore * 0.7, r(0.11)], [0, hip + r(0.015), -fore - r(0.03), r(0.104)], [0, hip + r(0.075), -fore - r(0.08), r(d.sock ? 0.07 : 0.082)], [0, hip + r(0.14), -fore - r(0.112), r(d.sock ? 0.05 : 0.066)], [...neck.slice(0, 2), neck[2] + r(0.01), r(d.sock ? 0.04 : 0.05)]], COAT, { sides: 16 });
   for (let i = 0; i < 4; i++) {
     const front = i < 2, side = SIDES[i % 2], x = side * m.side, z = front ? -fore : back, colour = side > 0 ? COAT : FAR, [U, L, P] = [LEG(i), LEG(i) + 1, LEG(i) + 2], knee = hip - m.upper, foot = m.paw;
     rest[U] = [x, hip, z]; rest[L] = [x, knee, z]; rest[P] = [x, foot, z];
@@ -32,14 +32,17 @@ function shapeOf(d) {
     b.ball(P, x, foot, z - r(0.02), r(0.03), r(0.022), r(0.042), d.sock ? SOCK : colour, { fine: 10 });
   }
   const [, y, z] = neck, ball = (bone, px, py, pz, rx, ry, rz, colour, more) => b.ball(bone, r(px), y + r(py), z + r(pz), r(rx), r(ry), r(rz), colour, more), long = d.snout;
-  ball(HEAD, 0, 0.02, -0.02, 0.08, 0.077, 0.085, COAT, { fine: 18 });
-  b.tube(HEAD, [[0, y + r(0.01), z - r(0.05), r(0.054)], [0, y - r(0.004), z - r(0.06 + 0.075 * long), r(0.038)], [0, y - r(0.006), z - r(0.075 + 0.1 * long), r(0.026)]], COAT, { sides: 12, squash: 0.82 });
-  b.tube(JAW, [[0, y - r(0.026), z - r(0.045), r(0.032)], [0, y - r(0.032), z - r(0.055 + 0.075 * long), r(0.022)], [0, y - r(0.03), z - r(0.065 + 0.09 * long), r(0.012)]], WHITE, { sides: 10, squash: 0.6 });
-  b.ball(HEAD, 0, y + r(0.002), z - r(0.085 + 0.1 * long), r(0.019), r(0.016), r(0.014), INK, { fine: 8 });
+  // A fox has a wedge for a face: wide at the cheeks, which are white, and next to nothing at the nose.
+  const slim = d.sock ? 0.62 : 1;
+  if (d.sock) { ball(HEAD, 0, 0.022, -0.02, 0.074, 0.062, 0.078, COAT, { fine: 18 }); for (const k2 of SIDES) ball(HEAD, k2 * 0.042, -0.012, -0.036, 0.036, 0.032, 0.046, WHITE, { fine: 10 }); }
+  else ball(HEAD, 0, 0.02, -0.02, 0.08, 0.077, 0.085, COAT, { fine: 18 });
+  b.tube(HEAD, [[0, y + r(0.01), z - r(0.05), r(d.sock ? 0.05 : 0.054)], [0, y - r(0.004), z - r(0.06 + 0.075 * long), r(0.038 * slim)], [0, y - r(0.006), z - r(0.075 + 0.1 * long), r(0.026 * slim)]], COAT, { sides: 12, squash: 0.82 });
+  b.tube(JAW, [[0, y - r(0.026), z - r(0.045), r(0.032)], [0, y - r(0.026 + 0.006 * slim), z - r(0.055 + 0.075 * long), r(0.022 * slim)], [0, y - r(0.012 + 0.018 * slim), z - r(0.065 + 0.09 * long), r(0.012 * slim)]], WHITE, { sides: 10, squash: 0.6 });
+  b.ball(HEAD, 0, y + r(0.002), z - r(0.085 + 0.1 * long), r(0.019 * slim), r(0.016 * slim), r(0.014), INK, { fine: 8 });
   for (const [i, k2] of SIDES.entries()) {
     ball(HEAD, k2 * 0.036, 0.046, -0.086, 0.0125, 0.014, 0.008, INK, { fine: 8 }); ball(HEAD, k2 * 0.033, 0.051, -0.0935, 0.004, 0.004, 0.003, "#ffffff", { fine: 6 });
     rest[EAR + i] = [r(k2 * 0.066), y + r(d.fluff ? 0.075 : 0.062), z + r(0.005)];
-    if (d.sock) { b.tube(EAR + i, [[r(k2 * 0.044), y + r(0.058), z - r(0.004), r(0.034)], [r(k2 * 0.05), y + r(0.1), z, r(0.022)], [r(k2 * 0.055), y + r(0.142), z + r(0.004), r(0.004)]], EARS, { sides: 8, squash: 0.6 }); continue; }
+    if (d.sock) { b.tube(EAR + i, [[r(k2 * 0.046), y + r(0.05), z - r(0.004), r(0.04)], [r(k2 * 0.054), y + r(0.11), z, r(0.029)]], COAT, { sides: 8, squash: 0.55 }); b.tube(EAR + i, [[r(k2 * 0.054), y + r(0.108), z, r(0.0295)], [r(k2 * 0.062), y + r(0.178), z + r(0.004), r(0.004)]], EARS, { sides: 8, squash: 0.55 }); ball(EAR + i, k2 * 0.053, 0.098, -0.016, 0.017, 0.036, 0.008, WHITE, { fine: 8 }); continue; }
     ball(EAR + i, k2 * 0.08, d.fluff ? 0.085 : 0.012, 0.004, 0.02, d.fluff ? 0.04 : 0.062, 0.038, EARS, { fine: 10 });
   }
   if (d.fluff) for (let i = 0; i < 7; i++) ball(HEAD, 0.05 * Math.cos(i * 0.9), 0.075, -0.03 + 0.03 * Math.sin(i * 0.9), 0.035, 0.035, 0.035, COAT, { fine: 10 });

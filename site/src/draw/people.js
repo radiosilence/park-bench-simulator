@@ -68,7 +68,7 @@ export const flatCap = (colour) => ({ b }) => { b(0, 0.238, 0.004, 0.1, 0.04, 0.
 export const cap = (colour) => ({ b }) => { b(0, 0.222, 0.008, 0.094, 0.066, 0.098, colour); b(0, 0.212, -0.098, 0.062, 0.009, 0.058, shade(colour, 0.85)); };
 export const bobble = (colour, pom) => ({ b, s, N, u, B }) => { s.tube(B, [[0, N + u(0.185), u(0.006), u(0.098)], [0, N + u(0.215), u(0.006), u(0.099)]], shade(colour, 0.84), { sides: 18 }); b(0, 0.222, 0.008, 0.094, 0.085, 0.096, colour); b(0, 0.315, 0.012, 0.034, 0.034, 0.034, pom); };
 const band = (colour) => ({ s, N, u, B }) => s.tube(B, [[0, N + u(0.198), u(0.004), u(0.0935)], [0, N + u(0.224), u(0.006), u(0.0915)]], colour, { sides: 18 });
-const felt = (colour, ribbon) => ({ b, s, N, u, B }) => { b(0, 0.225, 0.004, 0.142, 0.012, 0.15, colour); s.tube(B, [[0, N + u(0.226), u(0.006), u(0.099)], [0, N + u(0.3), u(0.012), u(0.082)], [0, N + u(0.318), u(0.012), u(0.05)]], colour, { sides: 18 }); s.tube(B, [[0, N + u(0.232), u(0.006), u(0.1)], [0, N + u(0.256), u(0.007), u(0.0965)]], ribbon, { sides: 18 }); };
+export const felt = (colour, ribbon) => ({ b, s, N, u, B }) => { b(0, 0.225, 0.004, 0.142, 0.012, 0.15, colour); s.tube(B, [[0, N + u(0.226), u(0.006), u(0.099)], [0, N + u(0.3), u(0.012), u(0.082)], [0, N + u(0.318), u(0.012), u(0.05)]], colour, { sides: 18 }); s.tube(B, [[0, N + u(0.232), u(0.006), u(0.1)], [0, N + u(0.256), u(0.007), u(0.0965)]], ribbon, { sides: 18 }); };
 
 const PLAIN = 15, ROUND = 4; // metres off, beyond which nobody could count the sides of a sleeve, and how far anything of theirs is from them
 const shapes = new WeakMap(); // by material, since that is made and thrown away with each afternoon
