@@ -229,11 +229,6 @@ export function createPress(renderer, noise) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
   scene.add(quad);
-  // Drawn last of all, nothing itself: the depth of the sheet has served by then, and need not be written out.
-  const last = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(9), 3)), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, colorWrite: false })), gl = renderer.getContext();
-  last.renderOrder = 1e6;
-  last.frustumCulled = false;
-  last.onAfterRender = () => { if (renderer.getRenderTarget() === target) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); };
   return {
     uniforms: material.uniforms,
     dispose() { target.dispose(); material.dispose(); quad.geometry.dispose(); },
@@ -250,7 +245,6 @@ export function createPress(renderer, noise) {
       material.uniforms.uFine.value.set(w / target.width, h / target.height, (w - 0.5) / target.width, (h - 0.5) / target.height);
     },
     print(world, view) {
-      if (last.parent !== world) world.add(last);
       renderer.setRenderTarget(target);
       renderer.render(world, view);
       renderer.setRenderTarget(null);
