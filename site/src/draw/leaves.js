@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { PLATE_GLSL } from "./plate.js";
 import { GROUND, SOLID, CROWN, UNDER } from "../sim/world.js";
 
-const NEAR = 62; // metres of closely drawn leaves around the seat
+const NEAR = 62, FADE = 5, TILE = 8; // metres of closely drawn leaves round whoever is there, how gently they give way to the distant ones, and how they are grown
 
 /** Four cut-paper sprays of leaves on one sheet, and four of bare twigs below them. */
 function spraySheet() {
@@ -92,10 +92,11 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
         vCut = spray.w < 0.0 ? mix(0.42, 0.1, smoothstep(12.0, 70.0, distance(spray.xyz, cameraPosition))) : 0.42;
         vec3 at = spray.xyz;
         float d = distance(at, cameraPosition), size = abs(spray.w) * (spray.w < 0.0 ? 1.35 : 1.0), r = paper.a;
-        ${isNear ? "bool drop = d < 1.7;" : `
-        float fromSeat = distance(at.xz, uSeat.xz), keep = clamp(150.0 / d, 0.16, 1.0);
-        bool drop = (uSeat.y > 0.0 && fromSeat < ${NEAR.toFixed(1)}) || fract(r * 91.7) > keep;
-        size *= mix(1.0, 1.0 / sqrt(keep), 0.85);`}
+        float away = uSeat.y > 0.0 ? smoothstep(${(NEAR - FADE).toFixed(1)}, ${NEAR.toFixed(1)}, distance(at.xz, uSeat.xz)) : ${isNear ? "0.0" : "1.0"};
+        ${isNear ? "size *= (1.0 - away) * smoothstep(1.4, 2.0, d); bool drop = size < 0.01;" : `
+        float keep = clamp(150.0 / d, 0.16, 1.0);
+        bool drop = away <= 0.0 || fract(r * 91.7) > keep;
+        size *= away * mix(1.0, 1.0 / sqrt(keep), 0.85);`}
         float angle = spray.w < 0.0 ? (fract(r * 7.3) - 0.5) * 2.3 : r * 6.283;
         vec2 corner = position.xy * size;
         corner = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * corner;
@@ -157,22 +158,25 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   // The number of a spray picks its picture, so a bare one is given a number that picks the right sort.
   const plain = [], seeds = [];
   for (let k = 0; k < 256; k++) (Math.floor((((k / 255) * 17.3) % 1) * 4) === 3 ? seeds : plain).push(k);
-  function fill(target, sprays) {
+  /** Sprays as the card has them. `key` is a number of a spray's own, which decides whether it is bare. */
+  function pack(sprays, key) {
     // Twigs are finer than leaves, and there is sky between them.
-    sprays = sprays.filter(([, , , , tree], i) => tree < 0 || evergreen(tree) || kind(tree) === 12 || hash(i, 5) <= leaf || hash(i, 9) > 0.76);
+    sprays = sprays.map((spray, i) => [spray, key(spray, i)]).filter(([[, , , , tree], k]) => tree < 0 || evergreen(tree) || kind(tree) === 12 || hash(k, 5) <= leaf || hash(k, 9) > 0.76);
     const place = new Float32Array(sprays.length * 4), paper = new Uint8Array(sprays.length * 4);
-    sprays.forEach(([x, y, z, size, tree, r, tone], i) => {
-      const held = kind(tree) === 12, own = tree >= 0 && (held || evergreen(tree)), bare = tree >= 0 && !own && hash(i, 5) > leaf;
+    sprays.forEach(([[x, y, z, size, tree, r, tone], k], i) => {
+      const held = kind(tree) === 12, own = tree >= 0 && (held || evergreen(tree)), bare = tree >= 0 && !own && hash(k, 5) > leaf;
       place.set([x, z, -y, bare ? -size : size], i * 4);
-      const jitter = 0.86 + 0.24 * hash(i, r);
+      const jitter = 0.86 + 0.24 * hash(k, r);
       colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : bare ? TWIG : held ? (leaf < 0.6 ? RUST : hue(tree)) : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), bare ? (kind(tree) === 4 ? seeds : plain)[Math.floor(r * 0.999 * (kind(tree) === 4 ? seeds : plain).length)] : r * 255], i * 4);
     });
-    // Frees the last bench's leaves, whose number would otherwise be the most that could ever be drawn.
-    target.geometry.dispose();
-    target.geometry.setAttribute("spray", new THREE.InstancedBufferAttribute(place, 4));
-    target.geometry.setAttribute("paper", new THREE.InstancedBufferAttribute(paper, 4, true));
-    target.geometry.instanceCount = sprays.length;
+    return { place, paper, count: sprays.length };
+  }
+  function give({ geometry }, count) {
+    // Frees what was there before, whose number would otherwise be the most that could ever be drawn.
+    geometry.dispose();
+    geometry.setAttribute("spray", new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
+    geometry.setAttribute("paper", new THREE.InstancedBufferAttribute(new Uint8Array(count * 4), 4, true));
   }
 
   const at = (c, r, layer) => field[(Math.min(h - 1, Math.max(0, r)) * w + Math.min(w - 1, Math.max(0, c))) * 4 + layer];
@@ -219,11 +223,11 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   });
   const heaped = (x, y) => heaps.find(({ masses }) => masses.some(([u, v, , r]) => Math.hypot(u - x, v - y) < r));
 
-  /** Sprays over the canopy around a point, from every scanned cell. */
-  function closeSprays(x, y) {
-    const out = heaps.flatMap(({ sprays }) => sprays.filter((s) => Math.hypot(s[0] - x, s[1] - y) < NEAR).map((s) => [...s]));
-    for (let r = Math.floor(y - NEAR); r <= y + NEAR; r++) for (let c = Math.floor(x - NEAR); c <= x + NEAR; c++) {
-      if (c < 0 || r < 0 || c >= w || r >= h || Math.hypot(c + 0.5 - x, r + 0.5 - y) > NEAR) continue;
+  /** Sprays over the canopy of a square of ground, from every scanned cell. */
+  function closeSprays(x0, y0) {
+    const out = heaps.flatMap(({ sprays }) => sprays.filter((s) => s[0] >= x0 && s[1] >= y0 && s[0] < x0 + TILE && s[1] < y0 + TILE));
+    for (let r = y0; r < y0 + TILE; r++) for (let c = x0; c < x0 + TILE; c++) {
+      if (c < 0 || r < 0 || c >= w || r >= h) continue;
       const bush = scrub(c, r);
       if (bush > 1.7 && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dc, dr]) => scrub(c + dc, r + dr) < bush * 0.5).length > 1) {
         // The scan has a sapling as a post a metre wide. It gets a thin foot, a middle that reaches out, and a loose tip.
@@ -258,21 +262,18 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     return out;
   }
 
-  /** Trims the sprays that would hide a sun the simulation says is out: a spray is wider than the cell it stands for. */
-  function clearSun(sprays, beams) {
-    const out = [];
-    for (const spray of sprays) {
+  /** How large each spray of a tile may be without hiding a sun the simulation says is out: a spray is wider than the cell it stands for. */
+  function clearSun({ place, full }, beams) {
+    return full.map((size, i) => {
       let near = Infinity;
+      const x = place[i * 4], y = -place[i * 4 + 2], z = place[i * 4 + 1];
       for (const [ox, oy, oz, dx, dy, dz] of beams) {
-        const ax = spray[0] - ox, ay = spray[1] - oy, az = spray[2] - oz, along = ax * dx + ay * dy + az * dz;
+        const ax = x - ox, ay = y - oy, az = z - oz, along = ax * dx + ay * dy + az * dz;
         if (along > 0) near = Math.min(near, ax * ax + ay * ay + az * az - along * along);
       }
       const room = Math.sqrt(Math.max(0, near)) / 0.4;
-      if (room < 0.45) continue;
-      if (room < spray[3]) spray[3] = room;
-      out.push(spray);
-    }
-    return out;
+      return room < 0.45 ? 0 : Math.sign(size) * Math.min(Math.abs(size), room);
+    });
   }
 
   const close = mesh(true), distant = mesh(false);
@@ -286,9 +287,76 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     for (const [dc, dr] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) open ||= thick(c + dc, r + dr) < 0.6;
     if (open) sprays.push([px, py, (crown + under) / 2 + 0.4, far * 1.6, tree, hash(x, y, 4)]);
   }
-  fill(distant, sprays);
+  const all = pack(sprays, (_, i) => i);
+  give(distant, all.count);
+  distant.geometry.attributes.spray.array.set(all.place);
+  distant.geometry.attributes.paper.array.set(all.paper);
+  distant.geometry.instanceCount = all.count;
+
+  // --- the close ones are grown a square at a time, and a square is always the same
+  const tiles = new Map(), own = ([x, y, z]) => hash(x * 7.13, y * 5.71, z * 3.3) * 4096;
+  let beams = [], shown = "", easing = null;
+  function tile(c, r) {
+    const key = `${c},${r}`;
+    if (!tiles.has(key)) {
+      const one = pack(closeSprays(c * TILE, r * TILE), own);
+      one.full = Float32Array.from({ length: one.count }, (_, i) => one.place[i * 4 + 3]);
+      clearSun(one, beams).forEach((size, i) => { one.place[i * 4 + 3] = size; });
+      tiles.set(key, one);
+    }
+    return tiles.get(key);
+  }
+  /** Shows the squares near (x, y), and grows as many as `work` that are not there yet. */
+  function spread(x, y, work = Infinity) {
+    const near = [];
+    for (let r = Math.floor((y - NEAR - TILE) / TILE); r * TILE < y + NEAR + TILE; r++) for (let c = Math.floor((x - NEAR - TILE) / TILE); c * TILE < x + NEAR + TILE; c++) {
+      const d = Math.hypot(Math.max(c * TILE - x, 0, x - (c + 1) * TILE), Math.max(r * TILE - y, 0, y - (r + 1) * TILE));
+      if (d < NEAR + TILE) near.push([c, r, d]);
+    }
+    near.sort((a, b) => a[2] - b[2]);
+    for (const [c, r] of near) if (!tiles.has(`${c},${r}`) && work-- > 0) tile(c, r);
+    const set = near.filter(([c, r, d]) => d < NEAR + 1 && tiles.has(`${c},${r}`)), key = set.map(([c, r]) => c * 4096 + r).sort((a, b) => a - b).join();
+    if (key === shown) return;
+    shown = key;
+    const list = set.map(([c, r]) => tile(c, r)), count = list.reduce((sum, t) => sum + t.count, 0);
+    if (count > (close.geometry.attributes.spray?.count ?? 0)) give(close, Math.ceil(count * 1.25));
+    const { spray, paper } = close.geometry.attributes;
+    let n = 0;
+    for (const t of tiles.values()) t.from = undefined;
+    for (const t of list) { spray.array.set(t.place, n * 4); paper.array.set(t.paper, n * 4); t.from = n; n += t.count; }
+    for (const a of [spray, paper]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
+    close.geometry.instanceCount = n;
+    if (tiles.size > 700) for (const k of [...tiles.keys()]) { const [c, r] = k.split(","); if (Math.hypot((+c + 0.5) * TILE - x, (+r + 0.5) * TILE - y) > NEAR * 1.6) tiles.delete(k); }
+  }
 
   const group = new THREE.Group();
   group.add(close, distant);
-  return { group, settle(x, y, beams = []) { fill(close, clearSun(closeSprays(x, y), beams)); }, counts: () => [close.geometry.instanceCount, distant.geometry.instanceCount] };
+  return {
+    group,
+    /** Grows the leaves round a seat, out of the way of the `lines` to the sun. If somebody has come on foot they draw aside in their own time. */
+    settle(x, y, lines = [], afoot = false) {
+      beams = lines;
+      easing = null;
+      if (!afoot) { tiles.clear(); shown = ""; }
+      else {
+        const moves = [];
+        for (const t of tiles.values()) clearSun(t, beams).forEach((to, i) => { const was = t.place[i * 4 + 3]; if (Math.abs(to - was) > 0.01) moves.push([t, i, was, to]); });
+        if (moves.length) easing = { k: 0, moves };
+      }
+      spread(x, y);
+    },
+    /** Takes them along with somebody on foot, growing no more than one square at a time. */
+    follow(x, y) { spread(x, y, 1); },
+    /** Lets the leaves draw aside by `dt` seconds. */
+    ease(dt) {
+      if (!easing) return;
+      easing.k = Math.min(1, easing.k + dt / 1.5);
+      const { spray } = close.geometry.attributes, k = easing.k * easing.k * (3 - 2 * easing.k);
+      for (const [t, i, was, to] of easing.moves) { const size = was + (to - was) * k; t.place[i * 4 + 3] = size; if (t.from !== undefined) spray.array[(t.from + i) * 4 + 3] = size; }
+      spray.clearUpdateRanges();
+      spray.needsUpdate = true;
+      if (easing.k >= 1) easing = null;
+    },
+    counts: () => [close.geometry.instanceCount, distant.geometry.instanceCount],
+  };
 }

@@ -244,7 +244,12 @@ export function createBike(world, plate, casts, ground, near) {
       const s = Math.sign(lean), locked = on === "rail" || on === "stand";
       // Round the seat tube and whatever is beyond it, with the bar on the far side; or hung in its bracket.
       if (locked) { shackle.position.set(s * 0.18, 0.42, -LOCK); shackle.rotation.set(0, 0, s * (Math.PI / 2)); } else { shackle.position.set(0, 0.868, 0.386); shackle.rotation.set(Math.PI - 0.2, 0, 0); }
-      const close = Math.hypot(x - seat.x, y - seat.y) < NEAR;
+      this.by(seat);
+    },
+    /** Has it in the sharp shadow map if that is drawn round a bench beside it. */
+    by(seat) {
+      if (!parked) return;
+      const close = Math.hypot(parked.x - seat.x, parked.y - seat.y) < NEAR;
       (close ? near : group).add(body);
       stout.visible = !close;
       body.updateWorldMatrix(true, true);

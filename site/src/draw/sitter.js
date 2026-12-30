@@ -263,13 +263,23 @@ export function createSeats(world, plate) {
 
   // The bench and sitter are too small for the scan, so their own shadow is drawn from the sun into a small depth map.
   const target = new THREE.WebGLRenderTarget(SMALL, SMALL, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(SMALL, SMALL, THREE.UnsignedIntType) });
-  target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.NearestFilter;
+  target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.LinearFilter;
+  target.depthTexture.compareFunction = THREE.GreaterEqualCompare;
   plate.uSmall.value = target.depthTexture;
   const eye = new THREE.OrthographicCamera(-SMALL_REACH * 0.4, SMALL_REACH * 0.4, SMALL_REACH * 0.4, -SMALL_REACH * 0.4, 0.1, 40);
   const depthOnly = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
   const smallScene = new THREE.Scene();
   let hero = null, heroBench = null, model = null;
   const shake = new THREE.Vector3();
+
+  function sharpen(seat) {
+    if (hero === seat) return;
+    hero = seat;
+    const own = seat.of ?? seat, [mesh] = slots.get(own);
+    heroBench = new THREE.Mesh(mesh.geometry, depthOnly);
+    heroBench.matrixAutoUpdate = false;
+    heroBench.matrix.copy(place(own));
+  }
 
   return {
     group, sitter, things, hands, place, box,
@@ -305,14 +315,21 @@ export function createSeats(world, plate) {
       things.group.rotation.x = lap && !table ? 0.3 : 0;
       if (arm || table) things.stand(0, 0, 0);
       else things.stand(-Math.sign(end) * 0.36 - 0.12, -0.1, 0.06);
-      if (hero !== seat) {
-        hero = seat;
-        const own = seat.of ?? seat, [mesh] = slots.get(own);
-        heroBench = new THREE.Mesh(mesh.geometry, depthOnly);
-        heroBench.matrixAutoUpdate = false;
-        heroBench.matrix.copy(place(own));
-      }
+      sharpen(seat);
     },
+    /** Takes the sharp shadow to the bench nearest to somebody on foot, where it fades in. True when it has just come to another. */
+    pass(x, y, dt) {
+      const far = (s) => Math.hypot(s.x - x, s.y - y), own = hero && (hero.of ?? hero);
+      let best = own;
+      for (const s of slots.keys()) if (!best || far(s) < far(best) - (best === own ? 0.6 : 0)) best = s;
+      const { uSmallOn } = plate, moves = best !== own;
+      uSmallOn.value = Math.min(1, Math.max(0, uSmallOn.value + (moves ? -3 : 3) * dt));
+      if (!moves || uSmallOn.value > 0) return false;
+      sharpen(best);
+      return true;
+    },
+    /** The bench it is drawn round. */
+    get sharp() { return hero; },
     /** Enlarges the benches so they can be picked out from above. */
     enlarge(k) {
       this.size = k;
@@ -328,8 +345,8 @@ export function createSeats(world, plate) {
     /** Gives the sharp shadow to something else, standing at `at`, where nobody sits. */
     pose(object, at) { model = { object, at }; },
     /** `near` is anybody else close enough to need as sharp a shadow. */
-    drawSmall(renderer, sun, near) {
-      if (!model && (!hero || !sitter.visible)) return;
+    drawSmall(renderer, sun, near, afoot = false) {
+      if (!model && (!hero || (!sitter.visible && !afoot))) return;
       const mid = model?.at ?? new THREE.Vector3(hero.x, footing(world, hero) + 0.4, -hero.y);
       eye.position.copy(mid).addScaledVector(sun, 20);
       eye.lookAt(mid);
