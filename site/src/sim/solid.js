@@ -7,7 +7,7 @@ import { kerbside } from "./kerbside.js";
  *   { x, y, f, w, d }        something square, `w` wide and `d` deep, looking `f` degrees clockwise from north,
  *   { a: [x, y], b, r }      a stretch of wall or railing, `r` from its middle to its face,
  * and whatever is new joins by one of three ways:
- *   a thing in `street` or in `north.kerb` by its kind, which has its size in FEET, or `null` there if it can be stepped over;
+ *   a thing in `street` or in `north.kerb` by its kind, which has its size in FEET, or its parts, or `null` there if it can be stepped over;
  *   a railing, a wall, a bed, a bin, a bench, a tree or a building by being in the list of its kind;
  *   anything else by a shape of its own in the scene's list `solid`.
  * test/walk.test.mjs fails for a kind that is not in FEET and for a part of `north` or `south` that is not in PARTS.
@@ -15,7 +15,9 @@ import { kerbside } from "./kerbside.js";
 const post = (r) => () => ({ r }), slab = (w, d) => () => ({ w, d });
 export const FEET = {
   pillar: post(0.27), bollard: post(0.1), camera: post(0.16), lights: post(0.12), lamp: post(0.1), pole: post(0.2), palm: post(0.22), drum: post(0.32), yield: post(0.06),
-  bin: slab(0.54, 0.54), stool: slab(0.36, 0.36), board: slab(0.62, 0.5), wheelie: slab(0.62, 0.74), frames: slab(1.1, 0.7), hire: slab(0.36, 1.7), car: slab(1.86, 4.2), stand: slab(0.12, 0.8),
+  bin: slab(0.54, 0.54), stool: slab(0.36, 0.36), board: slab(0.62, 0.5), wheelie: slab(0.62, 0.74), frames: slab(1.1, 0.7), hire: slab(0.36, 1.7), car: slab(1.86, 4.2), stand: ({ bikes = [] }) => (bikes.length ? { w: 0.85, d: 1.7 } : { w: 0.12, d: 0.8 }),
+  sign: post(0.05), hut: ({ wide = 1.6 }) => ({ w: wide + 0.09, d: 0.95 }), moped: slab(0.74, 1.6), turret: ({ r = 1.5 }) => ({ r }), pallet: ({ long }) => ({ w: long, d: 0.5 }), weeds: null, feather: ({ up = 0 }) => (up > 1 ? null : { r: 0.05 }),
+  stall: ({ wide, deep }) => [{ at: [wide / 2, 0], to: [wide / 2, deep], r: 0.05 }, { at: [-wide / 2, deep - 0.05], r: 0.06 }, { at: [wide / 10, deep - 0.05], r: 0.06 }, ...[[-wide / 2 + 0.12, -wide * 0.12], [wide / 5, wide / 2 - 0.12]].map(([l, r]) => ({ at: [(l + r) / 2, deep - 1.05], w: r - l, d: 1.68 }))],
   cabinet: ({ w, wide = 1.1, d = 0.46 }) => ({ w: w ?? wide, d }), map: slab(0.64, 0.16), cross: slab(1.3, 0.9), keep: slab(0.4, 0.4), cow: slab(1.34, 1.1),
 };
 const CAR = { w: 1.86, d: 4.2 }, LEANS = 0.08, STEP = 0.3; // how thick a railing is taken to be, from its middle, and how high something is stepped over
@@ -47,7 +49,7 @@ export const PARTS = {
   shape: ([x, y, f]) => [{ x, y, f, w: 1.1, d: 1.1 }],
   roofs: null, spire: null,
 };
-function stood({ k, x, y, f = 0, ...more }) { const foot = FEET[k]?.(more); return foot ? [{ x, y, f, ...foot }] : []; }
+function stood({ k, x, y, f = 0, ...more }) { const foot = FEET[k]?.(more); return Array.isArray(foot) ? about({ x, y, f }, foot) : foot ? [{ x, y, f, ...foot }] : []; }
 /** The four walls of something that is given by its front, `d` metres deep, to the left of it. */
 function deep([ax, ay, bx, by], d) { const l = Math.hypot(bx - ax, by - ay) || 1, u = (-(by - ay) / l) * d, v = ((bx - ax) / l) * d; return line([[ax, ay], [bx, by], [bx + u, by + v], [ax + u, ay + v]], 0.05, true); }
 /** The railings before the hospital, which stop short of its gate. */
