@@ -54,9 +54,9 @@ export function createWeatherSound({ ctx, now, rnd, glide, bed, puff, note }) {
       const { wind = 0, gust: most = wind } = sky, blows = wind + (most - wind) * gust, hard = Math.min(1, Math.max(0, (blows - 3) / 22)), { wash: much = 0, drips = 0 } = rain;
       wash.set(loud * much * 0.028, 0.8);
       roar.set(loud * much ** 3 * 0.26, 1.2);
-      blow.set(loud * hard ** 1.4 * (above ? 0.9 : 0.55), 0.7);
+      blow.set(loud * hard ** 1.4 * (above ? 0.55 : 0.36), 0.7);
       glide(blow.f.frequency, 200 + 420 * hard, 0.7);
-      howl.set(loud * Math.max(0, hard - 0.35) * 0.16, 0.8);
+      howl.set(loud * Math.max(0, hard - 0.35) * 0.11, 0.8);
       glide(howl.f.frequency, 330 + 330 * hard, 0.9);
       // Light rain is separate drops, and hard rain is all of them at once.
       for (const name of Object.keys(FALLS)) {

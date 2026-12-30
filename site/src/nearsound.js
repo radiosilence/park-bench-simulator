@@ -8,9 +8,9 @@ const hash = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math
 /** What has to come through a wall loses its top first. */
 const dulled = (far, shut) => (9000 / (1 + far / 26)) * (1 - 0.93 * shut) + 120;
 
-export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noise, near }) {
+export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noise, near, mine }) {
   const voices = new Map();
-  let beat = null, fry = null, hum = null, shop = null, steps = [], rolled = new Map();
+  let beat = null, fry = null, hum = null, room = null, steps = [], rolled = new Map();
   const node = (Kind, options) => new Kind(ctx, options);
 
   /** Two bars of what somebody in a car is listening to, as far as it gets out through the doors. */
@@ -37,9 +37,9 @@ export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noi
       follow(v, wet) {
         const { far, side, shut, speed, pull = 0 } = v, level = carry(far, bus ? 13 : 10) * (1 - 0.6 * shut), gear = (speed % 3.1) / 3.1, turns = bus ? 27 + (speed > 0.4 ? 10 + 24 * gear : 0) : 33 + (speed > 0.4 ? 12 + 34 * gear : 0), works = Math.max(0, Math.min(1, pull / 1.7));
         glide(out.gain, level, 0.12); glide(pan.pan, side, 0.1); glide(air.frequency, dulled(far, shut), 0.15);
-        glide(engine.frequency, turns, 0.12); glide(under.frequency, turns * 2.01, 0.12); glide(throat.frequency, (bus ? 190 : 230) + 420 * works, 0.2);
-        glide(push.gain, quiet ? 0 : (bus ? 0.17 : 0.06) * (1 + 0.9 * works), 0.2);
-        glide(roll.gain, (bus ? 0.28 : 0.2) * (speed / 8.5) ** 1.3, 0.15); glide(tyre.frequency, 420 + 60 * speed, 0.2);
+        glide(engine.frequency, turns, 0.12); glide(under.frequency, turns * 2.01, 0.12); glide(throat.frequency, (bus ? 330 : 300) + 460 * works, 0.2);
+        glide(push.gain, quiet ? 0 : (bus ? 0.066 : 0.034) * (1 + 0.9 * works), 0.2);
+        glide(roll.gain, (bus ? 0.2 : 0.16) * (speed / 8.5) ** 1.3, 0.15); glide(tyre.frequency, 420 + 60 * speed, 0.2);
         glide(hiss.gain, wet * 0.1 * (speed / 8.5) ** 1.2, 0.2);
         if (!bus) return;
         // A bus says what it is doing: brakes, air let out as it leans to the kerb, doors, and three pips before they shut.
@@ -73,7 +73,7 @@ export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noi
     return { ...one, stop };
   });
   /** Hot fat, a fan over it and the motor of the drinks fridge, which rests now and then. */
-  fry = steady(() => {
+  const frying = (into) => steady(() => {
     const one = running(), t = now(), stop = [], hz = ctx.sampleRate, spit = new AudioBuffer({ length: hz * 5, sampleRate: hz }), d = spit.getChannelData(0);
     for (let i = 0; i < 2600; i++) { const at = Math.floor(Math.random() * (d.length - 700)), level = 0.12 + 0.88 * Math.random() ** 5, fall = Math.exp(-1 / (rnd(0.0006, 0.003) * hz)); for (let k = 0, a = level; a > 0.004 && k < 700; k++, a *= fall) d[at + k] += a * (Math.random() * 2 - 1); }
     const run = (buffer, type, frequency, Q, level) => { const s = node(AudioBufferSourceNode, { buffer, loop: true }), g = node(GainNode, { gain: level }); s.connect(node(BiquadFilterNode, { type, frequency, Q })).connect(g).connect(one.air); s.start(t, rnd(0, 4)); stop.push(s); return g; };
@@ -81,10 +81,12 @@ export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noi
     const motor = node(GainNode, { gain: 0.16 });
     for (const [f, level] of [[49.6, 1], [99.1, 0.7], [148.9, 0.25], [247, 0.1]]) { const o = node(OscillatorNode, { frequency: f }); o.connect(node(GainNode, { gain: level })).connect(motor); o.start(t); stop.push(o); }
     motor.connect(one.air);
-    one.air.connect(one.g).connect(one.pan).connect(near);
+    one.air.connect(one.g).connect(one.pan).connect(into);
     let turn = t + rnd(12, 30), on = true;
     return { ...one, stop, set(more) { one.set(more); glide(fat.gain, more.hot ? 1.1 : 0.5, 0.5); if (now() > turn) { on = !on; turn = now() + rnd(14, 45); glide(motor.gain, on ? 0.16 : 0, 0.12); if (!on) puff({ long: 0.12, from: 190, to: 80, Q: 1, level: 0.12, into: one.air }); } } };
   });
+  // The one by the counter is in the room with them, and the one behind a door is out in the street.
+  room = frying(mine); fry = frying(near);
 
   return {
     /** Everything near enough, as sim/heard.js has it: `cars`, `lamp`, `fryer`, `inside` a shop with one, `rolling` shutters and `feet`. */
@@ -92,8 +94,9 @@ export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noi
       const kept = cars.filter(({ far, id }) => far < (voices.has(id) ? HEARD + 8 : HEARD)).sort((a, b) => a.far - b.far).slice(0, VOICES), ids = new Set(kept.map(({ id }) => id));
       for (const [id, one] of voices) if (!ids.has(id)) { one.end(); voices.delete(id); }
       for (const v of kept) { if (!voices.has(v.id)) voices.set(v.id, voice(v.id, v.bus)); voices.get(v.id).follow(v, wet); }
-      hum(lamp ? (lamp.cold ? 0.0085 : 0.0065) * carry(lamp.far, 3.2) * calm : 0, lamp ?? undefined);
-      fry(inside ? 0.055 : fryer ? 0.075 * carry(fryer.far, 3) : 0, inside ? { hot } : { ...fryer, shut: 0.72, hot });
+      hum(lamp ? (lamp.cold ? 0.017 : 0.013) * carry(lamp.far, 3.2) * calm : 0, lamp ?? undefined);
+      room(inside ? 0.075 : 0, { hot });
+      fry(fryer && !inside ? 0.075 * carry(fryer.far, 3) : 0, { ...fryer, shut: 0.72, hot });
       // Slats running over a roller, in fits and starts, and a bang when one is down.
       for (const { id, far, side, shut, down } of rolling) {
         const last = rolled.get(id) ?? { next: 0, down };
@@ -104,7 +107,7 @@ export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noi
       }
       if (rolled.size > 40) rolled.clear();
       // The feet of whoever walks by, one after the other, by how far each has gone.
-      steps = feet.map((f, i) => { const o = steps[i], gone = o ? Math.hypot(f.x - o.x, f.y - o.y) : 9, sum = gone > 1 ? 0 : o.sum + gone; if (sum < 0.72) return { x: f.x, y: f.y, sum }; const much = carry(f.far, 3.5), into = towards(f.side, f.far, 1.5); puff({ long: 0.09, from: f.soft ? 900 : 1700, to: 480, Q: 0.7, level: 0.085 * much, into }); if (!f.soft) puff({ at: 0.05, long: 0.05, from: 3100, to: 1700, level: 0.035 * much, into }); return { x: f.x, y: f.y, sum: sum - 0.72 }; });
+      steps = feet.map((f, i) => { const o = steps[i], gone = o ? Math.hypot(f.x - o.x, f.y - o.y) : 9, sum = gone > 1 ? 0 : o.sum + gone; if (sum < 0.72) return { x: f.x, y: f.y, sum }; const much = carry(f.far, 3.5), into = towards(f.side, f.far, 1.5); puff({ long: 0.09, from: f.soft ? 900 : 1700, to: 480, Q: 0.7, level: 0.19 * much, into }); if (!f.soft) puff({ at: 0.05, long: 0.05, from: 3100, to: 1700, level: 0.08 * much, into }); return { x: f.x, y: f.y, sum: sum - 0.72 }; });
     },
     stop() { for (const one of voices.values()) one.end(); voices.clear(); },
   };

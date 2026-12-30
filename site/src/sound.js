@@ -60,7 +60,7 @@ export function createSound(source, party, { context = () => new AudioContext(),
     beds.hum = bed({ type: "bandpass", frequency: 96, Q: 1.4 }, { name: "hum" });
     beds.hush = bed({ type: "bandpass", frequency: 640, Q: 0.35 }, { name: "hush" });
     beds.crowd = bed({ type: "bandpass", frequency: 1150, Q: 1.6 }, { into: mine, name: "crowd" });
-    const tools = { ctx, now, rnd, glide, bed, towards, every, near, noise: () => hiss, puff: (o) => puff({ into: out, ...o }), note: (o) => note({ into: out, ...o }) };
+    const tools = { ctx, now, rnd, glide, bed, towards, every, near, mine, noise: () => hiss, puff: (o) => puff({ into: out, ...o }), note: (o) => note({ into: out, ...o }) };
     weather = createWeatherSound(tools);
     far = createFarSound(tools);
     close = createNearSound(tools);
@@ -166,9 +166,9 @@ export function createSound(source, party, { context = () => new AudioContext(),
     /** One foot put down. */
 step({ soft = 0, brisk = false, wet = 0, snow = 0 } = {}) {
       const much = brisk ? 1.4 : 1, turn = rnd(0.9, 1.12);
-      if (snow > 0.5) { puff({ long: 0.2, attack: 0.03, from: 1500 * turn, to: 700, Q: 1.1, level: 0.07 * much }); for (let i = 0; i < 6; i++) puff({ at: rnd(0.02, 0.16), long: 0.02, from: rnd(1800, 3600), Q: 3, level: rnd(0.02, 0.06) * much }); return; }
-      puff({ long: 0.11, level: 0.062 * much * (1 - 0.35 * soft), from: (1900 - 1000 * (1 - soft)) * turn, to: 500, Q: 0.7, type: "bandpass" });
-      if (soft < 0.8) { note({ long: 0.045, from: 210 * turn, to: 120, level: 0.05 * much * (1 - soft) }); puff({ at: 0.055, long: 0.05, level: 0.034 * much * (1 - 0.6 * soft), from: 3000 * turn, to: 1500 }); } else puff({ at: 0.03, long: 0.16, attack: 0.05, level: 0.026 * much, from: 4200 * turn, to: 2600, Q: 0.6 });
+      if (snow > 0.5) { puff({ long: 0.2, attack: 0.03, from: 1500 * turn, to: 700, Q: 1.1, level: 0.11 * much }); for (let i = 0; i < 6; i++) puff({ at: rnd(0.02, 0.16), long: 0.02, from: rnd(1800, 3600), Q: 3, level: rnd(0.03, 0.1) * much }); return; }
+      puff({ long: 0.11, level: 0.105 * much * (1 - 0.35 * soft), from: (1900 - 1000 * (1 - soft)) * turn, to: 500, Q: 0.7, type: "bandpass" });
+      if (soft < 0.8) { note({ long: 0.045, from: 210 * turn, to: 120, level: 0.075 * much * (1 - soft) }); puff({ at: 0.055, long: 0.05, level: 0.058 * much * (1 - 0.6 * soft), from: 3000 * turn, to: 1500 }); } else puff({ at: 0.03, long: 0.16, attack: 0.05, level: 0.044 * much, from: 4200 * turn, to: 2600, Q: 0.6 });
       if (wet > 0.35) { puff({ at: 0.01, long: 0.09, type: "highpass", from: 2600, to: 4200, level: 0.035 * wet * much }); note({ at: 0.05, long: 0.05, from: rnd(500, 800), to: rnd(1100, 1500), level: 0.012 * wet }); }
     },
     /** Up off the ground, a hand on iron or on brick, and both feet down again. */
@@ -241,7 +241,7 @@ step({ soft = 0, brisk = false, wet = 0, snow = 0 } = {}) {
     voice.start(t); wobble.start(t); air.start(t, rnd(0, 3)); voice.stop(t + long + 0.02); wobble.stop(t + long + 0.02); air.stop(t + long + 0.02);
   }
   function duck(level = 0.1) { for (let i = 0, n = 3 + Math.floor(rnd(0, 4)); i < n; i++) { const t = i * 0.23; const s = new OscillatorNode(ctx, { type: "sawtooth", frequency: 245 - i * 6 }), f = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 1150, Q: 3.2 }), g = new GainNode(ctx, { gain: 0 }), at = now() + t; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(level * (1 - i * 0.12), at + 0.015); g.gain.exponentialRampToValueAtTime(0.0004, at + 0.17); s.connect(f).connect(g).connect(out); s.start(at); s.stop(at + 0.2); } }
-  function crossing({ far = 4, side = 0 } = {}) { const into = towards(side, far); for (let i = 0; i < 9; i++) note({ at: i * 0.17, long: 0.08, from: 2480, wave: "square", level: 0.012 * open(far), into }); }
+  function crossing({ far = 4, side = 0 } = {}) { const into = towards(side, far); for (let i = 0; i < 9; i++) note({ at: i * 0.17, long: 0.08, from: 2480, wave: "square", level: 0.022 * open(far), into }); }
 /** Does something once in a while. What has not been wanted for some time begins again as if it were new, and what is in `soon` comes at once and often. */
   function every(name, least, most, act) {
     if (only && !only.includes(name)) return;
@@ -341,16 +341,16 @@ step({ soft = 0, brisk = false, wet = 0, snow = 0 } = {}) {
       glide(tone.frequency, asleep > 0.3 ? 700 : light === 0 ? 8000 : 16000, 0.4);
       // From inside a shop the street is what gets round the edges of the door.
       glide(wall.frequency, shop ? 480 : 18000, 0.15); glide(out.gain, shop ? 0.5 : 1, 0.15);
-      glide(tiles.gain, shop ? 1 : 0, 0.1); glide(back.gain, shop || above ? 0 : (by.walls ?? 0) * 0.9, 0.5);
+      glide(tiles.gain, shop ? 0.6 : 0, 0.1); glide(back.gain, shop || above ? 0 : (by.walls ?? 0) * 3, 0.5);
       const heave = 0.82 + 0.18 * Math.sin(now() * 0.17 + 1.5 * Math.sin(now() * 0.061));
       beds.road.set(hush * level.roar * heave, 1.5);
       beds.tyres.set(hush * level.roar * 0.05 * heave, 1.5);
       beds.hiss.set(hush * level.hiss * heave, 1.5);
       beds.hum.set(hush * level.hum, 2);
-      beds.hush.set(hush * level.hush * 0.0045, 2);
+      beds.hush.set(hush * level.hush * 0.0035, 2);
       beds.air.set(hush * level.air * 0.13 * (0.5 + 0.5 * swell), 0.6);
-      beds.leaves.set(hush * level.leaves * 0.085 * flutter, 0.25);
-      beds.twigs.set(hush * level.twigs * 0.05 * flutter, 0.3); glide(beds.twigs.f.frequency, 1300 + 1500 * blown, 0.5);
+      beds.leaves.set(hush * level.leaves * 0.06 * flutter, 0.25);
+      beds.twigs.set(hush * level.twigs * 0.075 * flutter, 0.3); glide(beds.twigs.f.frequency, 1300 + 1500 * blown, 0.5);
       beds.crowd.set(has === "radio" ? 0.035 + 0.03 * Math.max(0, Math.sin(now() * 0.7) * Math.sin(now() * 0.23)) : 0, 0.3);
       for (const one of all) one.turn();
       if (!music) {

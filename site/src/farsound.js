@@ -37,7 +37,7 @@ export function createFarSound({ ctx, now, rnd, puff, note, towards, noise, ever
     },
     /** A jet high up, lower as it goes away than as it came. */
     plane() {
-      const long = rnd(34, 52), dir = Math.random() < 0.5 ? -1 : 1, p = past(long, 0.075, { from: -0.5 * dir, to: 0.6 * dir, top: 1100, peak: 0.45 });
+      const long = rnd(34, 52), dir = Math.random() < 0.5 ? -1 : 1, p = past(long, 0.052, { from: -0.5 * dir, to: 0.6 * dir, top: 1100, peak: 0.45 });
       rush(p, "bandpass", [430, 520, 300, 190], 0.5, 1.2);
       rush(p, "lowpass", [150, 170, 120], 0.4, 1.3);
       const pitch = rnd(300, 380);
@@ -55,9 +55,9 @@ export function createFarSound({ ctx, now, rnd, puff, note, towards, noise, ever
     car() { const long = rnd(8, 14), dir = Math.random() < 0.5 ? -1 : 1, p = past(long, 0.06, { from: -0.8 * dir, to: 0.8 * dir, top: 800 }); rush(p, "bandpass", [340, 520, 300], 0.5, 1); rush(p, "lowpass", [120, 160, 110], 0.5, 0.8); },
     /** A tawny owl some way off: one long note, a wait, and then a shaken one. Now and then another says two sharp ones back. */
     owl() {
-      const base = rnd(690, 760), side = rnd(-0.8, 0.8), into = towards(side, 45), level = 0.05;
+      const base = rnd(690, 760), side = rnd(-0.8, 0.8), into = towards(side, 45), level = 0.026;
       note({ long: 0.7, attack: 0.12, from: base * 0.97, to: base, level, into }); note({ at: 2.6, long: 0.16, attack: 0.05, from: base * 0.95, to: base * 0.96, level: level * 0.6, into }); note({ at: 2.95, long: 1.3, attack: 0.1, from: base, to: base * 0.94, level, shake: 13, into });
-      if (Math.random() < 0.4) { const back = towards(-side, 80); for (const at of [5.2, 5.75]) { note({ at, long: 0.2, attack: 0.03, from: 1150, to: 1720, level: 0.022, into: back }); note({ at: at + 0.18, long: 0.14, from: 1720, to: 1300, level: 0.016, into: back }); } }
+      if (Math.random() < 0.4) { const back = towards(-side, 80); for (const at of [5.2, 5.75]) { note({ at, long: 0.2, attack: 0.03, from: 1150, to: 1720, level: 0.012, into: back }); note({ at: at + 0.18, long: 0.14, from: 1720, to: 1300, level: 0.009, into: back }); } }
     },
     /** A vixen in midwinter screams, a few times over; at any other time of year a fox barks in threes. */
     vixen({ winter = true } = {}) {
@@ -68,7 +68,7 @@ export function createFarSound({ ctx, now, rnd, puff, note, towards, noise, ever
     /** A robin: thin, quick, falling, and never the same twice. */
     robin({ level = 0.035, far = 14 } = {}) { const into = towards(rnd(-0.8, 0.8), far); let at = 0, f = rnd(4200, 6200); for (let i = 0, n = 6 + Math.floor(rnd(0, 9)); i < n; i++) { const l = rnd(0.05, 0.24), to = f * rnd(0.72, 1.22); note({ at, long: l, from: f, to: Math.min(7600, Math.max(2500, to)), level: level * rnd(0.5, 1), attack: 0.012, shake: Math.random() < 0.35 ? rnd(24, 38) : 0, into }); at += l * rnd(0.8, 1.3); f = Math.min(7200, Math.max(2700, to * rnd(0.85, 1.15))); } },
     /** A wood pigeon says the same five notes all its life: one, two long ones, two short. */
-    pigeon({ level = 0.09 } = {}) { const into = towards(rnd(-0.8, 0.8), 20, 16); let at = 0; const base = rnd(430, 470); for (let r = 0; r < 3; r++) for (const [p, l, gap] of [[0.93, 0.28, 0.1], [1.06, 0.56, 0.1], [1, 0.5, 0.2], [0.97, 0.24, 0.1], [0.95, 0.26, 0.32]]) { note({ at, long: l, from: base * p, to: base * p * 0.97, attack: 0.07, level, shake: 21, into }); note({ at, long: l, from: base * p * 0.5, attack: 0.08, level: level * 0.5, into }); at += l + gap; } },
+    pigeon({ level = 0.034 } = {}) { const into = towards(rnd(-0.8, 0.8), 20, 16); let at = 0; const base = rnd(430, 470); for (let r = 0; r < 3; r++) for (const [p, l, gap] of [[0.93, 0.28, 0.1], [1.06, 0.56, 0.1], [1, 0.5, 0.2], [0.97, 0.24, 0.1], [0.95, 0.26, 0.32]]) { note({ at, long: l, from: base * p, to: base * p * 0.97, attack: 0.07, level, shake: 21, into }); note({ at, long: l, from: base * p * 0.5, attack: 0.08, level: level * 0.5, into }); at += l + gap; } },
     /** A blackbird: a few round notes, slowly, and then something scribbled on the end. */
     blackbird({ level = 0.04 } = {}) { const into = towards(rnd(-0.9, 0.9), rnd(15, 60)); let at = 0; for (let i = 0, n = 3 + Math.floor(rnd(0, 4)); i < n; i++) { const f = rnd(1650, 2700), l = rnd(0.12, 0.34); note({ at, long: l, attack: 0.03, from: f, to: f * rnd(0.82, 1.2), level, into }); at += l * rnd(0.9, 1.3); } for (let i = 0; i < 5; i++) note({ at: at + i * 0.05, long: 0.045, from: rnd(3600, 6200), to: rnd(3200, 5200), level: level * 0.3, into }); },
     /** The same two notes, one high and one low, like a small pump. */
@@ -87,7 +87,7 @@ export function createFarSound({ ctx, now, rnd, puff, note, towards, noise, ever
       if (chorus > 0.05) for (const [name, least] of [["blackbird", 2.5], ["robin", 3.5], ["wren", 7], ["tit", 6]]) every(`dawn ${name}`, least / chorus, (least * 2.4) / chorus, () => FAR[name]());
       if (dusk > 0.05) { every("chink", 3 / dusk, 9 / dusk, () => FAR.chink({ level: 0.035 * quiet })); every("last robin", 5 / dusk, 13 / dusk, () => FAR.robin({ level: 0.05 * quiet })); }
       if (robin > 0.4) every("robin", 7, 26, () => FAR.robin({ level: 0.05 * quiet * robin }));
-      if (pigeon > 0.4) every("pigeon", 16, 50, () => FAR.pigeon({ level: 0.075 * quiet * pigeon }));
+      if (pigeon > 0.4) every("pigeon", 16, 50, () => FAR.pigeon({ level: 0.034 * quiet * pigeon }));
     },
   };
 }

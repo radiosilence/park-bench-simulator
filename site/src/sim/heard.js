@@ -80,12 +80,12 @@ export function rainOn({ rain = 0, drips = 0, lying = 0 }, { cover = null, grass
 export function bedsOf({ town, t, sky: { wind = 2, lying = 0, wet = 0 } = {}, gust = 0.5, leaf = 1, above = false }) {
   const busy = bustle(t).cars, thick = 1 - 0.45 * Math.min(1, lying / 4), blows = clamp((wind - 0.6) / 9) ** 0.8 * (0.35 + 0.65 * gust);
   return {
-    roar: thick * (town ? 0.028 + 0.2 * busy : 0.008 + 0.045 * busy) * (above ? 1.25 : 1),
-    hiss: thick * wet * busy * (town ? 0.03 : 0.004),
-    hum: thick * (town ? 0.011 : 0.006),
+    roar: thick * (town ? 0.012 + 0.21 * busy : 0.005 + 0.046 * busy) * (above ? 1.25 : 1),
+    hiss: thick * wet * busy * (town ? 0.011 : 0.0016),
+    hum: thick * (town ? 0.022 : 0.012),
     twigs: blows * (1 - 0.85 * leaf) * (town ? 0.35 : 1),
     leaves: blows * leaf * (town ? 0.4 : 1),
-    air: (0.25 + 0.75 * blows) * (above ? 2.6 : 1),
+    air: (0.12 + 0.88 * blows) * (above ? 2.6 : 1),
     hush: town ? 0 : thick,
   };
 }

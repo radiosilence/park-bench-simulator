@@ -40,7 +40,7 @@ export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
       since = 0;
       if (above) return sound.near({});
       const from = (x, y) => whereFrom(world, me, x, y), cars = [], lamp = lampBy(world, me.x, me.y, afternoon.dark(t)), fryer = inside ? null : fryerBy(world, me.x, me.y, t);
-      traffic?.lanes.forEach((lane, i) => lane.traffic.forEach((v) => { const p = v.shown; if (p && Math.abs(p.x - me.x) < 72 && Math.abs(p.y - me.y) < 72) cars.push({ id: i * 100 + lane.fleet.indexOf(v), bus: v.bus, speed: v.speed, pull: v.pull, kneels: v.kneels, opens: v.opens, ...from(p.x, p.y) }); }));
+      traffic?.lanes.forEach((lane, i) => lane.traffic.forEach((v) => { const p = v.shown; if (p && Math.abs(p.x - me.x) < 72 && Math.abs(p.y - me.y) < 72) cars.push({ id: v.bus ? 1000 + v.id : i * 100 + v.id, bus: v.bus, speed: v.speed, pull: v.pull, kneels: v.kneels, opens: v.opens, ...from(p.x, p.y) }); }));
       const feet = inside ? [] : (stage.town?.folk ?? []).map(({ x, y }) => ({ x, y, soft: false, ...(Math.hypot(x - me.x, y - me.y) < 14 ? from(x, y) : { far: 99, side: 0 }) }));
       sound.near({
         cars, feet, inside: !!inside, hot: !!inside?.busy, wet: sky?.wet ?? 0,

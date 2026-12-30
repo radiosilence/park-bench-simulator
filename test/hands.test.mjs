@@ -631,6 +631,32 @@ test("a shop that shuts serves whoever is in it, and its door then says when it 
   assert.deepEqual(chrome.messages, []);
 });
 
+test("the street, a shelter in the rain, a shop and the park at night are each heard as what they are", { skip, timeout: 90000 }, async () => {
+  const { x, y, f } = loadPlace("catford").north.shelters[0], told = "window.told", listen = async (query) => {
+    await chrome.go(`http://127.0.0.1:${PORT}/?${query}&calm`, "window.game?.frames > 5");
+    assert.equal(await h.read("game.sound.on"), false, "silent until it is asked for");
+    await h.read(`(() => { const { sound } = game, told = (window.told = { calls: 0 }); for (const k of ["scene", "near"]) { const was = sound[k]; sound[k] = (m) => { told[k] = m; told.calls++; was.call(sound, m); }; } })(), 1`);
+    await h.press("#sound");
+    await h.until(`game.sound.on && ${told}.scene?.near && ${told}.near`, 4000);
+    await wait(600);
+  };
+  await listen(`place=catford&d=2026-12-30&t=14:00&sky=rain&view=foot&x=${x}&y=${y}&yaw=${f}`);
+  assert.ok(await h.read(`${told}.scene.near.rain.shelter > 0 && ${told}.scene.near.rain.hood === 0 && ${told}.scene.often.train > 0`));
+  await h.until(`${told}.near.cars.length > 0`, 20000);
+  await h.press("#sound");
+  await wait(300);
+  const calls = await h.read(`${told}.calls`), near = await h.read(`(${told}.near = null, 1)`);
+  await wait(500);
+  assert.ok(near && await h.read(`${told}.near === null`) && calls > 0, "nothing is looked for while it is off");
+  await listen("place=catford&d=2026-12-30&t=18:00&sky=clear&view=counter");
+  assert.ok(await h.read(`${told}.near.inside && ${told}.scene.near.inside && !${told}.near.fryer`));
+  await listen("d=2026-12-30&t=26:30&sky=clear&seat=26&hear=vixen,owl,nonsense");
+  assert.deepEqual(await h.read(`[${told}.scene.often.train, ${told}.scene.birds.robin, ${told}.scene.soon, ${told}.near.cars.length]`), [0, 0, ["vixen", "owl"], 0]);
+  await wait(1500);
+  assert.deepEqual(chrome.messages, []);
+  await forget();
+});
+
 test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day, #cloudless")) { if (!b.getClientRects().length || b.closest("#benches, #list, .quiet")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
