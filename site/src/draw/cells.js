@@ -22,7 +22,6 @@ function measure({ attributes: { position: { array: p, count } }, userData: { pi
   return { x, z, wide };
 }
 
-const KEEP = (array) => array;
 /** How each attribute is kept: a direction needs two bytes to a side and a colour one. A colour brighter than white has two. */
 function packing(name, array) {
   if (name === "normal") return { size: 4, make: (n) => new Int16Array(n), put: (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767), normalized: true };
@@ -48,8 +47,9 @@ function gather(geometry, list, wide, packs) {
   });
   const g = new THREE.BufferGeometry();
   for (const [name, { array, itemSize, normalized }] of Object.entries(attributes)) {
-    const pack = packs[name], size = pack?.size ?? itemSize, out = pack ? pack.make(from.length * size) : new array.constructor(from.length * size), put = pack?.put ?? KEEP;
-    for (let k = 0; k < from.length; k++) for (let c = 0; c < itemSize; c++) out[k * size + c] = put(array[from[k] * itemSize + c]);
+    const pack = packs[name], size = pack?.size ?? itemSize, out = pack ? pack.make(from.length * size) : new array.constructor(from.length * size);
+    if (pack) for (let k = 0; k < from.length; k++) for (let c = 0; c < itemSize; c++) out[k * size + c] = pack.put(array[from[k] * itemSize + c]);
+    else for (let k = 0, o = 0; k < from.length; k++) for (let c = 0, i = from[k] * itemSize; c < itemSize; c++) out[o++] = array[i++];
     g.setAttribute(name, pack?.half ? new THREE.Float16BufferAttribute(out, size) : new THREE.BufferAttribute(out, size, pack ? !!pack.normalized : normalized));
   }
   g.setIndex(new THREE.BufferAttribute(from.length > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1));
@@ -122,11 +122,12 @@ export function createCells() {
     const size = (i) => ((i + 1 < pieces.length ? pieces[i + 1] : count) - pieces[i]) / 3, found = [];
     uneven(wide);
     const cut = (list) => {
-      let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity], tris = 0;
-      for (const i of list) { lo = [Math.min(lo[0], x[i]), Math.min(lo[1], z[i])]; hi = [Math.max(hi[0], x[i]), Math.max(hi[1], z[i])]; tris += size(i); }
+      const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+      let tris = 0;
+      for (const i of list) { lo[0] = Math.min(lo[0], x[i]); lo[1] = Math.min(lo[1], z[i]); hi[0] = Math.max(hi[0], x[i]); hi[1] = Math.max(hi[1], z[i]); tris += size(i); }
       const span = [hi[0] - lo[0], hi[1] - lo[1]];
       if (tris <= MOST || Math.max(...span) <= LEAST) return void found.push(list);
-      const by = span[0] > span[1] ? x : z, middle = by === x ? 0 : 1, sorted = [...list].map((i) => by[i]).sort((a, b) => a - b), at = sorted[sorted.length >> 1], [a, b] = [list.filter((i) => by[i] < at), list.filter((i) => by[i] >= at)];
+      const by = span[0] > span[1] ? x : z, middle = by === x ? 0 : 1, sorted = Float32Array.from(list, (i) => by[i]).sort(), at = sorted[sorted.length >> 1], [a, b] = [list.filter((i) => by[i] < at), list.filter((i) => by[i] >= at)];
       // A median that nothing is short of would leave one half empty.
       if (!a.length || !b.length) { const half = (lo[middle] + hi[middle]) / 2; cut(list.filter((i) => by[i] < half)); cut(list.filter((i) => by[i] >= half)); return; }
       cut(a); cut(b);

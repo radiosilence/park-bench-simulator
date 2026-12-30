@@ -50,7 +50,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   await step("ground");
   const ground = createGround(renderer, world, plate, palette, { cells: phone ? 120 : 200, fallen: leavesDown(afternoon.date), upside: !!world.town && !phone });
   await step("trees", world.trees.length);
-  const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf });
+  const leaves = await createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf, turn: () => step("trees", world.trees.length) });
+  await step("trees", world.trees.length);
   const trunks = createTrunks(world, plate, palette);
   await step("benches", world.seats.length);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);

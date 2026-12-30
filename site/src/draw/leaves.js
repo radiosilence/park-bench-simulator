@@ -52,18 +52,17 @@ const heapOf = (world, x, y) => (world.heaps ?? []).find(({ at }) => Math.hypot(
 
 /** Which tree each patch of canopy belongs to, so that a crown keeps one colour. */
 function treeFinder(world) {
-  const cell = 12, grid = new Map();
+  const cell = 12, wide = Math.ceil(world.w / cell) + 3, grid = [], at = (x, y) => (((y / cell) | 0) + 1) * wide + ((x / cell) | 0) + 1;
   world.trees.forEach(([x, y, , spread], i) => {
     if (heapOf(world, x, y)) return; // drawn by itself, and its neighbours keep the rest
-    const k = `${(x / cell) | 0},${(y / cell) | 0}`;
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push([x + 0.5, y + 0.5, Math.max(1, spread), i]);
+    (grid[at(x, y)] ??= []).push({ x: x + 0.5, y: y + 0.5, s: Math.max(1, spread) ** 2, i });
   });
   return (x, y) => {
     let best = 0, near = Infinity;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [tx, ty, s, i] of grid.get(`${((x / cell) | 0) + a},${((y / cell) | 0) + b}`) ?? []) {
-      const d = Math.hypot(tx - x, ty - y) / s;
-      if (d < near) [near, best] = [d, i];
+    const k = at(x, y);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const tree of grid[k + a + b * wide] ?? []) {
+      const d = ((tree.x - x) ** 2 + (tree.y - y) ** 2) / tree.s;
+      if (d < near) { near = d; best = tree.i; }
     }
     return best;
   };
@@ -71,14 +70,15 @@ function treeFinder(world) {
 
 /**
  * The crowns are not modelled. Every spray of leaves sits on the scanned canopy itself, on its top, its underside and
- * its open sides, so what a sitter sees against the sky is what the shade is calculated from.
+ * its open sides, so what a sitter sees against the sky is what the shade is calculated from. `turn` is awaited between the parts.
  */
-export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}) {
+export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1, turn = () => {} } = {}) {
   const { field, w, h } = world, treeAt = treeFinder(world), sheet = spraySheet();
+  await turn();
   const hash = (a, b, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
-  const hue = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
+  const hued = [], hue = (tree) => (hued[tree] ??= hueOf(tree)), hueOf = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
   // Hollies, ivies and pines keep theirs all year.
-  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1 || kind(tree) === 9), green = new THREE.Color("#5b8050"), RUST = new THREE.Color("#5f4331"), DARK = new THREE.Color("#323d31"), DEEP = new THREE.Color("#1f2823"), LIGHT = new THREE.Color("#6a7d6e"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
+  const kind = (tree) => world.trees[tree]?.[5], kept = [], evergreen = (tree) => (kept[tree] ??= kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1 || kind(tree) === 9), green = new THREE.Color("#5b8050"), RUST = new THREE.Color("#5f4331"), DARK = new THREE.Color("#323d31"), DEEP = new THREE.Color("#1f2823"), LIGHT = new THREE.Color("#6a7d6e"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
 
   const material = (isNear) => new THREE.ShaderMaterial({
     uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,
@@ -161,16 +161,18 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   /** Sprays as the card has them. `key` is a number of a spray's own, which decides whether it is bare. */
   function pack(sprays, key) {
     // Twigs are finer than leaves, and there is sky between them.
-    sprays = sprays.map((spray, i) => [spray, key(spray, i)]).filter(([[, , , , tree], k]) => tree < 0 || evergreen(tree) || kind(tree) === 12 || hash(k, 5) <= leaf || hash(k, 9) > 0.76);
     const place = new Float32Array(sprays.length * 4), paper = new Uint8Array(sprays.length * 4);
-    sprays.forEach(([[x, y, z, size, tree, r, tone], k], i) => {
-      const held = kind(tree) === 12, own = tree >= 0 && (held || evergreen(tree)), bare = tree >= 0 && !own && hash(k, 5) > leaf;
+    let i = 0;
+    sprays.forEach((spray, n) => {
+      const [x, y, z, size, tree, r, tone] = spray, k = key(spray, n), held = kind(tree) === 12, own = tree >= 0 && (held || evergreen(tree)), bare = tree >= 0 && !own && hash(k, 5) > leaf;
+      if (bare && hash(k, 9) <= 0.76) return;
       place.set([x, z, -y, bare ? -size : size], i * 4);
       const jitter = 0.86 + 0.24 * hash(k, r);
       colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : bare ? TWIG : held ? (leaf < 0.6 ? RUST : hue(tree)) : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), bare ? (kind(tree) === 4 ? seeds : plain)[Math.floor(r * 0.999 * (kind(tree) === 4 ? seeds : plain).length)] : r * 255], i * 4);
+      i++;
     });
-    return { place, paper, count: sprays.length };
+    return { place: place.slice(0, i * 4), paper: paper.slice(0, i * 4), count: i };
   }
   function give({ geometry }, count) {
     // Frees what was there before, whose number would otherwise be the most that could ever be drawn.
@@ -183,7 +185,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   const thick = (c, r) => at(c, r, CROWN) - at(c, r, UNDER);
 
   // Whatever is solid but no building is a hedge, a bush or a bin, and casts a shade that needs something to cast it.
-  const built = new Uint8Array(w * h);
+  const built = new Uint8Array(w * h), PLOT = 16, plots = new Map(); // 1 for a building and 2 for none, looked up when a cell is first asked for
   const walls = world.town ? 1.6 : 0; // in a town the footprints lie across the grid and stand close together
   const within = (x, y, p) => {
     let odd = false;
@@ -198,11 +200,15 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     return odd;
   };
   for (const { p } of world.buildings) {
-    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
-    for (let r = Math.max(0, Math.floor(Math.min(...ys)) - 1); r <= Math.min(h - 1, Math.max(...ys) + 1); r++)
-      for (let c = Math.max(0, Math.floor(Math.min(...xs)) - 1); c <= Math.min(w - 1, Math.max(...xs) + 1); c++) if (!built[r * w + c] && (!walls || within(c + 0.5, r + 0.5, p))) built[r * w + c] = 1;
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), one = { p, x0: Math.floor(Math.min(...xs)) - 1, x1: Math.max(...xs) + 1, y0: Math.floor(Math.min(...ys)) - 1, y1: Math.max(...ys) + 1 };
+    for (let b = Math.floor(one.y0 / PLOT); b * PLOT <= one.y1; b++) for (let a = Math.floor(one.x0 / PLOT); a * PLOT <= one.x1; a++) {
+      const k = b * 4096 + a;
+      if (!plots.has(k)) plots.set(k, []);
+      plots.get(k).push(one);
+    }
   }
-  const scrub = (c, r) => (built[r * w + c] ? 0 : at(c, r, SOLID) - at(c, r, GROUND));
+  const isBuilt = (c, r) => (built[r * w + c] ||= (plots.get(Math.floor(r / PLOT) * 4096 + Math.floor(c / PLOT)) ?? []).some(({ p, x0, x1, y0, y1 }) => c >= x0 && c <= x1 && r >= y0 && r <= y1 && (!walls || within(c + 0.5, r + 0.5, p))) ? 1 : 2) === 1;
+  const scrub = (c, r) => { const tall = at(c, r, SOLID) - at(c, r, GROUND); return tall > 0.3 && c >= 0 && r >= 0 && c < w && r < h && isBuilt(c, r) ? 0 : tall; };
 
   /** Heaps of leaves in rounded masses: light on their shoulders, dark underneath and in the clefts between them, and thin at the rim. */
   const heaps = (world.heaps ?? []).map(({ at: [tx, ty], masses }) => {
@@ -266,7 +272,10 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   }
 
   /** How large each spray of a tile may be without hiding a sun the simulation says is out: a spray is wider than the cell it stands for. */
-  function clearSun({ place, full }, beams) {
+  function clearSun({ place, full, x: tx, y: ty }, lines) {
+    // Only a line that passes over the square can meet anything on it.
+    const beams = lines.filter(([ox, oy, , dx, dy]) => { const ax = tx - ox, ay = ty - oy, along = Math.max(0, (ax * dx + ay * dy) / (dx * dx + dy * dy)); return Math.hypot(ax - along * dx, ay - along * dy) < TILE * 0.71 + 3; });
+    if (!beams.length) return full;
     return full.map((size, i) => {
       let near = Infinity;
       const x = place[i * 4], y = -place[i * 4 + 2], z = place[i * 4 + 1];
@@ -290,6 +299,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     for (const [dc, dr] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) open ||= thick(c + dc, r + dr) < 0.6;
     if (open) sprays.push([px, py, (crown + under) / 2 + 0.4, far * 1.6, tree, hash(x, y, 4)]);
   }
+  await turn();
   const all = pack(sprays, (_, i) => i);
   give(distant, all.count);
   distant.geometry.attributes.spray.array.set(all.place);
@@ -303,6 +313,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     const key = `${c},${r}`;
     if (!tiles.has(key)) {
       const one = pack(closeSprays(c * TILE, r * TILE), own);
+      Object.assign(one, { x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
       one.full = Float32Array.from({ length: one.count }, (_, i) => one.place[i * 4 + 3]);
       clearSun(one, beams).forEach((size, i) => { one.place[i * 4 + 3] = size; });
       tiles.set(key, one);
@@ -340,7 +351,10 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     settle(x, y, lines = [], afoot = false) {
       beams = lines;
       easing = null;
-      if (!afoot) { tiles.clear(); shown = ""; }
+      if (!afoot) {
+        shown = "";
+        for (const t of tiles.values()) clearSun(t, beams).forEach((size, i) => { t.place[i * 4 + 3] = size; });
+      }
       else {
         const moves = [];
         for (const t of tiles.values()) clearSun(t, beams).forEach((to, i) => { const was = t.place[i * 4 + 3]; if (Math.abs(to - was) > 0.01) moves.push([t, i, was, to]); });
