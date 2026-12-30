@@ -906,7 +906,7 @@ test("the clock is a button, and its hands move the sun while they are held", { 
   // Another day, with the same things on the same bench.
   await h.press("#when");
   await chrome.evaluate(`(() => { const d = document.getElementById("day"); d.value = "1987-03-01"; d.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
-  await h.until("game.afternoon.date.y === 1987 && game.mode === 'seat'");
+  await h.until("game.afternoon?.date.y === 1987 && game.mode === 'seat'");
   assert.match(await says(), /1 March 1987/);
   const then = await h.read("(({ t, out, seat, dog, byHand }) => ({ t: Math.floor(t), kind: out.kind, seat, dog, byHand }))(game.round.state)");
   assert.deepEqual(then, { t: Math.floor(await h.read("game.round.state.t")), kind: "tea", seat: was.seat, dog: true, byHand: true });
@@ -929,7 +929,7 @@ test("an afternoon can be begun at any time of any day", { skip, timeout: 60000 
   const go = await h.read("document.getElementById('sweep').value");
   await h.until(`document.getElementById('sweep').value !== "${go}"`, 3000);
   await chrome.evaluate(`(() => { const d = document.getElementById("day"); d.value = "2027-07-15"; d.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
-  await h.until("game.mode === 'opening' && game.afternoon.date.y === 2027 && !document.getElementById('dial').hidden", 8000);
+  await h.until("game.mode === 'opening' && game.afternoon?.date.y === 2027 && !document.getElementById('dial').hidden", 8000);
   assert.equal(await h.read("document.getElementById('begin').textContent"), "Sit down");
   await (await slide(0.2))();
   await h.until("document.getElementById('begin').textContent.startsWith('Sit down at 0')");
@@ -1468,9 +1468,9 @@ test("a day with no sun says so, offers one that had, and every word on the benc
   assert.match(await h.read(`document.querySelector("#list button").innerText`), /rain[^]*90/, "the best is the best in the rain");
   assert.deepEqual(await tick(), [false, false]);
   await h.press("#fair");
-  await h.until("game.afternoon.kind === 'clear' && document.getElementById('fair').checked");
+  await h.until("game.afternoon?.kind === 'clear' && document.getElementById('fair').checked");
   await h.press("#fair");
-  await h.until("game.afternoon.kind === 'wet' && !document.getElementById('dial').hidden && !document.getElementById('fair').checked");
+  await h.until("game.afternoon?.kind === 'wet' && !document.getElementById('dial').hidden && !document.getElementById('fair').checked");
 
   await h.press("#begin");
   await h.seated();
@@ -1488,12 +1488,12 @@ test("a day with no sun says so, offers one that had, and every word on the benc
   await h.seated();
   await h.press("#when");
   await h.press("#fair");
-  await h.until("game.afternoon.kind === 'clear' && game.mode === 'seat'");
+  await h.until("game.afternoon?.kind === 'clear' && game.mode === 'seat'");
   assert.match(await text("says"), /taken the clouds away/);
   assert.equal((await kept()).sitting.options.sky, "clear");
   await h.until("!document.getElementById('dial').hidden");
   await h.press("#fair");
-  await h.until("game.afternoon.kind === 'wet' && game.mode === 'seat'");
+  await h.until("game.afternoon?.kind === 'wet' && game.mode === 'seat'");
   await chrome.evaluate("localStorage.clear(), 1");
   assert.deepEqual(chrome.messages, []);
 });
