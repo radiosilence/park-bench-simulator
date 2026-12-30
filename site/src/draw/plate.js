@@ -139,11 +139,13 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
       attribute float base; // height of the ground the thing stands on
       #include <skinning_pars_vertex>
       varying vec3 vWorld, vNormal, vTint, vLocal;
-      varying float vBase;
+      varying float vBase, vBody;
       void main() {
         vec4 p = vec4(position, 1.0);
         vec3 n = normal;
+        vBody = 0.0;
         #ifdef USE_SKINNING
+          vBody = 1.0;
           mat4 bones = skinWeight.x * getBoneMatrix(skinIndex.x) + skinWeight.y * getBoneMatrix(skinIndex.y) + skinWeight.z * getBoneMatrix(skinIndex.z);
           p = bones * p; n = mat3(bones) * n;
         #endif
@@ -165,7 +167,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
       ${head}
       ${soaks ? BEADS : ""}
       varying vec3 vWorld, vNormal, vTint, vLocal;
-      varying float vBase;
+      varying float vBase, vBody;
       ${wall ? "varying vec4 vWall;" : ""}
       ${soaks ? "varying float vSoaked; // below nothing when it is frost" : ""}
       void main() {
@@ -175,7 +177,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         float ink = max(shadeInk(vWorld + n * 0.03, vWorld.y - ground), smoothstep(0.03, -0.03, facing));
         if (d < uMidFar) ink = max(ink, midInk(vWorld + n * 0.05));
         ${near ? "float across = fineness(vWorld); if (ink < 1.0) ink = max(ink, max(smallInk(vWorld + n * 0.006), railInk(vWorld, across)));" : ""}
-        if (uNight > 0.0) { faces = n; above = vWorld.y - ground; ink = mix(ink, 0.5 - 0.5 * dot(n, vec3(0.42, 0.72, 0.55)), uNight * (1.0 - uStrong)); }
+        if (uNight > 0.0) { faces = n; body = vBody; above = vWorld.y - ground; ink = mix(ink, 0.5 - 0.5 * dot(n, vec3(0.42, 0.72, 0.55)), uNight * (1.0 - uStrong)); }
         vec3 paper = vTint;
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
         float dim = max(ink, 1.0 - sunned); // how little sun there is to drown a lamp
