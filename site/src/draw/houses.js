@@ -18,9 +18,9 @@ export const UNIT = 5.6; // metres of shopfront to a shop
 const HEAD = /* glsl */ `
 uniform vec3 uSigns[7];
 varying vec4 vLook; // the colour of the sign, and which of STYLES the front is
+float slot(vec2 p, vec2 lo, vec2 hi) { vec2 w = max(fwidth(p), 0.004) * 0.7; vec2 s = smoothstep(lo - w, lo + w, p) * (1.0 - smoothstep(hi - w, hi + w, p)); return s.x * s.y; }
 /** A window with a round head: half_ its width, from the sill to where the curve starts. */
-float arched(vec2 p, float half_, float sill, float spring) { return max(slot(p, vec2(-half_, sill), vec2(half_, spring)), step(spring, p.y) * (1.0 - smoothstep(half_ - 0.01, half_ + 0.01, length(p - vec2(0.0, spring))))); }
-float slot(vec2 p, vec2 lo, vec2 hi) { vec2 w = max(fwidth(p), 0.004) * 0.7; vec2 s = smoothstep(lo - w, lo + w, p) * (1.0 - smoothstep(hi - w, hi + w, p)); return s.x * s.y; }`;
+float arched(vec2 p, float half_, float sill, float spring) { return max(slot(p, vec2(-half_, sill), vec2(half_, spring)), step(spring, p.y) * (1.0 - smoothstep(half_ - 0.01, half_ + 0.01, length(p - vec2(0.0, spring))))); }`;
 const FRONTS = /* glsl */ `
   if (vWall.w >= 1.0) {
     float kind = floor(vWall.w + 0.001), own = fract(vWall.w), along = vWall.x, len = vWall.y, eave = vWall.z, up = vWorld.y - vBase;
