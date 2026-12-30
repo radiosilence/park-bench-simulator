@@ -1,11 +1,12 @@
 import { SUN, lightAt } from "./shade.js";
-import { ALL, FARES, STAPLES, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, WARMS, HOLD, HELD, CLOUD, RAIN, DARK, LAMP, PEACE, STORY, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
+import { ALL, LASTED, FARES, STAPLES, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, WARMS, HOLD, HELD, CLOUD, RAIN, DARK, LAMP, PEACE, STORY, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
 import { twoWay, sideOf } from "./sides.js";
 import { EMPTIES, nook } from "./lob.js";
 import { planDay, catOn, dice, goodFrom, keeps } from "./plan.js";
 import { OTHERS, SITTERS, about, regularOf } from "./regulars.js";
 
 const EPS = 1e-9, MOST = 80; // things lying about, at most
+const ONCE = { paper: "wrapper" }; // what is now lying where an older version left something that there is no more of
 const LEAVES = { orange: "peel", coffee: "cup", wings: "box", burger: "wrapper", pop: "tin", crisps: "packet", choc: "wrapper", lolly: "stick", cuppa: "cup" }; // what is left of a thing when it is finished
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
 const APART = 12; // minutes between one caller and the next, however late the next is
@@ -21,10 +22,10 @@ export function checkedRound(kept) {
   const side = kept.side === 0 || kept.side === 1 ? { side: kept.side } : {}; // older ones do not say
   const { t, seat, seats, out, can, twig, company } = kept, rules = whole(kept.rules) ? kept.rules : 1;
   if (rules !== RULES) return { rules, t, seat, seats, end: kept.end, ...side, out: null };
-  const begun = (v, kind = v?.kind) => (Object.hasOwn(ALL, kind) && kind !== "lager" && num(v?.minutes, ALL[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: v.minutes, done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0, ...(kind === "coffee" ? { got: num(v.got, 1e5) ? v.got : 0 } : null) } : null);
+  const begun = (v, kind = v?.kind) => (Object.hasOwn(ALL, kind) && kind !== "lager" && num(v?.minutes, LASTED[kind] ?? ALL[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: Math.min(v.minutes, v.done + ALL[kind].minutes), done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0, ...(kind === "coffee" ? { got: num(v.got, 1e5) ? v.got : 0 } : null) } : null);
   return {
     rules, t, seat, seats, end: kept.end, ...side,
-    litter: list(kept.litter).filter((l) => Object.hasOwn(EMPTIES, l?.k) && num(l.x, 1e5) && num(l.y, 1e5) && num(l.up, 5)).map((l) => ({ k: l.k, x: l.x, y: l.y, up: l.up, turn: num(l.turn, 10, -10) ? l.turn : 0, ...(num(l.roll, 10) ? { roll: l.roll } : {}), on: bench(l.on) ? l.on : null })).slice(-MOST),
+    litter: list(kept.litter).map((l) => (Object.hasOwn(ONCE, l.k) ? { ...l, k: ONCE[l.k] } : l)).filter((l) => Object.hasOwn(EMPTIES, l?.k) && num(l.x, 1e5) && num(l.y, 1e5) && num(l.up, 5)).map((l) => ({ k: l.k, x: l.x, y: l.y, up: l.up, turn: num(l.turn, 10, -10) ? l.turn : 0, ...(num(l.roll, 10) ? { roll: l.roll } : {}), ...(num(l.lodged, 4, -4) ? { lodged: l.lodged } : {}), on: bench(l.on) ? l.on : null })).slice(-MOST),
     out: begun(out), bag: Object.fromEntries(Object.keys(ALL).map((k) => [k, begun(kept.bag?.[k], k)]).filter(([, v]) => v)),
     finished: list(kept.finished).filter(had).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t })).slice(-200),
     got: FARES.filter((k) => list(kept.got).includes(k) || out?.kind === k || !!begun(kept.bag?.[k], k)),

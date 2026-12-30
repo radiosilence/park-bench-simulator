@@ -6,7 +6,7 @@ import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, sitterAt, SUN, SHADE } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
-import { KINDS, THINGS, ALL, FARES, COUNTERS, STAPLES, stockOf, RULES, SETTLE, CHILL, WARMS, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
+import { KINDS, THINGS, ALL, LASTED, FARES, COUNTERS, STAPLES, stockOf, RULES, SETTLE, CHILL, WARMS, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { tallyWords } from "../site/src/words.js";
 import { message } from "../site/src/cards.js";
@@ -524,6 +524,32 @@ test("a save from when fewer people came by has everybody who was still to come,
   assert.deepEqual(left(at(90, 2)), due.filter((m) => m > 90), "and later on those are left whose time has not come");
   assert.deepEqual(left(at(due[1] + 1, due.length - 1)), due.slice(1), "somebody who has been slept through still comes");
   assert.deepEqual(left(at(due[2] + 1, due.length - 3)), due.slice(3));
+});
+
+test("what took longer in an older version is still out or in the bag, with no more to go than it has now", () => {
+  const { keep } = sit(13), thing = (kind, minutes, done, solved = 0) => ({ kind, minutes, done, solved }), read = (more) => checkedRound(JSON.parse(JSON.stringify({ ...keep(), ...more })));
+  for (const [kind, most] of Object.entries(LASTED)) for (const done of [0, 3, most - 2]) {
+    const kept = read({ out: thing(kind, most, done), bag: { [kind]: thing(kind, most, done) } });
+    for (const one of [kept.out, kept.bag[kind]]) assert.deepEqual([one.kind, one.done, one.minutes - one.done], [kind, done, Math.min(most - done, ALL[kind].minutes)]);
+    assert.deepEqual(read(kept), kept, "and it is the same the next time");
+    assert.equal(read({ out: thing(kind, most + 1, done) }).out, null, "nothing ever took longer than that");
+  }
+  assert.deepEqual(read({ out: thing("crossword", 31, 10, 1) }).out, thing("crossword", 31, 10, 1), "a clue solved then has still been solved");
+  const round = createRound(october, planDay(october, { name: "test", seat: 13, end: 1 }), read({ out: thing("chapter", 50, 12) }));
+  round.plan.callers.length = 0;
+  wait(round, 19);
+  assert.equal(round.state.out?.kind, "chapter");
+  wait(round, 1.5);
+  assert.ok(round.state.finished.some((f) => f.kind === "chapter"));
+  for (const bad of [thing("chapter", 20, 21), thing("chapter", -1, 0), thing("chapter", "20", 0), thing("tea", 21, 0), thing("lager", 5, 0), thing("gold", 5, 0), { kind: "tea" }, 7]) assert.equal(read({ out: bad }).out, null, JSON.stringify(bad));
+});
+
+test("what lay about when a round was kept is lying there still, as it was", () => {
+  const { keep } = sit(13), lies = (l) => checkedRound({ ...keep(), litter: [{ x: 1, y: 2, up: 0, turn: 0.5, on: null, ...l }] }).litter;
+  assert.deepEqual(lies({ k: "paper" }), lies({ k: "wrapper" }), "newspaper thrown in an older version is a ball of paper");
+  assert.deepEqual(lies({ k: "can", roll: 2, lodged: -1.2 }), [{ k: "can", x: 1, y: 2, up: 0, turn: 0.5, roll: 2, lodged: -1.2, on: null }], "with whatever the wind has blown it up against");
+  for (const bad of [{ k: "gold" }, { k: "toString" }, { k: "can", x: "1" }, { k: "can", up: 9 }]) assert.deepEqual(lies(bad), []);
+  assert.deepEqual(checkedRound({ ...keep(), litter: [null, 3, "can"] }).litter, []);
 });
 
 test("whoever is due leaves a minute after settling, and after waking up", () => {

@@ -25,6 +25,8 @@ export const FARE = {
   cuppa: { minutes: 18, endless: true },
 };
 export const FARES = Object.keys(FARE);
+/** The most minutes that a thing has ever taken, of those that take fewer now. An older save may have one of them half done. */
+export const LASTED = { orange: 12, crossword: 35, chapter: 50 };
 /** Everything a hand can have out on a bench. */
 export const ALL = { ...THINGS, ...FARE };
 /** What there is always more of in the bag, and can be asked for over a counter all the same. */
