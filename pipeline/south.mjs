@@ -6,7 +6,7 @@
 // middle of the front, so it says which wall that is as well, and `part` is how much of the wall a shop has, from 0 at the
 // left to 1, where several share one.
 import { dress } from "./street.mjs";
-import { shops, ways } from "./shops.mjs";
+import { shops, doors } from "./shops.mjs";
 
 const WHITE = "#f3efe4", BLACK = "#24272b", GOLD = "#d9b45c", NAVY = "#26356f", RED = "#a4513d", STOCK = "#a88c60", SLATE = "#6f7580", TILE = "#7d5548", PAINT = "#e6e4de", BUFF = "#b3946c";
 const G = { fruit: ["#d98a3a", "#8fa648", "#c94c3c", "#e6c04a"], tins: ["#c94c3c", "#e6d9b0", "#3f6fa8", "#d9a441"], cakes: ["#d9a765", "#efe0c0", "#a8653c"], hair: ["#e9d9cf", "#c9a7a0", "#8f5fa0"], meat: ["#c94c3c", "#efe0d8", "#a83a34"], food: ["#d9a441", "#efe4c8", "#8f4a34"], gold: ["#d9b45c", "#efe4c8", "#8fa0ad"] };
@@ -39,9 +39,9 @@ export const LOOKS = [
   // --- the west side, from the north
   { at: [918.6, 755.7], known: "map", wall: "#8f9498", style: "store", flat: 1, eave: 6.4, sign: BLACK },
   // Rendered walls of different heights between square piers of brick with red bands, and boards in the windows.
-  { at: [905.8, 692.9], known: "photo", wall: "#eceae4", style: "fitted", flat: 1, eave: 3.5, cope: "#5a5f5c",
+  { at: [905.8, 692.9], known: "photo", wall: "#eceae4", style: "fitted", flat: 1, eave: 3.5, cope: "#eceae4",
     parapets: [[0, 4.3, 7.4, 4.45, 0.3], [8.4, 4.45, 14.6, 4.45], [15.6, 4.4, 21.4, 3.75, 0.3], [22.4, 3.9, 27.6, 3.9], [28.6, 3.9, 33.6, 3.9], [34.6, 4.3, 41, 4.3], [42, 3.9, 48, 3.9], [49, 3.75, 59.9, 4.4, 0.4]],
-    piers: { at: [7.9, 15.1, 21.9, 28.1, 34.1, 41.5, 48.5], wide: 1, high: 4.85, on: "#ab8a4e", bands: "#a3472f", out: 0.32 },
+    piers: { at: [7.9, 15.1, 21.9, 28.1, 34.1, 41.5, 48.5], wide: 1, high: 4.85, on: "#a08c5e", bands: "#96493a", out: 0.32 },
     wins: [{ at: [11.5], wide: 6.1, from: 0.85, to: 2.75, lights: 4, behind: "#58b2d6" }, { at: [25, 31.1, 45], wide: 4.9, from: 0.85, to: 2.75, lights: 4, behind: "#6f8a5a" }].map((w) => ({ ...w, on: "#2f3a48", cill: 0, cross: 0 })),
     panels: [[0, 59.9, -0.4, 0.22, "#9a8152", 0.05], [8.4, 14.6, 2.78, 3.02, "#3a434c", 0.3], [22.4, 27.6, 2.78, 3.02, "#3a434c", 0.3], [28.6, 33.6, 2.78, 3.02, "#3a434c", 0.3], [42, 48, 2.78, 3.02, "#3a434c", 0.3], [7.16, 7.32, 0, 3.1, "#26292c", 0.14], [7.08, 7.4, 3.1, 3.38, "#26292c", 0.2], [21.06, 21.2, 0, 2.9, "#26292c", 0.14], [17, 18, 0, 2.1, "#565d62", 0.06], [48.9, 49.04, 0, 2.9, "#26292c", 0.14]] },
   { at: [895.2, 661.5], known: "map", wall: PAINT, style: "plain", flat: 1, sign: "#2f7f4a" },
@@ -91,12 +91,12 @@ export const LOOKS = [
     wins: [0, 1, 2, 3, 4].map((i) => ({ at: [2.3 + i * 4.06], wide: 2.8, from: 5, to: 6.55, lights: 4, on: "#d9dcdc", cross: 0.7 })),
     panels: [...[0, 1, 2, 3, 4].flatMap((i) => [[4.06 * i + 4.06 - 0.32, 4.06 * i + 4.06 + 0.24, 4.05, 7.15, "#f1efe9", 0.14], [4.06 * i + 4.06 - 0.42, 4.06 * i + 4.06 + 0.34, 7.0, 7.2, "#dcdad2", 0.2]]), [0, 20.3, 7.2, 7.34, "#cfcdc4", 0.24]] },
   { at: [912.8, 642.4], known: "photo", wall: "#5d4338", style: "fitted", flat: 1, eave: 8.75, cope: "#3f3a38", wins: [[4, 5.5], [6.25, 7.7]].map(([from, to]) => ({ at: [0, 1, 2, 3].flatMap((i) => [0.98 + 3.2 * i, 2.42 + 3.2 * i]), wide: 1.05, from, to, behind: "#a9bccb" })), panels: [3.82, 5.6, 7.8].map((h) => [0, 12.9, h, h + 0.24, "#6f4b3c", 0.03]) },
-  { at: [909.3, 633.9], known: "photo", wall: "#e9e6dc", roof: "#4d4f45", style: "fitted", ridge: 8, eave: 5.9, wins: [{ at: [1.8, 2.75, 5], wide: 0.68, from: 4.15, to: 5.15, arch: 1, on: "#5f6468" }] },
-  { at: [906.8, 628.3], known: "photo", wall: "#e9e7e2", roof: SLATE, style: "fitted", ridge: 7.7, eave: 5.9, wins: [{ at: [0.6], wide: 0.6, from: 4.2, to: 5.4 }, { at: [3.1, 4.1], wide: 0.8, from: 4.2, to: 5.5 }] },
+  { at: [909.3, 633.9], known: "photo", wall: "#e9e6dc", roof: "#4d4f45", style: "fitted", flat: 1, brow: [3.6, 1.7], eave: 5.9, wins: [{ at: [1.8, 2.75, 5], wide: 0.68, from: 4.15, to: 5.15, arch: 1, on: "#5f6468" }] },
+  { at: [906.8, 628.3], known: "photo", wall: "#e9e7e2", roof: SLATE, style: "fitted", flat: 1, brow: [3.6, 1.4], eave: 5.9, wins: [{ at: [0.6], wide: 0.6, from: 4.2, to: 5.4 }, { at: [3.1, 4.1], wide: 0.8, from: 4.2, to: 5.5 }] },
   { at: [901.7, 617.8], known: "photo", wall: "#e6e8ec", style: "fitted", flat: 1, eave: 7.6, wins: [{ at: [0.75], wide: 0.9, from: 4.3, to: 5.4 }, { at: [3.6, 5.4, 8.7, 10.5, 14.4], wide: 1.1, from: 4.6, to: 6.2, behind: "#8794a0" }], panels: [[2.1, 2.28, 3.7, 7.6, "#d3d6dc", 0.1], [0, 16.9, 3.72, 3.9, "#cfd1d6", 0.16]] },
-  { at: [893, 592.3], known: "photo", wall: "#c6c7c4", roof: "#4a4d52", style: "fitted", ridge: 8.6, eave: 6.4, wins: [{ at: [2.3, 6.7], wide: 2.6, from: 4.35, to: 6, lights: 4, cross: 0.7 }] },
-  { at: [890.3, 585.1], known: "photo", wall: "#dcdad4", roof: "#4a4d52", style: "fitted", ridge: 8.4, eave: 6.4, wins: [{ at: [3.1], wide: 5.6, from: 4.35, to: 5.9, lights: 7, cross: 0.72 }] },
-  { at: [888.1, 579.5], known: "photo", wall: "#efeeea", roof: "#4a4d52", style: "fitted", ridge: 8.4, eave: 6.3, stacks: 1, wins: [{ at: [1.15], wide: 1.3, from: 4.35, to: 5.7, lights: 3, cross: 0.7 }, { at: [3.9], wide: 1.6, from: 4.25, to: 5.7, lights: 3, cross: 0.7 }] },
+  { at: [893, 592.3], known: "photo", wall: "#c6c7c4", roof: "#4a4d52", style: "fitted", flat: 1, brow: [4, 2.1], eave: 6.4, wins: [{ at: [2.3, 6.7], wide: 2.6, from: 4.35, to: 6, lights: 4, cross: 0.7 }] },
+  { at: [890.3, 585.1], known: "photo", wall: "#dcdad4", roof: "#4a4d52", style: "fitted", flat: 1, brow: [4, 2], eave: 6.4, wins: [{ at: [3.1], wide: 5.6, from: 4.35, to: 5.9, lights: 7, cross: 0.72 }] },
+  { at: [888.1, 579.5], known: "photo", wall: "#efeeea", roof: "#4a4d52", style: "fitted", flat: 1, brow: [4, 2], eave: 6.3, stacks: 1, wins: [{ at: [1.15], wide: 1.3, from: 4.35, to: 5.7, lights: 3, cross: 0.7 }, { at: [3.9], wide: 1.6, from: 4.25, to: 5.7, lights: 3, cross: 0.7 }] },
   { at: [884.3, 570], known: "photo", wall: "#b8926a", style: "fitted", flat: 1, eave: 10, top: "#3a3e42", cope: "#8f7452",
     panels: [[0.9, 3.4], [5.1, 6.7], [8.7, 10.3], [11.9, 14.3]].map(([a, d]) => [a, d, 3.9, 9.35, "#a8a03c", 0.03]),
     wins: [{ at: [2.15, 13.1], wide: 1.9, from: 4.05, to: 6.1, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [2.15, 13.1], wide: 1.9, from: 7, to: 9.1, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [5.9, 9.5], wide: 1.1, from: 4.7, to: 6, on: "#3a3e42", cross: 0 }, { at: [5.9, 9.5], wide: 1.1, from: 7.5, to: 8.8, on: "#3a3e42", cross: 0 }] },
@@ -234,7 +234,7 @@ const OUTSIDE = () => {
     c(4.6, 1.3, "moped", {}, 70), c(3.1, 0.35, "feather", { up: 3.8, tall: 3.2, on: "#e9e4d6", food: ["wings", "burger", "wings", "pizza"] }), c(-0.35, 0.5, "feather", { up: 2.4, tall: 2.3, tilt: 0.22, food: ["burger", "wings", "pizza"] }), c(5.95, 0.5, "feather", { up: 1.9, tall: 1.6, tilt: 0.2, on: "#a8242a" }),
     c(11.6, 2.1, "pillar"), g(2.8, 0.2, "stall", { wide: 5.5, deep: 2.6 }),
     ...[[2.2, 1.1], [3.2, 1.1], [4.9, 1.1]].map(([s, d]) => by([889.9, 588.5, 887.8, 582.7])(s, d, "bollard", { on: "#e6c42a" })),
-    { k: "cabinet", x: 884.2, y: 587, f: 293, wide: 1.25, tall: 1.4 }, { k: "cabinet", x: 880.9, y: 583.7, f: 293, wide: 1.7, tall: 1.05 }, { k: "cabinet", x: 879.7, y: 582.3, f: 293, wide: 0.7, tall: 1.25, on: "#4a4d50" },
+    { k: "cabinet", x: 884.2, y: 587, f: 293, wide: 1.25, tall: 1.4, on: "#3c5a42" }, { k: "cabinet", x: 880.9, y: 583.7, f: 293, wide: 1.7, tall: 1.05, on: "#3c5a42" }, { k: "cabinet", x: 879.7, y: 582.3, f: 293, wide: 0.7, tall: 1.25, on: "#4a4d50" },
     ...[[878.6, 580.6, 20], [877.7, 579.4, 32], [878.9, 578.4, 12]].map(([x, y, f]) => ({ k: "hire", x, y, f })), { k: "sign", x: 870.7, y: 585.9, f: 325, high: 1.15, disc: 0.98 },
     { k: "sign", x: 904.6, y: 642.9, f: 27, high: 3, panels: [{ y: 2.7, wide: 0.5, high: 0.5, on: "#c8402f", says: [["BUS", 0.7]] }, { y: 1.5, wide: 0.3, high: 0.5, on: "#8f9a94", says: [["B", 0.05]] }] },
     c(10.6, 1, "board", { frame: "#e9e4d6", on: "#e9e4d6", says: [["LUNCH", "#a83028"], ["ALL DAY", "#2b3036"]] }),
@@ -268,12 +268,13 @@ export function south({ scene, w, h, ground, above, under }) {
   for (const shop of scene.shops.slice(from)) if (shop.part) { const [ax, ay, bx, by] = shop.wall, on = (u) => [round(ax + (bx - ax) * u), round(ay + (by - ay) * u)]; shop.wall = [...on(shop.part[0]), ...on(shop.part[1])]; delete shop.part; }
   const top = ({ on, masts }) => { const { p, z, h: high } = scene.buildings.find((b) => inside(on, b.p)), foot = round(z + high); return { rail: { p, z: round(foot + 0.4) }, masts: masts.map(([x, y, tall]) => [x, y, foot, tall]) }; };
   scene.south = { kiosks: KIOSKS, loops: LOOPS, pump: PUMP, shape: SHAPE, roofs: ROOFS.map(top), spire: { at: [768.6, 305.6], foot: round(scene.buildings.find((b) => inside(INN, b.p)).z + 10.8) } };
-  // There is only paving before the grocer's now.
+  // There is only paving before the grocer's now, and by the turning up the road.
+  scene.lines.push({ k: "plaza", p: [[953.4, 817.5], [954.2, 842]], w: 1 });
   scene.areas = scene.areas.filter(({ k, p }) => k !== "grass" || !inside([880, 583], p));
   scene.rails = scene.rails.filter(({ p }) => !inside([880, 583], p));
   scene.paint = [...(scene.paint ?? []), ...LETTERS];
   scene.street.push(PILLAR, ...OUTSIDE());
-  ways(scene);
+  doors(scene);
   // The scan saw balconies and signs as leaves, and the stalls, vans and shoppers of one morning as bushes on the pavement.
   const houses = scene.buildings.filter(({ p }) => p.some((q) => beside(q, ROAD, 0) < WIDE + 30)), tall = MASSES.flatMap(({ parts }) => parts.map(({ p }) => p)), lawns = scene.areas.filter(({ k }) => k === "grass");
   for (let y = 331; y < 822; y++) for (let x = 720; x < 1010; x++) {
@@ -285,6 +286,8 @@ export function south({ scene, w, h, ground, above, under }) {
     if (under[i] && !scene.trees.some(([u, v, , wide]) => Math.hypot(u + 0.5 - q[0], v + 0.5 - q[1]) < wide + 1.5)) { above[i] = under[i] = 0; continue; }
     if (!under[i] && above[i] < 60 && !houses.some(({ p }) => inside(q, p) || beside(q, p) < 0.8) && !lawns.some(({ p }) => inside(q, p))) above[i] = 0;
   }
+  // Nothing grows in front of the shops by the turning.
+  for (let y = 818; y < 843; y++) for (let x = 945; x < 962; x++) { const i = (h - 1 - y) * w + x; if (!scene.trees.some(([u, v, , wide]) => Math.hypot(u - x, v - y) < wide + 1.5)) above[i] = under[i] = 0; }
   // Bare in winter until somebody has seen that they are not.
   for (const t of scene.trees) if (t[1] > 330 && t[1] < 822 && beside([t[0], t[1]], ROAD, 0) < WIDE) { t[4] ??= 0; t[5] ??= 0; }
   return LOOKS.length;

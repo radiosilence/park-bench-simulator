@@ -99,17 +99,17 @@ export const OUTSIDE = {
 export function createGlow(world, plate, ground) {
   const position = [], hue = [], strong = [];
   for (const { wall: [ax, ay, bx, by], glow } of world.shops) if (glow) {
-    const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, colour = c(glow), rows = [[0, 0.1, 0.9], [1.6, 0, 0.6], [3.4, -0.08, 0.25], [5.4, -0.18, 0]], n = 6;
-    const point = (r, i) => { const [d, inset, power] = rows[r], t = i / n, s = l * (inset + (1 - 2 * inset) * t), x = ax + dx * s + dy * (d + 0.1), y = ay + dy * s - dx * (d + 0.1); return [[x, ground(x, y) + 0.03, -y], power * Math.min(1, 4 * Math.min(t, 1 - t) + 0.05)]; };
+    const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, colour = c(glow), rows = [[0, 0.06, 1], [1.4, 0, 0.72], [3.2, -0.08, 0.34], [5.4, -0.18, 0]], n = 6;
+    const point = (r, i) => { const [d, inset, power] = rows[r], t = i / n, s = l * (inset + (1 - 2 * inset) * t), x = ax + dx * s + dy * (d + 0.1), y = ay + dy * s - dx * (d + 0.1); return [[x, ground(x, y) + 0.06, -y], power * Math.min(1, 4 * Math.min(t, 1 - t) + 0.05)]; };
     for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < n; i++) for (const [q, k] of [[r, i], [r + 1, i], [r + 1, i + 1], [r, i], [r + 1, i + 1], [r, i + 1]]) { const [p, power] = point(q, k); position.push(...p); hue.push(colour.r, colour.g, colour.b); strong.push(power); }
   }
   if (!position.length) return null;
   const g = new THREE.BufferGeometry();
   for (const [name, list, size] of [["position", position, 3], ["hue", hue, 3], ["strong", strong, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { uDusk: plate.uDusk }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+    uniforms: { uDusk: plate.uDusk }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60,
     vertexShader: "attribute vec3 hue; attribute float strong; varying vec4 vLight; void main() { vLight = vec4(hue, strong); gl_Position = projectionMatrix * (viewMatrix * vec4(position, 1.0)); }",
-    fragmentShader: "uniform float uDusk; varying vec4 vLight; void main() { gl_FragColor = vec4(vLight.rgb, vLight.a * vLight.a * uDusk * 0.34); }",
+    fragmentShader: "uniform float uDusk; varying vec4 vLight; void main() { gl_FragColor = vec4(vLight.rgb, vLight.a * uDusk * 0.46); }",
   }));
   mesh.renderOrder = 1;
   return mesh;

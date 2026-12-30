@@ -121,7 +121,7 @@ function front(b, shop, ground) {
       if (shop.mural) mural(b, at, [s0, s1, head - 0.26], shop.mural.map(c));
     }
     if (open === "glass") {
-      const { panes, door, sill = 0.5, goods, blinds, tints } = shop, w = (s1 - s0) / panes, bar = 0.055, top = head - 0.1, transom = Math.min(2.35, top - 0.4);
+      const { panes, sill = 0.5, goods, blinds, tints } = shop, door = shop.door?.pane ?? shop.door, w = (s1 - s0) / panes, bar = 0.055, top = head - 0.1, transom = Math.min(2.35, top - 0.4);
       for (let i = 0; i < panes; i++) {
         const p0 = s0 + i * w + bar, p1 = s0 + (i + 1) * w - bar, way = i === door, low = way ? 0.1 : sill;
         const pane = blinds && !way ? c(blinds) : tints ? c(tints[(i * 5 + 1) % tints.length]) : way ? DIM : GLASS;
@@ -147,6 +147,7 @@ function front(b, shop, ground) {
       for (let i = 0; i <= panes; i++) quad(s0 + i * w - bar, s0 + i * w + bar, 0, head, DEEP.bar - 0.012, light);
       quad(s0, s1, transom - bar, transom + bar, DEEP.bar, light);
       if (sill > 0.25) for (let i = 0; i < panes; i++) if (i !== door) quad(s0 + i * w + bar + 0.1, s0 + (i + 1) * w - bar - 0.1, 0.12, sill - 0.12, DEEP.glass, dark);
+      if (shop.brick) for (let i = 0; i < panes; i++) if (i !== door) { const p0 = s0 + i * w + bar, p1 = p0 + w - 2 * bar; quad(p0, p1, 0, sill - 0.04, DEEP.goods, wood); for (let h = 0.1, k = 0; h < sill - 0.05; h += 0.1, k++) { quad(p0, p1, h, h + 0.014, DEEP.goods + 0.012, INK); for (let q = p0 + (k % 2 ? 0.12 : 0.24); q < p1; q += 0.24) quad(q, q + 0.012, h - 0.086, h, DEEP.goods + 0.012, INK); } }
     }
     if (open === "wall") {
       const m = l * shop.door, wide = 0.55, timber = c(shop.timber ?? "#4a4f52");
