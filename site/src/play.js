@@ -1825,7 +1825,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     replay = { t: from1, from: from1, to: Math.max(afternoon.sunset - 1, state.t), best: null, done: false };
     lids = 0;
     $("margin").hidden = true;
-    $("benches").hidden = $("ways").hidden = $("compass").hidden = $("scrap").hidden = $("note").hidden = true;
+    $("benches").hidden = $("ways").hidden = $("compass").hidden = $("round").hidden = $("scrap").hidden = $("note").hidden = true;
     stage.settle(null);
     stage.seats.sit(null);
     stage.twig.show(null);
