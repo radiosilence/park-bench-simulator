@@ -115,12 +115,12 @@ const who = (n) => Math.floor(chance(n) * 4);
 /** The room behind the front of `shop`, `l` metres wide, with the `who`th of those who work in one. It is no wider than somebody can see to, wherever the door is, and the rest of the front is the backs of shelves. */
 export function grocer(shop, l, who) {
   const wide = clamp(l * 0.55, 2.9, 3.4), w = (l - 0.4) / shop.panes, door = 0.2 + (shop.door.pane + 0.5) * w, x0 = clamp(door - wide * 0.52, 0.05, l - wide - 0.05), x1 = x0 + wide, { f, s, a } = planOf(x0, x1), { top, far } = COUNTER;
-  const fridge = (k, j) => [f - 0.1, 0.46 + j * 0.325, FRIDGE.from - (k + 0.5) * FRIDGE.door], from = [a + 0.05, STANDS];
+  const fridge = (k, j) => [f - 0.1, 0.46 + j * 0.325, FRIDGE.from - (k + 0.5) * FRIDGE.door], from = [a + 0.05, STANDS], stands = clamp(door, f + 0.5, s - 0.5); // clear of the fridges, where the door is hard by them
   return {
     walls: [x0, x1, HIGH, BACK], furnish: (b) => furnish(b, shop, l, [x0, x1]),
-    eye: [door, FLOOR + EYES, -0.72], home: [a, STANDS], handed: [a, top + 0.002, far + 0.3],
+    eye: [stands, FLOOR + EYES, -0.72], home: [a, STANDS], handed: [a, top + 0.002, far + 0.3],
     // The way up the aisle, as [across, in]: what is on the shelves is had by whoever wants it, who stops for it so far `in`.
-    aisle: [[door, -0.72], [a, -1.9], [a, -3.42]],
+    aisle: [[stands, -0.72], [a, -1.9], [a, -3.42]],
     kept: {
       lager: { at: fridge(3, 2), stop: -3.42 }, pop: { at: fridge(1, 2), stop: -1.95 }, lolly: { at: fridge(0, 3), stop: -1.25 }, crisps: { at: [s + 0.05, 1.7, -2.9], stop: -2.4 }, choc: { at: [a + 0.2, 0.46, COUNTER.near + 0.1], stop: -3.42 },
       tobacco: { at: [a + 0.05, 2.06, BACK + 0.24], from, reach: [a + 0.05, 1.5, BACK + 0.36], behind: true }, lighter: { at: [a - 0.33, top + 0.1, far + 0.14], from: [a - 0.2, STANDS], reach: [a - 0.33, top + 0.08, far + 0.06] }, cuppa: { at: [a + 0.72, 1.14, BACK + 0.2], from: [a + 0.66, STANDS], reach: [a + 0.72, 1.14, BACK + 0.3], behind: true, takes: 2.6 },

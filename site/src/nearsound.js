@@ -95,8 +95,8 @@ export function createNearSound({ ctx, now, rnd, glide, puff, note, towards, noi
       for (const [id, one] of voices) if (!ids.has(id)) { one.end(); voices.delete(id); }
       for (const v of kept) { if (!voices.has(v.id)) voices.set(v.id, voice(v.id, v.bus)); voices.get(v.id).follow(v, wet); }
       hum(lamp ? (lamp.cold ? 0.017 : 0.013) * carry(lamp.far, 3.2) * calm : 0, lamp ?? undefined);
-      room(inside ? 0.075 : 0, { hot, cool });
-      fry(motor && !inside ? 0.075 * carry(motor.far, motor.cool ? 9 : 3) : 0, { ...motor, shut: motor?.cool ? 0.5 : 0.72, hot });
+      room(inside ? (cool ? 0.045 : 0.075) : 0, { hot, cool });
+      fry(motor && !inside ? (motor.cool ? 0.036 : 0.075) * carry(motor.far, motor.cool ? 9 : 3) : 0, { ...motor, shut: motor?.cool ? 0.5 : 0.72, hot });
       // Slats running over a roller, in fits and starts, and a bang when one is down.
       for (const { id, far, side, shut, down } of rolling) {
         const last = rolled.get(id) ?? { next: 0, down };

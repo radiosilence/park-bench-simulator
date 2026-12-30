@@ -613,7 +613,7 @@ test("in the shop that never shuts, things are taken off the shelves on the way 
   await chrome.go(url, ready);
   const start = await h.read("game.foot.in.far");
   await h.press("#goods [data-kind=lager]");
-  await h.press("#goods [data-kind=crisps]");
+  await hold("3");
   await got("crisps");
   await h.until("!game.foot.in.busy", 15000);
   assert.ok(await h.read("game.foot.in.far") - start > 2, "walked there and to the counter");
@@ -628,8 +628,8 @@ test("in the shop that never shuts, things are taken off the shelves on the way 
     await chrome.go(url, ready);
     await wait(300);
     const was = await h.read("game.foot.in.far"), touch = (type, ...points) => chrome.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
-    await touch("touchStart", [80, 620]);
-    for (const y of [600, 580, 560, 550]) { await touch("touchMove", [80, y]); await wait(40); }
+    await touch("touchStart", [80, 420]);
+    for (const y of [400, 380, 360, 350]) { await touch("touchMove", [80, y]); await wait(40); }
     await wait(900);
     await touch("touchEnd");
     assert.ok(await h.read("game.foot.in.far") - was > 0.5, "up the aisle by thumb");
