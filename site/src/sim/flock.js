@@ -301,6 +301,18 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   }
   function* makeRoom(b, from) { const a = towards(from, b), p = { x: b.x + Math.sin(a) * 0.9, y: b.y + Math.cos(a) * 0.9 }; if (ok(p)) yield* go(b, p, { run: 2 }); yield* rest(b, 1, { watch: from }); }
 
+  /** Goes over to something, walks round it, and finds out whether it is food. */
+  function* nose(b, at, what) {
+    yield* rest(b, between(0.7, 1.8), { watch: at });
+    const a = towards(at, b), near = (turn, d) => ({ x: at.x + Math.sin(a + turn) * d, y: at.y + Math.cos(a + turn) * d });
+    if (b.at !== "ground") { const p = near(0, 1.2); if (!ok(p)) return; yield* fly(b, onGround(p)); }
+    for (const p of [near(0, 0.42), near(1.1, 0.4)]) if (ok(p)) { yield* go(b, p, { near: 0.06 }); yield* rest(b, between(0.5, 1.1), { face: towards(b, at), watch: at }); }
+    if (gap(b, at) > 0.7) return;
+    yield* jab(b, 0.34);
+    tell("looked", { who: b.id, what });
+    yield* rest(b, between(1.5, 3), { face: towards(b, at) });
+  }
+
   // --- presents
   const giftAt = () => { const arm = !mood.can && !mood.cup && (seat.back || seat.table) && !taken("arm"); return arm ? { ...benchSpots()[0], on: "arm" } : { ...onGround(local(seat.end * 0.42 + 0.36, -1.5)), on: "ground" }; };
   /** One present each in an afternoon at most, from those who have come to trust you, and one at a time. */
@@ -582,6 +594,11 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
         flock.food.push({ kind, x: from.x, y: from.y, z: from.z, from, to: onGround(ok(p) ? p : { x, y }), k: 0, h: 1, state: "thrown", by: null, t, spin: rnd() * 6 });
       }
       while (flock.food.length > 40) { const i = flock.food.findIndex(loose); if (i < 0) break; flock.food.splice(i, 1); }
+    },
+    /** Something that is not food has come down at a place: a crow or a magpie that is near it, and not busy, may go and see. */
+    curious(at, what) {
+      const b = flock.birds.filter((o) => o.kind !== "robin" && ["ground", "perch"].includes(o.at) && !o.hidden && !o.holds && !o.claim && gap(o, at) < 16 && gap(at, sitter) > comfort(o) * 0.75).sort((p, q) => gap(p, at) - gap(q, at))[0];
+      if (b && ok(at) && rnd() < 0.75) push(b, nose(b, onGround(at), what));
     },
     /** Picks up the present nearest a place, or the oldest. */
     take(g = flock.gifts[0]) {

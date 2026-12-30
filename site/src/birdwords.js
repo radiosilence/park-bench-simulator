@@ -44,6 +44,7 @@ export const TELL = {
   robbed: ({ who, by, known }) => `${known[by]?.n ? byId[by].name : "The other one"} has it now. ${known[who]?.n ? byId[who].name : "The first one"} looks at you as a witness.`,
   startled: ({ n }) => (n > 1 ? "That moved you, and it moved them." : "You moved. It's gone up a tree to think about it."),
   arm: ({ who, can, table, known }) => (table ? `${Name(who, known)} is on the table, checking what you had last time.` : can ? `${Name(who, known)} is standing on the rim of your can. You're not thirsty anyway.` : `${Name(who, known)} is on the arm of the bench, about a foot from your elbow. You stop breathing.`),
+  looked: ({ who, what, known, any }) => any([`${Name(who, known)} walks round your ${what}, and looks in at both ends.`, `${Name(who, known)} gives your ${what} one tap. It isn't food. It's been checked.`]),
   boot: ({ who, known }) => `${Name(who, known)} is on your boot. It weighs less than the lace.`,
   gift: ({ who, gift }) => `${byId[who].name} has brought you ${GIFTS[gift]}. It's just there. It's for you.`,
   stolen: ({ who, gift, known }) => `${Name(who, known)} has ${GIFTS[gift].replace(/^an? /, "your ")}. You hadn't even picked it up.`,
@@ -59,9 +60,9 @@ export const TELL = {
   drill: ({ any }) => any(["They all look at you, at the same moment. Then they all stop.", "Every crow turns its head to the left. There's nothing to the left.", "It goes quiet. You're being looked at by a committee."]),
 };
 /** What matters most, when several things happen at once; the rest can wait or be missed. */
-export const WEIGHT = { army: 9, friend: 8, named: 7, stolen: 7, seenoff: 7, returned: 6, fetched: 7, gift: 7, lost: 6, seen: 5, again: 4, arm: 3, boot: 3, crack: 3, robbed: 3, stack: 2, round: 2, beg: 3, room: 3, buried: 2, drill: 4, startled: 4, squabble: 2, dither: 1, nodding: 3, turned: 4, agreed: 5, rival: 4, ontop: 5 };
+export const WEIGHT = { army: 9, friend: 8, named: 7, stolen: 7, seenoff: 7, returned: 6, fetched: 7, gift: 7, lost: 6, seen: 5, again: 4, arm: 3, boot: 3, crack: 3, robbed: 3, stack: 2, round: 2, beg: 3, room: 3, buried: 2, drill: 4, startled: 4, squabble: 2, dither: 1, nodding: 3, turned: 4, agreed: 5, rival: 4, ontop: 5, looked: 3 };
 /** Things worth saying only the first few times in an afternoon. */
-export const TIMES = { arm: 2, boot: 2, buried: 1, crack: 1, round: 1, beg: 1, room: 1, stack: 2, squabble: 1, robbed: 1, dither: 3, drill: 2, startled: 2, again: 4, nodding: 2, turned: 1, agreed: 2, rival: 1, ontop: 1 };
+export const TIMES = { arm: 2, boot: 2, buried: 1, crack: 1, round: 1, beg: 1, room: 1, stack: 2, squabble: 1, robbed: 1, dither: 3, drill: 2, startled: 2, again: 4, nodding: 2, turned: 1, agreed: 2, rival: 1, ontop: 1, looked: 2 };
 
 export const ARMY = {
   walk: ["They walk you there. People step off the path without quite knowing why.", "You've an escort. Nobody asks you for the time.", "A man with a frisbee puts it away as you go by."],

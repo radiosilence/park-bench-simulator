@@ -4,6 +4,9 @@ import fs from "node:fs";
 import { openChrome, BINARY } from "../tools/chrome.mjs";
 import { serve } from "../tools/serve.mjs";
 import { hands, wait } from "./hands.mjs";
+import { loadPlace } from "./load.mjs";
+import { chances, thrower } from "./lobs.mjs";
+import { SHELTER } from "../site/src/sim/lob.js";
 
 const PORT = 9100 + (process.pid % 900), skip = !fs.existsSync(BINARY) && "no Chrome here";
 let server, chrome, h;
@@ -144,6 +147,56 @@ test("somebody you have sat with is named on their bench from above, and is besi
   assert.match(await h.read("document.getElementById('says').textContent"), /was here first/);
   assert.equal(await h.read(`Object.values(${kept}).filter((k) => k.n === 2).length`), 1, "and remembers it");
   await chrome.evaluate(`localStorage.removeItem("${key}")`);
+});
+
+test("an empty can goes in the bin for whoever looks at it, holds, and lets go in time, by mouse, finger or key", { skip, timeout: 90000 }, async () => {
+  const world = loadPlace("catford"), at = chances(world).filter((c) => c.far < 2.8 && c.side === 0), ends = at.filter((c) => at.some((o) => o.i === c.i && o.end !== c.end)).slice(0, 2);
+  const state = "game.round.state", empties = () => h.read(`${state}.litter.length`), spare = () => chrome.evaluate(`(() => { const s = ${state}; s.can = { left: 0, heat: 0, at: s.t }; return 1; })()`);
+  assert.equal(new Set(ends.map((c) => c.end)).size, 2, "from both ends");
+  for (const [n, c] of ends.entries()) {
+    const url = `http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=14:30&sky=clear&calm&seat=${c.i}&side=0&end=${c.end > 0 ? 1 : 0}&yaw=${thrower(world, c).yaw.toFixed(2)}&pitch=-16`;
+    await chrome.go(url, "window.game?.frames > 5 && game.mode === 'seat'");
+    const { side, wind } = await h.read("(() => { const { wind, east, north } = game.stage.skylight.now; return { side: game.stage.seats.hands.side, wind: [east, north].map((k) => k * wind * 0.42) }; })()"), [least, most] = thrower(world, c, { side, wind: wind.map((w) => w * SHELTER) }).holds(0.01), b = await h.box(), x = b.x + b.w * 0.45, y = b.y + b.h * 0.4;
+    if (!n) {
+      // Hardly held, it is dropped, and lies there from then on. Its label is out until something has been thrown.
+      await chrome.evaluate("localStorage.clear()");
+      await spare();
+      const before = await empties();
+      await h.until("document.querySelector('#tag-empty:not([hidden], .quiet)')");
+      await h.press("#tag-empty");
+      await wait(300);
+      await h.click(x, y);
+      await h.until(`${state}.litter.length === ${before + 1}`);
+      assert.equal(await h.read(`${state}.litter.at(-1).on`), null);
+    }
+    const finger = (type) => chrome.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }), key = (type) => chrome.send("Input.dispatchKeyEvent", { type, key: "e", windowsVirtualKeyCode: 69 });
+    const ways = n ? [[() => key("keyDown"), () => key("keyUp")]] : [[() => chrome.mouse.down(x, y), () => chrome.mouse.up(x, y)], [() => finger("touchStart"), () => finger("touchEnd")]];
+    for (const [down, up] of ways) {
+      // A busy machine may be late to let go, so there are a few goes at it.
+      for (let go = 0, into = false; !into; go++) {
+        assert.ok(go < 6, "never in the bin");
+        await spare();
+        const before = await empties();
+        await h.until("document.querySelector('#tag-empty:not([hidden])')");
+        await key("keyDown"); await key("keyUp");
+        assert.match(await h.read("document.getElementById('says').textContent"), /bin/);
+        await wait(300);
+        const since = performance.now();
+        await down();
+        await wait(((least + most) / 2) * 1000 - (performance.now() - since) - 6);
+        await up();
+        await h.until(`!${state}.can && /in the bin|on the ground/.test(document.getElementById("near").textContent)`);
+        into = (await empties()) === before;
+        await chrome.evaluate("(document.getElementById('near').textContent = '', 1)");
+      }
+    }
+  }
+  // Where there is no bin there is nothing to be done about an empty.
+  const none = world.seats.findIndex((_, i) => !chances(world).some((c) => c.i === i));
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=14:30&sky=clear&calm&seat=${none}`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await spare();
+  await wait(300);
+  assert.ok(await h.read("document.getElementById('tag-empty').hidden"));
 });
 
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
