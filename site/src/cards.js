@@ -1,5 +1,6 @@
 import { paintWord } from "./draw/letters.js";
 import { SUN, DAPPLE } from "./sim/shade.js";
+import { HELD } from "./sim/things.js";
 import { PLACES } from "./afternoons.js";
 import { cardLine } from "./birdwords.js";
 import { isDate } from "./sim/sun.js";
@@ -7,19 +8,19 @@ import { clockWords, dateWords, seatWords, listed, tallyWords } from "./words.js
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
 export const CREDIT = "© OpenStreetMap contributors, ODbL. Contains public sector information licensed under the Open Government Licence v3.0: LIDAR © Environment Agency.";
-const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : "#3d5672");
+const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : s === HELD ? "#d98a5b" : "#3d5672");
 const face = (size, weight = 500) => `${weight} ${size}px Cabin, sans-serif`;
 
 /** What was drunk and smoked, for the bottom of the card. */
 export const tallyOf = ({ units, cans, rollups }) => ({ units, cans, rollups });
 /** What somebody would write on the back of it. */
 export function message({ round, afternoon, world, best, made = [] }) {
-  const { state } = round, done = state.finished, first = done.find((f) => f.kind === "doze") ?? done.find((f) => f.kind === "chapter") ?? done.at(-1);
+  const { state } = round, done = state.finished, went = state.log.some((e) => e.type === "cold"), first = done.find((f) => f.kind === "doze") ?? done.find((f) => f.kind === "chapter") ?? done.at(-1);
   const lines = [];
-  if (!done.length) lines.push(state.spoiled.length ? "Nothing went to plan. The shade got everything I took out." : "Sat down. Got up again. Lovely.");
-  else lines.push(`Got through ${done.length === 1 ? "one thing" : `${["", "", "two", "three", "four", "five"][done.length]} things`}: ${listed(done)}.`);
+  if (!done.length) lines.push(state.warm ? `Sat still for ${state.longest >= 60 ? "ages" : "a bit"} and finished nothing. Lovely.` : "Sat down. Got up again. Lovely.");
+  else lines.push(`Got through: ${listed(done)}.`);
   if (first?.kind === "doze") lines.push("Slept on a bench in broad daylight and nobody rang the council.");
-  else if (state.spoiled.length) lines.push(`Lost ${state.spoiled.length === 1 ? "one" : "some"} to the shade, which is quicker than it looks.`);
+  else if (went) lines.push("The shade got me once, which is quicker than it looks.");
   if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
   else if (best && state.warm >= best.warm * 0.9) lines.push("Couldn't have done it much better, though I'd never say so out loud.");
   if (cardLine(made)) lines.push(cardLine(made));
