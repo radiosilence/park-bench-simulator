@@ -63,7 +63,7 @@ test("the page says what it is doing until there is a picture, and says so if so
     await h.press("#retry");
     await h.until(`window.game?.mode === "seat" && document.getElementById("making").hidden`, 12000);
     await chrome.send("Page.removeScriptToEvaluateOnNewDocument", old);
-    await h.read("sessionStorage.clear(), 1");
+    await h.read("(sessionStorage.clear(), 1)");
 
     await block("*play.js*");
     await chrome.send("Page.navigate", { url: page });

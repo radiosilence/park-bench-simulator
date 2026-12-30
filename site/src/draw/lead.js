@@ -2,7 +2,7 @@ import { add, ahead, cross, dot, lerp, smooth, sub, unit } from "./motion.js";
 import { cordParts, createHang, leadParts } from "../sim/hang.js";
 
 // A lead as it is drawn: a cord through the points of sim/hang.js, and halfway between them so that it bends without corners.
-const LINKS = 22, ALONG = LINKS * 2 + 1, THICK = 0.0075;
+const LINKS = 22, ALONG = LINKS * 2 + 1, THICK = 0.0095;
 /** How many bones a lead takes: those of the cord, and then that of a collar with nobody in it. */
 export const LEAD_BONES = ALONG + 1;
 
@@ -11,7 +11,7 @@ export function dressLead(s, first, colour, { worn = false } = {}) {
   // The rings of the cord are apart only so that the corners know whose they are: each bone puts its own back.
   s.tube(([, , z]) => [first + Math.round(z * 1000), 1], Array.from({ length: ALONG }, (_, i) => [0, 0, i / 1000, THICK]), colour, { sides: 6, squash: 0.6 });
   if (worn) return;
-  const ring = Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return [Math.cos(a) * 0.074, Math.sin(a) * 0.074, 0, 0.0115]; });
+  const ring = Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return [Math.cos(a) * 0.074, Math.sin(a) * 0.074, 0, 0.0145]; });
   s.tube(first + ALONG, ring, colour, { sides: 7 });
   s.disc(first + ALONG, 0, -0.1, 0, 0.02, 0.006, "#e6b04a", 12);
 }

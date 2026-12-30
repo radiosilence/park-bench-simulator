@@ -47,7 +47,7 @@ export const REGULARS = {
   },
   tony: {
     manner: { speed: 1.05, cycle: 1.02, arms: 0.5, tall: 1.03, lean: 0.03, bounce: 0.026, curious: 0.8 }, coat: "#3b4f6e", legs: "#8a8f94", hair: "#4a3b32", shoes: "#e9e2cf", skirt: 0.8, head: { beard: "#5b4a3e", draw: bobble("#3f7580", "#e6b04a") }, extra: LEAD_BONES + 1,
-    dress(s) { dressLead(s, X, "#c2553f"); s.ball(X + LEAD_BONES, 0, 0, 0, BALL, BALL, BALL, "#c9d64a"); },
+    dress(s) { dressLead(s, X, "#e0452f"); s.ball(X + LEAD_BONES, 0, 0, 0, BALL, BALL, BALL, "#c9d64a"); },
     things: () => ({ duke: new Duke() }),
     want(b, { doing, since, you }, { duke }) {
       const at = duke.at, seated = b.seated > 0.5, hold = seated ? spot(0.17, -0.02, 0.24) : spot(0.27, -0.13, 0.06, [0.6, -0.6, -0.5]);

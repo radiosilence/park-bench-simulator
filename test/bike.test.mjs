@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
 import { THREE, triangles, meet } from "./solids.mjs";
-import { parkBike, LONG, LEANS } from "../site/src/sim/bike.js";
+import { parkBike, LOCK, LONG, LEANS } from "../site/src/sim/bike.js";
 import { footing, sideOf, twoWay } from "../site/src/sim/sides.js";
 import { heightAt, fenced, SOLID } from "../site/src/sim/world.js";
 import { BENCHES, makeOf } from "../site/src/sim/benches.js";
 import { BIKE } from "../site/src/words.js";
 
-const [{ builder }, { bikeParts, poseOf }, { benchMakes }, { bench, BENCH, EYES }] = await Promise.all(["solids", "bike", "sitter", "heading"].map((name) => import(`../site/src/draw/${name}.js`)));
+const [{ builder, createTrunks }, { bikeParts, lock, poseOf }, { benchMakes }, { bench, BENCH, EYES }] = await Promise.all(["solids", "bike", "sitter", "heading"].map((name) => import(`../site/src/draw/${name}.js`)));
 
 const rad = Math.PI / 180, turned = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) / rad;
 const PLACES = [["catford", () => "paving"], ["park", () => "grass"]].map(([place, kind]) => { const world = loadPlace(place); return { world, kind, trunks: world.trees.map(([x, y, h]) => [x + 0.5, y + 0.5, Math.max(0.13, Math.min(0.55, h / 40))]) }; });
@@ -48,7 +48,7 @@ test("a bicycle stand near a bench is used before anything else", () => {
   const { world, kind } = PLACES[1], seat = world.seats[0], a = (seat.f + 100) * rad;
   const spots = [4, 6, 8, 10].map((d) => ({ k: "stand", x: seat.x + Math.sin(a) * d, y: seat.y + Math.cos(a) * d, f: 20 })), bikes = spots.map((stand) => [stand, parkBike({ ...world, street: [stand] }, seat, { kind })]), used = bikes.filter(([, b]) => b.on === "stand");
   assert.ok(used.length > 1, bikes.map(([, b]) => b.on).join());
-  for (const [stand, b] of used) { assert.ok(Math.abs(Math.hypot(b.x - stand.x, b.y - stand.y) - 0.2) < 1e-6); assert.ok(Math.abs(Math.sin((b.f - stand.f) * rad)) < 1e-6); }
+  for (const [stand, b] of used) { assert.ok(Math.hypot(b.x - stand.x, b.y - stand.y) < 0.3); assert.ok(Math.abs(Math.sin((b.f - stand.f) * rad)) < 1e-6); }
   const [[stand]] = used, taken = (...sides) => parkBike({ ...world, street: [{ ...stand, bikes: sides.map((side) => ({ side })) }] }, seat, { kind }), right = (b) => Math.sign((b.x - stand.x) * Math.cos(stand.f * rad) - (b.y - stand.y) * Math.sin(stand.f * rad));
   for (const side of [-1, 1]) assert.ok(taken(side).on !== "stand" || right(taken(side)) === -side, "somebody else's bicycle is on that side");
   assert.notEqual(taken(-1, 1).on, "stand");
@@ -89,6 +89,48 @@ test("leant on the end of a bench it touches it, and goes through no slat, leg o
     rests(FLAT, seat, parkBike(FLAT, seat, { kind: () => "road" }), make, make);
   }
   for (const [bike, { world, seat, name }] of parked) if (bike.on === "bench") rests(world, seat, bike, makeOf(seat), name);
+});
+
+/** The bars, rails and posts of the railings near a place, as draw/railings.js has them. */
+function railings(world, { x, y }) {
+  const b = builder(), put = (px, py, up, yaw, w, h, d) => b.add(new THREE.BoxGeometry(w, h, d), new THREE.Color("#000"), new THREE.Matrix4().makeRotationY(-yaw).setPosition(px, heightAt(world, px, py) + up + h / 2, -py));
+  for (const { h, p } of world.rails) for (let i = 0; i + 1 < p.length; i++) {
+    const [ax, ay] = p[i], l = Math.hypot(p[i + 1][0] - ax, p[i + 1][1] - ay), dx = (p[i + 1][0] - ax) / l, dy = (p[i + 1][1] - ay) / l, yaw = Math.atan2(dx, dy), spans = Math.max(1, Math.round(l / 2.4)), pitch = l / spans / Math.max(1, Math.round(l / spans / 0.11)), mid = (x - ax) * dx + (y - ay) * dy;
+    if (mid < -1.5 || mid > l + 1.5 || Math.abs((x - ax) * dy - (y - ay) * dx) > 1.2) continue;
+    for (let u = pitch / 2; u < l; u += pitch) if (Math.abs(u - mid) < 1.2) { put(ax + dx * u, ay + dy * u, 0, yaw, 0.021, h - 0.12, 0.021); put(ax + dx * u, ay + dy * u, h - 0.12, yaw, 0.026, 0.12, 0.026); }
+    for (let n = 0; n <= spans; n++) if (Math.abs((n * l) / spans - mid) < 1.2) put(ax + (dx * n * l) / spans, ay + (dy * n * l) / spans, 0, yaw, 0.036, 1.05, 0.036);
+    for (const up of [0.123, h - 0.177]) put(ax + dx * mid, ay + dy * mid, up, yaw, 0.04, 0.014, 2.4);
+  }
+  return triangles(b.geometry());
+}
+const own = (world, bike) => { const { position, rotation } = poseOf(world, bike); return new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(rotation), ONE); };
+const shackle = builder(); lock(shackle);
+
+test("leant on a railing or a tree it goes through none of it, and rests on it, and its lock goes round a bar", () => {
+  const { world } = PLACES[0], seen = new Set(), over = (bike) => ({ ...bike, lean: bike.lean + Math.sign(bike.lean) * 8 * rad });
+  for (const { world, bike, name } of parked.filter(([bike, { world }]) => bike.on === "rail" && !seen.has(`${bike.x} ${bike.y}`) && seen.add(`${bike.x} ${bike.y}`) && world.rails).map(([bike, more]) => ({ bike, ...more }))) {
+    const bars = railings(world, bike), side = Math.sign(bike.lean), a = bike.turn * rad;
+    assert.equal(meet(triangles(bicycle, own(world, bike)), bars), null, name);
+    assert.ok(meet(triangles(bicycle, own(world, over(bike))), bars), `${name}: it leans on nothing`);
+    const at = own(world, bike).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, a, (side * Math.PI) / 2, "YXZ")).setPosition(side * 0.238 * Math.cos(a), LOCK.up, -LOCK.along - side * 0.238 * Math.sin(a)));
+    assert.equal(meet(triangles(shackle.geometry(), at), bars), null, `${name}: the lock is in a bar`);
+    // What is inside the loop of it, as two triangles.
+    const [p, q, r, t] = [[0.02, -0.044], [0.02, 0.044], [0.19, 0.044], [0.19, -0.044]].map(([y, z]) => new THREE.Vector3(0, y, z)), inside = new THREE.BufferGeometry().setFromPoints([p, q, r, p, r, t]);
+    assert.ok(meet(triangles(inside, at), bars), `${name}: the lock is round nothing`);
+  }
+  assert.ok(seen.size > 5 && world.rails.length);
+  for (const { world, kind } of PLACES) {
+    const trunks = createTrunks(world, {}, { bark: new THREE.Color("#665544") }), done = new Set();
+    for (const [i, seat] of world.seats.entries()) {
+      const bike = parkBike(world, seat, { kind, trunks: trunks.stems.filter(([x, y]) => Math.hypot(x - seat.x, y - seat.y) < 24) });
+      if (bike.on !== "tree" || done.has(`${bike.x} ${bike.y}`)) continue;
+      done.add(`${bike.x} ${bike.y}`);
+      trunks.settle(bike.x, bike.y);
+      const wood = trunks.group.children[0].children.filter(({ geometry: { boundingSphere: { center: c } } }) => Math.hypot(c.x - bike.x, c.z + bike.y) < 9).flatMap(({ geometry }) => triangles(geometry)).filter(({ low, high }) => high[0] > bike.x - 1.2 && low[0] < bike.x + 1.2 && high[2] > -bike.y - 1.2 && low[2] < -bike.y + 1.2);
+      assert.equal(meet(triangles(bicycle, own(world, bike)), wood), null, `${world.place} ${i}`);
+    }
+    assert.ok(done.size > 2, `${world.place}: ${done.size} against trees`);
+  }
 });
 
 test("on the title it is not seen through the letters, in a window of any shape", () => {

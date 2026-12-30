@@ -112,19 +112,21 @@ async function regular({ stage, look, wait, game }, id, { there = true, rain = 0
   if (!all.bring(id, there, errand)) throw new Error(`Nowhere for ${id} to stand.`);
   const { p } = all.here.at(-1);
   if (warm) wait(warm);
-  let from = f + Math.PI + turn;
+  let from = f + Math.PI + turn, seen = () => true;
+  const about = () => [p.at[0], -p.at[2]];
   if (open) {
-    // From wherever there is nothing in the way, and nearest to his side.
-    const { solidsOf, gap } = await import("/src/sim/solid.js"), solids = solidsOf(game.world), [x, y] = all.here.at(-1).place, facing = p.body.yaw.x;
-    const seen = (a) => Array.from({ length: 12 }, (_, i) => 0.7 + (i / 11) * far).every((d) => { const u = x + Math.sin(a) * d, v = y + Math.cos(a) * d; return solids.near(u, v).every((one) => gap(one, u, v)[0] > 0.35); });
-    const off = (a) => Math.abs(Math.abs(Math.atan2(Math.sin(a - facing), Math.cos(a - facing))) - 1.1);
-    from = Array.from({ length: 24 }, (_, i) => f + (i * Math.PI) / 12).filter(seen).sort((a, b) => off(a) - off(b))[0] ?? from;
+    // From wherever there is nothing in the way, nearest to his side and to where the sun is.
+    const { solidsOf, gap } = await import("/src/sim/solid.js"), solids = solidsOf(game.world), { x: sx, z: sz } = stage.plate.uSunDir.value, sun = Math.atan2(sx, -sz);
+    seen = (a) => { const [x, y] = about(); return Array.from({ length: 12 }, (_, i) => 0.7 + (i / 11) * far).every((d) => { const u = x + Math.sin(a) * d, v = y + Math.cos(a) * d; return solids.near(u, v).every((one) => gap(one, u, v)[0] > 0.35); }); };
+    from = NaN;
+    open = () => { const off = (a) => Math.abs(Math.abs(turned(a - p.body.yaw.x)) - 1.1) + 0.5 * Math.abs(turned(a - sun)); return Array.from({ length: 24 }, (_, i) => f + (i * Math.PI) / 12).filter(seen).sort((a, b) => off(a) - off(b))[0] ?? f + Math.PI + turn; };
   }
-  return () => { if (!eyes) look([p.at[0], p.at[1] + high, p.at[2]], { far, from, up: 0.3, fov }); };
+  const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  return () => { if (open && (Number.isNaN(from) || !seen(from))) from = open(); if (!eyes) look([p.at[0], p.at[1] + high, p.at[2]], { far, from, up: 0.3, fov }); };
 }
 const KINDS = ["coat", "stick", "jogger", "pram", "plank", "scooter", "dogwalker", "trolley", "plant", "bags", "post"];
 const LOW = { far: 4.2, high: 0.62, open: true }; // near enough to see what is on the ground beside them
-const regulars = (id, { gap = 1 / 3, ...more } = {}) => ({ at: TOWN, cell: [240, 280], cols: 10, frames: 20, gap, run: regular, args: [id, more] });
+const regulars = (id, { gap = 1 / 3, cell = [240, 280], cols = 10, frames = 20, ...more } = {}) => ({ at: TOWN, cell, cols, frames, gap, run: regular, args: [id, more] });
 const wet = (id, more) => { const s = regulars(id, { rain: 2, ...more }); return { ...s, at: `${s.at}&sky=rain` }; };
 /** The crowd of pigeons, put down `at` one of their places and perhaps sent up, seen from a `from`, or going along with one or all of them. */
 async function crowd({ stage, look, wait }, { at = "green", up = null, aloft = 0, warm = 1, from = null, to = null, fov = 50, one = null, far = 1.4, high = 0.25, turn = 0.6 } = {}) {
@@ -180,7 +182,7 @@ export const STRIPS = {
   "mags-rain": wet("mags", { warm: 4 }), "tony-rain": wet("tony", { warm: 3.5 }), "phils-rain": wet("phils", { warm: 4, far: 6 }), "dennis-rain": wet("dennis", { warm: 3.5 }), "colette-rain": wet("colette", { warm: 3.5 }), "doreen-rain": wet("doreen", { warm: 3 }), "doreen-hurries": wet("doreen", { warm: 16 }), "perry-rain": wet("perry", { warm: 3.5 }),
   "mags-conducts": regulars("mags"), "mags-leads": regulars("mags", { music: true, warm: 5 }),
   "tony-walks": regulars("tony", { there: false, warm: 5 }), "tony-tidies": regulars("tony", { warm: 7, errand: 0, ...LOW }), "tony-dances": regulars("tony", { warm: 5, music: true, ...LOW }),
-  "tony-comes": regulars("tony", { there: false, warm: 3, gap: 1 / 2, ...LOW }), "tony-pats": regulars("tony", { warm: 4.5, gap: 1 / 2, errand: 1, ...LOW }), "tony-tells": regulars("tony", { warm: 3.5, errand: 2, ...LOW }), "tony-throws": regulars("tony", { warm: 3, errand: 3, gap: 1 / 1.7, ...LOW, far: 6.5 }), "tony-offers": regulars("tony", { warm: 3.5, errand: 4, gap: 1 / 1.7, ...LOW }),
+  "tony-comes": regulars("tony", { there: false, warm: 5.5, gap: 0.9, cell: [480, 420], cols: 4, frames: 8, ...LOW, far: 3.8 }), "tony-pats": regulars("tony", { warm: 4.5, gap: 1 / 2, errand: 1, ...LOW }), "tony-tells": regulars("tony", { warm: 3.5, errand: 2, ...LOW }), "tony-throws": regulars("tony", { warm: 3, errand: 3, gap: 1 / 1.7, ...LOW, far: 6.5 }), "tony-offers": regulars("tony", { warm: 3.5, errand: 4, gap: 1 / 1.7, ...LOW }),
   "phils-walk": regulars("phils", { there: false, warm: 6, far: 6 }), "phils-rest": regulars("phils", { far: 6 }),
   "dennis-stares": regulars("dennis", { there: false, warm: 9, gap: 1 / 2 }), "dennis-warns": regulars("dennis", { can: true, warm: 4 }),
   "colette-walks": regulars("colette", { there: false, warm: 5 }), "colette-checks": regulars("colette"), "colette-hides": regulars("colette", { crow: true, warm: 3 }), "colette-dances": regulars("colette", { music: true, warm: 4 }),
