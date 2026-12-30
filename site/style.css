@@ -186,7 +186,8 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #benches button.chosen { z-index: 9999 !important; }
 #benches button.chosen svg circle { fill: var(--ink); }
 #benches button.chosen svg path { fill: var(--paper); }
-#benches button.chosen b { display: block; }
+#benches button:is(.chosen, .meant) b { display: block; }
+#benches button.meant { z-index: 10000 !important; }
 #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 #lines path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 #yours { stroke: var(--red); stroke-width: 5; }

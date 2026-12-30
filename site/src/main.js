@@ -10,12 +10,13 @@ import { afternoons, PLACES, PICKED, FIRST_AFTERNOON, scoreKey } from "./afterno
 import { putAside, post, shoebox, tallyOf } from "./cards.js";
 import { openShoebox } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
+import { createSittings } from "./sittings.js";
 import { skyOf, known, lastSunny } from "./skies.js";
 import { kindOf, SUNNY, MADE } from "./sim/weather.js";
 import { KIND, TODAY, ANY_DAY, NO_SUN, LAST_SUN } from "./skywords.js";
 import { createPace } from "./pace.js";
 import { createMaking } from "./making.js";
-import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, MAKING } from "./words.js";
+import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ELSEWHERE, MAKING } from "./words.js";
 import { RULES, SETTLE } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
@@ -38,7 +39,8 @@ const carried = (place, date, sky) => (sky && !PICKED.some((a) => a.place === pl
 // The speaker plays what it is given here: anything with the methods described in music/tape.js.
 const print = $("print"), renderer = createRenderer(print), sound = createSound(createTape()), worlds = new Map(), loading = new Map();
 const making = createMaking({ calm }), LEFT_OFF = Symbol("the page has gone on to something else");
-let scene = null, frames = 0, before = 0, screen = "", turn = 0;
+const sittings = createSittings({ latest, remember });
+let scene = null, frames = 0, before = 0, screen = "", turn = 0, hold = null; // `hold` is what this tab has of the afternoon in the picture, if that is kept
 
 function fetchPlace(place, onProgress) {
   if (worlds.has(place)) return Promise.resolve(worlds.get(place));
@@ -64,7 +66,9 @@ async function openPlace(place, mine) {
     } catch (error) {
       if (mine !== turn) return null;
       console.warn(error);
-      await making.fail(MAKING.shut(PLACES[place]));
+      // The files of a version go when several newer ones have been published, and then only a new page can find any.
+      await making.fail(error.gone ? MAKING.old(!!sittings.find()) : MAKING.shut(PLACES[place]), error.gone ? MAKING.afresh : undefined);
+      if (error.gone) { location.reload(); return null; }
       making.begin(PLACES[place], place === "catford");
     }
   }
@@ -100,34 +104,42 @@ async function use(make) {
 /** Lets go of the scene there is, and has the making of another to look at. */
 function clear(name, town) {
   scene?.dispose();
-  scene = null;
+  scene = hold = null;
   making.begin(name, town);
   return ++turn;
 }
 
+let news = "", sunless = ""; // what the cover says first, and what it says of a day without sun
+/** What the cover says and offers, by what is on the device now. */
+function cover() {
+  const left = sittings.find(), played = latest("played", 0);
+  $("go-on").hidden = !left;
+  // There is nothing to open the shoebox for on a first visit.
+  if (($("box").hidden = !played && !latest("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
+  $("sit").className = left ? "line" : "plain";
+  $("sit").firstChild.textContent = left ? "Sit down afresh" : played ? "Sit down" : "Sit down for the first time";
+  const how = !left ? (news || sunless ? "" : COVER) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
+  $("cover").querySelector("p").textContent = [news, how, sunless].filter(Boolean).join(" ");
+}
 async function title() {
   clear();
   show("cover");
-  const left = recall("sitting");
-  $("go-on").hidden = !left;
-  // There is nothing to open the shoebox for on a first visit.
-  if (($("box").hidden = !recall("played", 0) && !recall("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
-  $("sit").className = left ? "line" : "plain";
-  $("sit").firstChild.textContent = left ? "Sit down afresh" : recall("played", 0) ? "Sit down" : "Sit down for the first time";
-  $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.` : COVER;
+  sunless = "";
+  cover();
   $("sunny").hidden = true;
-  if (recall("played", 0)) withoutSun();
+  if (latest("played", 0)) withoutSun();
   await use((step) => createHeading(renderer, { date: at ?? today(), phone, calm, at: numberIn(params, "title", null, -1, 59), step }));
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
 }
 
 /** Says so on the cover when today has no sun, and offers the last day that had. The first afternoon is always a sunny one, so nobody is told before that. */
 async function withoutSun() {
-  const mine = turn, sky = skyFor({ date: today() }), words = $("cover").querySelector("p");
+  const mine = turn, sky = skyFor({ date: today() });
   await sky.come;
   const kind = kindOf(sky.sky), sun = SUNNY.includes(kind) ? null : await lastSunny();
   if (mine !== turn || SUNNY.includes(kind)) return;
-  words.textContent = `${recall("sitting") ? `${words.textContent} ` : ""}${NO_SUN[kind]}${sun ? ` ${LAST_SUN(sun)}` : ""}`;
+  sunless = `${NO_SUN[kind]}${sun ? ` ${LAST_SUN(sun)}` : ""}`;
+  cover();
   if (!sun) return;
   $("sunny").textContent = `Sit down on ${shortDate(sun)}`;
   $("sunny").hidden = false;
@@ -145,9 +157,29 @@ const cardOf = ({ place, date, sky }, { warm, strip, units, cans, rollups }, bac
 /** Another afternoon has been begun over this one, which ends it. One in which nobody could have settled yet leaves nothing. */
 function giveUp({ place, date, options, round, back }) { if (back && round.gone >= SETTLE) send(cardOf({ place, date, sky: options?.sky }, { ...round, warm: Math.floor(round.well + 1e-6) }, back)); }
 
-/** An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. */
-async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null } = {}) {
-  const mine = clear(PLACES[place], place === "catford"), sky = skyFor({ date, options }), world = await openPlace(place, mine);
+/** Back at the title, because the afternoon in the picture has gone on in another tab, or was ended there. */
+function elsewhere() {
+  news = hold.over ? ELSEWHERE.over : ELSEWHERE.on;
+  title();
+  $("told").textContent = news;
+}
+/** Looks at the device again, where another tab may have been. */
+function lookAgain() {
+  if (document.hidden) return;
+  if (hold?.lost) return elsewhere();
+  if (screen === "cover") cover();
+  if (screen === "choose" && picked) setStart(picked.options.start);
+}
+addEventListener("storage", lookAgain);
+addEventListener("pageshow", lookAgain);
+document.addEventListener("visibilitychange", lookAgain);
+
+/**
+ * An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. One that is
+ * `plain` is kept, `left` is one broken off, and `held` is what this tab has of it already if it is only the day or the sky that changes.
+ */
+async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null, held = null } = {}) {
+  const mine = clear(PLACES[place], place === "catford"), sky = skyFor({ date, options }), own = (hold = plain ? held ?? sittings.take(left, giveUp) : null), world = await openPlace(place, mine);
   if (!world) return null;
   // The weather is waited for a little, so that neither the picture nor the rules often change under anybody.
   let come = false;
@@ -155,19 +187,18 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
   await making.step("sky");
   if (!come) await Promise.race([sky.come, new Promise((r) => setTimeout(r, 3000))]);
   if (mine !== turn) return null;
-  let last = 0, card = null, own = !!left;
+  let last = 0, card = null;
+  const away = () => setTimeout(() => { if (hold === own) elsewhere(); });
   return use((step) => createPlay({
     step, renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
     keep: plain ? (sitting) => {
-      const other = !own && latest("sitting");
-      own = true;
-      if (other) giveUp(other);
-      remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, side: options.side, start: options.start, sky: options.sky }, ...sitting });
+      if (!sitting) own.end();
+      else if (!own.keep({ place, date, options: { seat: options.seat, end: options.end, side: options.side, start: options.start, sky: options.sky }, ...sitting })) away();
     } : undefined,
     onPicture: (moment) => putAside({ place, date, sky: options.sky, ...moment }, plain),
     onDay: async (day, kept, { sky, ...seated }) => {
-      const air = day === date ? sky && { sky } : carried(place, date, sky), next = await lay({ place, date: day, options: { ...seated, ...air }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain: true, left: kept });
+      const air = day === date ? sky && { sky } : carried(place, date, sky), next = await lay({ place, date: day, options: { ...seated, ...air }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain: true, left: kept, held: own });
       if (!next) return;
       show("margin");
       next.start();
@@ -176,6 +207,8 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
     },
     // Nor does it count: only what was sat through from its beginning is a score.
     onScore({ state: { warm, byHand, ...state }, back, spare }, kind) {
+      // One that another tab has taken up is counted there.
+      if (own?.lost) return away();
       card = send(cardOf({ place, date, sky: options.sky }, { warm, ...state }, back), spare);
       if (!plain) return;
       const key = scoreKey(place, date, options.seat, kind), scores = latest("well", {});
@@ -184,6 +217,7 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       remember("played", latest("played", 0) + 1);
     },
     onOver(result) {
+      if (own?.lost) return;
       $("leave").textContent = "Back to the start";
       $("home").hidden = true;
       screen = "ending";
@@ -193,6 +227,7 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
   }));
 }
 async function begin(afternoon, left = null) {
+  news = "";
   remember("place", afternoon.place);
   const ready = await lay(afternoon, { hover: true, plain: true, left });
   if (!ready) return;
@@ -204,7 +239,7 @@ async function begin(afternoon, left = null) {
 // --- choosing an afternoon
 let picked = null, offered = [];
 async function choose(place = recall("place", "park"), sent = null) {
-  const list = afternoons().flatMap((a) => (sent && a.id === `today-${sent.place}` ? [sent, a] : [a])), scores = recall("well", {});
+  const list = afternoons().flatMap((a) => (sent && a.id === `today-${sent.place}` ? [sent, a] : [a])), scores = latest("well", {});
   show("choose");
   offered = list;
   $("list").innerHTML = Object.keys(PLACES).map((p) => `<div role="group" aria-label="${PLACES[p]}"><h2>${PLACES[p]}</h2>${list.filter((a) => a.place === p).map((a) => {
@@ -260,7 +295,7 @@ function setStart(start) {
   picked = { ...picked, options: { ...picked.options, start } };
   if (start === undefined) delete picked.options.start;
   $("begin").textContent = start === undefined ? "Sit down" : `Sit down at ${clockWords(start)}`;
-  const left = recall("sitting");
+  const left = sittings.find();
   $("about").textContent = `${start === undefined ? picked.words : BY_HAND}${left ? ` ${GIVES_UP(clockWords(left.round.t))}` : ""}`;
 }
 $("list").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && (b.dataset.id !== picked?.id || picked.options.start !== undefined || picked.options.sky !== offered.find((a) => a.id === picked.id)?.options.sky)) pick(offered.find((a) => a.id === b.dataset.id)); });
@@ -272,11 +307,11 @@ $("begin").addEventListener("click", () => {
   scene.start();
 });
 
-$("sit").addEventListener("click", () => { const places = recall("place", "park"); begin(recall("played", 0) ? afternoons().find((a) => a.daily && a.place === places) : FIRST_AFTERNOON); });
-$("go-on").addEventListener("click", () => { const left = recall("sitting"); if (left) begin(left, left); });
+$("sit").addEventListener("click", () => { const places = recall("place", "park"); begin(latest("played", 0) ? afternoons().find((a) => a.daily && a.place === places) : FIRST_AFTERNOON); });
+$("go-on").addEventListener("click", () => { const left = sittings.find(); if (left) return begin(left, left); news = ELSEWHERE.over; cover(); $("sit").focus(); });
 $("other-one").addEventListener("click", () => choose());
 $("box").addEventListener("click", openShoebox);
-$("leave").addEventListener("click", title);
+$("leave").addEventListener("click", () => { news = ""; title(); });
 async function hear(want) { await sound.toggle(want); $("sound").textContent = sound.on ? "Turn sound off" : "Turn sound on"; }
 $("sound").addEventListener("click", () => hear());
 addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "m" && !ev.metaKey && !ev.ctrlKey && !ev.repeat && ev.target.tagName !== "INPUT") hear(); });

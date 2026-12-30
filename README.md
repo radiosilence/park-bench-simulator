@@ -62,10 +62,15 @@ day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
 An afternoon that is broken off, by a reload or by Pause, is kept in the browser and offered on the cover until it is
-finished or another is begun. It holds where and when it was, how far along everything in the bag is, the can, the twig, the speaker and who was there,
-and whether its time was set by hand, but not a lit rollup. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
+finished or another is begun. It holds where and when it was, how far along everything in the bag is, the can, the twig, the speaker and the
+piece on it, a lit rollup, the clue in hand with its letters, who was there, and whether its time was set by hand. The speaker is silent until it is asked for again. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
 whose benches have since changed is begun afresh. So is one begun under other rules: `RULES` in `sim/things.js` goes up
 whenever what is kept stops meaning what it did. One opened from an address is not kept.
+
+The page may be open in several tabs, and an afternoon belongs to the one that sat down to it last. `site/src/sittings.js` gives each
+an identity and a count that goes up with each save, and a tab writes, ends and scores only what is still its own. What the
+cover offers is read from the device when it is shown, when its button is pressed and whenever the tab is seen again. A tab
+whose afternoon was taken up or ended in another goes back to the cover and says so.
 
 A bench without a back and a picnic table can be sat on from both sides. OpenStreetMap gives such a seat one direction or none, so
 `openSide` in `sim/sides.js` begins on the other side where that sees a quarter as far again. The end of the bench stays the
@@ -381,7 +386,8 @@ fifth of the time is dropped from the data (`DOUBTED` in `pipeline/catford.mjs`)
 
 A push to `main` that touches `site` publishes it to GitHub Pages. Pages lets a browser keep each file for ten minutes, so
 `tools/publish.mjs` puts every version's files in a folder named after its commit, `v/<commit>/`, and the page starts all
-its relative addresses there. A page that was kept goes on using its own version, since the last five stay up. Every
+its relative addresses there. A page that was kept goes on using its own version, since the last five stay up. An older one
+that asks for a map gets none, and offers to load the page afresh. Every
 address in the page is therefore relative, except the preview picture in `index.html`, which link previews need in full.
 
 ## Data

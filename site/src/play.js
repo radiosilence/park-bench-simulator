@@ -79,7 +79,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   let feeding = null, empty = null, sent = [], stepped = null, murmured = 0, named = null, march = null;
   const countOf = {};
   let setting = null, going = 0, touching = null; // the clock's hands while they are held, and what the mouse is on that a hand could use
-  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
+  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, meant = null, pointed = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
   let wayWanted = null; // the side asked for of a bench that is not sat on yet
   let foot = null; // whoever is up and about, as sim/walk.js has them, with the way they look
   let spin = 0, heading = null; // from above: the way the picture is being turned, 1 for clockwise, and the bearing it is on its way to
@@ -504,12 +504,15 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (!foot) flock.startle(1.2);
     send();
     // A bench that somebody has spoken of, or that a crow or somebody you know is on, is straight ahead and in the picture.
-    const { x, y } = foot ?? seat(), told = world.seats[state.tips.findLast((t) => t.until > state.t && t.seat !== state.seat)?.seat ?? sent[0]?.seat ?? round.sitters()[0]?.seat];
+    const { x, y } = foot ?? seat(), tip = state.tips.findLast((t) => t.until > state.t && t.seat !== state.seat && !!t.dry === afternoon.rains(state.t)), told = world.seats[tip?.seat ?? sent[0]?.seat ?? round.sitters()[0]?.seat];
     over = { x, y, yaw: told ? Math.atan2(told.x - x, told.y - y) / rad : from.yaw, high: 95 };
-    if (told) rise([{ x, y }, told], 300);
+    if (told) rise([{ x, y }, told], 420);
+    meant = tip?.seat ?? null;
+    const news = meant !== null && tip !== pointed && W.MEANT(walkTo(meant));
+    if (news) pointed = tip;
     look.pitch = clamp(look.pitch, -40, 10);
     stage.seats.enlarge(3);
-    fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(lie()); choose(near(state.seat) ? state.seat : null); goneAhead(); });
+    fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(news || lie()); choose(near(state.seat) ? state.seat : null); goneAhead(); });
     drawBag();
   }
   /** Back to where the view from above was called up from. */
@@ -1016,7 +1019,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const { sunrise, sunset } = sunDay(world, day), t = Math.floor(clamp(shownAt(), sunrise, sunset - 1));
     letGo();
     const kept = round.keep();
-    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true }, made, speaker: box.out, moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
+    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true }, ...besides(), moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
   }
   listen($("when"), "click", () => clock());
   listen($("let-go"), "click", () => letGo());
@@ -1111,24 +1114,26 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
 
   // --- the crossword
+  let clue = left?.clue && left.clue.n < CLUES.length ? { ...left.clue, since: Math.min(left.clue.since, state.t) } : null; // the one being puzzled over, which waits while the paper is in the bag
   function nextClue() {
     if (state.out?.kind !== "crossword" || state.out.solved >= CLUE_COUNT) { solving = null; return drawBag(); }
-    const [words, reply] = CLUES[(plan.seed + recall("clues", 0)) % CLUES.length];
-    remember("clues", recall("clues", 0) + 1);
-    solving = { reply, given: 0, since: state.t };
+    if (!clue) { const done = latest("clues", 0); clue = { n: (plan.seed + done) % CLUES.length, typed: "", given: 0, since: state.t }; remember("clues", done + 1); }
+    const [words, reply] = CLUES[clue.n];
+    solving = Object.assign(clue, { reply });
     $("clue").textContent = `${words} (${reply.length})`;
-    $("letters").value = "";
+    $("letters").value = clue.typed = clue.typed.slice(0, reply.length);
     $("letters").maxLength = reply.length;
     $("letters").style.width = `calc(${reply.length} * 1.002em - 2px)`;
-    $("letters").placeholder = "·".repeat(reply.length);
+    letterHints();
     $("letters").setAttribute("aria-label", `${words}, ${reply.length} letters`);
     drawBag();
   }
   listen($("letters"), "input", () => {
     if (!solving) return;
     const typed = $("letters").value.toUpperCase().replace(/[^A-Z]/g, "");
-    $("letters").value = typed;
+    $("letters").value = solving.typed = typed;
     if (typed !== solving.reply) return;
+    clue = null;
     round.solve();
     heard = state.log.length;
     sound?.play("pencil");
@@ -1136,11 +1141,12 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     nextClue();
   });
   listen($("letters"), "keydown", (ev) => { ev.stopPropagation(); if (ev.key === "Escape" || ev.key === "Enter") print.focus({ preventScroll: true }); });
+  const letterHints = () => { $("letters").placeholder = solving.reply.slice(0, solving.given) + "·".repeat(solving.reply.length - solving.given); };
   /** Hints come by themselves, a letter at a time, for anyone stuck. */
   function hint() {
     if (!solving || state.t - solving.since < 5 * (solving.given + 1) || solving.given >= solving.reply.length - 1) return;
     solving.given++;
-    $("letters").placeholder = solving.reply.slice(0, solving.given) + "·".repeat(solving.reply.length - solving.given);
+    letterHints();
   }
 
   // --- the margin
@@ -1331,7 +1337,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function choose(i, passing = false) {
     chosen = i;
     if (!passing) { settled = i; $("up").disabled = i === null; }
-    benchButtons.forEach((b, k) => b.classList.toggle("chosen", k === i));
+    // The one that somebody spoke of keeps its name and its walk in sight until another is pointed at, since several may be called the same.
+    benchButtons.forEach((b, k) => { b.classList.toggle("chosen", k === i); b.classList.toggle("meant", k === meant && (i === null || i === state.seat)); });
     if (document.activeElement?.closest("#benches") && i !== null) benchButtons[i].focus({ preventScroll: true });
   }
   const wayButtons = [...$("ways").children];
@@ -1466,7 +1473,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const { camera } = stage, at = (u, v) => project(u, v), sky = edges(), sun = afternoon.day.at(Math.min(shownAt(), afternoon.sunset - 1)), page = print.getBoundingClientRect();
     // The benches come first, with their signs and the lines back to them, and so does whatever else is on the picture.
     const taken = projected.filter((p) => p.shown).map((p) => [Math.min(p.at[0] - 14, p.x), Math.min(p.at[1] - 14, p.y), Math.max(p.at[0] + 14, p.x), Math.max(p.at[1] + 14, p.y)]);
-    for (const el of [chosen !== null && projected[chosen].shown && benchButtons[chosen].querySelector("b"), $("ways"), $("compass"), $("up")]) { const r = el && el.getClientRects()[0]; if (r) taken.push([r.left - page.left, r.top - page.top, r.right - page.left, r.bottom - page.top]); }
+    for (const el of [...[chosen, meant].map((i) => i !== null && projected[i].shown && benchButtons[i].querySelector("b")), $("ways"), $("compass"), $("up")]) { const r = el && el.getClientRects()[0]; if (r) taken.push([r.left - page.left, r.top - page.top, r.right - page.left, r.bottom - page.top]); }
     const laid = layNames(world, { at, yaw, eye: [camera.position.x, -camera.position.z, camera.position.y], wide, tall }, { taken, shaded: (u, v) => sky && lightAt(world, u, v, sun, 0.05) !== SUN, before: was?.laid ?? [], most: Math.min(24, Math.round((wide * tall) / 24000)) });
     stage.names.write(laid);
     lettered = { x, y, yaw, high, chosen, wide, tall, t: state.t, laid, seen: `${x} ${y} ${yaw} ${high}` };
@@ -1748,12 +1755,16 @@ export async function createPlay({ renderer, world, date, options = {}, params =
 
   // --- an afternoon that is broken off can be gone on with
   let storedAt = 0, stored = "";
+  /** What the round does not know of: the birds of the day, the speaker and what is on it, the clue in hand and its letters, and what is left of a rollup. */
+  function besides() {
+    const { smoking: s } = hands;
+    return { made, speaker: box.out, tune: tunes?.title, ...(clue && { clue: { n: clue.n, typed: clue.typed, given: clue.given, since: clue.since } }), ...(s && { rollup: { burnt: s.burnt, lit: s.lit } }) };
+  }
   function store() {
-    const now = `${state.t} ${state.log.length} ${box.out}`;
-    // Nothing is written that has not changed, so that a tab left open does not put an old afternoon over a newer one.
+    const now = `${state.t} ${state.log.length} ${box.out} ${tunes?.title} ${clue?.n} ${clue?.typed} ${hands.smoking?.lit}`;
     if (!keep || now === stored || mode === "opening" || mode === "end" || state.phase !== "sitting") return;
     stored = now;
-    keep({ round: round.keep(), made, speaker: box.out, back: written(), worth: taken ?? undefined });
+    keep({ round: round.keep(), ...besides(), back: written(), worth: taken ?? undefined });
     keepBirds();
   }
   /** The page may never come back, so a time that is being set counts as set. */
@@ -1769,6 +1780,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function resume() {
     rejoin();
     if (left.speaker) { box.out = true; stage.seats.box.show(true, true); }
+    if (left.tune) tunes?.cue(left.tune); // it says nothing until it is asked to
+    if (left.rollup) hands.smoking = { ...left.rollup, t: 0, act: null };
     made.push(...left.made);
     if (state.out?.kind === "crossword") nextClue();
   }

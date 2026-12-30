@@ -55,8 +55,9 @@ export function createMaking({ calm }) {
       if (calm) sheet.hidden = true;
       else setTimeout(() => { if (sheet.classList.contains("done")) sheet.hidden = true; }, 260);
     },
-    /** Says that something did not come, and waits to be asked to try again. */
-    fail(words) {
+    /** Says that something did not come, and waits for the button that offers what can be done about it. */
+    fail(words, button = MAKING.again) {
+      retry.textContent = button;
       say(words, 0);
       $("told").textContent = words;
       retry.hidden = false;

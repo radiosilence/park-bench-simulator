@@ -89,6 +89,8 @@ export const LEFT = {
 };
 /** The same, for one begun under rules that have changed since. */
 export const LEFT_BEFORE = (date, place) => `You were half way through ${date}, in ${place}. The bench has different rules now, so it'll start from the top.`;
+/** Said on the cover to a tab whose afternoon another tab has had since. */
+export const ELSEWHERE = { on: "You took that afternoon up in another tab, and it went on there.", over: "That afternoon was ended in another tab." };
 export const AFRESH = "Same afternoon, same bench, from the top. Sitting comfortably is what counts now.";
 /** Said beside the button that begins another. */
 export const GIVES_UP = (time) => `This ends the one you left at ${time}.`;
@@ -168,6 +170,8 @@ export const ASK = {
 export const NO = { stranger: "They give it a while, and then say no problem in a way that means it is one.", dog: "The dog leaves without looking back. You eat the crusts in silence." };
 export const FED = "Gone in one. The dog lies down on your feet, and it's like wearing a loaf.";
 export const TOLD = (place, until) => `“${place} keeps it till ${until},” they say. “I've been coming here years.”`;
+/** Said from above, the first time after somebody has spoken of a bench. */
+export const MEANT = (walk) => `The one they meant is straight ahead, ${walk} min. Its sign is up.`;
 export const ALONE = "They get up, say “right then”, and go. You can shuffle again.";
 export const CAT = "There's a cat asleep on the other end. You don't move a cat.";
 export const SHUFFLE = "Shuffle along";
@@ -268,4 +272,6 @@ export const MAKING = {
   shut: (name) => `The way to ${name} is shut: the map wouldn't come.`,
   spoilt: "The print came out blank.",
   again: "Try again",
+  old: (kept) => `This page is so old that its maps have been thrown out.${kept ? " Your afternoon hasn't." : ""}`,
+  afresh: "Load the page afresh",
 };
