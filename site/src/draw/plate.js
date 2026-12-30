@@ -175,7 +175,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         float ink = max(shadeInk(vWorld + n * 0.03, vWorld.y - ground), smoothstep(0.03, -0.03, facing));
         if (d < uMidFar) ink = max(ink, midInk(vWorld + n * 0.05));
         ${near ? "float across = fineness(vWorld); if (ink < 1.0) ink = max(ink, max(smallInk(vWorld + n * 0.006), railInk(vWorld, across)));" : ""}
-        if (uNight > 0.0) { faces = n; above = vWorld.y - ground; ink = mix(ink, 0.5 - 0.5 * dot(n, vec3(0.42, 0.72, 0.55)), uNight); }
+        if (uNight > 0.0) { faces = n; above = vWorld.y - ground; ink = mix(ink, 0.5 - 0.5 * dot(n, vec3(0.42, 0.72, 0.55)), uNight * (1.0 - uStrong)); }
         vec3 paper = vTint;
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
         float dim = max(ink, 1.0 - sunned); // how little sun there is to drown a lamp

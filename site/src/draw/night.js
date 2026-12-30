@@ -1,17 +1,21 @@
 import * as THREE from "three";
 import { lightsOf, isLit } from "../sim/hours.js";
+import { MOONLIT } from "../sim/moon.js";
 
 // The street after dark. By day it is paper with shade printed on it; at night the paper is dark and the light is printed.
 // The colours that everything shares are turned down, and where a lamp reaches comes from a map of light seen from above,
 // which plate() in draw/skylight.js looks at once for each pixel. However many lamps there are, it costs the same look.
+// Once the sun is well down the moon stands in its place, and what drew the shade by day draws it by moonlight.
 
-const c = (hex) => new THREE.Color(hex), { lerp, smoothstep } = THREE.MathUtils;
+const c = (hex) => new THREE.Color(hex), MOON = c("#9aabd8"), GLINT = c("#aeb5a2"), { lerp, smoothstep } = THREE.MathUtils;
 const DARK = { light: c("#66749c"), ink: c("#454f78"), zenith: c("#232e4f"), horizon: c("#56546a"), cloud: c("#4a5069"), shade: c("#333c58"), haze: c("#38425f"), fog: c("#4d5268") };
 const TOWN = { ...DARK, light: c("#75809f"), ink: c("#525a80"), zenith: c("#303a61"), horizon: c("#7d6f78"), cloud: c("#6d6579"), shade: c("#494a68"), haze: c("#474e6b"), fog: c("#5d5d70") }; // where a town lights its own sky
 export const SODIUM = "#ffc873", WINDOW = "#ffdf9c", BEAM = "#fff0cf", TAIL = "#ff4a36", COLD = "#dbe6ee";
 const FINE = 512, SPAN = 104; // texels and metres across the map that follows the eye
 
 export const NIGHT_GLSL = /* glsl */ `
+uniform float uMoon; // how clearly the moon is seen where uSunDir points
+uniform vec3 uAway; // towards the sun that lights it
 uniform float uNight, uLamps, uTown; // how far the day has gone out, how far the lamps have come on, and how much of a town there is under the sky
 uniform sampler2D uPools, uPoolsNear; // light on the ground: its colour, and how near its middle a place is
 uniform vec4 uPoolBox, uPoolNearBox; // corner, extent
@@ -94,11 +98,11 @@ function painter(room) {
   };
 }
 
-export const nightUniforms = () => ({ uNight: { value: 0 }, uLamps: { value: 0 }, uTown: { value: 0 }, uPools: { value: null }, uPoolsNear: { value: null }, uPoolBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolNearBox: { value: new THREE.Vector4(0, 0, 1, 1) } });
+export const nightUniforms = () => ({ uNight: { value: 0 }, uMoon: { value: 0 }, uAway: { value: new THREE.Vector3(0, -1, 0) }, uLamps: { value: 0 }, uTown: { value: 0 }, uPools: { value: null }, uPoolsNear: { value: null }, uPoolBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uPoolNearBox: { value: new THREE.Vector4(0, 0, 1, 1) } });
 
 /** Keeps the map of light, and turns the day down. `town` is null where there are no lamps. */
 export function createNight(renderer, world, plate, palette, town) {
-  const NIGHT = town ? TOWN : DARK, ink = palette.ink.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
+  const NIGHT = town ? TOWN : DARK, ink = palette.ink.clone(), glow = palette.glow.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
   const sheet = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   let far = null, near = null, lit = -1, minute = 0;
   plate.uTown.value = town ? 1 : 0;
@@ -112,19 +116,28 @@ export function createNight(renderer, world, plate, palette, town) {
     fixed,
     /** Paints the fixed map afresh before the next picture. */
     again() { if (far) far.stale = true; },
-    /** Turns the shared colours down for the sun at `altitude` at the minute `t`, once the light of the day has been worked out. */
-    light(altitude, t) {
+    /** Turns the shared colours down for the `sun` at the minute `t`, once the light of the day has been worked out, and `moon` up if it is that which throws the shadows. */
+    light(sun, t, moon = null) {
+      const { altitude } = sun, strong = plate.uStrong.value;
       minute = t;
       const night = 1 - smoothstep(altitude, -0.11, 0.02), gone = 1 - smoothstep(altitude, -0.17, -0.02);
       plate.uNight.value = night;
       plate.uLamps.value = town ? 1 - smoothstep(altitude, -0.025, 0.012) : 0;
       plate.uInk.value.copy(ink);
+      plate.uGlow.value.copy(glow);
+      plate.uMoon.value = 0;
       if (!night) return;
       const to = (k, colour, by = night) => plate[k].value.lerp(colour, by);
-      to("uGrey", NIGHT.light); to("uSunTint", NIGHT.light); to("uGreyInk", NIGHT.ink); to("uInk", NIGHT.ink);
+      to("uGrey", NIGHT.light); to("uSunTint", NIGHT.light); to("uGreyInk", NIGHT.ink); to("uInk", NIGHT.ink); to("uGlow", GLINT);
       to("uZenith", NIGHT.zenith); to("uHorizon", NIGHT.horizon); to("uCloud", NIGHT.cloud); to("uCloudShade", NIGHT.shade); to("uHaze", NIGHT.haze); to("uFog", NIGHT.fog);
       plate.uLow.value = lerp(plate.uLow.value, 0, gone);
       plate.uStrong.value *= 1 - night;
+      if (!moon) return;
+      const shows = smoothstep(moon.altitude, 0, 0.06) * smoothstep(MOONLIT - altitude, 0, 0.05), power = shows * smoothstep(moon.altitude, 0.02, 0.3) * moon.full ** 0.7;
+      plate.uMoon.value = shows;
+      plate.uAway.value.set(sun.x, sun.rise, -sun.y).normalize();
+      plate.uStrong.value += strong * power;
+      plate.uSunTint.value.lerp(MOON, power);
     },
     /** Paints the light round the eye, with whatever is driving about in it. */
     draw(at) {

@@ -492,7 +492,15 @@ buildings, and `LITTER` for where leaves lie in winter. Everybody walks round th
 
 `draw/night.js` turns the street down after sunset. The colours that everything shares go dark, and where lamplight falls is painted, seen from above, into two
 small maps: one of the whole street, painted once from `lampsOf()`, and a finer one round the eye, painted for each picture with the headlamps in it. `plate()` looks
-the light up for each pixel and prints it in two flat steps, so the number of lamps does not change what a picture costs. None of it is on until the sun is about to set.
+the light up for each pixel and prints it in two flat steps, so the number of lamps does not change what a picture costs. None of it is on until the sun is about to set. The lamps themselves are in
+`lightsOf()` in `sim/hours.js`, so that the rules and the picture have the same ones, and a lamp post that `sim/kerbside.js` would stand on top of something else slides along the kerb.
+
+Each front opens and shuts at its own hour, and its panes, sign and light on the pavement go with it. Nobody has looked those hours up: `pipeline/hours.mjs` has usual ones
+for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts. `isLit()` is the one question to ask of a front.
+Minutes go on past midnight, so that 1500 is one in the morning. The signals show green or red with the traffic, and the red or green figure with them.
+
+Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw
+its shadows and the same clouds cover it. How strong it is goes by its phase. It is the only light that the park has.
 
 `PAINT` in the same file is what is painted on the road from the lights to the bookshop: lines, dashes, zigzags and words,
 measured from the kerbs given in `ROAD`. It becomes `paint` in the scene, which any stretch may add to, and `draw/paint.js`
