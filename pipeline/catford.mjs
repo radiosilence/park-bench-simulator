@@ -75,7 +75,7 @@ const south = named("Bromley Road").filter((n) => spots.get(n)?.[1] < 60), north
 /** Every four metres along a chain of nodes, on the left where the road is shared, with the corners taken wide. `against` holds the nodes where buses alone come the other way, along the far kerb. */
 function lane(nodes, against = new Set()) {
   const raw = nodes.map((n, i) => {
-    const [x, y] = spots.get(n), a = spots.get(nodes[Math.max(0, i - 1)]), b = spots.get(nodes[Math.min(nodes.length - 1, i + 1)]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, off = against.has(n) ? 5 : twoWay.has(n) ? (y > 1055 ? 3.4 : 1.9) : 0;
+    const [x, y] = spots.get(n), a = spots.get(nodes[Math.max(0, i - 1)]), b = spots.get(nodes[Math.min(nodes.length - 1, i + 1)]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, off = twoWay.has(n) ? (y > 1055 ? 3.4 : 1.9) : against.has(n) ? 3.1 : 0;
     return [x - ((b[1] - a[1]) / l) * off, y + ((b[0] - a[0]) / l) * off];
   });
   const even = [];
