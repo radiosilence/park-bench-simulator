@@ -70,7 +70,7 @@ vec3 plate(vec3 paper, float ink, float haze) {
   float lit = sunned < 0.0 ? uStrong : sunned;
   // Without the sun on it the paper itself is duller.
   paper = mix(paper, vec3(dot(paper, vec3(0.3, 0.55, 0.15))), 0.2 * (1.0 - lit));
-  vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.55, 1.0, lit)) * (1.0 + uFlash * 0.5);
+  vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.26, 1.0, lit)) * (1.0 + uFlash * 0.5);
   c = mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink * lit), haze);
   return mix(c, uFog, mistTo(stands));
 }

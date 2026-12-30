@@ -10,6 +10,7 @@
 // both ends. `open` is what is between them: "glass" (with `panes`, a `door` counted from the left, and `sill` metres of wall
 // under the glass), "shutter" (with its colour as `metal`) or "wall". `goods` are the colours of what is in the window, and
 // `blinds` that of the windows of a place that shows nothing. `awning` has a colour and may have words along its edge.
+// `entry` is the way up to the flats, at the left: `wide` metres of boarding with a door in it. `lamps` hang over a sign.
 // `boards` hang anywhere on the wall: `u` along it from the left, `up` its middle, `wide` and `high` in metres, and `side` a
 // point by another wall than the front.
 const WHITE = "#f3efe4", BLACK = "#24272b", GOLD = "#d9b45c", CREAM = "#efe5cd", NAVY = "#26356f";
@@ -24,7 +25,7 @@ export const SHOPS = [
   { at: [968, 995.5], to: [968, 990], trade: "restaurant", known: "photo", sign: { on: BLACK, says: [["WAYFARER", WHITE, 1.15]], sub: [["RESTAURANT   AFGHAN CUISINE", GOLD]] }, front: BLACK, open: "shutter", metal: "#3a3f43" },
   { at: [968, 985], trade: "parcels", known: "photo", sign: { on: "#2a2d31", says: [["WE SHIP TO", WHITE], ["NIGERIA", "#6fbf5a"]], sub: [["AND THE REST OF THE WORLD", WHITE]] }, front: BLACK, piers: WHITE, open: "glass", panes: 2, door: 1, sill: 0.3, goods: ["#6fbf5a", "#d9a765", "#e9e4d6"] },
   { at: [968, 979.5], trade: "shisha lounge", known: "photo", sign: { on: BLACK, says: [["SHISHA", "#c9c4b8"]] }, front: BLACK, open: "shutter", metal: "#33373b" },
-  { at: [968, 974.5], trade: "groceries", known: "photo", sign: { on: BLACK, says: [["DAMSON MARKET", WHITE, 0.8]] }, front: BLACK, piers: WHITE, open: "glass", panes: 3, door: 2, sill: 0.5, goods: G.fruit, awning: { on: "#2f3337" } },
+  { at: [968, 974.5], trade: "butcher", known: "photo", sign: { on: BLACK, says: [["DAMSON HALAL MARKET", WHITE, 0.8]] }, front: BLACK, piers: WHITE, open: "glass", panes: 3, door: 2, sill: 0.5, goods: G.fruit, awning: { on: "#2f3337" } },
   { at: [968, 968.5], trade: "cafe", known: "photo", sign: { on: BLACK, says: [["STIR CAFE", WHITE, 1.25]], lit: 1 }, front: BLACK, piers: WHITE, open: "glass", panes: 4, door: 2, sill: 0.35, goods: G.cakes, awning: { on: "#2f3337", says: [["CAPPUCCINO  LATTE  MOCHA  PANINI  SALAD", WHITE]] } },
   { at: [969, 951], trade: "restaurant", known: "photo", sign: { on: BLACK, says: [["TASTE", "#f0c23a"], ["SOLE", WHITE], ["GOOD", "#e8823a"]], sub: [["FUSION OF FLAVOURS", WHITE]] }, front: "#2b2622", open: "glass", panes: 3, door: 2, sill: 0.4, goods: ["#8f5fa0", "#4fa08f", "#d9a441"] },
   { at: [968, 945.5], trade: "kebabs", known: "photo", sign: { on: "#d0302c", says: [["LEWISHAM ZEST KEBAB", WHITE]], slant: 0.16 }, strip: { on: "#6f6a34", says: [["KEBABS  BURGERS  CHICKEN", WHITE]] }, front: "#c8302a", open: "shutter", metal: "#39436a" },
@@ -49,10 +50,11 @@ export const SHOPS = [
   { at: [908, 862], trade: "barber", known: "photo", sign: { on: BLACK, says: [["ZAGS", "#d4302c", 1.3], ["BARBERS", WHITE]] }, strip: { on: "#e6e2d8", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#5f6a6e", piers: "#d9d0ba", open: "glass", panes: 3, door: 1, sill: 0.4, goods: ["#e9e4d6", "#c94c3c"] },
   { at: [908, 856.5], trade: "cafe", known: "photo", sign: { on: "#2b3fc0", says: [["NEB'S", WHITE, 1.15], ["CAFE", WHITE, 1.15]], lit: 1 }, front: "#23262a", piers: "#d9d0ba", open: "shutter", metal: "#33373b", awning: { on: "#26306a", says: [["CAFE & SANDWICH BAR  BAGUETTES  PANINIS", "#f0c86a"]] } },
   { at: [908, 850], trade: "smoothies", known: "photo", sign: { on: "#55704e", says: [["FAUNA", WHITE, 1.1]] }, front: "#4a6446", open: "glass", panes: 4, door: 2, sill: 0.45, goods: ["#e9c86a", "#c9d8c0"] },
-  { at: [908, 843], trade: "groceries", known: "photo", sign: { on: "#2a2d31", says: [["EUROPEAN MARKET", WHITE]] }, strip: { on: "#f2d02c", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#e6c42a", open: "glass", panes: 4, door: 2, sill: 0.5, goods: G.tins },
-  { at: [908, 835.5], trade: "dry cleaners", known: "photo", sign: { on: "#222528", says: [["CATFOLD", GOLD, 1.25]], sub: [["DRY CLEANERS", GOLD]] }, front: "#26292c", open: "shutter", metal: "#9a8fb0" },
-  { at: [908, 831], trade: "barber", known: "photo", sign: { on: "#efece4", says: [["GOOD 'N' MANE", "#c0302c"]] }, front: "#3f454b", open: "glass", panes: 3, door: 1, sill: 0.35, goods: ["#e9e4d6", "#33373b"] },
-  { at: [908, 826.5], trade: "coffee", known: "photo", sign: { on: "#202326", says: [["SWERVESMITHS", WHITE, 0.6]] }, front: "#25292c", open: "glass", panes: 3, door: 1, sill: 0.35, goods: G.cakes },
+  { at: [908, 843], trade: "groceries", known: "photo", sign: { on: "#2a2d31", says: [["EUROPEAN MARKET", WHITE]] }, strip: { on: "#f2d02c", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#e6c42a", entry: { wide: 1.7, on: "#33393e", door: "#e6e3da" }, open: "glass", panes: 4, door: 2, sill: 0.5, goods: G.tins },
+  { at: [908, 835.5], trade: "dry cleaners", known: "photo", sign: { on: "#222528", says: [["CATFOLD", GOLD, 1.25]], sub: [["DRY CLEANERS", GOLD]], lamps: 4 }, front: "#26292c", open: "shutter", metal: "#9a8fb0" },
+  { at: [908, 831], trade: "barber", known: "photo", sign: { on: "#efece4", says: [["GOOD 'N' MANE", "#c0302c", 1.2]] }, front: "#25292c", entry: { wide: 1.35, on: "#3f454b", door: "#1f2225" }, open: "glass", panes: 2, door: 1, sill: 0.45, goods: ["#e9e4d6", "#33373b"] },
+  { at: [908, 826.5], trade: "coffee", known: "photo", sign: { on: "#202326" }, front: "#22262a", open: "glass", panes: 2, door: 1, sill: 0.55, awning: { on: "#26292d", says: [["SWERVESMITHS", WHITE]], size: 0.19, reach: 0.75 } },
+  { at: [908, 826.5], side: [917.7, 826.3], trade: "coffee", known: "photo", sign: { on: "#202326" }, front: "#22262a", open: "glass", panes: 2, door: 9, sill: 0.55 },
 ];
 
 const inside = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };

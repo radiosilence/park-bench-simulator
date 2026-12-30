@@ -46,11 +46,12 @@ function face(b, [ax, ay, bx, by], ground) {
     }
   };
   /** A sign: its board, and one row of words or a second smaller one under it. */
-  const sign = ({ on, says = [], sub, slant, serif, lit, panel }, s0, s1, h0, h1, d, deep = true) => {
+  const sign = ({ on, says = [], sub, slant, serif, lit, panel, lamps = 0 }, s0, s1, h0, h1, d, deep = true) => {
     const h = h1 - h0, m = (s0 + s1) / 2, room = (s1 - s0) * 0.9;
     if (on) (deep ? slab : quad)(s0, s1, h0, h1, d, c(on));
     if (panel) quad(s0 + 0.22, s1 - 0.22, h0 + h * 0.13, h1 - h * 0.13, d + 0.02, c(panel));
     const out = d + (panel ? 0.05 : 0.035);
+    for (let i = 0; i < lamps; i++) { const s = s0 + ((i + 0.5) / lamps) * (s1 - s0); b.tube([[...at(s, h1 + 0.22, 0), 0.016], [...at(s, h1 + 0.3, 0.3), 0.016], [...at(s, h1 + 0.16, 0.5), 0.016]], INK, { sides: 5 }); b.tube([[...at(s, h1 + 0.2, 0.5), 0.05], [...at(s, h1 + 0.02, 0.48), 0.13]], INK, { sides: 9 }); }
     if (says.length) words(says, m, h0 + h * (sub ? 0.42 : 0.26), h * (sub ? 0.42 : 0.48), room, out, { slant, serif, lit });
     if (sub) words(sub, m, h0 + h * 0.13, h * 0.17, room, out);
   };
@@ -60,11 +61,19 @@ function face(b, [ax, ay, bx, by], ground) {
 function front(b, shop, ground) {
   const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
   if (open) {
-    const wood = c(shop.front), edge = 0.2, s0 = edge, s1 = l - edge, name = shop.sign ? TOP - SIGN : TOP, head = name - (shop.strip ? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
+    const { entry } = shop, wood = c(shop.front), edge = 0.2, s0 = edge + (entry?.wide ?? 0), s1 = l - edge, name = shop.sign ? TOP - SIGN : TOP, head = name - (shop.strip ? STRIP : 0), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
     quad(0.02, l - 0.02, -0.3, TOP, DEEP.wood, wood);
     for (const s of [0.02, l - 0.02 - edge]) slab(s, s + edge, -0.3, name, DEEP.pier, piers ? c(piers) : wood);
     if (shop.sign) sign(shop.sign, 0.02, l - 0.02, name, TOP - 0.02, DEEP.sign + 0.03);
     if (shop.strip) sign(shop.strip, 0.02, l - 0.02, head, name, DEEP.sign);
+    if (entry) {
+      // The way up to the flats.
+      const board = c(entry.on), groove = board.clone().multiplyScalar(0.8), leaf = c(entry.door), panel = leaf.clone().multiplyScalar(0.86), e0 = edge, e1 = entry.wide + 0.02, m = (e0 + e1) / 2, half = 0.42;
+      quad(e0, e1, -0.3, head, DEEP.glass, board); for (let h = 0.18; h < head; h += 0.19) quad(e0, e1, h, h + 0.014, DEEP.glass + 0.016, groove);
+      slab(m - half - 0.07, m + half + 0.07, 0, 2.17, DEEP.goods, groove); quad(m - half, m + half, 0.03, 2.1, DEEP.bar, leaf);
+      for (const [lo, hi] of [[0.2, 0.75], [0.88, 1.48], [1.6, 1.95]]) for (const s of [-1, 1]) quad(m + s * 0.2 - 0.14, m + s * 0.2 + 0.14, lo, hi, DEEP.bar + 0.02, panel);
+      slab(e1, e1 + 0.09, -0.3, head, DEEP.pier, wood);
+    }
     if (open === "shutter") {
       // Down for the afternoon, as some of them always are.
       const metal = c(shop.metal), line = metal.clone().multiplyScalar(0.86), rows = Math.round(head / 0.17);
@@ -101,11 +110,11 @@ function front(b, shop, ground) {
       quad(m - wide + 0.14, m + wide - 0.14, 1.05, 2.12, DEEP.bar + 0.025, DIM, LIT); quad(m + wide - 0.16, m + wide - 0.11, 0.85, 1.2, DEEP.bar + 0.05, STEEL);
     }
     if (awning) {
-      const cloth = c(awning.on), hi = name - 0.02, lo = hi - 0.42, reach = 1.15, from = DEEP.sign + 0.04, drop = 0.34, wide = [0.12, l - 0.12];
+      const cloth = c(awning.on), hi = name - 0.02, lo = hi - 0.42, reach = awning.reach ?? 1.15, from = DEEP.sign + 0.04, drop = 0.34, wide = [0.12, l - 0.12];
       b.quad(at(wide[0], lo, reach), at(wide[1], lo, reach), at(wide[1], hi, from), at(wide[0], hi, from), cloth);
       quad(wide[0], wide[1], lo - drop, lo, reach, cloth.clone().multiplyScalar(0.93));
       for (const s of wide) b.quad(at(s, lo, reach), at(s, hi, from), at(s, lo, from), at(s, lo, from), cloth);
-      if (awning.says) words(awning.says, l / 2, lo - drop + 0.1, 0.16, l * 0.9, reach + 0.035);
+      if (awning.says) words(awning.says, l / 2, lo - drop + 0.1, awning.size ?? 0.16, l * 0.9, reach + 0.035);
     }
   } else if (shop.sign) sign(shop.sign, 0.1, l - 0.1, TOP - SIGN, TOP, DEEP.sign);
   for (const board of shop.boards ?? []) {

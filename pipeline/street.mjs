@@ -11,6 +11,7 @@
 const STOCK = "#b89a68", RED = "#a9523c", BROWN = "#9d6248", SLATE = "#6f7580", CREAM = "#eee5cc", SKY = "#c3d8df", TAUPE = "#a89684", NIGHT = "#2b3036";
 export const LOOKS = [
   // West side, from the south.
+  { at: [900, 790], wall: "#e2dfd6", style: "render", flat: 1 },
   { at: [910, 827], wall: STOCK, style: "arch", flat: 1, sign: "#33383d" },
   { at: [910, 831], wall: STOCK, style: "arch", flat: 1, sign: NIGHT },
   { at: [910, 835], wall: STOCK, style: "arch", flat: 1, sign: NIGHT },
@@ -28,7 +29,7 @@ export const LOOKS = [
   { at: [907, 988], wall: "#e9e4d8", roof: SLATE, style: "plain", sign: "#e6e6e2" },
   { at: [908, 1004], wall: "#eef0ee", style: "office", flat: 1 },
   { at: [908, 1042.5], wall: "#5a6d7a", roof: SLATE, style: "plain", sign: "#46555f" },
-  { at: [916, 1048], wall: RED, roof: SLATE, style: "band", sign: "#7f8f97" },
+  { at: [916, 1048], wall: "#5a6d7a", roof: SLATE, style: "plain", sign: "#46555f" },
   // East side, from the south.
   { at: [968, 830], wall: "#a58a60", roof: SLATE, style: "arch", stacks: 2 },
   { at: [968, 835], wall: "#a58a60", roof: SLATE, style: "arch", stacks: 2 },
@@ -68,6 +69,11 @@ const THINGS = [
   { k: "pillar", x: 920.6, y: 851.6, f: 270 }, { k: "bin", x: 921.9, y: 850.4, f: 0 },
   ...[[916.3, 894.1], [915.4, 893], [916.9, 892.5], [917.6, 896.4], [918.4, 897.6], [915.1, 958.6], [914.4, 960.4]].map(([x, y]) => ({ k: "bollard", x, y, band: 1 })),
   ...[[922.6, 1019], [921.4, 1019.8], [919.6, 1021.2], [923.4, 1027.2]].map(([x, y]) => ({ k: "bollard", x, y })),
+  // By the corner cafe, and at the end of the green across from it, where the shops leave their bins.
+  { k: "stool", x: 918.95, y: 828 }, { k: "stool", x: 918.9, y: 828.6 }, { k: "board", x: 919.3, y: 831.7, f: 60, frame: "#c8302a", on: "#e9e6dc", says: [["GOOD", "#8a8f90"], ["'N'", "#8a8f90"], ["MANE", "#8a8f90"], ["BARBERS", "#c8302a"]] },
+  { k: "board", x: 918.9, y: 850.6, f: 20, frame: "#5a6b61", on: "#5a6b61", says: [["SMOOTHIES", "#e9e6dc"], ["MATCHA", "#e9e6dc"], ["COFFEE", "#e9e6dc"]] },
+  ...["#2c3135", "#2c3135", "#30363a", "#2c3135", "#2f4a3a", "#2c3135", "#2f4a3a", "#34543f", "#2f4a3a"].map((on, i) => ({ k: "wheelie", x: 925 + i * 0.78, y: 824.3 + (i % 3) * 0.08, f: (i * 37) % 11 - 5, on })),
+  { k: "cabinet", x: 932.9, y: 836.2, f: 90, wide: 1.25, on: "#33393d" }, { k: "camera", x: 934.7, y: 862.2, f: 0 },
   { k: "cabinet", x: 936.2, y: 873.4, f: 90, wide: 1.3 }, { k: "cabinet", x: 913.4, y: 935.2, f: 90, wide: 0.8 },
   { k: "bin", x: 936.6, y: 899.2, f: 0 }, { k: "bin", x: 936.9, y: 960.4, f: 0 },
   { k: "lights", x: 942.3, y: 1003.4, f: 180 }, { k: "lights", x: 942.4, y: 1006.6, f: 0 }, { k: "lights", x: 952.9, y: 1003.2, f: 180 }, { k: "lights", x: 953.1, y: 1006.8, f: 0 },

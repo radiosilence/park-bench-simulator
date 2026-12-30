@@ -109,7 +109,7 @@ export function createBuildings(world, plate, palette) {
   return mesh;
 }
 
-const PLANE = new THREE.Color("#a7a59a");
+const PLANE = new THREE.Color("#a7a59a"), DARK = new THREE.Color("#3f362f");
 const BARK = /* glsl */ `
   float ridge = noise2(vec2(atan(n.x, n.z) * 6.0 + vWorld.y * 0.35, vWorld.y * 1.3));
   // A plane sheds its bark in plates, cream and olive over grey.
@@ -154,7 +154,7 @@ export function createTrunks(world, plate, palette) {
         let seed = 1 + x * 31 + y * 17;
         const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         rnd();
-        const g = heightAt(world, cx, cy), r = Math.max(0.13, Math.min(0.55, height / 40)), vase = kind === 5, fork = vase ? 1.5 : height * (0.3 + 0.1 * rnd()), bark = kind === 2 || vase ? palette.bark.clone().lerp(PLANE, 0.7) : palette.bark, far = Math.hypot(cx - sx, cy - sy);
+        const g = heightAt(world, cx, cy), r = Math.max(0.13, Math.min(0.55, height / 40)), vase = kind === 5, lime = kind === 6, old = kind === 7, fork = vase ? 1.5 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = kind === 2 || vase ? palette.bark.clone().lerp(PLANE, 0.7) : kind === undefined ? palette.bark : palette.bark.clone().lerp(DARK, 0.6), far = Math.hypot(cx - sx, cy - sy);
         /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
         const bough = (from, a, out, up, thick, deep, bend = 0) => {
           const at = (t) => [from[0] + Math.cos(a) * out * t ** 1.2 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t, from[2] + Math.sin(a) * out * t ** 1.2 + Math.cos(a) * bend * Math.sin(t * 3.14)];
@@ -169,11 +169,18 @@ export function createTrunks(world, plate, palette) {
           continue;
         }
         const lean = [(rnd() - 0.5) * 0.09 * height, (rnd() - 0.5) * 0.09 * height], p = (t) => [cx + lean[0] * t * t, g + fork * t, -cy + lean[1] * t * t];
-        b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], bark, { ground: g });
-        const limbs = vase ? 9 : 3 + Math.floor(rnd() * 3), turn = rnd() * 6.283, top = p(1);
+        if (old) b.tube([[cx, g - 0.4, -cy, 1.05], [cx, g + 0.1, -cy, 0.82], [cx, g + 0.5, -cy, 0.66], [...p(0.4), 0.6], [...p(0.55), 0.68], [...p(0.8), 0.5], [...p(1), 0.52]], bark, { sides: 14, ground: g });
+        else b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], bark, { ground: g });
+        // Burrs: knots the size of a fist, or of a head, with a few shoots out of each.
+        if (lime && far < 34) for (let k = 0; k < 26; k++) {
+          const t = 0.14 + 0.9 * rnd(), a = rnd() * 6.283, size = 0.05 + 0.1 * rnd() ** 2, [x, y0, z0] = p(t), out = r * 0.95, c = [x + Math.cos(a) * out, y0, z0 + Math.sin(a) * out];
+          b.add(new THREE.SphereGeometry(1, 6, 4), bark, new THREE.Matrix4().makeScale(size, size * 1.3, size).setPosition(...c), g);
+          for (let q = 0; q < 2; q++) { const s = a + (rnd() - 0.5) * 1.6, l = 0.15 + 0.3 * rnd(); b.tube([[...c, 0.012], [c[0] + Math.cos(s) * l, c[1] + l * 0.9, c[2] + Math.sin(s) * l, 0.004]], bark, { sides: 3, ground: g }); }
+        }
+        const limbs = vase ? 9 : old ? 4 : 3 + Math.floor(rnd() * 3), turn = rnd() * 6.283, top = p(1);
         for (let k = 0; k < limbs; k++) {
-          const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.7, out = Math.min(8, spread) * (0.45 + 0.35 * rnd()), up = height * (0.28 + 0.22 * rnd()) * (k ? 1 : 1.25);
-          const [tx, ty, tz] = bough([top[0], top[1] - 0.1, top[2]], a, out * (vase ? 1.3 : 1), vase ? (height - 1.5) * (0.75 + 0.2 * rnd()) : up, r * (vase ? 0.42 : 0.62), far < 34 ? 2 : 1, (rnd() - 0.5) * (vase ? 0.3 : 1.2));
+          const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.7, out = Math.min(8, spread) * (0.45 + 0.35 * rnd()) * (lime ? 0.62 : 1), up = height * (0.28 + 0.22 * rnd()) * (k ? 1 : 1.25) * (lime ? 1.25 : 1);
+          const [tx, ty, tz] = bough([top[0], top[1] - 0.1, top[2]], a, out * (vase ? 1.3 : 1), vase ? (height - 1.5) * (0.75 + 0.2 * rnd()) : up, (old ? 0.42 : r) * (vase ? 0.42 : 0.62), far < 34 ? 2 : 1, (rnd() - 0.5) * (vase ? 0.3 : 1.2));
           tips.push([tx, -tz, ty]);
         }
       }

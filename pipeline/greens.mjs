@@ -38,15 +38,15 @@ export const GREENS = [
   // The pigeons' green, which has a winding path in place of a bay.
   { way: 580349396, edge: "rail", why: "photo", source: WALK, add: [{ id: 5000000000002, x: 926, y: 978, f: 90, near: "on Lewisham High Street by Roxley Road" }, { id: 5000000000003, x: 926, y: 975, f: 90, near: "on Lewisham High Street by Roxley Road" }],
     ways: [{ side: "west", by: [921.5, 943.9], kind: "gate", leaves: 1, open: 75, hinge: 1, wide: 1.5, why: "photo" }, { side: "north", by: [927.2, 983], kind: "gap", why: "guess" }],
-    walk: { wide: 1.7, p: [[927.2, 983.4], [927.1, 976], [927.6, 966], [927.1, 957], [927.7, 949.6], [929.2, 945.8], [927.6, 943.8], [924.6, 943.6], [921.1, 943.9]] },
-    rows: [{ by: [925.8, 976.5], f: 90, pair: [5000000000002, 5000000000003], bin: true, patch: true, why: "photo" }, { by: [925.7, 957], f: 90, pair: [4000000000017, 4000000000016], bin: true, patch: true, why: "photo" }],
-    shrubs: [[929.6, 954.2], [931, 957.3], [931.2, 968], [930.4, 970.6]], sapling: [923.2, 947.3] },
+    walk: { wide: 1.7, p: [[927.2, 983.4], [927.1, 976], [927.6, 966], [927.1, 958], [927, 952.4], [927.4, 948.8], [926.2, 946], [923.9, 944.5], [921.1, 943.9]] },
+    rows: [{ by: [925.8, 976.5], f: 90, pair: [5000000000002, 5000000000003], bin: true, patch: true, why: "photo" }, { by: [925.6, 952.4], f: 90, pair: [4000000000017, 4000000000016], bin: true, patch: true, why: "photo" }],
+    shrubs: [[929.8, 950.6], [931, 951.8], [930.9, 953], [930.6, 967.2], [930.4, 970.6]], sapling: [922.5, 948.3] },
   // Before the almshouses.
   { way: 580349394, edge: "rail", why: "photo", source: "Commons 9178131632, 2013; Geograph 7456130, 2023", add: [{ id: 5000000000000, x: 923.4, y: 914.2, f: 0, near: "in front of the almshouses" }, { id: 5000000000001, x: 923.4, y: 917, f: 180, near: "in front of the almshouses" }], bays: [{ side: "west", pair: [5000000000000, 5000000000001], bin: 0, why: "photo" }] },
   // Three alike, with traffic going through between them.
   { way: 580349393, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [923, 888.5], pair: [4000000000014, 4000000000015], bin: 0, why: "photo" }] },
   { way: 580349390, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [923, 862.2], pair: [4000000000012, 4000000000013], bin: 0, why: "photo" }] },
-  { way: 580349391, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [923, 839.8], pair: [4000000000011, 4000000000010], bin: 0, why: "photo" }], lamps: [[923.4, 846]] },
+  { way: 580349391, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [923, 839.8], pair: [4000000000011, 4000000000010], bin: 0, tin: 1.45, why: "photo" }], lamps: [[923.4, 846]] },
   { way: 580976326, edge: "brick", why: "photo", source: "Geograph 349178, 2007" },
   { way: 580349388, edge: "rail", why: "photo", source: "Geograph 349178, 2007" },
   { way: 580976325, edge: "brick", why: "photo", source: "Geograph 349178, 2007" },
@@ -68,14 +68,26 @@ export const PIGEONS = { green: { at: [927, 962], feed: [930, 945] }, roof: { at
 // The footprint and the scan say where it is and how high, and photographs what shape. See sim/roofs.js.
 const HIPPED = { a: [916.9, 1019.5], b: [918.8, 1037], deep: 8.6, wing: 5.6, out: 0.6, eave: 6.2, ridge: 9.1 }, BEHIND = 4.4;
 const RAIL = 0.95, BRICK = 0.45, GUARD = 1.05, WAY_IN = 1.7; // metres
-/** Measured in the photographs from the height of the railing: the paving, how far the benches are from each other and from the railing, and the gate, `up` from the middle towards the second bench. */
-const BAY = { wide: 4.7, deep: 4.5, apart: 3.2, off: 2.6, gate: { kind: "gate", leaves: 1, open: 74, wide: 1.35, up: 0.72 } }, ROW = { apart: 3.1 };
-/** The stretch in the photographs, and what grows there where it is not a lime: 1 an evergreen, 2 a plane, 3 many stems leaning over the paving, 4 a tree hung with pods, 5 a young one like a vase. A fourth number is how far it reaches, where its crown is run into another. One the scan has only as a crown is added. */
-const SEEN = [915, 820, 945, 1050], KINDS = [[930.6, 997.3, 1, 4.6], [928.1, 883.4, 2], [934.4, 1008.2, 2], [931.5, 966.2, 2], [931.2, 1007.1, 3, 5.5], [932.5, 944.5, 4], [932.6, 1017.8, 4], [921.6, 970.6, 2], [921.9, 951.9, 5]];
+/** Measured in the photographs from the height of the railing: the paving, how far the benches are from each other and from the railing, how far the bin is from the middle, and the gate, `up` from the middle towards the second bench. */
+const BAY = { wide: 4.7, deep: 4.5, apart: 3.2, off: 2.6, tin: 0.55, gate: { kind: "gate", leaves: 1, open: 74, wide: 1.35, up: 0.72 } }, ROW = { apart: 3.1 };
+/**
+ * The stretch in the photographs and every tree on its greens, as [x, y, kind, spread, height]: 1 an evergreen, 2 a plane,
+ * 3 many stems leaning over the paving, 4 one hung with pods, 5 a young one like a vase, 6 a lime with burrs up its trunk,
+ * 7 an old one with a swollen foot, 0 any other. They stand where the photographs have the trunks, which the scan can only
+ * guess at from the crowns, and are as high as the scan has the crown above them unless a height is given.
+ */
+const SEEN = [915, 820, 945, 1050], TREES = [
+  [934.6, 1017, 4, 5], [934.9, 1008.4, 2, 5], [928.9, 1010.2, 3, 5.5, 7], [932.6, 996.5, 1, 5.9], [934, 991.5, 2, 3.5, 10],
+  [925.4, 981.3, 7, 8, 14], [922.9, 967.5, 0, 4, 6.5], [933.9, 973.6, 2, 3.8], [933.9, 965.9, 0, 4], [933.9, 957.3, 0, 3, 6.5], [922.3, 952.3, 5, 3.4, 5.8], [933.8, 946, 4, 6.5],
+  [932, 923, 4, 4.5], [925.5, 926, 0, 4], [932, 908.5, 0, 6], [932.4, 893.6, 2, 3, 9], [932.6, 883.4, 2, 10],
+  [932.3, 869, 6, 5.5], [932.3, 857, 6, 5.5], [932.4, 846, 6, 5.5], [932.2, 834.3, 6, 5.5],
+];
 /** The footways along that stretch, which the photographs show without a tree or a bush. The scan has the vans and the stalls of one morning on them. */
 const FOOTWAYS = [[944, 822, 963, 1060, true], [894, 822, 918, 1062, true], [918, 822, 921.4, 1062, false], [921, 985, 925, 1030, false]];
+/** Where the crowns start well above anybody's head, as [x, y, x, y, metres]. What the scan has under that is vans, stalls and a branch or two. */
+const LIFTED = [[915, 822, 945, 876, 5], [915, 876, 945, 1062, 3]];
 /** Trees planted since the scan, as [x, y, height, clear height, spread]. Their shade goes in with them. */
-const GROWN = [[921.9, 951.9, 5.6, 2.2, 2.7]];
+const GROWN = [[922.3, 952.3, 5.6, 2.2, 2.7]];
 const GUARDS = [767079328, 767079329, 767079330, 767079332, 767079333]; // pedestrian barrier at the Brownhill Road lights
 
 // Thackeray's Almshouses, behind the railings: homes of yellow brick, with a garden wall two metres high and a gate in
@@ -148,7 +160,7 @@ export function greens({ local, scene, w, h, ground, above, under }) {
   for (const g of mine) {
     const ring = inset(g.p, 0.2), ways = [...(g.ways ?? [])], sat = (ids) => ids.map(seat);
     for (const { side, at: along, by, bin, why, pair, ...own } of g.bays ?? []) {
-      const { wide, deep, apart, off: inwards, gate: { up, ...gate } } = { ...BAY, ...own, gate: { ...BAY.gate, ...own.gate } }, [a, b] = sat(pair);
+      const { wide, deep, apart, off: inwards, tin, gate: { up, ...gate } } = { ...BAY, ...own, gate: { ...BAY.gate, ...own.gate } }, [a, b] = sat(pair);
       const point = by ?? (along === undefined ? middle([[a.x, a.y], [b.x, b.y]]) : null), [{ p: [from, to] }] = railing(ring, [{ side, at: along, by: point, kind: "gap", wide: 0.5 }]).gates, l = Math.hypot(to[0] - from[0], to[1] - from[1]);
       const d = [(to[0] - from[0]) / l, (to[1] - from[1]) / l], m = middle([from, to]), into = (x, on) => [m[0] - d[1] * x + d[0] * on, m[1] + d[0] * x + d[1] * on];
       // `k` is which way along the railing the first bench is from the middle: behind it, as it looks.
@@ -158,7 +170,7 @@ export function greens({ local, scene, w, h, ground, above, under }) {
       pads.push([into(-0.2, -wide / 2), into(deep, -wide / 2), into(deep, wide / 2), into(-0.2, wide / 2)].map(fine));
       edging.push([into(0.1, -wide / 2), into(deep, -wide / 2), into(deep, wide / 2), into(0.1, wide / 2)].map(fine));
       stubs.push(fine(into(1.25, -k * 1.45)));
-      const [x, y] = fine(into(0.62, (bin ? -k : k) * (apart / 2 - 0.15)));
+      const [x, y] = fine(into(0.62, (bin ? -k : k) * tin));
       scene.bins.push({ k: "liner", x, y, f: round((f + 90) % 360), ...(why === "guess" && { guess: 1 }) });
     }
     for (const { by: [x, y], f, pair, bin, patch, why, apart = ROW.apart } of g.rows ?? []) {
@@ -204,13 +216,19 @@ export function greens({ local, scene, w, h, ground, above, under }) {
     }
     if (crowns) scene.trees = scene.trees.filter(([x, y]) => x < x0 || x > x1 || y < y0 || y > y1);
   }
+  for (const [x0, y0, x1, y1, foot] of LIFTED) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = (h - 1 - y) * w + x;
+    if (under[i] && above[i] < (foot + 1) * 10) above[i] = under[i] = 0;
+    else if (under[i]) under[i] = Math.max(under[i], foot * 4);
+  }
   for (const [x, y, top, foot, wide] of GROWN) for (let v = Math.floor(y - wide); v <= y + wide; v++) for (let u = Math.floor(x - wide); u <= x + wide; u++) {
     const d = Math.hypot(u + 0.5 - x, v + 0.5 - y) / wide, i = (h - 1 - v) * w + u;
     if (d < 1 && !under[i]) above[i] = Math.round(10 * (top - d * d * 1.2)), under[i] = Math.max(1, Math.round(4 * (foot + d)));
   }
   // What a tree is comes sixth, where somebody has looked.
-  for (const [x, y] of KINDS) if (!scene.trees.some((t) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5)) { const i = (h - 1 - Math.floor(y)) * w + Math.floor(x); scene.trees.push([round(x - 0.5), round(y - 0.5), Math.max(5, above[i] / 10), 3.5, 1]); }
-  for (const t of scene.trees) if (t[0] > SEEN[0] && t[1] > SEEN[1] && t[0] < SEEN[2] && t[1] < SEEN[3]) { const [, , kind = 0, wide = t[3]] = KINDS.find(([x, y]) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5) ?? []; t[3] = wide; t[4] ??= 0; t[5] = kind; }
+  const top = (x, y) => { let best = 0; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) best = Math.max(best, above[(h - 1 - Math.floor(y + v)) * w + Math.floor(x + u)] / 10); return best; };
+  scene.trees = scene.trees.filter(([x, y]) => x < SEEN[0] || y < SEEN[1] || x > SEEN[2] || y > SEEN[3]);
+  scene.trees.push(...TREES.map(([x, y, kind, spread, high = top(x, y)]) => [round(x - 0.5), round(y - 0.5), Math.max(5, high), spread, 1, kind]));
   const homes = scene.buildings.find((b) => inside(ALMSHOUSES.at, b.p));
   homes.t = "house"; homes.brick = 1; delete homes.s;
   pigeons(scene);

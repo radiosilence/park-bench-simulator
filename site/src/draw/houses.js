@@ -6,8 +6,8 @@ import { hipped } from "../sim/roofs.js";
 // What a wall is made of. The whole number travels to the shader with a fraction that is the building's own.
 const BLANK = 0, HOUSE = 1, SHOP = 2, BLOCK = 3, CHURCH = 4;
 /** How a front from the photographs is laid out, by the names pipeline/street.mjs uses. The first three are windows over a shop. */
-const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms"];
-const AROUND = ["flats", "towers", "tower"], GREEN = 938; // those with windows on every side, and how far east the greens are
+const STYLES = ["", "plain", "arch", "band", "flats", "towers", "office", "showroom", "theatre", "church", "tower", "alms", "render"];
+const AROUND = ["flats", "towers", "tower", "render"], GREEN = 938; // those with windows on every side, and how far east the greens are
 /** The roof of a photographed house: along the street, or with its gable to it. */
 function turned(measure, ring, k, own, house) {
   const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % ring.length], l = Math.hypot(bx - ax, by - ay), along = [(bx - ax) / l, (by - ay) / l], roof = measure(own.gable ? [along[1], -along[0]] : along), [, , t0, t1] = roof.box;
@@ -69,6 +69,19 @@ const FRONTS = /* glsl */ `
         paper = mix(paper, vec3(0.63, 0.54, 0.66), slot(vec2(u, v), vec2(4.9, 0.1), vec2(7.1, 0.36)) * step(0.0, x) * in0);
         if (y < 0.0) { paper = mix(before, vLook.rgb, slot(vec2(along, up), vec2(0.2, 3.0), vec2(len - 0.2, 3.65))); vec2 q = vec2(mod(along, 4.2), up); float g = slot(q, vec2(0.3, 0.3), vec2(3.9, 2.85)) * step(14.0, len); paper = mix(paper, dark, g); glass = g * (1.0 - near * step(abs(fract(along / 1.05) - 0.5), 0.04)); }
         lit = y < 0.0 ? 0.8 : step(hash21(vec2(floor(along / 2.3), level) + own * 57.0), uDusk * 0.7);
+      } else if (style == 12.0) {
+        // White render with windows of two sizes where they are wanted, over a foot of coloured glass.
+        float y = up - 4.1, st = y / 2.95, v = fract(st) * 2.95, level = floor(st), unit = len / max(1.0, floor(len / 3.4 + 0.5)), h = hash21(vec2(floor(along / unit), level) + 5.0 + floor(len)), u = mod(along, unit) - unit * 0.5, in0 = step(0.0, y) * step(level + 1.0, (eave - 4.0) / 2.95) * step(3.0, len), small = step(h, 0.34);
+        paper *= 1.0 - 0.07 * near * smoothstep(0.5, 0.7, noise2(vec2(along * 1.6, up * 0.35)));
+        float win = mix(slot(vec2(u, v), vec2(-0.95, 0.75), vec2(0.95, 2.35)), slot(vec2(u, v), vec2(-0.75, 1.0), vec2(0.05, 1.85)), small) * in0 * step(h, 0.9);
+        paper = mix(paper, vec3(0.52, 0.56, 0.58), win);
+        glass = mix(slot(vec2(u, v), vec2(-0.87, 0.83), vec2(0.87, 2.27)) * (1.0 - near * max(step(abs(u - 0.4), 0.05), step(0.4, u) * step(abs(v - 1.9), 0.04))), slot(vec2(u, v), vec2(-0.67, 1.08), vec2(-0.03, 1.77)), small) * win;
+        if (y < 0.0 && len > 3.0) {
+          float at = along / 2.7, r = hash21(vec2(floor(at) * 3.0 + 1.0, floor(len))); vec3 sheet = r < 0.3 ? vec3(0.78, 0.17, 0.12) : r < 0.6 ? vec3(0.88, 0.43, 0.13) : r < 0.8 ? vec3(0.52, 0.29, 0.13) : vec3(0.42, 0.66, 0.16);
+          sheet = mix(sheet, vec3(0.9), 0.22 * smoothstep(0.52, 0.6, noise2(vec2(along * 0.5 + up * 0.5, up * 0.4))));
+          paper = mix(vec3(0.34, 0.33, 0.33), sheet, step(0.25, up) * step(up, 3.9) * (1.0 - step(abs(fract(at) - 0.5), 0.5) * step(0.49, abs(fract(at) - 0.5))));
+        }
+        lit = step(hash21(vec2(floor(along / unit), level) + own * 57.0), uDusk * 0.7);
       } else if (style == 6.0) {
         // An office of the sixties: white, with a run of windows to a floor and dark blue between the floors.
         float st = up / 3.15, v = fract(st) * 3.15, level = floor(st), run = len / max(1.0, floor(len / 5.6 + 0.5)), u = mod(along, run), in0 = step(level, 2.5) * step(4.0, len), upper = step(0.5, level) * in0;
@@ -152,15 +165,24 @@ const FRONTS = /* glsl */ `
       } else {
         // Round heads on the top floor of the grander ones, and stone across the front of the plain red ones.
         float top = style == 2.0 ? step(eave + 0.3, (level + 2.0) * 2.95 + 2.45 + floor0) : 0.0;
+        vec2 half_ = vec2(0.68, 0.5); float head = 2.38;
         if (style == 3.0) paper = mix(paper, trim, in0 * max(slot(q, vec2(-9.0, 0.6), vec2(9.0, 0.8)), slot(q, vec2(-9.0, 2.42), vec2(9.0, 2.66))));
-        if (style == 2.0) { paper = mix(paper, vec3(0.74, 0.42, 0.30), 0.75 * slot(vec2(x, up), vec2(-9.0, eave - 0.75), vec2(9.0, eave - 0.45)) * step(2.0, len)); if (top > 0.5) q.y += 0.35 * smoothstep(0.0, 0.62, abs(x)) * step(1.6, y) * 1.1; }
-        paper = mix(paper, trim, slot(q, vec2(-0.68, 0.78), vec2(0.68, 2.55)) * in0);
-        glass = slot(q, vec2(-0.5, 0.92), vec2(0.5, 2.38)) * in0;
-        float bar = slot(q, vec2(-0.5, 1.61), vec2(0.5, 1.69)) + slot(q, vec2(-0.02, 0.92), vec2(0.02, 2.38));
+        if (style == 2.0) { paper = mix(paper, vec3(0.74, 0.42, 0.30), 0.75 * slot(vec2(x, up), vec2(-9.0, eave - 0.75), vec2(9.0, eave - 0.45)) * step(2.0, len));
+          paper = mix(paper, vec3(0.72, 0.40, 0.29), 0.6 * in0 * slot(vec2(x, y), vec2(-9.0, 2.0), vec2(9.0, 2.08)));
+          // A stone head with a key in it, blocks where it springs from, and a sill on two brackets.
+          head = top > 0.5 ? 1.92 + sqrt(max(0.0, 0.23 - x * x)) : 2.42 - 0.8 * x * x;
+          float stone = max(max(slot(q, vec2(-0.8, 0.70), vec2(0.8, 0.84)), slot(q, vec2(-0.78, 1.94), vec2(0.78, 2.14))), slot(vec2(abs(x), y), vec2(0.48, 0.52), vec2(0.62, 0.72)));
+          stone = max(stone, max(slot(q, vec2(-0.13, 2.4), vec2(0.13, 2.76)), top > 0.5 ? step(1.92, y) * step(length(vec2(x, y - 1.92)), 0.72) : slot(q, vec2(-0.68, 2.0), vec2(0.68, 2.66))));
+          paper = mix(paper, vec3(0.94, 0.93, 0.89), in0 * max(stone, slot(q, vec2(-0.68, 0.78), vec2(0.68, 2.1))));
+          paper = mix(paper, vec3(0.20, 0.21, 0.22), in0 * slot(q, vec2(-0.49, 0.86), vec2(0.49, head)));
+        }
+        else paper = mix(paper, trim, slot(q, vec2(-0.68, 0.78), vec2(0.68, 2.55)) * in0);
+        glass = style == 2.0 ? slot(q, vec2(-0.43, 0.93), vec2(0.43, head - 0.06)) * in0 : slot(q, vec2(-0.5, 0.92), vec2(0.5, 2.38)) * in0;
+        float bar = slot(q, vec2(-0.5, 1.61), vec2(0.5, 1.69)) + (style == 2.0 ? 0.0 : slot(q, vec2(-0.02, 0.92), vec2(0.02, 2.38)));
         glass *= 1.0 - bar * near;
         // Half a blind, in some.
         float r = hash21(vec2(bay, level) + own * 31.0);
-        if (r > 0.6) { float blind = slot(q, vec2(-0.5, 2.38 - r * 0.9), vec2(0.5, 2.38)) * in0; paper = mix(paper, vec3(0.93, 0.87, 0.74), blind); glass *= 1.0 - blind; }
+        if (r > 0.6) { float blind = slot(q, vec2(style == 2.0 ? -0.43 : -0.5, 2.38 - r * 0.9), vec2(style == 2.0 ? 0.43 : 0.5, head - (style == 2.0 ? 0.06 : 0.0))) * in0; paper = mix(paper, vec3(0.93, 0.87, 0.74), blind); glass *= 1.0 - blind; }
       }
       lit = step(hash21(vec2(bay, level) + own * 57.0), uDusk * 0.7);
       if (shop > 0.0 && up < 3.75) {
@@ -303,7 +325,7 @@ export function createHouses(world, plate, palette) {
           }
         }
       }
-      if (!pitched && !house.hip && kind !== BLANK && l > 1.5) flat([over(0, 0.08, eave - 0.3), over(l, 0.08, eave - 0.3), over(l, 0.08, eave + 0.45), over(0, 0.08, eave + 0.45)], palette.kerb);
+      if (!pitched && !house.hip && kind !== BLANK && l > 1.5) flat([over(0, 0.08, eave - 0.3), over(l, 0.08, eave - 0.3), over(l, 0.08, eave + 0.45), over(0, 0.08, eave + 0.45)], drawn ? (drawn.cope ? new THREE.Color(drawn.cope) : colour.clone().multiplyScalar(0.84)) : palette.kerb);
     });
     if (house.hip) {
       const { a, b, deep, eave: gutter, ridge: high } = house.hip, l = Math.hypot(b[0] - a[0], b[1] - a[1]), dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], { faces, lines } = hipped(house.hip, z);
