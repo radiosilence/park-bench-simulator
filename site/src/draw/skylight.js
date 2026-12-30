@@ -53,7 +53,7 @@ vec3 flown(vec3 world, vec3 fly) {
 }`;
 
 /** The sky itself, the air between here and there, and what the weather leaves on things. It goes in after the shade. */
-const LAYER = "0.95"; // metres up within which most of the mist lies that is on the ground
+const LAYER = "1.15"; // metres up within which most of the mist lies that is on the ground
 export const AIR_GLSL = /* glsl */ `
 uniform vec3 uGrey, uGreyInk, uCloudShade, uEmber, uFog;
 uniform float uMist, uLies, uEyeUp, uLow, uGloom, uFlash; // uLies: how much mist lies along the ground; uEyeUp: how high over it the eye is; uLow: how far the sun has sunk
@@ -79,7 +79,7 @@ ${NIGHT_GLSL}
 float layerTo(vec3 world, float d, float up) {
   float a = uEyeUp / ${LAYER}, b = up / ${LAYER}, mean = abs(a - b) < 0.01 ? exp(-a) : (exp(-min(a, b)) - exp(-max(a, b))) / abs(a - b);
   float bank = noise2(world.xz * 0.043 + uBlow.xy * uTime * 0.03 + 5.0) * 0.6 + noise2(world.xz * vec2(0.11, 0.17) - uTime * 0.012) * 0.4;
-  return uLies * uAir * smoothstep(0.18, 0.62, bank) * mean * max(0.0, d - 4.0) * 0.085;
+  return uLies * uAir * mix(0.3, 1.25, smoothstep(0.3, 0.6, bank)) * mean * max(0.0, d - 7.0) * 0.16;
 }
 /** What stands in the air between the eye and a place: its colour, and how much it hides. The sun comes through it in shafts where nothing keeps it off, and a lamp lights what is round it. */
 vec4 airTo(vec3 world) {
@@ -102,7 +102,7 @@ vec4 airTo(vec3 world) {
   if (shafts) {
     float ahead = 0.5 + 0.5 * dot(way, uSunDir);
     air = mix(uFog * mix(vec3(0.80, 0.86, 0.94), vec3(1.0), 1.0 - sun), mix(uFog * 1.03, mix(uGlow, uEmber, 0.6 * uLow), (0.18 + 0.62 * pow(ahead, 6.0)) * sun), washed(beam));
-    m *= mix(1.0, 0.72 + 0.4 * beam, sun);
+    m *= mix(1.0, 0.86 + 0.18 * beam, sun);
   }
   if (lamps) air = mix(air, max(air, lamp.rgb), 0.75 * uLamps);
   return vec4(air, min(m, 0.965));
