@@ -12,7 +12,7 @@ test("the day has its five routes, the small hours have three, and no hour has n
     for (const t of [120, 1440 + 180]) assert.deepEqual(names(t, way), ["47", "N136", "N199"]);
     for (let t = 0; t < 2880; t += 5) assert.ok(running(t, way).length);
   }
-  assert.ok(names(1440 + 80, 0).includes("136") && !names(1440 + 80, 1).includes("136"), "the last one north is an hour behind the last one south");
+  assert.ok(names(1440 + 80, 1).includes("136") && !names(1440 + 80, 0).includes("136"), "the last one south is an hour behind the last one north");
 });
 
 test("by day the whole street is out, and by two in the morning hardly any of it", () => {

@@ -6,8 +6,8 @@ const h = (hour, minute = 0) => hour * 60 + minute;
  * The day's run ends after midnight, and so past 1440. The 47 never stops. The 75 and the 185 also call here, but turn off along Catford Road, which carries no buses in the game.
  */
 export const ROUTES = [
-  { number: "54", ends: ["WOOLWICH", "ELMERS END"], runs: [[h(4, 47), h(24, 47)], [h(5, 20), h(25, 32)]] },
-  { number: "136", ends: ["ELEPHANT|& CASTLE", "GROVE PARK"], runs: [[h(5, 22), h(25, 24)], [h(5, 2), h(24, 29)]] },
+  { number: "54", ends: ["WOOLWICH", "ELMERS END"], runs: [[h(5, 20), h(25, 32)], [h(4, 47), h(24, 47)]] },
+  { number: "136", ends: ["ELEPHANT|& CASTLE", "GROVE PARK"], runs: [[h(5, 2), h(24, 29)], [h(5, 22), h(25, 24)]] },
   { number: "199", ends: ["CANADA|WATER", "CATFORD|GARAGE"], runs: [[h(4, 43), h(24, 23)], [h(5, 50), h(25, 35)]] },
   { number: "208", ends: ["LEWISHAM", "ORPINGTON"], runs: [[h(4, 38), h(24, 37)], [h(5, 8), h(24, 53)]] },
   { number: "47", ends: ["SHOREDITCH", "CATFORD|GARAGE"], runs: [[0, 1440], [0, 1440]] },
