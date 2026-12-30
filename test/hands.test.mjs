@@ -897,3 +897,52 @@ test("damaged saves and nonsense in the address still open the game", { skip, ti
   }
   assert.deepEqual(chrome.messages, []);
 });
+
+test("a day with no sun says so, offers one that had, and every word on the bench is true in the rain", { skip, timeout: 90000 }, async () => {
+  const at = `http://127.0.0.1:${PORT}/`, text = (id) => h.read(`document.getElementById("${id}").textContent`), chosen = () => h.until(`!document.getElementById("dial").hidden && document.getElementById("about").textContent.length > 5`), KEY = "park-bench-simulator";
+  const kept = () => h.read(`JSON.parse(localStorage["${KEY}"])`), tick = () => h.read(`(({ checked, disabled }) => [checked, disabled])(document.getElementById("fair"))`);
+  await chrome.go(`${at}?title`);
+  // The record of a wet day, as it would have been kept when it was asked for.
+  await chrome.evaluate(`(async () => {
+    const { today } = await import("./src/sim/sun.js"), { MADE, HOUR } = await import("./src/sim/weather.js"), { y, m, d } = today(), day = [y, m, d].map((n) => String(n).padStart(2, "0")).join("-");
+    const hours = Object.fromEntries(Object.keys(HOUR).map((k) => [k, MADE.rain.hours[k] ?? Array(24).fill(null)]));
+    localStorage.clear();
+    localStorage["${KEY} weather"] = JSON.stringify({ [day]: { v: 2, asked: day, sure: false, hours, before: { lying: 0, wet: 1, pools: 0.7 }, sunny: "2026-05-02" } });
+    localStorage["${KEY}"] = JSON.stringify({ played: 1, well: { ["park " + [y, m, d].join("-")]: 120, ["park " + [y, m, d].join("-") + " wet"]: 90 } });
+    return 1;
+  })()`);
+  await chrome.go(`${at}?title`);
+  await h.until(`!document.getElementById("sunny").hidden`, 5000);
+  assert.match(await h.read(`document.querySelector("#cover p").textContent`), /no sun today.*wet.*2 May/);
+  assert.equal(await text("sunny"), "Sit down on 2 May");
+
+  await h.press("#other-one");
+  await chosen();
+  assert.match(await text("about"), /^Today's rain/);
+  assert.match(await h.read(`document.querySelector("#list button").innerText`), /rain[^]*90/, "the best is the best in the rain");
+  assert.deepEqual(await tick(), [false, false]);
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'clear' && document.getElementById('fair').checked");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'wet' && !document.getElementById('dial').hidden && !document.getElementById('fair').checked");
+
+  await h.press("#begin");
+  await h.seated();
+  assert.ok(await h.read(`["back", "reckon"].every((id) => document.getElementById(id).disabled)`), "there is no edge to look at");
+  assert.match(await h.read(`document.querySelector("[data-kind=lager] span").textContent`), /rain$/);
+  await h.getUp();
+  assert.match(await text("says"), /^It's raining/);
+  assert.doesNotMatch(await h.read(`document.getElementById("benches").textContent`), /sun till/);
+  await h.press("#up");
+  await h.seated();
+  await h.press("#when");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'clear' && game.mode === 'seat'");
+  assert.match(await text("says"), /taken the clouds away/);
+  assert.equal((await kept()).sitting.options.sky, "clear");
+  await h.until("!document.getElementById('dial').hidden");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'wet' && game.mode === 'seat'");
+  await chrome.evaluate("localStorage.clear(), 1");
+  assert.deepEqual(chrome.messages, []);
+});

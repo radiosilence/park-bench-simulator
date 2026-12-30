@@ -14,33 +14,37 @@ const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
 
 /**
  * Where the cats are. A cat is never wrong: whatever bench it sleeps on has an hour of sun left at both ends, and when
- * no bench has, it goes to the one that will be lit last.
+ * no bench has, it goes to the one that will be lit last. In the rain it is an hour of dry that it wants, or it stays at home.
  */
-function catNaps(afternoon, rnd, avoid) {
-  const { start, sunset, seats } = afternoon, naps = [];
+function catNaps(afternoon, rnd, avoid, clear = true) {
+  const { start, sunset, seats } = afternoon, naps = [], left = (s, t) => Math.min(afternoon.lasts(s, 0, t, { clear }), afternoon.lasts(s, 1, t, { clear }));
   for (let t = start, before = -1; t < sunset;) {
     const good = [];
-    for (let s = 0; s < seats; s++) if (s !== avoid && s !== before && Math.min(afternoon.lasts(s, 0, t), afternoon.lasts(s, 1, t)) >= 60) good.push(s);
+    for (let s = 0; s < seats; s++) if (s !== avoid && s !== before && left(s, t) >= 60) good.push(s);
     if (!good.length) { naps.push({ seat: afternoon.last.seat, end: 1 - afternoon.last.end, from: t, to: sunset, last: true }); break; }
-    const seat = pick(rnd, good), left = Math.min(afternoon.lasts(seat, 0, t), afternoon.lasts(seat, 1, t));
-    naps.push({ seat, end: rnd() < 0.5 ? 0 : 1, from: t, to: t + left - 60 + 1 });
+    const seat = pick(rnd, good), stays = left(seat, t) - 60;
+    naps.push({ seat, end: rnd() < 0.5 ? 0 : 1, from: t, to: t + stays + 1 });
     before = seat;
-    t += left - 60 + 6;
+    t += stays + 6;
   }
   return naps;
 }
 
-/** Everything about one afternoon that is not sunshine: where you start, where the cats are, and who turns up. */
+/**
+ * Everything about one afternoon that is not sunshine: where you start, where the cats are, and who turns up. It is the same
+ * whatever the weather, apart from the cats, who would sooner be dry.
+ */
 export function planDay(afternoon, { name = "", seat, end, side, avoid = [] } = {}) {
   const { y, m, d } = afternoon.date, rnd = dice(`${name} ${y}-${m}-${d}`), { start } = afternoon;
   const first = [];
   for (let s = 0; s < afternoon.seats; s++) for (const e of [0, 1]) {
-    const left = afternoon.lasts(s, e, start);
+    const left = afternoon.lasts(s, e, start, { clear: true });
     if (!avoid.includes(s) && afternoon.at(s, e, start) === SUN && left >= 14 && left <= 70) first.push([s, e]);
   }
   const [s0, e0] = first.length ? pick(rnd, first) : [afternoon.last.seat, afternoon.last.end];
   const from = seat ?? s0;
-  const naps = [catNaps(afternoon, rnd, from), catNaps(afternoon, rnd, from)];
+  let naps = [catNaps(afternoon, rnd, from), catNaps(afternoon, rnd, from)];
+  if (afternoon.kind === "wet") { const wet = dice(`dry cats ${name} ${y}-${m}-${d}`); naps = [0, 1].map(() => catNaps(afternoon, wet, from, false).filter((nap) => !nap.last)); }
   // Callers come at a minute of the afternoon, and wait for one when you are settled.
   const callers = [
     { type: "stranger", t: start + 22 + Math.floor(rnd() * 25), stays: 18 + Math.floor(rnd() * 14), who: Math.floor(rnd() * 6) },

@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadPlace } from "./load.mjs";
+import { createAfternoon } from "../site/src/sim/afternoon.js";
+import { createRound, checkedRound } from "../site/src/sim/round.js";
+import { planDay } from "../site/src/sim/plan.js";
+import { bestRoute } from "../site/src/sim/route.js";
+import { scout } from "../site/src/sim/flock.js";
+import { madeSky, kindOf, fine } from "../site/src/sim/weather.js";
+import { STORY, SETTLE, PEACE, CLOUD, RAIN } from "../site/src/sim/things.js";
+import { scoreKey } from "../site/src/afternoons.js";
+import { STORIES } from "../site/src/stories.js";
+import { STRANGERS } from "../site/src/words.js";
+import * as S from "../site/src/skywords.js";
+
+const world = loadPlace("park"), JUNE = { y: 2026, m: 6, d: 21 }, DECEMBER = { y: 2026, m: 12, d: 21 };
+const under = (sky, date = JUNE) => createAfternoon(world, date, { sky: { sky: madeSky(date, sky) } });
+const wet = under("rain"), bare = under("rain", DECEMBER), grey = under("grey"), broken = under("broken"), misty = under("mist");
+const sit = (afternoon, seat, more = {}) => createRound(afternoon, { ...planDay(afternoon, { name: "test", seat, end: 1 }), naps: [], callers: [], ...more });
+const wait = (round, minutes) => { for (let left = minutes; left > 1e-9 && round.state.phase === "sitting" && !round.state.caller;) left -= round.pass(left); };
+const seats = world.seats.map((_, s) => s), always = (a, seat, is) => [0, 1].every((e) => a.feel(seat, e, a.start) === is);
+const open = seats.find((s) => always(wet, s, "rain") && wet.harm(s, 1, wet.start) > 0.4);
+const stranger = (a, stays = 20) => [{ t: a.start + 12, type: "stranger", who: 1, stays }];
+
+test("each made sky is the kind of day it says, and only one with sun in it is a sunny day", () => {
+  for (const [sky, kind] of Object.entries({ clear: "clear", broken: "broken", grey: "grey", rain: "wet", storm: "wet", mist: "mist", snow: "snow" })) assert.equal(kindOf(madeSky(JUNE, sky)), kind, sky);
+  assert.ok(fine(madeSky(JUNE, "clear")));
+  for (const sky of ["grey", "rain", "snow"]) assert.ok(!fine(madeSky(JUNE, sky)), sky);
+});
+
+test("cloud harms nobody and leaves the can alone, and where the sun gets through it is as on a clear day", () => {
+  const clear = createAfternoon(world, JUNE);
+  let hidden = 0, out = 0;
+  for (let t = broken.start; t < broken.sunset; t += 3) for (const s of seats) for (const e of [0, 1]) {
+    assert.equal(grey.harm(s, e, t) + grey.spoils(s, e, t), 0);
+    if (broken.shines(s, t)) { out++; assert.equal(broken.harm(s, e, t), clear.harm(s, e, t)); } else { hidden++; assert.equal(broken.harm(s, e, t) + broken.spoils(s, e, t), 0); }
+  }
+  assert.ok(hidden > 1000 && out > 1000, `${hidden} under cloud and ${out} not`);
+});
+
+test("on a grey day nothing makes you leave", () => {
+  for (const seat of [8, 26, 40]) {
+    const round = sit(grey, seat);
+    round.open();
+    wait(round, 300);
+    assert.equal(round.state.warm, Math.round(grey.minutes) - SETTLE);
+    assert.ok(round.fresh() && round.state.strip.every((s) => s === CLOUD));
+    assert.ok(!round.state.stayed, "there was no last of the sun to stay for");
+  }
+});
+
+test("a thick crown keeps the rain off in June, and next to none of it in December", () => {
+  const dry = seats.filter((s) => always(wet, s, "dry")), still = dry.filter((s) => always(bare, s, "dry"));
+  assert.ok(dry.length > still.length && still.length > 0, `${dry.length} dry in June, ${still.length} in December`);
+  const shady = dry.filter((s) => !still.includes(s) && createAfternoon(world, JUNE).lasts(s, undefined, wet.start, { limit: 3 }) < 60);
+  assert.ok(shady.length > 0, "a crown that takes the sun keeps the wet off");
+  const round = sit(wet, dry[0]);
+  wait(round, 300);
+  assert.equal(round.state.warm, Math.round(wet.minutes) - SETTLE);
+});
+
+test("the rain soaks a sitter until they stop minding, and a cold can gets them there cheaper", () => {
+  const sat = (can) => { const round = sit(wet, open); if (can) round.open(); wait(round, 300); return round; }, plain = sat(false), helped = sat(true), all = wet.minutes - SETTLE;
+  assert.ok(plain.state.log.some((e) => e.type === "cold" && e.wet) && plain.state.log.some((e) => e.type === "warm" && e.wet));
+  assert.ok(plain.state.strip.includes(RAIN));
+  assert.ok(Math.abs(plain.state.warm - (all - PEACE)) <= 4, `${plain.state.warm} of ${all}`);
+  assert.ok(helped.state.warm > plain.state.warm + 8 && helped.state.warm < all);
+  const round = sit(wet, open);
+  wait(round, 4);
+  assert.ok(round.mood().wet);
+});
+
+test("a wet sitting broken off goes on as if it had not been", () => {
+  const through = sit(wet, open), first = sit(wet, open);
+  wait(through, 20); wait(first, 20);
+  const again = createRound(wet, { ...planDay(wet, { name: "test", seat: open, end: 1 }), naps: [], callers: [] }, checkedRound(JSON.parse(JSON.stringify(first.keep()))));
+  assert.ok(again.resumed && again.state.peace > 0);
+  wait(through, 200); wait(again, 200);
+  assert.equal(again.state.warm, through.state.warm);
+});
+
+test("the best route in the rain can be played, and earns what it claims", () => {
+  const best = bestRoute(wet, open), round = sit(wet, open), { state } = round;
+  for (const step of best.steps) {
+    if (step.seat !== state.seat) assert.ok(round.walkTo(step.seat));
+    while (state.t < step.end && state.phase === "sitting") {
+      if (state.t === step.can) round.open();
+      if (wet.harm(state.seat, state.end, state.t) > wet.harm(state.seat, 1 - state.end, state.t)) round.shuffle();
+      wait(round, 1);
+    }
+  }
+  assert.ok(Math.abs(state.warm - best.warm) <= 1, `${state.warm} of ${best.warm}`);
+});
+
+test("mist hides the far benches, unless somebody has told you of one", () => {
+  const round = sit(misty, 8), hidden = seats.filter((s) => !round.knows(s));
+  assert.ok(hidden.length > 5 && hidden.length < seats.length - 5, `${hidden.length} hidden`);
+  assert.equal(round.walkTo(hidden[0]), false);
+  round.state.tips.push({ seat: hidden[0], until: misty.sunset, dry: false });
+  assert.ok(round.walkTo(hidden[0]));
+  assert.ok(seats.every((s) => sit(grey, 8).knows(s)));
+});
+
+test("whoever sits down speaks of the sun, or of the dry, or of neither, and finishes the story where nobody has to go", () => {
+  const met = (a) => { const round = sit(a, a === wet ? open : 8, { callers: stranger(a) }); for (let i = 0; i < 99 && !round.state.caller; i++) round.pass(5); const { tip } = round.answer(true); return { round, tip }; };
+  assert.equal(met(grey).tip, null);
+  const { tip } = met(wet);
+  assert.ok(tip.dry && [0, 1].some((e) => wet.feel(tip.seat, e, tip.until - 5) === "dry"));
+  assert.equal(met(createAfternoon(world, JUNE)).tip.dry, false);
+  const told = (a) => { const { round } = met(a); wait(round, 60); return round.state.log.filter((e) => e.type === "story"); };
+  assert.deepEqual(told(grey).map((e) => e.part), [0, 1, 2, 3]);
+  assert.ok(told(createAfternoon(world, JUNE)).length < STORY.parts);
+});
+
+test("crows sit where it is dry in the rain, and stay with you on a grey day", () => {
+  const ask = (a) => scout(a, { seat: 8, t: a.start, used: new Set(), n: 3 });
+  assert.deepEqual(ask(grey), []);
+  for (const s of ask(wet)) assert.ok(always(wet, s, "dry") || wet.lasts(s, 0, wet.start) >= 45);
+});
+
+test("a day begins on the same bench whatever the weather, and has a best for each", () => {
+  const begun = (a) => { const { seat, end, side, callers } = planDay(a, { name: "park", avoid: world.avoid }); return { seat, end, side, callers }; };
+  for (const a of [wet, grey, broken, misty]) assert.deepEqual(begun(a), begun(createAfternoon(world, JUNE)));
+  assert.equal(scoreKey("park", JUNE), "park 2026-6-21");
+  assert.equal(scoreKey("park", JUNE, 8, "wet"), "park 2026-6-21 8 wet");
+});
+
+test("there is something to say for every kind of day and everybody's story", () => {
+  assert.equal(STORIES.length, STRANGERS.length);
+  for (const parts of STORIES) assert.equal(parts.length, STORY.parts);
+  for (const kind of ["clear", "broken", "grey", "mist", "snow", "wet"]) assert.ok(kind in S.KIND && kind in S.BEST_IN && !S.TODAY(kind, false).includes("undefined"));
+  for (const is of ["sun", "leaves", "shade", "cloud", "rain", "dry"]) assert.ok(S.SHUFFLED[is]);
+  for (const is of ["cloud", "rain", "dry"]) assert.ok(S.CAN[is] && S.HERE[is]);
+});

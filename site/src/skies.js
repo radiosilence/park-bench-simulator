@@ -1,11 +1,12 @@
 // Asks Open-Meteo for the weather of a date, once, and keeps the answer in the browser. All it is ever sent is the one
 // fixed spot in sim/weather.js and the date.
 import { today, isDate } from "./sim/sun.js";
-import { createSky, madeSky, onGround, HOUR, MADE, SPOT } from "./sim/weather.js";
+import { createSky, madeSky, onGround, fine, HOUR, MADE, SPOT } from "./sim/weather.js";
 
-const KEY = "park-bench-simulator weather", VERSION = 1, KEPT = 60; // days kept
+const KEY = "park-bench-simulator weather", VERSION = 2, KEPT = 60; // days kept
 const RECORD = "https://archive-api.open-meteo.com/v1/archive", FORECAST = "https://api.open-meteo.com/v1/forecast";
-const LEAD = 9; // days asked for before the date, to know what snow is lying and what is still wet
+const LEAD = 13; // days asked for before the date, to know what snow is lying, what is still wet, and when there was last any sun
+const LONG_AGO = 45; // days before those, asked about only when there was none in any of them
 const AHEAD = 14, LATE = 2; // days the forecast reaches in full, and days before the record is complete
 // Each service names the same things in its own way, and only the forecast has some of them.
 const FIELDS = { low: "cloud_cover_low", mid: "cloud_cover_mid", high: "cloud_cover_high", beam: "direct_normal_irradiance", rain: "rain", snow: "snowfall", wind: "wind_speed_10m", from: "wind_direction_10m", gust: "wind_gusts_10m", temp: "temperature_2m", humid: "relative_humidity_2m" };
@@ -16,15 +17,29 @@ const noon = ({ y, m, d }) => Date.UTC(y, m - 1, d, 12), plus = (date, days) => 
 /** Days from today to a date. */
 const daysTo = (date, now) => Math.round((noon(date) - noon(now)) / 864e5);
 
+const addressOf = (record, first, last, names) => `${record ? RECORD : FORECAST}?${new URLSearchParams({ latitude: SPOT.lat, longitude: SPOT.lon, start_date: first < "1940-01-01" ? "1940-01-01" : first, end_date: last, timezone: "Europe/London", hourly: names.join(",") })}`;
 /** The address to ask for a date, or null where nobody knows: before 1940, or further off than the forecast sees. */
 export function askFor(date, now = today(), record = daysTo(date, now) <= -LATE) {
   if (!isDate(date) || date.y < 1940 || daysTo(date, now) > AHEAD) return null;
-  const first = plus(date, -LEAD), names = Object.values(record ? FIELDS : { ...FIELDS, ...MORE });
-  const query = new URLSearchParams({ latitude: SPOT.lat, longitude: SPOT.lon, start_date: first < "1940-01-01" ? "1940-01-01" : first, end_date: words(date), timezone: "Europe/London", hourly: names.join(",") });
-  return `${record ? RECORD : FORECAST}?${query}`;
+  return addressOf(record, plus(date, -LEAD), words(date), Object.values(record ? FIELDS : { ...FIELDS, ...MORE }));
+}
+/** Whether there is weather to be had for a date. */
+export const known = (date) => askFor(date) !== null;
+
+const read = (day) => { const [y, m, d] = day.split("-").map(Number); return { y, m, d }; };
+/** The hours an answer has for each of its days that has enough of them, by date. */
+function daysOf({ time: times, ...hourly }) {
+  const days = {};
+  times.forEach((time, i) => { for (const [k, name] of Object.entries(FIELDS)) ((days[time.slice(0, 10)] ??= {})[k] ??= Array(24).fill(null))[+time.slice(11, 13)] = hourly[name]?.[i] ?? null; });
+  return Object.fromEntries(Object.entries(days).filter(([, hours]) => hours.low.filter(Number.isFinite).length >= 18));
+}
+/** The last sunny day of an answer that comes before a date, or null. */
+function lastFine(hourly, before) {
+  const days = daysOf(hourly);
+  return Object.keys(days).filter((day) => day < before).sort().reverse().find((day) => fine(createSky(read(day), { hours: days[day] }))) ?? null;
 }
 
-/** Boils an answer down to the day's own hours and what lay on the ground at midnight, or null if it says too little. */
+/** Boils an answer down to the day's own hours, what lay on the ground at midnight and the last sunny day before it, or null if it says too little. */
 export function readAnswer(answer, date) {
   const hourly = answer?.hourly, times = hourly?.time;
   if (!Array.isArray(times)) return null;
@@ -44,15 +59,15 @@ export function readAnswer(answer, date) {
   });
   if (found < 18) return null;
   for (const k of Object.keys(before)) before[k] = Math.round(before[k] * 100) / 100;
-  return { hours, before };
+  return { hours, before, sunny: lastFine(hourly, day) };
 }
 
 const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 /** A kept day that still makes sense, or null. */
 function checked(kept) {
-  const { v, asked, sure, hours, before } = object(kept), ground = object(before);
+  const { v, asked, sure, hours, before, sunny } = object(kept), ground = object(before);
   if (v !== VERSION || typeof asked !== "string" || !Object.keys(HOUR).every((k) => Array.isArray(object(hours)[k]) && hours[k].length === 24 && hours[k].every((n) => n === null || Number.isFinite(n)))) return null;
-  return ["lying", "wet", "pools"].every((k) => Number.isFinite(ground[k])) ? { v, asked, sure: !!sure, hours, before } : null;
+  return ["lying", "wet", "pools"].every((k) => Number.isFinite(ground[k])) ? { v, asked, sure: !!sure, hours, before, sunny: typeof sunny === "string" && isDate(read(sunny)) ? sunny : null } : null;
 }
 function readKept() { try { return object(JSON.parse(localStorage.getItem(KEY))); } catch { return {}; } }
 function keep(day, record) {
@@ -93,12 +108,26 @@ function recordOf(date) {
   return asking.get(day);
 }
 
+let looked = null;
+/** The last sunny day before today, or null if nobody can say. It is only worth asking when today has no sun. */
+export async function lastSunny() {
+  const now = today(), record = await recordOf(now);
+  if (!record || record.sunny) return record && read(record.sunny);
+  looked ??= (async () => {
+    const answer = await fetch(addressOf(false, plus(now, -LEAD - LONG_AGO), plus(now, -LEAD - 1), ["low", "mid", "high", "beam", "rain"].map((k) => FIELDS[k])), { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(9000) });
+    const { hourly } = answer.ok ? object(await answer.json()) : {}, sunny = Array.isArray(hourly?.time) ? lastFine(hourly, words(now)) : null;
+    if (sunny) keep(words(now), { ...record, sunny });
+    return sunny && read(sunny);
+  })().catch(() => null);
+  return looked;
+}
+
 /**
- * The sky of a date. It can be used at once, and is clear until the weather comes, if it does; `come` resolves then.
- * `made` names a sky made up by hand instead.
+ * The sky of a date. It can be used at once, and is clear until the weather comes, if it does; `come` resolves then, and
+ * `real` says whether it did. `made` names a sky made up by hand instead.
  */
 export function skyOf(date, made = null) {
-  const holder = { sky: madeSky(date, made && Object.hasOwn(MADE, made) ? made : "clear"), come: Promise.resolve() };
-  if (!made) holder.come = recordOf(date).then((record) => { if (record) holder.sky = createSky(date, record); });
+  const holder = { sky: madeSky(date, made && Object.hasOwn(MADE, made) ? made : "clear"), come: Promise.resolve(), real: false };
+  if (!made) holder.come = recordOf(date).then((record) => { if (record) { holder.sky = createSky(date, record); holder.real = true; } });
   return holder;
 }

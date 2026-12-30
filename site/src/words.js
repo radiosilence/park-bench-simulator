@@ -62,8 +62,7 @@ export const STOP = { knitting: "Put down", crossword: "Fold up", radio: "Turn o
 export const GOING = (minutes) => `Go home? That's your afternoon, with ${some(minutes, "minute")} well spent. Once more, if you mean it.`;
 /** Said once, as soon as somebody moves the clock's hands. */
 export const BY_HAND = "You've set the clock yourself, so this one won't go down as a best. Nobody minds.";
-export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the sun.`;
-export const ANY_DAY = (date) => `${dateWords(date)} ${date.y}, as the sun had it or is going to.`;
+export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the light.`;
 export const SOUP = "The sun's found the can. It's warm now. It's still lager, but it's no use against the shade.";
 /** The can, opened in the sun, or once it has kept off all the shade it will. */
 export const SUNNY = "You open it in the sun, where it won't stay cold for long. In the shade, a cold one keeps you comfortable.";

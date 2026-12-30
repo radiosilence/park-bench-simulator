@@ -342,7 +342,7 @@ test("the best route can be played and earns what it claims, and beats sitting s
       assert.equal(state.t, step.start);
       while (state.t < step.end && state.phase === "sitting") {
         if (state.t === step.can) assert.ok(round.open());
-        if (october.chill(october.at(state.seat, state.end, state.t)) > october.chill(october.at(state.seat, 1 - state.end, state.t))) round.shuffle();
+        if (october.harm(state.seat, state.end, state.t) > october.harm(state.seat, 1 - state.end, state.t)) round.shuffle();
         wait(round, 1);
       }
     }

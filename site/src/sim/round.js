@@ -1,5 +1,5 @@
 import { SUN, lightAt } from "./shade.js";
-import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, HOLD, HELD, CLUE, CLUES, CAN, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
+import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, HOLD, HELD, CLOUD, RAIN, PEACE, STORY, CLUE, CLUES, CAN, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
 import { twoWay } from "./sides.js";
 import { planDay, catOn, dice } from "./plan.js";
 
@@ -24,13 +24,13 @@ export function checkedRound(kept) {
     out: begun(out), bag: Object.fromEntries(KINDS.map((k) => [k, begun(kept.bag?.[k], k)]).filter(([, v]) => v)),
     finished: list(kept.finished).filter(had).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t })).slice(-200),
     ...Object.fromEntries(["well", "here", "longest"].map((k) => [k, num(kept[k], 1e5) ? kept[k] : 0])),
-    settled: num(kept.settled, SETTLE) ? kept.settled : 0, chill: num(kept.chill, CHILL * DOG) ? kept.chill : 0, cold: !!kept.cold, cool: num(kept.cool, HOLD) ? kept.cool : HOLD,
+    settled: num(kept.settled, SETTLE) ? kept.settled : 0, chill: num(kept.chill, CHILL * DOG) ? kept.chill : 0, cold: !!kept.cold, wet: !!kept.wet, peace: num(kept.peace, PEACE) ? kept.peace : 0, cool: num(kept.cool, HOLD) ? kept.cool : HOLD,
     sits: list(kept.sits).filter((s) => bench(s.seat) && end(s.end) && num(s.t)).map((s) => ({ t: s.t, seat: s.seat, end: s.end })),
-    strip: list(kept.strip).filter((s) => s === "walk" || whole(s, HELD)).slice(0, 24 * 60),
-    tips: list(kept.tips).filter((s) => bench(s.seat) && num(s.until)).map((s) => ({ seat: s.seat, until: s.until })),
+    strip: list(kept.strip).filter((s) => s === "walk" || whole(s, RAIN)).slice(0, 24 * 60),
+    tips: list(kept.tips).filter((s) => bench(s.seat) && num(s.until)).map((s) => ({ seat: s.seat, until: s.until, dry: !!s.dry })),
     can: can && num(can.left, CAN.ml) && num(can.heat, 1e4) ? { left: can.left, heat: can.heat } : null,
     twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
-    company: company && whole(company.who, 5) && num(company.until) ? { who: company.who, until: company.until } : null,
+    company: company && whole(company.who, 5) && num(company.until) ? { who: company.who, until: company.until, told: whole(company.told, STORY.parts) ? company.told : 0, next: num(company.next) ? company.next : company.until } : null,
     ahead: whole(kept.ahead, 3) ? kept.ahead : 0, units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
     called: num(kept.called, 1e5) ? kept.called : null, gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
     ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
@@ -41,7 +41,8 @@ export function checkedRound(kept) {
 /**
  * One afternoon played on the benches. What it is worth is the minutes spent settled and comfortable, whatever was done
  * with them. A sitter in the shade is cold after a while and warms up again in the sun; a cold can keeps the shade off for
- * so many minutes of the afternoon. It knows nothing of drawing or of real time: a caller moves the clock with `pass`
+ * so many minutes of the afternoon. Under cloud nobody is cold, and in the rain it is the ones with nothing overhead who
+ * are. It knows nothing of drawing or of real time: a caller moves the clock with `pass`
  * and makes the player's decisions with the other calls, each of which returns whether it was allowed. `kept` is one that
  * was broken off, to go on with; one that no longer fits the afternoon is left aside. `byHand` says that the time it begins
  * at was chosen by the player.
@@ -54,7 +55,8 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     // Minutes counted: altogether, on this bench, and on the bench that has had the most.
     well: 0, here: 0, longest: 0,
     get warm() { return Math.floor(state.well + 1e-6); },
-    settled: 0, chill: 0, cold: false, cool: HOLD, // how long on this bench, the shade felt there, and the shade a can will still keep off
+    settled: 0, chill: 0, cold: false, cool: HOLD, // how long on this bench, the shade or rain felt there, and how much of it a can will still keep off
+    wet: false, peace: 0, // whether it was rain that was felt last, and for how long somebody soaked has put up with it
     twig: null, ahead: 0, reckoned: [], // the twig in the ground, the looks ahead it has earned, and how each twig did
     caller: null, called: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0, // `called` is how many minutes had gone when somebody last asked
     can: null, cans: 0, units: 0, rollups: 0, // the open can and what is left in it, and what has been had so far
@@ -64,6 +66,10 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   const callers = plan.callers.slice();
   const note = (type, more = {}) => state.log.push({ type, t: state.t, seat: state.seat, end: state.end, ...more });
   const light = (t = state.t) => afternoon.at(state.seat, state.end, t, state.side);
+  /** What it is like here: `sun`, `leaves`, `shade`, `cloud`, `rain` or `dry`. */
+  const feel = () => afternoon.feel(state.seat, state.end, state.t, state.side);
+  /** Harm done by a minute here. Whoever has been soaked for long enough has stopped minding. */
+  const harm = (is = feel()) => (is === "rain" && state.peace >= PEACE - EPS ? 0 : afternoon.harm(state.seat, state.end, state.t, state.side));
   const cat = (seat = state.seat, t = state.t) => catOn(plan, seat, t);
   const lit = (x, y, t) => lightAt(world, x, y, day.at(t), 0.05) === SUN;
   const resumed = !!kept && kept.rules === RULES && kept.seats === afternoon.seats && kept.t >= afternoon.sunrise && kept.t < afternoon.sunset;
@@ -90,25 +96,26 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   /** Harm the shade can do before it is felt. */
   const limit = () => (state.dog ? CHILL * DOG : CHILL);
   /** Whether the can is what is keeping the shade off, in this light. */
-  const held = (now = light()) => afternoon.chill(now) > 0 && state.cool > EPS && fresh();
+  const held = (rate = harm()) => rate > 0 && state.cool > EPS && fresh();
   function finish(why) {
     if (state.out) putAway(why);
     state.over = why;
     state.phase = "over";
     note("over", { why });
   }
-  /** Something true about another bench within reach. */
+  /** Something true about another bench within reach: where the sun stays or, if it is raining, where it is dry. On a day with neither there is nothing to say. */
   function tip() {
-    const good = [];
+    const good = [], dry = afternoon.rains(state.t), keeps = (s, t) => afternoon.lasts(s, undefined, t, { clear: !dry });
+    if (!dry && !afternoon.sunny) return null;
     for (let s = 0; s < afternoon.seats; s++) {
       const walk = afternoon.walk(state.seat, s), t = Math.ceil(state.t) + walk + 10;
       if (s === state.seat || walk > 9 || t >= afternoon.sunset) continue;
-      good.push([afternoon.lasts(s, undefined, t) + 10, s, t]);
+      good.push([keeps(s, t) + 10, s, t]);
     }
     if (!good.length) return null;
     good.sort((a, b) => b[0] - a[0]);
     const [, seat, t] = good[Math.floor(rnd() * Math.min(5, good.length))];
-    return { seat, until: t + afternoon.lasts(seat, undefined, t) };
+    return { seat, until: t + keeps(seat, t), dry };
   }
   /** Checks the twig: it is right when the light on it changes about ten minutes after it went in. */
   function watch() {
@@ -124,20 +131,20 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   }
 
   const round = {
-    state, afternoon, plan, light, cat, resumed, fresh,
+    state, afternoon, plan, light, feel, cat, resumed, fresh,
     /** All that is needed to go on from here another time. Whoever is standing there asking will come back and ask again. */
     keep() {
       if (state.phase !== "sitting") return null;
       const { phase, over, caller, warm, reckoned, smoking, log, ...rest } = state;
       return { ...rest, called: caller ? null : state.called, rules: RULES, seats: afternoon.seats, sits: log.filter((e) => e.type === "sit").map(({ t, seat, end }) => ({ t, seat, end })), waiting: callers.length + (caller ? 1 : 0) };
     },
-    /** How it is to sit here now, and the minutes until that changes if the light does not. */
+    /** How it is to sit here now, whether that is to do with rain, and the minutes until it changes if the weather and the light do not. */
     mood() {
-      const rate = afternoon.chill(light()), can = held(), chilly = rate && !can ? Math.ceil((limit() - state.chill) / rate - EPS) : Infinity;
-      if (state.cold && !can) return { is: "cold", left: 0 };
-      if (state.settled < SETTLE - EPS) return { is: "settling", left: Math.ceil(SETTLE - state.settled - EPS), chilly };
-      if (can) return { is: "held", left: Math.ceil(state.cool - EPS) };
-      return rate ? { is: "chilly", left: chilly } : { is: "fine", left: Infinity };
+      const rate = harm(), can = held(rate), by = (state.cold ? state.wet : afternoon.rains(state.t)) ? { wet: true } : {}, chilly = rate && !can ? Math.ceil((limit() - state.chill) / rate - EPS) : Infinity;
+      if (state.cold && !can) return { is: "cold", left: 0, ...by };
+      if (state.settled < SETTLE - EPS) return { is: "settling", left: Math.ceil(SETTLE - state.settled - EPS), chilly, ...by };
+      if (can) return { is: "held", left: Math.ceil(state.cool - EPS), ...by };
+      return rate ? { is: "chilly", left: chilly, ...by } : { is: "fine", left: Infinity, ...by };
     },
 
     /** Takes something out of the bag, and puts away whatever was out. It goes on from where it was left; a can is stood beside you. */
@@ -175,15 +182,18 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       return true;
     },
 
+    /** Whether a bench can be gone to: mist hides those far off, unless somebody has told you of one. */
+    knows: (seat) => afternoon.sees(state.seat, seat, state.t) || state.tips.some((tip) => tip.seat === seat),
+
     /** Walks to another seat, packing up whatever is out, and sits down on the side given or on the one with the view. An `escort` saves that many minutes of it. */
     walkTo(next, { escort = 0, side = afternoon.sides[next] } = {}) {
-      if (state.phase !== "sitting" || next === state.seat) return false;
+      if (state.phase !== "sitting" || next === state.seat || !round.knows(next)) return false;
       if (state.out) putAway("left");
       if (!state.can?.left) state.can = null;
       const minutes = Math.max(1, afternoon.walk(state.seat, next) - escort);
       note("leave", { to: next });
       for (let i = 0; i < minutes; i++) state.strip.push("walk");
-      Object.assign(state, { t: state.t + minutes, gone: state.gone + minutes, seat: next, side: twoWay(world.seats[next]) && side ? 1 : 0, settled: 0, here: 0, chill: 0, cold: false, twig: null, caller: null, company: null, dog: false });
+      Object.assign(state, { t: state.t + minutes, gone: state.gone + minutes, seat: next, side: twoWay(world.seats[next]) && side ? 1 : 0, settled: 0, here: 0, chill: 0, cold: false, wet: false, peace: 0, twig: null, caller: null, company: null, dog: false });
       makeRoom();
       note("sit");
       if (state.t >= afternoon.sunset) finish("sunset");
@@ -198,7 +208,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     setClock(to) {
       if (state.phase !== "sitting" || !Number.isFinite(to)) return false;
       const t = Math.min(afternoon.sunset - 1, Math.max(afternoon.sunrise, Math.floor(to)));
-      if (state.company) state.company.until += t - state.t;
+      if (state.company) { state.company.until += t - state.t; state.company.next += t - state.t; }
       Object.assign(state, { t, byHand: true, twig: null });
       // A cat that is there at that hour has the bench as it has it at any other.
       if (cat()) state.company = null;
@@ -276,7 +286,8 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       if (!yes) { state.refused++; return { caller }; }
       if (caller.type === "dog") { state.dog = true; state.fed++; return { caller }; }
       state.shared++;
-      state.company = { until: state.t + caller.stays, who: caller.who };
+      // On a day with no sun to follow they stay till they have finished what they were saying.
+      state.company = { until: state.t + (!afternoon.sunny ? STORY.every * STORY.parts + 4 : caller.stays), who: caller.who, told: 0, next: state.t + STORY.every };
       const told = tip();
       if (told) state.tips.push(told);
       return { caller, tip: told };
@@ -289,25 +300,34 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     pass(minutes, { peeking = false } = {}) {
       let left = minutes;
       while (left > EPS && state.phase === "sitting" && !state.caller) {
-        const step = Math.min(left, Math.floor(state.t * 2 + 1 + 1e-6) / 2 - state.t), now = light(), rate = afternoon.chill(now), can = held(now);
-        if (Math.floor(state.gone + 1e-6) >= state.strip.length) state.strip.push(can ? HELD : now);
+        const step = Math.min(left, Math.floor(state.t * 2 + 1 + 1e-6) / 2 - state.t), is = feel(), rate = harm(is), can = held(rate), spoils = afternoon.spoils(state.seat, state.end, state.t, state.side);
+        if (Math.floor(state.gone + 1e-6) >= state.strip.length) state.strip.push(can ? HELD : is === "cloud" || is === "dry" ? CLOUD : is === "rain" ? RAIN : light());
         state.t += step;
         state.gone += step;
         left -= step;
         const before = state.log.length, comfortable = can || !state.cold;
         watch();
-        if (state.company && state.t >= state.company.until) { state.company = null; note("alone"); }
+        if (state.company && state.t >= state.company.until) { const { told } = state.company; state.company = null; note("alone", { told }); }
+        // Nobody tells a story to somebody asleep, and the last part is only for a day when they can stay for it.
+        if (state.company && state.out?.kind !== "doze" && state.t >= state.company.next && state.company.told < STORY.parts) {
+          const { company } = state;
+          if (company.told < STORY.parts - 1 || company.until >= state.t + 3) { note("story", { who: company.who, part: company.told, last: company.told === STORY.parts - 1 }); company.told++; }
+          company.next = state.t + STORY.every;
+        }
         if (state.settled < SETTLE - EPS) { if ((state.settled = Math.min(SETTLE, state.settled + step)) >= SETTLE - EPS) note("settled"); }
         else if (comfortable) { state.well += step; state.longest = Math.max(state.longest, (state.here += step)); }
-        if (can) { if ((state.cool = Math.max(0, state.cool - step)) <= EPS) note("spent"); } else state.chill = rate ? Math.min(limit(), state.chill + step * rate) : Math.max(0, state.chill - step);
-        if (state.can?.left && fresh()) { state.can.heat += step * afternoon.warming(now); if (!fresh()) note("soup"); }
+        if (can) { if ((state.cool = Math.max(0, state.cool - step)) <= EPS) note("spent"); } else if (rate) state.wet = is === "rain";
+        if (!can) state.chill = rate ? Math.min(limit(), state.chill + step * rate) : Math.max(0, state.chill - step);
+        if (state.can?.left && fresh()) { state.can.heat += step * spoils; if (!fresh()) note("soup"); }
         // Cold comes at the limit, and goes a minute short of it, so that one leaf in the wind does not do both. It wakes a
         // dozer, who may lie down in it again: nothing in the bag needs the sun.
         if (!state.cold && !can && state.chill >= limit() - EPS) {
           state.cold = true;
-          note("cold", { kind: state.out?.kind });
+          note("cold", { kind: state.out?.kind, wet: state.wet });
           if (state.out?.kind === "doze") { state.bag.doze = state.out; state.out = null; }
-        } else if (state.cold && (can || state.chill <= limit() - 1 + EPS)) { state.cold = false; note("warm"); }
+        } else if (state.cold && (can || state.chill <= limit() - 1 + EPS)) { state.cold = false; note("warm", { wet: state.wet, is: feel() }); }
+        // Getting wet with a cold can in hand goes half way towards not minding it.
+        if (is === "rain" && (can || state.cold)) state.peace = Math.min(PEACE, state.peace + step * (can ? 0.5 : 1));
         const { out } = state;
         if (out && !peeking && (out.done += step) >= out.minutes - EPS) {
           state.finished.push({ kind: out.kind, seat: state.seat, t: state.t });
@@ -323,7 +343,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         if (state.log.length > before) break;
       }
       // Being on the last lit bench when its sun goes is worth remembering.
-      if (state.seat === afternoon.last.seat && state.t >= afternoon.last.t) state.stayed = true;
+      if (state.seat === afternoon.last.seat && state.t >= afternoon.last.t && afternoon.shines(state.seat, state.t)) state.stayed = true;
       return minutes - left;
     },
   };

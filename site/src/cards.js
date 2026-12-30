@@ -1,6 +1,7 @@
 import { paintWord } from "./draw/letters.js";
 import { SUN, DAPPLE } from "./sim/shade.js";
-import { HELD } from "./sim/things.js";
+import { HELD, CLOUD, RAIN } from "./sim/things.js";
+import { CARD } from "./skywords.js";
 import { PLACES } from "./afternoons.js";
 import { cardLine } from "./birdwords.js";
 import { isDate } from "./sim/sun.js";
@@ -8,19 +9,21 @@ import { clockWords, dateWords, seatWords, listed, tallyWords } from "./words.js
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
 export const CREDIT = "© OpenStreetMap contributors, ODbL. Contains public sector information licensed under the Open Government Licence v3.0: LIDAR © Environment Agency.";
-const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : s === HELD ? "#d98a5b" : "#3d5672");
+const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : s === HELD ? "#d98a5b" : s === CLOUD ? "#b7c1c4" : s === RAIN ? "#6d92b0" : "#3d5672");
 const face = (size, weight = 500) => `${weight} ${size}px Cabin, sans-serif`;
 
 /** What was drunk and smoked, for the bottom of the card. */
 export const tallyOf = ({ units, cans, rollups }) => ({ units, cans, rollups });
 /** What somebody would write on the back of it. */
 export function message({ round, afternoon, world, best, made = [] }) {
-  const { state } = round, done = state.finished, went = state.log.some((e) => e.type === "cold"), first = done.find((f) => f.kind === "doze") ?? done.find((f) => f.kind === "chapter") ?? done.at(-1);
+  const { state } = round, done = state.finished, cold = state.log.filter((e) => e.type === "cold"), went = cold.some((e) => !e.wet), first = done.find((f) => f.kind === "doze") ?? done.find((f) => f.kind === "chapter") ?? done.at(-1);
   const lines = [];
   if (!done.length) lines.push(state.warm ? `Sat still for ${state.longest >= 60 ? "ages" : "a bit"} and finished nothing. Lovely.` : "Sat down. Got up again. Lovely.");
   else lines.push(`Got through: ${listed(done)}.`);
   if (first?.kind === "doze") lines.push("Slept on a bench in broad daylight and nobody rang the council.");
+  else if (cold.some((e) => e.wet)) lines.push(CARD.wet);
   else if (went) lines.push("The shade got me once, which is quicker than it looks.");
+  else if (!afternoon.sunny) lines.push(afternoon.kind === "wet" ? CARD.dry : CARD.still);
   if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
   else if (best && state.warm >= best.warm * 0.9) lines.push("Couldn't have done it much better, though I'd never say so out loud.");
   if (cardLine(made)) lines.push(cardLine(made));
@@ -109,7 +112,8 @@ export function paintBack({ place, date, warm, strip, back, tally }) {
   return canvas;
 }
 
-export const linkTo = ({ place, date }) => { const u = new URL(location.pathname, location.href); u.search = new URLSearchParams({ place, d: `${date.y}-${date.m}-${date.d}` }); return u.href; };
+/** The address of an afternoon, with its sky if that was not the day's own. */
+export const linkTo = ({ place, date, sky }) => { const u = new URL(location.pathname, location.href); u.search = new URLSearchParams({ place, d: `${date.y}-${date.m}-${date.d}`, ...(sky && { sky }) }); return u.href; };
 export const fileName = ({ place, date }) => `park-bench-${place}-${date.y}-${date.m}-${date.d}.jpg`;
 const blobOf = (canvas) => new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.9));
 export async function bothSides(card) {

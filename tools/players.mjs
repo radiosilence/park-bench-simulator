@@ -7,6 +7,7 @@ import { createRound } from "../site/src/sim/round.js";
 import { planDay } from "../site/src/sim/plan.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { scout, scouts, ARMY, SCOUTED, ESCORT, LONG_WALK } from "../site/src/sim/flock.js";
+import { madeSky } from "../site/src/sim/weather.js";
 import { PACE, AHEAD, NEAR_ENOUGH, TWIG, SETTLE, CHILL } from "../site/src/sim/things.js";
 
 const days = +(process.argv[2] ?? 3), only = process.argv[3];
@@ -24,14 +25,14 @@ const mean = (list) => list.reduce((x, y) => x + y, 0) / list.length;
 function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = null }) {
   const round = createRound(a, plan), { state } = round, does = (what) => uses.includes(what);
   let seconds = 5, planted = 0, judged = -Infinity;
-  const harm = (s, e, t) => a.chill(a.at(s, e, t));
+  const harm = (s, e, t) => a.harm(s, e, t);
   const guess = (s, t, ahead) => {
     const real = a.lasts(s, undefined, t, { limit: CHILL }), about = real * (1 + (rnd() * 2 - 1) * error);
     // A look ahead settles the next half hour and leaves the rest to judgement.
     return ahead ? (real < AHEAD ? real : Math.max(AHEAD, about)) : about;
   };
   function find() {
-    const open = Array.from({ length: a.seats }, (_, s) => s).filter((s) => s !== state.seat && Math.min(harm(s, 0, state.t), harm(s, 1, state.t)) < 0.3)
+    const open = Array.from({ length: a.seats }, (_, s) => s).filter((s) => s !== state.seat && round.knows(s) && Math.min(harm(s, 0, state.t), harm(s, 1, state.t)) < 0.3)
       .sort((x, y) => a.walk(state.seat, x) - a.walk(state.seat, y)).slice(0, IN_SIGHT);
     const scouted = scout(a, { seat: state.seat, t: state.t, used: new Set(), n: scouts(crows), roll: rnd }), pointed = open.filter((s) => scouted.includes(s));
     if (error === null) return (pointed.length ? pointed : open)[0];
@@ -100,23 +101,37 @@ const people = {
   "  30%, a crow army": { ...judge, crows: ARMY },
 };
 const seasons = { March: [2027, 3, 14], June: [2027, 6, 14], October: [2027, 10, 1], December: [2026, 12, 28] };
-for (const place of fs.readdirSync(DATA).filter((p) => fs.existsSync(`${DATA}/${p}/ground.gz`) && (!only || p === only))) {
-  const world = loadPlace(place), table = Object.fromEntries(Object.keys(people).map((p) => [p, []])), ideal = [];
-  for (const [y, m, d] of Object.values(seasons)) {
-    const cells = Object.fromEntries(Object.keys(people).map((p) => [p, []])), best = [];
+const skies = { clear: null, broken: "broken", grey: "grey", wet: "rain", mist: "mist" };
+const several = ["never moves", "never moves, one can", "nearest sun", "judges within 60%", "judges within 30%", "judges perfectly"]; // those worth following from sky to sky
+const row = (name, cells, more = "") => console.log(`${name.padEnd(28)}${cells.map((v) => (typeof v === "string" ? v : v.toFixed(0)).padStart(10)).join("")}${more}`);
+
+/** Everybody's afternoons in one place under one sky: for each season, what the best route has and what each of `who` made of it. */
+function sit(world, place, sky, who) {
+  return Object.values(seasons).map(([y, m, d]) => {
+    const cells = Object.fromEntries(who.map((p) => [p, []])), best = [];
     for (let i = 0; i < days; i++) {
-      const a = createAfternoon(world, { y, m, d: d + i * 3 }), plan = planDay(a, { name: place, avoid: world.avoid });
+      const date = { y, m, d: d + i * 3 }, a = createAfternoon(world, date, { sky: sky && { sky: madeSky(date, sky) } }), plan = planDay(a, { name: place, avoid: world.avoid });
       best.push(bestRoute(a, plan.seat).warm);
-      for (const [who, how] of Object.entries(people)) for (let g = 0; g < 12; g++) cells[who].push(play(a, plan, how));
+      for (const p of who) for (let g = 0; g < 12; g++) cells[p].push(play(a, plan, people[p]));
     }
-    ideal.push(mean(best));
-    for (const who in people) table[who].push(cells[who]);
+    return { best: mean(best), cells };
+  });
+}
+
+for (const place of fs.readdirSync(DATA).filter((p) => fs.existsSync(`${DATA}/${p}/ground.gz`) && (!only || p === only))) {
+  const world = loadPlace(place), clear = sit(world, place, null, Object.keys(people)), ideal = clear.map((s) => s.best), spent = (list) => mean(list.map((r) => r.spent));
+  console.log(`\n${place}: minutes well spent under a clear sky, by season`);
+  row("", Object.keys(seasons), "      mean   benches   longest   minutes of play");
+  row("best route found", [...ideal, mean(ideal)]);
+  for (const who in people) {
+    const all = clear.flatMap((s) => s.cells[who]), of = (key) => mean(all.map((r) => r[key]));
+    row(who, [...clear.map((s) => spent(s.cells[who])), of("spent")], `${of("benches").toFixed(1).padStart(10)}${of("longest").toFixed(0).padStart(10)}${(of("seconds") / 60).toFixed(1).padStart(18)}`);
   }
-  console.log(`\n${place}: minutes well spent, by season`);
-  console.log(`${"".padEnd(28)}${Object.keys(seasons).map((s) => s.padStart(10)).join("")}      mean   benches   longest   minutes of play`);
-  console.log(`${"best route found".padEnd(28)}${ideal.map((v) => v.toFixed(0).padStart(10)).join("")}${mean(ideal).toFixed(0).padStart(10)}`);
-  for (const [who, cells] of Object.entries(table)) {
-    const all = cells.flat(), of = (key) => mean(all.map((r) => r[key]));
-    console.log(`${who.padEnd(28)}${cells.map((c) => mean(c.map((r) => r.spent)).toFixed(0).padStart(10)).join("")}${of("spent").toFixed(0).padStart(10)}${of("benches").toFixed(1).padStart(10)}${of("longest").toFixed(0).padStart(10)}${(of("seconds") / 60).toFixed(1).padStart(18)}`);
-  }
+  // The same dates and benches under other skies: the mean of the four seasons, and then the worst of the wet ones apart.
+  const under = Object.entries(skies).map(([, sky]) => (sky ? sit(world, place, sky, several) : clear)), wet = under[Object.keys(skies).indexOf("wet")];
+  console.log(`\n${place}: the same by sky, over all seasons, and in the rain by season`);
+  row("", [...Object.keys(skies), "", ...Object.keys(seasons)]);
+  row("best route found", [...under.map((s) => mean(s.map((x) => x.best))), "wet:", ...wet.map((x) => x.best)]);
+  for (const who of several) row(who, [...under.map((s) => mean(s.map((x) => spent(x.cells[who])))), "wet:", ...wet.map((x) => spent(x.cells[who]))]);
+  row("benches, within 30%", under.map((s) => mean(s.flatMap((x) => x.cells["judges within 30%"].map((r) => r.benches))).toFixed(1)));
 }

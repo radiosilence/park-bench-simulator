@@ -48,7 +48,7 @@ the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date),
 right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen` or `gale`: made up in place of the
-day's own weather), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
+day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
 (seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
@@ -69,7 +69,7 @@ An afternoon whose time was set by hand goes on like any other, and its postcard
 turning the clock shows the shade to come. The first touch counts, even if the clock is put back, and so does a `t` in an
 address. No best route is offered for one either.
 
-The score is minutes well spent. They begin to count five minutes after sitting down, and getting up starts that again;
+Which bench is comfortable depends on the weather too, as the next part says. The score is minutes well spent. They begin to count five minutes after sitting down, and getting up starts that again;
 shuffling along does not. Three minutes of full shade, or six under summer leaves, make a sitter cold, and nothing counts
 while they are. A minute in the sun puts it right. A dog on the feet doubles how long it takes. Next to the minutes the
 margin says which of these it is and how long until it changes.
@@ -79,7 +79,7 @@ cans carry on with whatever is left of them. The sun warms a can in three minute
 a help and never a condition: everything in the bag goes on in the shade as well, though the cold wakes a dozer once.
 
 The best afternoon found from the first bench is worked out in `sim/route.js` and shown at the end to whoever asks. Best
-scores are kept under `well`; those made when finishing things was what counted stay under `best`, where nothing reads them.
+scores are kept under `well`, one for each kind of sky an afternoon has been sat under; those made when finishing things was what counted stay under `best`, where nothing reads them.
 
 Units are counted by the swig: a swig is 50 ml, and a 500 ml can
 at 5% holds 500 × 5 / 1000 = 2.5. The running total is under the date, and the units, cans and rollups go on the postcard;
@@ -91,10 +91,30 @@ that off, and reduced motion never has it.
 Each date has the weather it had, from 1940 on, or is forecast to have, up to two weeks ahead. The hours come from
 [Open-Meteo](https://open-meteo.com/), which needs no key. A browser asks once for a date and keeps up to 60 days; a
 forecast is asked for again on another day, and a refusal is left alone for ten minutes. The request names one fixed spot
-between the two places and the dates from nine days before, which tell what snow is lying and what is still wet. Without a
-network, or for a date that nobody has the weather of, the sky is clear.
+between the two places and the dates from thirteen days before, which tell what snow is lying, what is still wet and when
+there was last any sun. Without a network, or for a date that nobody has the weather of, the sky is clear.
 
-So far it is only drawn. The rules still count sun and shade as if the sky were clear.
+The afternoons picked by hand are about the shade and have a clear sky. Any date can be given one with the box beside it,
+where the date is chosen and in the clock on the bench. When today has no sun, the cover says so and offers the last day
+that had, looked for 45 days further back if need be. The first afternoon ever is always a sunny one.
+
+What the weather does to a sitter is in `sim/afternoon.js` (`feel` and `harm`), and the day is judged by its last three
+hours in `kindOf`, the same for everybody:
+
+- Cloud harms nobody. A sitter is only cold in the shade while the sun is out on somebody else. Cloud also hides the edge of
+  the shade, so there is no looking back, reckoning or looking ahead under it, and when the sun returns the shade has moved.
+  A can keeps cold.
+- On a grey day, or in snow, nothing makes anybody leave. Birds come closer, and whoever sits down has time to finish
+  their story (`stories.js`); on other days they go before the end of it.
+- Rain soaks whoever has nothing overhead, the quicker the harder it falls. A roof or a thick crown in leaf keeps them dry,
+  so the benches that lose the sun first are the ones to have, and a bare tree is next to no use. A sitter who has been
+  soaked for 25 minutes stops minding, which keeps a wet afternoon in a street without cover from being worth nothing. A cold can
+  holds the rain off like the shade, and that time counts half towards not minding.
+- Mist hides far benches, which cannot be gone to unless somebody has told of one.
+
+The afternoon begins on the same bench under any sky, with the same callers; only cats look for a dry place in the rain. What is
+said about the sky is in `skywords.js`, apart from the rest, because each line has to be true in the weather it is shown in.
+`mise run players` compares the kinds of day.
 
 `sim/weather.js` turns the hours into a sky at any minute, with no graphics: three heights of cloud, sun, rain, snow,
 wind, mist, and what lies on the ground. Hours run into one another, and what happens within one (which patch of ground a
@@ -121,7 +141,7 @@ it dares to come, and that edge moves in as it gets to know you, or if you keep 
 A feeder who watches where the birds stand has a first crow for a friend on about the second afternoon; one who throws
 everything at their own feet never does. What each bird thinks of you, and what the crows have brought, are kept in the browser and shown in the shoebox.
 
-Friends among the crows sit on benches that will have 45 minutes of sun at both ends, or on the last one lit, and are
+Friends among the crows sit on benches that will have 45 minutes of sun at both ends, or of dry in the rain, or on the last one lit, and are
 never wrong, so that a scout is information about the shade. Five friends are an army. They walk you to a bench three or
 more minutes away and save a minute of it. Someone who judges shade well gains nothing from this; someone who follows the
 crows does better than someone who sits anywhere, and worse than someone who judges.
@@ -219,7 +239,7 @@ thunder from heavy rain on a warm one. The cats keep to the last three hours.
 ## Checking it
 
     mise run test       # the rules, the data and the opening; with Chrome installed, a real mouse and phone-sized pages too
-    mise run players    # simulated players, from one who never moves to a good judge of shade: [afternoons per date] [place]
+    mise run players    # simulated players, from one who never moves to a good judge of shade, by season and by sky: [afternoons per date] [place]
     node tools/feeder.mjs   # simulated feeders, over several afternoons: [people] [afternoons] [place]
     mise run check      # the drawing against the calculation, at every seat through the afternoon, or through HOURS=6-15: [place] [date]
     mise run frames     # frame times in a visible window; HEADLESS=1 if the screen is locked
