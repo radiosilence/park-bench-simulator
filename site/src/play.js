@@ -100,6 +100,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const turn = ((((b.yaw - a.yaw) % 360) + 540) % 360) - 180;
     return pose(a.position.clone().lerp(b.position, k), a.yaw + turn * k, a.pitch + (b.pitch - a.pitch) * k, a.fov + (b.fov - a.fov) * k);
   }
+  /** Centres the view from above on some places, and rises until they all fit on the print, whatever its shape. */
+  function rise(places, most) {
+    for (const key of ["x", "y"]) { const all = places.map((p) => p[key]); over[key] = (Math.min(...all) + Math.max(...all)) / 2; }
+    const fits = () => { aim(above()); stage.camera.updateMatrixWorld(); return places.every((p) => { const q = project(p.x, p.y, 3); return q.x > 24 && q.y > 40 && q.x < print.clientWidth - 24 && q.y < print.clientHeight - 24 && q.shown; }); };
+    while (!fits() && over.high < most) over.high *= 1.08;
+  }
   /** Moves the camera, and the hands of the clock with it, then calls `then`. Cuts instead when motion is unwelcome. */
   function fly(from, to, seconds, then, clock = [state.t, state.t]) { flight = { from, to, k: 0, seconds: calm ? 0.01 : seconds, then, clock }; }
 
@@ -335,16 +341,19 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function getUp() {
     if (!free()) return;
     letGo();
-    over = { x: seat().x, y: seat().y, yaw: seat().f + look.yaw, high: 95 };
+    const from = seated();
     mode = "moving";
     feed(false);
     bag(false);
     $("note").hidden = true;
     flock.startle(1.2);
     send();
+    // A bench that somebody has spoken of, or a crow has gone to, is in the picture from the start.
+    over = { yaw: seat().f + look.yaw, high: 95 };
+    rise([state.seat, state.tips.findLast((t) => t.until > state.t)?.seat, sent[0]?.seat].filter((s) => s !== undefined).map((s) => world.seats[s]), 300);
     look.pitch = clamp(look.pitch, -40, 10);
     stage.seats.enlarge(3);
-    fly(seated(), above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(W.PICK); choose(state.seat); goneAhead(); });
+    fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(W.PICK); choose(state.seat); goneAhead(); });
     drawBag();
   }
   function sitDown(next) {
@@ -972,11 +981,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (box.out) { box.out = box.on = false; tunes.pause(box.loud); stage.seats.box.show(false, true); drawDeck(); }
     aiming = solving = march = null;
     const best = state.byHand ? null : bestRoute(afternoon, plan.seat), sits = state.log.filter((e) => e.type === "sit").map((e) => e.seat), places = [plan.seat, ...sits, ...(best?.steps ?? []).map((s) => s.seat)].map((s) => world.seats[s]);
-    const mid = (key) => (Math.min(...places.map((p) => p[key])) + Math.max(...places.map((p) => p[key]))) / 2, from = high ? above() : seated();
-    over = { x: mid("x"), y: mid("y"), yaw: 0, high: 130, tilt: 62 };
-    // Rise until both routes fit on the print, whatever its shape.
-    const fits = () => { aim(above()); stage.camera.updateMatrixWorld(); return places.every((p) => { const q = project(p.x, p.y, 3); return q.x > 24 && q.y > 24 && q.x < print.clientWidth - 24 && q.y < print.clientHeight - 24 && q.shown; }); };
-    while (!fits() && over.high < 1500) over.high *= 1.08;
+    const from = high ? above() : seated();
+    over = { yaw: 0, high: 130, tilt: 62 };
+    rise(places, 1500);
     over.high *= 1.06;
     const from1 = Math.min(afternoon.start, ...state.log.filter((e) => e.type === "sit").map((e) => Math.floor(e.t)));
     replay = { t: from1, from: from1, best: null, done: false };
