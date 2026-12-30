@@ -185,3 +185,17 @@ test("a scarf lies down the back, stirs with the walking, flies in a wind and co
   assert.ok(behind() < 0.4, `in the wind, it hangs ${behind().toFixed(2)} m down`);
   air.fill(0);
 });
+
+test("a real dog's lead lets out as the dog goes off, is taken in when it comes back, and is clear of its feet", async () => {
+  const { Lead } = await import("../site/src/draw/lead.js"), one = new Lead({ long: 2 }), hand = [0, 0.85, 0], far = (t) => (t < 3 ? 1 : t < 5 ? 1 + 0.4 * (t - 3) : t < 7 ? 1.8 - 0.4 * (t - 5) : 1);
+  one.where = { floor: () => 0, kind: () => "path", blocks: () => [] };
+  for (let f = 1; f <= 14 * 30; f++) {
+    const t = f / 30, neck = [0, 0.5, -far(t)];
+    one.move(hand, 0, 1 / 30, { other: neck, worn: true });
+    if (t < 1) continue;
+    const p = Array.from({ length: 23 }, (_, i) => one.hang.point(i)), low = Math.min(...p.map(([, , z]) => z)), along = p.reduce((sum, q, i) => (i ? sum + Math.hypot(...q.map((v, k) => v - p[i - 1][k])) : 0), 0), straight = Math.hypot(0.35, far(t));
+    assert.ok(low > 0.08, `at ${t.toFixed(1)} it is ${low.toFixed(2)} from the ground`);
+    assert.ok(along < one.out * 1.03 && along > straight * 0.99 && along < 2.06, `at ${t.toFixed(1)}: ${along.toFixed(2)} for ${straight.toFixed(2)}`);
+  }
+  assert.ok(one.hang.asleep, "and it comes to rest");
+});

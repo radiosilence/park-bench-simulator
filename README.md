@@ -343,7 +343,8 @@ three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted
 
 What hangs or is dragged is worked out in `sim/hang.js`: points with a weight, links of a fixed length, and friction with the
 ground and with what stands on it, in steps of 1/240 s whatever the frame rate. Tony's lead and the leads of real dogs are made of
-it (`draw/lead.js`), and lie on the ground and against the legs of a bench as `sim/benches.js` has them. So are bags, which swing from
+it (`draw/lead.js`), and lie on the ground and against the legs of a bench as `sim/benches.js` has them. A real
+dog's is on a reel, which keeps it off the ground between the hand and the neck. So are bags, which swing from
 the hand, come up against the legs and stand where they are put down, and scarves and ribbons. Once nothing has moved
 for a while it sleeps, and costs nothing until its holder moves or a strong wind stirs it. `test/hang.test.mjs` holds it to links that do
 not stretch, to nothing ending under the ground or in anything solid, and to the same end at any frame rate.
