@@ -1166,6 +1166,9 @@ test("opened after dark, it is tonight, at the time that it is", { skip, timeout
     await h.until("game.mode === 'seat'", 10000);
     assert.ok(await h.read("Math.abs(game.round.state.t - 1350) < 5 && !game.round.state.byHand && game.afternoon.lamplit(game.round.state.seat, game.round.state.end, 1350)"));
     assert.match(await says(), /count for as long as you're not cold/, "and it says once what there is to it");
+    await chrome.evaluate("game.stage.company.called({ type: 'stranger', who: 0 }), 1");
+    await wait(2500);
+    assert.deepEqual(chrome.messages, [], "somebody comes up by lamplight");
   } finally { await hour(14); }
   await forget();
   assert.deepEqual(chrome.messages, []);

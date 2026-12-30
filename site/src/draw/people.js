@@ -97,7 +97,7 @@ export function createPerson(look, { material, casts, ground, seed = 1, calm = f
   const forms = known.get(look), mesh = casts.add(skinned(forms[0], material, body.bones)), things = look.things?.(body) ?? {};
   // The bones say where the mesh is, so nothing else could tell whether it can be seen. `casts.look` keeps this up for everybody it has.
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ROUND);
-  mesh.userData = { forms, look(eye) { const [x, y, z] = body.at; mesh.boundingSphere.center.set(x, y + 1, z); return forms[mesh.boundingSphere.center.distanceTo(eye) > PLAIN ? 1 : 0]; } };
+  Object.assign(mesh.userData, { forms, look(eye) { const [x, y, z] = body.at; mesh.boundingSphere.center.set(x, y + 1, z); return forms[mesh.boundingSphere.center.distanceTo(eye) > PLAIN ? 1 : 0]; } });
   mesh.visible = false;
   /** What they have with them comes along when they turn up somewhere. */
   const comes = () => { things.place?.(body); for (const one of Object.values(things)) for (const thing of [one].flat()) if (thing instanceof Lead || thing instanceof Bag || thing instanceof Tail) thing.place(); };
