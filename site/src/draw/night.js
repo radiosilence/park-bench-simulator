@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import { kerbside } from "../sim/kerbside.js";
-import { frontsOf, isLit } from "../sim/hours.js";
+import { lightsOf, isLit } from "../sim/hours.js";
 
 // The street after dark. By day it is paper with shade printed on it; at night the paper is dark and the light is printed.
 // The colours that everything shares are turned down, and where a lamp reaches comes from a map of light seen from above,
@@ -11,7 +10,6 @@ const DARK = { light: c("#66749c"), ink: c("#454f78"), zenith: c("#232e4f"), hor
 const TOWN = { ...DARK, light: c("#75809f"), ink: c("#525a80"), zenith: c("#303a61"), horizon: c("#7d6f78"), cloud: c("#6d6579"), shade: c("#494a68"), haze: c("#474e6b"), fog: c("#5d5d70") }; // where a town lights its own sky
 export const SODIUM = "#ffc873", WINDOW = "#ffdf9c", BEAM = "#fff0cf", TAIL = "#ff4a36", COLD = "#dbe6ee";
 const FINE = 512, SPAN = 104; // texels and metres across the map that follows the eye
-const DEEP = 6.2; // metres a shop front's light reaches over the pavement
 
 export const NIGHT_GLSL = /* glsl */ `
 uniform float uNight, uLamps, uTown; // how far the day has gone out, how far the lamps have come on, and how much of a town there is under the sky
@@ -43,22 +41,9 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   return mix(c, max(c, paper * hue), s * uLamps);
 }`;
 
-/** Every lamp that stands still: { x, y, out: [east, north], half, deep, spread, hue, round }, a round one measured from its middle and any other from the wall it is in. */
-export function lampsOf(world) {
-  const { posts, lamps } = kerbside(world), list = [];
-  for (const [heads, reach, long, out] of [[posts, 12, 18, 1.2], [lamps, 11.5, 14, 0.85]]) for (const { x, y, yaw } of heads) {
-    const e = Math.sin(yaw), n = Math.cos(yaw);
-    list.push({ x: x + e * out, y: y + n * out, out: [e, n], half: long, deep: reach, hue: SODIUM, round: 1 });
-  }
-  for (const { x, y, out, wide, shop } of frontsOf(world)) list.push({ x, y, out, half: wide / 2, deep: DEEP, spread: 0.3, hue: shop.glow ?? WINDOW, shop });
-  // Bus shelters, telephone boxes and the roof of the petrol station have a colder light.
-  const { north, south } = world, cold = (x, y, half, deep = half, f = 0) => list.push({ x, y, out: [Math.sin((f * Math.PI) / 180), Math.cos((f * Math.PI) / 180)], half, deep, hue: COLD, round: 1 });
-  for (const { x, y, f } of north?.shelters ?? []) cold(x, y, 3.6, 2.6, f);
-  for (const { at: [x, y], dark } of south?.kiosks ?? []) if (!dark) cold(x, y, 1.9);
-  if (north?.phone) cold(north.phone.box.x, north.phone.box.y, 1.9);
-  if (north?.fuel) { const [x, y] = [0, 1].map((k) => north.fuel.columns.reduce((s, p) => s + p[k], 0) / north.fuel.columns.length); cold(x, y, 12, 13); }
-  return list;
-}
+const HUES = { lamp: SODIUM, front: WINDOW, cold: COLD };
+/** Every lamp that stands still, as sim/hours.js has it, with its `hue`. */
+export const lampsOf = (world) => lightsOf(world).map((one) => ({ ...one, hue: one.shop?.glow ?? HUES[one.kind] }));
 
 /** Paints pools of light, seen from above, into a texture. Where two of them meet the nearer one is what is seen. */
 function painter(room) {
