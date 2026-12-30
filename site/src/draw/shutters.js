@@ -24,17 +24,17 @@ export function createShutters(world, plate, ground) {
   mesh.frustumCulled = mesh.visible = false;
   mesh.setColorAt(0, METALS[0]);
   group.add(mesh);
-  let shown = null;
+  let shown = null, holds = null;
   return {
     group,
-    /** Puts each where it is at a minute. */
-    show(t) {
-      if (t === shown) return;
-      shown = t;
+    /** Puts each where it is at a minute. The one of a shop with somebody `inside` waits for them. */
+    show(t, inside = null) {
+      if (t === shown && inside === holds) return;
+      shown = t; holds = inside;
       let n = 0;
       list.forEach(({ shop, a, along, out, head }, i) => {
         const drop = closed(shop, t) * head, metal = METALS[i % METALS.length];
-        if (drop <= 0) return;
+        if (drop <= 0 || shop === inside) return;
         m.makeBasis(along, at.set(0, drop, 0), out).setPosition(a);
         mesh.setMatrixAt(n, m); mesh.setColorAt(n++, metal);
         m.makeBasis(along, at.set(0, RAIL, 0), out).setPosition(a.x + out.x * 0.02, a.y - drop + RAIL, a.z + out.z * 0.02);

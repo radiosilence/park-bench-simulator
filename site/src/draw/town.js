@@ -6,7 +6,8 @@ import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops, MOST, RIDERS } from "./stops.js";
 import { createPassers } from "./passers.js";
 import { createStreet } from "./street.js";
-import { createShopfronts } from "./shopfronts.js";
+import { createShopfronts, frontsShape } from "./shopfronts.js";
+import { createCounter } from "./counter.js";
 import { createShutters } from "./shutters.js";
 import { createSides } from "./sides.js";
 import { createGlow } from "./takeaway.js";
@@ -80,6 +81,12 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground, plate));
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
+  // The shops that can be gone into, each with its front as it is from the road.
+  const counters = (world.shops ?? []).filter((shop) => shop.room).map((shop, who) => {
+    const counter = createCounter(shop, who, { plate, material, ground, shut: show(new THREE.Mesh(frontsShape([shop], ground), material)), calm });
+    group.add(counter.group);
+    return counter;
+  });
   const shutters = createShutters(world, plate, ground);
   group.add(shutters.group);
   if (world.beyond?.length) group.add(createBuildings({ buildings: world.beyond, minH: world.minH }, plate, palette));
@@ -109,7 +116,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
   let watched = null, walked = false;
 
   return {
-    group, lanes, traffic, timetable,
+    group, lanes, traffic, timetable, counters,
     /** Whatever drives within `reach` metres of a place, and which way. */
     driving: (x, y, reach) => lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus })).filter((v) => Math.hypot(v.x - x, v.y - y) < reach)),
     /** The stops that have a post of their own, which has a light over it. */
@@ -127,7 +134,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
     /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere, `others` gives everybody else on foot, and `air` is how dark and how wet it is. */
     drive(dt, camera, others, air) {
       const about = bustle(plate.uHour.value);
-      shutters.show(plate.uHour.value);
+      shutters.show(plate.uHour.value, counters.find((c) => c.group.visible)?.shop);
       traffic.clock(plate.uHour.value, ({ x, y, z }) => Math.hypot(x - camera.position.x, y + camera.position.z) > 60 && !(frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, z + 2, -y), 8))));
       roll(dt); plate.uHeld.value = traffic.clear ? 1 : 0; stops.move(dt, camera, about.waiting); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], about.walkers, air);
     },
