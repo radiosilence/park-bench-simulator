@@ -400,7 +400,7 @@ test("a finger drags the view, and its first tap on a bench names it and its sec
     await touch("touchEnd");
     await wait(300);
     assert.notEqual(await h.read("game.stage.camera.rotation.y"), yaw, "the view turned");
-    await chrome.evaluate(`document.getElementById("up").click()`);
+    await chrome.evaluate(`document.getElementById("high").click()`);
     await h.until("game.mode === 'up'", 5000);
     await wait(300);
     const signs = `[...document.querySelectorAll("#benches button:not(.chosen)")].filter((b) => b.style.visibility !== "hidden").map((b) => [b, b.getBoundingClientRect()]).map(([b, r]) => [r.x + r.width / 2, r.y + r.height / 2, +b.dataset.seat, b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))]).filter((s) => s[3] && s[2] !== game.round.state.seat)`;
@@ -498,7 +498,7 @@ test("two fingers turn the picture from above and draw it closer, and what is be
   try {
     await chrome.size(390, 844, 2, true);
     await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=14:30&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
-    await chrome.evaluate(`document.getElementById("up").click()`);
+    await chrome.evaluate(`document.getElementById("high").click()`);
     await h.until("game.mode === 'up'");
     await wait(300);
     // The first finger is on a bench's sign, and the second across the picture from it.
