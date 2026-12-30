@@ -173,10 +173,13 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           paper = mix(uLawn, uLawnDark, smoothstep(0.49, 0.51, noise2(at * 0.21) * 0.65 + noise2(at * 0.9) * 0.35));
           float litter = noise2(at * 0.23 + 5.0) * 0.6 + noise2(at * 1.3) * 0.25 + noise2(at * 6.0) * 0.06 + min(wood, 8.0) * 0.034 - 0.05, lw = max(fwidth(litter), 0.004);
         #ifdef TOWN
-            // Little greens wear down to earth, in patches, wherever the crowns keep the light off.
-            litter += (noise2(at * 11.0) - 0.5) * 0.12 + (noise2(at * 27.0) - 0.5) * 0.08 - 0.03; lw = max(fwidth(litter), 0.01);
-            litter = smoothstep(0.7 - lw, 0.7 + lw, litter) * mix(0.7, 1.0, fine);
-            paper = mix(paper, mix(uFloor, vec3(0.47, 0.41, 0.33), 0.62), litter);
+          // Little greens wear down to earth, in patches, wherever the crowns keep the light off.
+          litter += (noise2(at * 11.0) - 0.5) * 0.12 + (noise2(at * 27.0) - 0.5) * 0.08 - 0.03; lw = max(fwidth(litter), 0.01);
+          litter = smoothstep(0.7 - lw, 0.7 + lw, litter) * mix(0.7, 1.0, fine);
+          // In the dead of the year the grass is thin as well, and moss and mud show through.
+          float thin = noise2(at * 0.62 + 13.0) * 0.5 + noise2(at * 2.7 + 4.0) * 0.3 + noise2(at * 9.0) * 0.2;
+          paper = mix(paper, uRough, min(1.0, uFallen) * (0.4 * smoothstep(0.56, 0.62, thin) + 0.35 * smoothstep(0.66, 0.69, thin)));
+          paper = mix(paper, mix(uFloor, vec3(0.47, 0.41, 0.33), 0.62), litter);
         #else
             litter = smoothstep(0.62 - lw, 0.62 + lw, litter);
             paper = mix(paper, uFloor, litter);

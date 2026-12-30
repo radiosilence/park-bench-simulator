@@ -1,13 +1,16 @@
+import { heightAt, SOLID } from "./world.js";
+import { sitterAt } from "./afternoon.js";
+
 /**
  * What can be thrown at a bin once it is finished with. `r` is how far its middle stays from whatever it touches, `drag` how
  * hard the air holds it back per metre, `bounce` what is left of its speed after a knock, and `rolls` how far it goes on along
- * the ground, by how little of its speed it loses in a second.
+ * the ground, by how little of its speed it loses in a second. `far` is how many metres the hardest throw takes it.
  */
 export const EMPTIES = {
-  can: { r: 0.033, drag: 0.11, bounce: 0.42, rolls: 2.2 },
-  butt: { r: 0.005, drag: 0.16, bounce: 0.2, rolls: 6 },
-  peel: { r: 0.02, drag: 0.09, bounce: 0.06, rolls: 14 },
-  paper: { r: 0.045, drag: 0.2, bounce: 0.3, rolls: 5 },
+  can: { r: 0.033, drag: 0.11, bounce: 0.42, rolls: 2.2, far: 6.5 },
+  butt: { r: 0.005, drag: 0.14, bounce: 0.2, rolls: 6, far: 5.7 },
+  peel: { r: 0.02, drag: 0.09, bounce: 0.06, rolls: 14, far: 7 },
+  cup: { r: 0.04, drag: 0.16, bounce: 0.34, rolls: 3.4, far: 5.3 },
 };
 /** The bins: `size` is the inside of one from the middle to the wall, and `h` how high its rim is. */
 export const BIN = { slats: { size: 0.235, h: 0.86 }, liner: { size: 0.24, h: 0.92 } };
@@ -90,23 +93,37 @@ export function nook(seat, litter) {
   for (const ahead of deep) for (const along of across) { const p = place(along, ahead, up); if (clear(p)) return p; }
   for (let row = 0; ; row++) for (const along of across) { const p = place(along, 0.36 + row * 0.085, 0); if (clear(p) || row > 20) return p; }
 }
-export const REACH = 9; // metres somebody will get up and go for something they dropped
 
-const FLICK = 0.55, PULL = 0.05, LOFT = 52, SIDEWAYS = 34; // heights of the picture a second, and of it, before a hand means it; degrees up; and the most a throw goes to one side of where the hand points
+const ROUND = 112, TALL = 1.6; // degrees that a head turns; and how high what stands in the way has to be
 /**
- * What a hand meant by letting go. `pulled` is how far it is from where it took hold and `speed` how fast it was going, both in
- * heights of the picture with up and right positive. Pushed upwards it is a flick, and drawn back it is let fly the other
- * way; for anything less the thing goes back where it was. `yaw` is where the eyes look and the answer is in grid metres a second.
+ * The nearest bin that somebody on a bench can hope to hit with a `k`, or nothing. One that is only a guess at where a bin might be
+ * does not count: these are thrown at because they are there.
  */
-export function meant({ pulled, speed, yaw }) {
-  let power, aside;
-  if (speed[1] > FLICK && speed[1] > Math.abs(speed[0]) * 0.7) { power = Math.min(1, (speed[1] - FLICK * 0.4) / 3.6); aside = speed[0] / speed[1]; }
-  else if (-pulled[1] > PULL) { power = Math.min(1, -pulled[1] / 0.42); aside = pulled[0] / pulled[1]; }
-  else return null;
-  return thrown({ power, yaw: yaw + Math.max(-SIDEWAYS, Math.min(SIDEWAYS, (Math.atan(aside) * 180) / Math.PI * 0.6)) });
+export function binFor(world, seat, end, k = "can") {
+  const from = sitterAt(seat, end), blocked = ({ x, y }) => [0.25, 0.4, 0.55, 0.7, 0.85].some((k) => { const u = from.x + (x - from.x) * k, v = from.y + (y - from.y) * k; return heightAt(world, u, v, SOLID) - heightAt(world, u, v) > TALL; });
+  return (world.bins ?? []).filter((b) => !b.guess).map((b) => ({ bin: b, far: Math.hypot(b.x - from.x, b.y - from.y), aside: turned((Math.atan2(b.x - from.x, b.y - from.y) * 180) / Math.PI - seat.f) }))
+    .filter((b) => b.far < EMPTIES[k].far && Math.abs(b.aside) < ROUND && !blocked(b.bin)).sort((a, b) => a.far - b.far)[0] ?? null;
 }
-/** The speed something leaves the hand at, for how hard it is thrown, from 0 to 1. */
-export function thrown({ power, yaw }) {
-  const fast = 1.6 + 7 * power, up = (LOFT * Math.PI) / 180, a = (yaw * Math.PI) / 180;
-  return [Math.sin(a) * Math.cos(up) * fast, Math.cos(a) * Math.cos(up) * fast, Math.sin(up) * fast];
+const turned = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+
+/** Where the throwing hand is, as [to the side, up, ahead] of the middle of the chest: held out, drawn right back, and letting go. */
+export const HAND = { ready: [0.15, 0.92, 0.42], back: [0.24, 1.1, 0.06], loose: [0.12, 1.2, 0.48] };
+/** One of those in the sitter's own frame, on `side` and with the chest turned `yaw` degrees clockwise. */
+export function handAt([aside, up, ahead], side, yaw) {
+  const a = (yaw * Math.PI) / 180, x = aside * side;
+  return [ahead * Math.sin(a) + x * Math.cos(a), up, 0.3 - ahead * Math.cos(a) + x * Math.sin(a)];
+}
+
+export const SHELTER = 0.5; // how much of the wind there is between a bench and a bin
+export const HOLD = { least: 0.12, full: 2.4 }; // seconds held before it is meant, and then to the hardest throw
+const LOFT = (52 * Math.PI) / 180;
+/** How hard a throw is, from 0 to 1, that has been held for so many seconds. */
+export const powerOf = (held) => Math.min(1, Math.max(0, (held - HOLD.least) / HOLD.full));
+/**
+ * The speed something leaves the hand at, in grid metres a second. It goes where the eyes look, `yaw` from north, and not
+ * alongside it: the hand is to one side of the eyes, so it is turned to cross their line `far` metres out.
+ */
+export function thrown({ power, hand, eye, yaw, far }) {
+  const look = (yaw * Math.PI) / 180, a = Math.atan2(eye[0] + Math.sin(look) * far - hand[0], eye[1] + Math.cos(look) * far - hand[1]), fast = 1.2 + 10.8 * power;
+  return [Math.sin(a) * Math.cos(LOFT) * fast, Math.cos(a) * Math.cos(LOFT) * fast, Math.sin(LOFT) * fast];
 }
