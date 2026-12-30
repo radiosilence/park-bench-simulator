@@ -91,6 +91,9 @@ In the town the wet shows the street upside down, drawn a second time at two fif
 do with a rougher mirror. With reduced motion rain and snow thin out, gusts carry nothing about, single clouds are not
 told apart, and lightning is only heard. Otherwise lightning is a slow glow.
 
+Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. The wind
+takes smoke and leaves, and the birds do not feel it.
+
 ## The birds
 
 A robin, two magpies and a handful of crows live at each place, eighteen in all, listed in `sim/cast.js` with the mark
