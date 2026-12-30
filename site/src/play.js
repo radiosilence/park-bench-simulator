@@ -32,7 +32,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const stop = new AbortController(), listen = (el, type, fn, more = {}) => el.addEventListener(type, fn, { signal: stop.signal, ...more });
   const chance = dice(`words ${plan.seed}`), any = (list) => list[Math.floor(chance() * list.length)];
 
-  let mode = "opening", look = { yaw: number("yaw", 0), pitch: number("pitch", -14) }, slide = state.end * 2 - 1, lids = 0, flight = null;
+  let mode = "opening", look = { yaw: number("yaw", 0), pitch: number("pitch", -14) }, slide = state.end * 2 - 1, lids = 0, flight = null, hover = options.hover ? { t: afternoon.start, turn: 0 } : null, wanted = null, picture = null;
   let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, heard = state.log.length, line = -1, solving = null, leftover = null, rolled = 0, quiet = 0;
   const seat = () => world.seats[state.seat], seatName = (i) => W.seatWords(world, world.seats[i]);
   let said = "";
@@ -69,7 +69,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     leftover = null;
     if (state.used.has(state.seat)) return say(W.USED);
     if (state.bag[kind] && round.warm(kind)) return say(W.SOUP);
-    if (round.takeOut(kind)) { line = -1; sound?.play(kind); say(W.OUT[kind] ?? ""); if (kind === "crossword") nextClue(); }
+    if (round.takeOut(kind)) { line = -1; snap(THINGS[kind].minutes * 0.6); sound?.play(kind); say(W.OUT[kind] ?? ""); if (kind === "crossword") nextClue(); }
     drawBag();
   }
   // --- the hands: a drink, and something to smoke. Neither is worth a minute to anybody's score.
@@ -285,6 +285,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   listen($("pack"), "click", packUp);
   listen($("up"), "click", () => (mode === "up" ? sitDown(chosen ?? state.seat) : getUp()));
 
+  /** Asks for a photograph of the next clear frame, if this moment is worth more than the one already kept. */
+  const snap = (worth) => { if (worth >= (wanted ?? picture)?.worth || !(wanted ?? picture)) wanted = { worth }; };
+
   /** Tells the player what has happened since it was last asked. */
   function react() {
     const book = recall("book", 0);
@@ -295,6 +298,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         if (e.kind === "chapter") remember("book", book + 1);
         // The can's last swig comes by itself, and then the can gets what is coming to it.
         if (e.kind === "lager") { leftover = "lager"; things.show("lager", 0.9); hands.swig("lager", { left: 0, last: true }, (what) => { if (what === "drunk") { say(W.SWIGS.last); sound?.play("swig"); } if (what === "down") { sound?.play("crush"); say(W.DONE.lager); drawBag(); } }); }
+        if (e.kind !== "doze") snap(THINGS[e.kind].minutes);
         jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${W.clockWords(e.t)}`);
         sound?.play("done");
       }
@@ -419,9 +423,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     stage.seats.sit(null);
     stage.twig.stand(null);
     stage.seats.enlarge(5);
-    if (!still) { const all = recall("best", {}), key = world.place; all[key] = Math.max(all[key] ?? 0, state.warm); remember("best", all); }
     fly(from, above(), 2.2, () => {}, [state.t, afternoon.start]);
-    onOver({ round, afternoon, plan, best, date, world });
+    onOver({ round, afternoon, plan, best, date, world, picture });
   }
   function drawRoutes() {
     const path = (stops) => stops.map((s, i) => { const p = project(world.seats[s].x, world.seats[s].y, 3); return `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join("");
@@ -509,6 +512,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (full !== told) $("near").textContent = told = full;
   }
 
+  /** How close the lake is, from 0 to 1, for the ducks. */
+  const lapping = () => { const { x, y } = seat(); return world.water.length ? clamp(1.3 - Math.min(...world.water[0].map(([u, v]) => Math.hypot(u - x, v - y))) / 70, 0, 1) : 0; };
+
   let toldAt = 0;
   function frame(now, dt) {
     let t = state.t;
@@ -535,7 +541,14 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (mode === "seat") aim(seated());
       if (aiming) { stage.camera.updateMatrixWorld(); findSpot(); }
     } else if (mode === "up") aim(above());
-    else if (mode === "opening") aim(seated());
+    else if (mode === "opening" && hover) {
+      // Waiting to be chosen: the whole afternoon goes over, again and again.
+      hover.t += dt * (afternoon.minutes / 16);
+      if (hover.t > afternoon.sunset + 14) hover.t = afternoon.start;
+      if (!calm) over.yaw += dt * 1.6;
+      aim(above());
+      t = calm ? afternoon.start + 60 : Math.min(afternoon.sunset - 1, hover.t);
+    } else if (mode === "opening") aim(seated());
     else if (mode === "end" && !replay.done) {
       replay.t = Math.min(afternoon.sunset - 1, replay.t + dt * (afternoon.minutes / 12));
       if (still) replay.t = startAt ?? replay.t;
@@ -550,7 +563,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     chalk = looking ? 1 : Math.max(0, chalk - dt * 0.5);
     stage.plate.uChalk.value = chalk;
     stage.plate.uChalkFar.value = mode === "up" ? 1 : 0;
-    const step = mode === "end" ? 4 : 1, floor = Math.floor(t / step) * step;
+    const step = mode === "end" || (mode === "opening" && hover) ? 4 : 1, floor = Math.floor(t / step) * step;
     if (back > 0) stage.light(t + shift, t, 1 - ease(back));
     else stage.light(floor, floor + step, calm ? 0 : (t - floor) / step, still ? undefined : floor + step * 2);
 
@@ -570,16 +583,22 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     stage.company?.move(beat, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode });
     stage.fidget(still ? 0 : dt);
     stage.draw(beat);
+    if (wanted && mode === "seat" && lids < 0.02 && !hands.drinking) {
+      const from = renderer.domElement, wide = Math.min(1500, from.width), canvas = Object.assign(document.createElement("canvas"), { width: wide, height: Math.round((wide * from.height) / from.width) });
+      canvas.getContext("2d").drawImage(from, 0, 0, canvas.width, canvas.height);
+      picture = { ...wanted, canvas, t: state.t, seat: state.seat };
+      wanted = null;
+    }
     if (mode === "up") placeBenches();
     if (mode === "end" && !flight) drawRoutes();
-    sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, place: world.place, leaf: afternoon.leaf });
+    sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, sunset: afternoon.sunset, place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" && !state.caller ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end" });
     if (now - toldAt > 4000) { toldAt = now; tellShade(); }
     $("clock").textContent = W.clockWords(t);
     $("place").textContent = W.dateWords(date);
   }
 
   // --- begin
-  $("margin").hidden = false;
+  if (hover) { over = { x: seat().x, y: seat().y, yaw: seat().f - 25, high: 120, tilt: 40 }; stage.seats.enlarge(3); }
   $("ending").hidden = $("ask").hidden = $("scrap").hidden = true;
   $("yours").setAttribute("d", "");
   $("best").setAttribute("d", "");
@@ -592,6 +611,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     heard = state.log.length;
     say(options.says ?? W.OUT[thing] ?? "");
     if (thing === "crossword") nextClue();
+    snap(1);
   } else say(options.says ?? `${seatName(state.seat)}.`);
   drawBag();
 
@@ -601,7 +621,17 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     get replaying() { return mode === "end" && !replay.done; },
     /** Ends the opening pause and lets the clock run. */
     start() {
+      snap(0.5);
+      $("margin").hidden = false;
       mode = "seat";
+      if (hover) {
+        const from = above(), t = Math.min(afternoon.sunset - 1, hover.t);
+        hover = null;
+        mode = "moving";
+        stage.seats.enlarge(1);
+        look.yaw = 0;
+        fly(from, seated(), 2.6, () => { mode = "seat"; drawBag(); print.focus({ preventScroll: true }); }, [t, state.t]);
+      }
       drawBag();
       // One moment of the arms and the smoke, for a photograph.
       if (has("lit")) { rolled = 1; hands.smoking = { burnt: number("lit", 0.2), lit: true, act: null }; stage.seats.sit(seat(), slide); aim(seated()); for (let i = 0; i < 160; i++) { if (i === 90 && has("puff")) stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(seat().f * rad), 0.05, -Math.cos(seat().f * rad))); stage.fidget(0.033); } }

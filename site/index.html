@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Park Bench Simulator</title>
-<meta name="description" content="Three hours of autumn sun, a bag of things to do, and the real shadows of Beckenham Place Park.">
+<meta name="description" content="The last three hours of sun on real London benches, under their real shadows.">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
@@ -14,8 +14,17 @@
     <svg id="lines" aria-hidden="true"><path id="best"></path><path id="yours"></path></svg>
     <div id="benches"></div>
     <div id="scrap" hidden><label id="clue" for="letters"></label><input id="letters" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
-    <div id="panel"><p id="loading">Walking there</p></div>
+    <div id="panel"></div>
   </div>
+  <section id="cover" hidden>
+    <h1 class="unseen">Park Bench Simulator</h1>
+    <p></p>
+    <div class="row"><button class="plain" id="sit" type="button">Sit down</button><button class="line" id="other-one" type="button">Choose an afternoon</button><button class="line" id="box" type="button">The shoebox</button></div>
+  </section>
+  <section id="choose" hidden>
+    <div id="list"></div>
+    <div id="chosen"><p id="about" aria-live="polite"></p><button class="plain" id="begin" type="button">Sit down</button></div>
+  </section>
   <section id="margin" hidden>
     <div id="moment"><time id="clock"></time><span id="place"></span></div>
     <div id="talk"><p id="says" aria-live="polite"></p><div id="ask" hidden><button class="plain" id="yes" type="button"></button><button class="line" id="no" type="button"></button></div></div>
@@ -32,9 +41,13 @@
   <section id="ending" hidden></section>
   <p id="near" class="unseen" aria-live="polite"></p>
 </main>
+<dialog id="shoebox" aria-label="The shoebox"></dialog>
 <footer>
+  <nav><button id="leave" type="button" hidden>Go home</button><button id="sound" type="button" aria-pressed="false">Sound off</button></nav>
+  <p>
   <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, ODbL. Contains public sector information licensed under the
   <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>: LIDAR © Environment Agency.
+  </p>
 </footer>
 <script type="module" src="src/main.js"></script>
 </body>

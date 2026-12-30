@@ -1,0 +1,178 @@
+// Every sound is made here, in the browser, out of noise and a few plain waves. Nothing plays until it is asked for.
+const RATE = 0.6; // seconds the tune is written ahead of the clock
+
+export function createSound() {
+  let ctx = null, on = false, master, tone, dry, room, hiss, beds = {}, mood = {}, timers = {};
+  const now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a), hz = (note) => 440 * 2 ** ((note - 69) / 12);
+
+  function build() {
+    ctx = new AudioContext();
+    master = new GainNode(ctx, { gain: 0 });
+    const squash = new DynamicsCompressorNode(ctx, { threshold: -16, ratio: 5, attack: 0.004, release: 0.2 });
+    tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 16000 }); // closed eyes and shade take the top off
+    dry = new GainNode(ctx);
+    dry.connect(tone).connect(master).connect(squash).connect(ctx.destination);
+    // A small wooden room for the tune, and for nothing else: outdoors has no walls.
+    const length = ctx.sampleRate * 1.6, tail = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: ctx.sampleRate });
+    for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3.2; }
+    room = new GainNode(ctx, { gain: 0.8 });
+    const wet = new ConvolverNode(ctx, { buffer: tail }), damp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 2600 });
+    room.connect(master);
+    room.connect(damp).connect(wet).connect(new GainNode(ctx, { gain: 0.16 })).connect(master);
+    hiss = new AudioBuffer({ length: ctx.sampleRate * 4, sampleRate: ctx.sampleRate });
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    beds.leaves = bed({ type: "bandpass", frequency: 3600, Q: 0.5 });
+    beds.wind = bed({ type: "lowpass", frequency: 260, Q: 0.4 });
+    beds.road = bed({ type: "lowpass", frequency: 170, Q: 0.3 });
+    beds.crowd = bed({ type: "bandpass", frequency: 1150, Q: 1.6 });
+    beds.smoke = bed({ type: "highpass", frequency: 5200 });
+  }
+  function bed(filter) {
+    const from = new AudioBufferSourceNode(ctx, { buffer: hiss, loop: true, loopStart: 0, loopEnd: 4, playbackRate: rnd(0.9, 1.1) }), f = new BiquadFilterNode(ctx, filter), g = new GainNode(ctx, { gain: 0 });
+    from.connect(f).connect(g).connect(dry);
+    from.start(0, rnd(0, 3));
+    return { f, g };
+  }
+  const glide = (param, to, seconds = 0.5) => param.setTargetAtTime(to, now(), seconds);
+  /** A short breath of noise through a filter that may sweep. */
+  function puff({ at = 0, long = 0.1, level = 0.2, type = "bandpass", from = 2000, to = from, Q = 1, attack = 0.005, into = dry }) {
+    const t = now() + at, s = new AudioBufferSourceNode(ctx, { buffer: hiss }), f = new BiquadFilterNode(ctx, { type, Q }), g = new GainNode(ctx, { gain: 0 });
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + long);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0004, t + long);
+    s.connect(f).connect(g).connect(into);
+    s.start(t, rnd(0, 3.5), long + 0.05);
+  }
+  function note({ at = 0, long = 0.3, level = 0.2, from = 440, to = from, wave = "sine", attack = 0.006, bend = "exponentialRampToValueAtTime", into = dry, shake = 0 }) {
+    const t = now() + at, o = new OscillatorNode(ctx, { type: wave }), g = new GainNode(ctx, { gain: 0 });
+    o.frequency.setValueAtTime(from, t);
+    o.frequency[bend](to, t + long * 0.9);
+    if (shake) { const v = new OscillatorNode(ctx, { frequency: shake }), k = new GainNode(ctx, { gain: from * 0.03 }); v.connect(k).connect(o.frequency); v.start(t); v.stop(t + long); }
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0004, t + long);
+    o.connect(g).connect(into);
+    o.start(t);
+    o.stop(t + long + 0.02);
+  }
+  /** A plucked string, by letting a burst of noise run round a short loop. */
+  const strings = new Map();
+  function pluck(key, { at = 0, level = 0.3, into = room, soft = 0.5 } = {}) {
+    if (!strings.has(key)) {
+      const rate = ctx.sampleRate, period = Math.round(rate / hz(key)), n = Math.floor(rate * 2.2), b = new AudioBuffer({ length: n, sampleRate: rate }), d = b.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < period; i++) d[i] = last += ((Math.random() * 2 - 1) - last) * (0.25 + 0.5 * (1 - soft));
+      for (let i = period; i < n; i++) d[i] = (d[i - period] * 0.5 + d[i - period + (i > period ? -1 : 0)] * 0.5) * 0.9965;
+      strings.set(key, b);
+    }
+    const s = new AudioBufferSourceNode(ctx, { buffer: strings.get(key) }), g = new GainNode(ctx, { gain: level });
+    s.connect(g).connect(into);
+    s.start(now() + at);
+  }
+  const step = (at, level = 0.1) => { puff({ at, long: 0.11, level, from: mood.place === "catford" ? 900 : 1900, to: 500, Q: 0.7, type: "bandpass" }); puff({ at: at + 0.05, long: 0.07, level: level * 0.6, from: 3200, to: 1500 }); };
+  const gulp = (at) => { note({ at, long: 0.12, from: 170, to: 330, level: 0.3 }); note({ at: at + 0.07, long: 0.1, from: 420, to: 190, level: 0.13 }); };
+  const crackle = (count, over, make) => { for (let i = 0; i < count; i++) make(rnd(0, over), i); };
+
+  const SOUNDS = {
+    tea() { for (let i = 0; i < 26; i++) note({ at: 0.1 + i * 0.055, long: 0.07, from: 420 + i * 24 + rnd(-60, 60), to: 560 + i * 26, level: 0.05 }); puff({ at: 0.05, long: 1.6, attack: 0.2, from: 900, to: 2200, Q: 2, level: 0.1 }); },
+    orange() { crackle(7, 0.7, (at) => puff({ at, long: 0.09, from: 1200, to: 2600, Q: 2.5, level: 0.14 })); },
+    lager() { puff({ long: 0.03, from: 3800, Q: 3, level: 0.6 }); note({ at: 0.004, long: 0.05, from: 1900, to: 700, wave: "triangle", level: 0.2 }); puff({ at: 0.05, long: 0.7, type: "highpass", from: 5200, to: 7600, level: 0.3 }); crackle(16, 1.5, (at) => puff({ at: 0.4 + at, long: 0.012, type: "highpass", from: 6500, level: rnd(0.02, 0.07) })); },
+    knitting() { for (const at of [0, 0.17, 0.42]) tick(at); },
+    crossword() { SOUNDS.chapter(); },
+    radio() { note({ long: 0.02, from: 1400, to: 500, level: 0.25, wave: "square" }); puff({ at: 0.06, long: 0.5, from: 700, to: 2900, Q: 4, level: 0.2 }); note({ at: 0.1, long: 0.42, from: 2600, to: 700, level: 0.03, wave: "sawtooth" }); },
+    chapter() { puff({ long: 0.34, attack: 0.12, from: 1500, to: 5200, Q: 0.8, level: 0.2 }); puff({ at: 0.27, long: 0.1, from: 2500, to: 900, level: 0.14 }); },
+    doze() { puff({ long: 1.7, attack: 0.7, from: 500, to: 320, Q: 1.5, level: 0.2 }); },
+    lift() { puff({ long: 0.13, attack: 0.03, from: 900, to: 2400, level: 0.07 }); },
+    swig() { gulp(0); gulp(0.33); if (Math.random() < 0.5) puff({ at: 0.75, long: 0.6, attack: 0.08, from: 900, to: 480, Q: 1.4, level: 0.14 }); },
+    bite() { crackle(6, 0.2, (at) => puff({ at, long: 0.04, from: rnd(900, 2200), Q: 2, level: 0.18 })); },
+    lighter() { for (const at of [0, 0.02]) puff({ at, long: 0.05, type: "highpass", from: 4200, level: 0.35 }); note({ at: 0.03, long: 0.02, from: 2400, to: 900, wave: "square", level: 0.08 }); puff({ at: 0.09, long: 0.75, attack: 0.05, from: 480, to: 900, Q: 0.6, level: 0.2 }); },
+    breathe() { puff({ long: 1.5, attack: 0.18, from: 1500, to: 620, Q: 0.9, level: 0.13 }); },
+    crush() { crackle(24, 0.55, (at) => { puff({ at, long: 0.03, from: rnd(1800, 5200), Q: 7, level: rnd(0.15, 0.5) }); }); note({ long: 0.16, from: 620, to: 210, wave: "triangle", level: 0.16 }); note({ at: 0.6, long: 0.09, from: 1500, to: 1350, wave: "triangle", level: 0.08 }); },
+    twig() { puff({ long: 0.028, from: 2300, Q: 3, level: 0.6 }); puff({ at: 0.06, long: 0.09, from: 500, to: 260, level: 0.25 }); },
+    right() { pluck(77, { into: dry, level: 0.3 }); pluck(84, { at: 0.13, into: dry, level: 0.32 }); },
+    shuffle() { for (const at of [0, 0.24]) puff({ at, long: 0.22, attack: 0.06, from: 620, to: 1100, Q: 0.8, level: 0.2 }); note({ at: 0.36, long: 0.16, from: 210, to: 168, wave: "sawtooth", level: 0.025 }); },
+    walk() { for (let i = 0; i < 6; i++) step(i * 0.36, 0.13 - i * 0.012); },
+    pencil() { crackle(9, 0.6, (at) => puff({ at, long: 0.05, from: rnd(3000, 5200), to: 2600, Q: 1.5, level: 0.09 })); },
+    done() { [65, 69, 72].forEach((k, i) => pluck(k, { at: i * 0.11, into: dry, level: 0.26 })); },
+    lost() { pluck(68, { into: dry, level: 0.24 }); pluck(63, { at: 0.22, into: dry, level: 0.24 }); },
+    "stranger-comes"() { for (let i = 0; i < 5; i++) step(i * 0.45, 0.04 + i * 0.02); },
+    stranger() { puff({ at: 0.6, long: 0.3, from: 420, to: 260, level: 0.3 }); note({ at: 0.62, long: 0.3, from: 120, to: 92, wave: "sawtooth", level: 0.05 }); puff({ at: 0.9, long: 0.7, attack: 0.1, from: 800, to: 400, level: 0.12 }); },
+    "dog-comes"() { for (let i = 0; i < 7; i++) note({ at: i * 0.14, long: 0.1, from: 3900 + (i % 2) * 500, to: 3800, level: 0.02 }); for (let i = 0; i < 6; i++) puff({ at: 1 + i * 0.21, long: 0.15, attack: 0.05, from: i % 2 ? 1500 : 900, Q: 1.6, level: 0.1 }); },
+    dog() { crackle(5, 0.35, (at) => puff({ at, long: 0.06, from: 700, to: 300, level: 0.22 })); puff({ at: 1.1, long: 0.9, attack: 0.25, from: 380, to: 240, level: 0.24 }); },
+    no() { note({ long: 0.16, from: 196, to: 165, wave: "triangle", level: 0.12 }); },
+  };
+  const tick = (at = 0) => { note({ at, long: 0.03, from: rnd(2300, 2900), to: 1700, wave: "triangle", level: 0.05 }); puff({ at, long: 0.02, from: 5000, Q: 4, level: 0.09 }); };
+
+  // --- who else is out
+  /** A wood pigeon says the same five notes all its life: one, two long ones, two short. */
+  function woodPigeon(level = 0.09) { let at = 0; const base = rnd(430, 470); for (let r = 0; r < 3; r++) for (const [p, l, gap] of [[0.93, 0.28, 0.1], [1.06, 0.56, 0.1], [1, 0.5, 0.2], [0.97, 0.24, 0.1], [0.95, 0.26, 0.32]]) { note({ at, long: l, from: base * p, to: base * p * 0.97, attack: 0.07, level, shake: 21 }); note({ at, long: l, from: base * p * 0.5, attack: 0.08, level: level * 0.5 }); at += l + gap; } }
+  /** A robin in autumn: thin, quick, falling, and never the same twice. */
+  function robin(level = 0.035) { let at = 0, f = rnd(4200, 6200); for (let i = 0, n = 6 + Math.floor(rnd(0, 9)); i < n; i++) { const l = rnd(0.05, 0.24), to = f * rnd(0.72, 1.22); note({ at, long: l, from: f, to: Math.min(7600, Math.max(2500, to)), level: level * rnd(0.5, 1), attack: 0.012, shake: Math.random() < 0.35 ? rnd(24, 38) : 0 }); at += l * rnd(0.8, 1.3); f = Math.min(7200, Math.max(2700, to * rnd(0.85, 1.15))); } }
+  function duck(level = 0.1) { for (let i = 0, n = 3 + Math.floor(rnd(0, 4)); i < n; i++) { const t = i * 0.23; const s = new OscillatorNode(ctx, { type: "sawtooth", frequency: 245 - i * 6 }), f = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 1150, Q: 3.2 }), g = new GainNode(ctx, { gain: 0 }), at = now() + t; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(level * (1 - i * 0.12), at + 0.015); g.gain.exponentialRampToValueAtTime(0.0004, at + 0.17); s.connect(f).connect(g).connect(dry); s.start(at); s.stop(at + 0.2); } }
+  function bus() { beds.road.until = now() + 8; const t = now(), g = beds.road.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.75, t, 1.4); g.setTargetAtTime(0.24, t + 4.5, 1.8); note({ long: 7, attack: 2.5, from: 78, to: 61, wave: "sawtooth", level: 0.028 }); if (Math.random() < 0.5) puff({ at: 4.2, long: 0.7, attack: 0.02, type: "highpass", from: 3000, to: 5000, level: 0.09 }); }
+  function crossing() { for (let i = 0; i < 9; i++) note({ at: i * 0.17, long: 0.08, from: 2480, wave: "square", level: 0.006 }); }
+  function every(name, least, most, act) { if (timers[name] === undefined) timers[name] = now() + rnd(least * 0.3, most * 0.7); if (now() < timers[name]) return; timers[name] = now() + rnd(least, most); act(); }
+
+  // --- the tune: four parts in F, eight bars round, for a bench rather than a stage
+  const BEAT = 60 / 84, CHORDS = [[41, 57, 60, 65], [46, 58, 62, 65], [43, 58, 62, 67], [36, 58, 60, 64], [45, 57, 60, 64], [38, 57, 62, 65], [43, 58, 62, 65], [36, 55, 60, 64]];
+  const AIR = [[[0, 72], [1.5, 74], [2, 77]], [[0.5, 74], [2, 70]], [[0, 70], [1, 72], [1.5, 74], [2.5, 79]], [[0, 76], [2, 72]], [[0, 72], [1.5, 76], [2, 81]], [[0, 77], [1, 74], [2.5, 72]], [[0, 70], [1, 74], [2, 72], [2.5, 70]], [[0, 67], [1.5, 69]]];
+  const ANSWER = [[[2.5, 69]], [[1, 65], [1.5, 67]], [[2, 70]], [[0.5, 67], [2.5, 70]], [[2.5, 69]], [[1.5, 69]], [[2.5, 65]], [[2.5, 65]]];
+  let bar = 0, barAt = null;
+  function tune(playing) {
+    if (!playing) { barAt = null; return; }
+    if (barAt === null) { bar = 0; barAt = now() + 0.3; }
+    while (barAt < now() + RATE + 0.1) {
+      const k = bar % 8, round = Math.floor(bar / 8) % 4, at = barAt - now(), chord = CHORDS[k], put = (beat, key, level, soft) => pluck(key, { at: at + beat * BEAT + rnd(0, 0.012), level, soft });
+      put(0, chord[0], 0.42, 0.85);
+      if (k % 2) put(2, chord[0] + 7, 0.22, 0.85);
+      for (const b of [1, 2]) chord.slice(1).forEach((key, i) => put(b + i * 0.02, key, 0.1, 0.8));
+      if (round > 0) for (const [b, key] of AIR[k]) put(b, key, 0.27, 0.45);
+      if (round > 1) for (const [b, key] of ANSWER[k]) { const t = at + b * BEAT; note({ at: t, long: 0.55, from: hz(key), wave: "triangle", attack: 0.05, level: 0.05, into: room }); }
+      if (round === 3) for (const [b, key] of AIR[(k + 2) % 8].slice(0, 1)) put(b + 0.5, (key - 12), 0.12, 0.7);
+      bar++;
+      barAt += BEAT * 3;
+    }
+  }
+
+  let breath = 0, last = -1;
+  return {
+    get on() { return on; },
+    async toggle(want = !on) {
+      if (want && !ctx) build();
+      on = want;
+      if (!ctx) return;
+      if (on) await ctx.resume();
+      master.gain.setTargetAtTime(on ? 0.85 : 0, now(), 0.08);
+      if (!on) setTimeout(() => { if (!on) ctx.suspend(); }, 500);
+    },
+    play(name) { if (on && SOUNDS[name]) SOUNDS[name](); },
+    /** What the place sounds like now. Called every frame; it only turns knobs, and now and then sets off a bird. */
+    scene(m) {
+      if (!on || Math.abs(now() - last) < 0.2) return;
+      last = now();
+      mood = m;
+      const { light = 2, asleep = 0, above = false, t = 0, sunset = 1e9, place, leaf = 1, water = 0, out = null } = m, town = place === "catford", music = !place || m.waiting || m.over, late = Math.min(1, Math.max(0, (t - sunset + 70) / 60));
+      const gust = 0.5 + 0.35 * Math.sin(now() * 0.31) + 0.15 * Math.sin(now() * 1.07 + 2), hush = music ? 0.35 : 1;
+      glide(tone.frequency, asleep > 0.3 ? 700 : light === 0 ? 8000 : 16000, 0.4);
+      glide(beds.leaves.g.gain, hush * (town ? 0.012 : 0.034) * (0.25 + 0.75 * leaf) * gust * (above ? 0.5 : 1));
+      glide(beds.wind.g.gain, hush * (above ? 0.5 : 0.16) * gust);
+      if (town && !(now() < beds.road.until)) glide(beds.road.g.gain, hush * (above ? 0.3 : 0.24), 1.5);
+      if (!town) glide(beds.road.g.gain, hush * 0.05, 1.5);
+      glide(beds.crowd.g.gain, out === "radio" ? 0.035 + 0.03 * Math.max(0, Math.sin(now() * 0.7) * Math.sin(now() * 0.23)) : 0, 0.3);
+      if (!music || !place) {
+        every("robin", 7, 22, () => robin((town ? 0.014 : 0.032) * (1 - 0.3 * late)));
+        every("pigeon", 16, 45, () => woodPigeon(town ? 0.03 : 0.055));
+        if (water > 0.1) every("duck", 9, 30, () => duck(0.09 * water));
+        if (town) { every("bus", 16, 34, bus); every("crossing", 22, 60, crossing); }
+      }
+      if (out === "knitting") every("needles", 0.35, 1.1, () => { tick(); tick(0.13); });
+      if (out === "radio") every("voice", 0.25, 0.9, () => note({ long: rnd(0.08, 0.2), from: rnd(180, 260) * 4, to: rnd(170, 240) * 4, wave: "sawtooth", level: 0.007 }));
+      if (asleep > 0.5 && now() > breath) { breath = now() + 4.6; puff({ long: 1.8, attack: 0.9, from: 380, to: 560, Q: 1.2, level: 0.3 }); puff({ at: 2.1, long: 1.9, attack: 0.5, from: 520, to: 260, Q: 1.2, level: 0.24 }); }
+      tune(music);
+    },
+  };
+}

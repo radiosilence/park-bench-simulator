@@ -1,39 +1,142 @@
 import { loadWorld } from "./sim/world.js";
 import { today } from "./sim/sun.js";
 import { createRenderer } from "./draw/stage.js";
-import { createPlay } from "./play.js";
 import { createHeading } from "./draw/heading.js";
+import { createPlay } from "./play.js";
+import { createSound } from "./sound.js";
 import { showEnding } from "./ending.js";
+import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
+import { keep, message } from "./cards.js";
+import { openShoebox, showCard } from "./shoebox.js";
+import { recall, remember } from "./store.js";
+import { shortDate, dateWords } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
 // One exact moment can be fixed from the address: ?place=park&d=2026-10-01&t=16:30&seat=26&end=1&yaw=0&pitch=-12&fov=64
-// &view=up|end&thing=tea&done=0.4&back&still&bare
+// &view=up|end&thing=tea&done=0.4&back&still&bare. The README lists the rest.
 const params = new URLSearchParams(location.search);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("calm"), phone = matchMedia("(pointer: coarse)").matches;
 document.body.classList.toggle("bare", params.has("bare"));
 
-const print = $("print"), renderer = createRenderer(print);
-let scene = null, frames = 0, before = 0;
-const worlds = new Map();
+const print = $("print"), renderer = createRenderer(print), sound = createSound(), worlds = new Map(), loading = new Map();
+let scene = null, frames = 0, before = 0, screen = "", turn = 0;
 
-async function openPlace(place) {
-  if (!worlds.has(place)) {
-    $("panel").innerHTML = `<p id="loading">Walking there</p>`;
-    worlds.clear(); // one place at a time is plenty for a phone to hold
-    worlds.set(place, await loadWorld(`data/${place}`, (part) => { const l = $("loading"); if (l) l.textContent = `Walking there, ${Math.round(part * 100)}%`; }));
-    await new Promise((r) => setTimeout(r));
+function fetchPlace(place, onProgress) {
+  if (worlds.has(place)) return Promise.resolve(worlds.get(place));
+  if (!loading.has(place)) {
+    const job = { part: 0, listeners: [] };
+    job.world = loadWorld(`data/${place}`, (part) => { for (const tell of job.listeners) tell(part); }).then((world) => {
+      if (phone) worlds.clear(); // one place at a time is plenty for a phone to hold
+      worlds.set(place, world);
+      return world;
+    }).finally(() => loading.delete(place));
+    loading.set(place, job);
   }
-  return worlds.get(place);
+  if (onProgress) loading.get(place).listeners.push(onProgress);
+  return loading.get(place).world;
+}
+async function openPlace(place) {
+  if (worlds.has(place)) return worlds.get(place);
+  $("panel").innerHTML = `<p id="loading">Walking there</p>`;
+  try {
+    const world = await fetchPlace(place, (part) => { const l = $("loading"); if (l) l.textContent = `Walking there, ${Math.round(part * 100)}%`; });
+    $("panel").innerHTML = "";
+    await new Promise((r) => setTimeout(r));
+    return world;
+  } catch (error) {
+    $("panel").innerHTML = `<div><p>The way to ${PLACES[place]} is shut: the map wouldn't load.</p><button class="plain" type="button" id="retry">Try again</button></div>`;
+    await new Promise((r) => { $("retry").onclick = r; });
+    return openPlace(place);
+  }
 }
 
-async function playAt(place, date, options = {}) {
-  const world = await openPlace(place);
-  scene?.dispose();
-  scene = createPlay({ renderer, world, date, options, params, calm, phone, onOver: (result) => showEnding(result, { again: () => playAt(place, date, options) }) });
-  resize();
-  $("panel").innerHTML = "";
-  scene.start();
+/** Shows one screen's part of the margin and hides the others'. */
+function show(name) {
+  screen = name;
+  for (const id of ["cover", "choose", "margin", "ending"]) $(id).hidden = id !== name;
+  $("benches").hidden = $("scrap").hidden = true;
+  $("leave").hidden = name === "cover";
+  $("leave").textContent = name === "margin" ? "Go home" : "Back to the start";
+  if (name !== "ending") for (const id of ["yours", "best"]) $(id).setAttribute("d", "");
 }
+function use(next) {
+  scene?.dispose();
+  scene = next;
+  resize();
+}
+
+function title() {
+  turn++;
+  show("cover");
+  $("panel").innerHTML = "";
+  use(createHeading(renderer, { date: today(), phone, calm, at: params.get("title") ? +params.get("title") : null }));
+  $("sit").firstChild.textContent = recall("played", 0) ? "Sit down" : "Sit down for the first time";
+  $("cover").querySelector("p").textContent = "Three hours till sunset. Five things in the bag, and the shade coming round.";
+  setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
+}
+
+/** An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. */
+async function lay({ place, date, options = {} }, { hover = false, plain = false } = {}) {
+  const mine = ++turn, world = await openPlace(place);
+  if (mine !== turn) return null;
+  const again = () => begin({ place, date, options });
+  use(createPlay({
+    renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound,
+    onOver(result) {
+      const key = scoreKey(place, date, options.seat), scores = recall("best", {}), last = scores[key] ?? 0, { warm } = result.round.state;
+      if (!params.has("still")) { remember("best", { ...scores, [key]: Math.max(last, warm) }); remember("played", recall("played", 0) + 1); }
+      $("leave").textContent = "Back to the start";
+      screen = "ending";
+      const { picture } = result, card = picture && (async () => { const made = await keep({ place, date, t: picture.t, seat: picture.seat, picture: picture.canvas, warm, strip: [...result.round.state.strip], back: message(result) }); sound.play("pencil"); showCard(made); });
+      showEnding(result, { again, other: () => choose(place), card, before: last });
+    },
+  }));
+  return scene;
+}
+async function begin(afternoon) {
+  remember("place", afternoon.place);
+  const ready = await lay(afternoon, { hover: true, plain: true });
+  if (!ready) return;
+  show("margin");
+  ready.start();
+  print.focus({ preventScroll: true });
+}
+
+// --- choosing an afternoon
+let picked = null, offered = [];
+async function choose(place = recall("place", "park"), sent = null) {
+  const list = afternoons().flatMap((a) => (sent && a.id === `today-${sent.place}` ? [sent, a] : [a])), scores = recall("best", {});
+  show("choose");
+  offered = list;
+  $("list").innerHTML = Object.keys(PLACES).map((p) => `<div role="group" aria-label="${PLACES[p]}"><h2>${PLACES[p]}</h2>${list.filter((a) => a.place === p).map((a) => {
+    const best = scores[scoreKey(a.place, a.date, a.options.seat)];
+    return `<button type="button" data-id="${a.id}"><b>${a.name}</b><span>${a.daily ? dateWords(a.date) : shortDate(a.date)}</span>${best ? `<em>${best}</em>` : ""}</button>`;
+  }).join("")}</div>`).join("");
+  pick(list.find((a) => a.id === picked?.id && a.place === place) ?? list.find((a) => a.place === place));
+}
+async function pick(afternoon) {
+  picked = afternoon;
+  for (const b of $("list").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.id === afternoon.id);
+  $("about").textContent = afternoon.words;
+  const laid = await lay(afternoon, { hover: true, plain: true });
+  if (laid && screen === "choose") $("begin").focus({ preventScroll: true });
+}
+$("list").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && b.dataset.id !== picked?.id) pick(offered.find((a) => a.id === b.dataset.id)); });
+$("begin").addEventListener("click", () => {
+  if (!picked) return;
+  remember("place", picked.place);
+  if (scene?.mode !== "opening" || scene.world?.place !== picked.place) return void begin(picked);
+  show("margin");
+  scene.start();
+});
+
+$("sit").addEventListener("click", () => { const places = recall("place", "park"); begin(recall("played", 0) ? afternoons().find((a) => a.daily && a.place === places) : FIRST_AFTERNOON); });
+$("other-one").addEventListener("click", () => choose());
+$("box").addEventListener("click", openShoebox);
+$("leave").addEventListener("click", title);
+async function hear(want) { await sound.toggle(want); $("sound").textContent = sound.on ? "Sound on" : "Sound off"; $("sound").setAttribute("aria-pressed", sound.on); }
+$("sound").addEventListener("click", () => hear());
+addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "m" && !ev.metaKey && !ev.ctrlKey && !ev.repeat && ev.target.tagName !== "INPUT") hear(); });
 
 function resize() {
   const sheet = $("sheet"), box = print.getBoundingClientRect(), wide = document.body.classList.contains("bare") ? box.width : Math.min(sheet.clientWidth - (phone ? 20 : 52), box.height * 1.62);
@@ -41,22 +144,34 @@ function resize() {
   const w = Math.max(200, Math.round(wide)), h = Math.max(200, Math.round(print.clientHeight)), limit = phone ? 1.0e6 : 4.2e6;
   scene?.resize(w, h, Math.min(devicePixelRatio, 2, Math.sqrt(limit / (w * h))));
 }
-for (const el of [document.body, $("margin"), $("ending")]) new ResizeObserver(resize).observe(el);
+for (const el of [document.body, $("margin"), $("ending"), $("choose"), $("cover")]) new ResizeObserver(resize).observe(el);
 
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.1, (now - before) / 1000 || 0);
   before = now;
   if (!scene) return;
   scene.frame(now, dt);
+  if (screen === "cover") sound.scene({});
   game.frames = ++frames;
 });
 
-const game = (window.game = { renderer, frames: 0, playAt, get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get mode() { return scene?.mode; } });
-const [y, m, d] = params.get("d") ? params.get("d").split("-").map(Number) : [2026, 10, 1];
-const plain = !params.has("seat") && !params.has("d") && !params.has("t");
-if (params.has("title")) {
-  scene = createHeading(renderer, { date: { y, m, d }, phone, calm, at: params.get("title") ? +params.get("title") : null });
-  $("panel").innerHTML = "";
-  resize();
-} else await playAt(params.get("place") ?? "park", { y, m, d }, plain ? { seat: 8, end: 1, bag: ["tea", "lager", "crossword", "chapter", "doze"], out: "tea", says: "Tea poured. Twenty minutes, if the sun stays where it is. It won't." } : {});
+const game = (window.game = {
+  renderer, frames: 0, sound, title, choose, begin,
+  playAt: (place, date, options) => lay({ place, date, options }).then((s) => { show("margin"); s?.start(); }),
+  get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get mode() { return scene?.mode; }, get screen() { return screen; },
+});
+
+const at = params.get("d")?.split("-").map(Number), [y, m, d] = at ?? [2026, 10, 1], place = PLACES[params.get("place")] ? params.get("place") : "park";
+const moment = ["seat", "t", "view", "thing"].some((k) => params.has(k));
+if (moment) {
+  // A fixed moment starts there, with nothing in the way.
+  await lay({ place, date: { y, m, d } });
+  show("margin");
+  scene.start();
+} else if (params.has("choose")) await choose(place);
+else if (at || (params.has("place") && !params.has("title"))) {
+  // Somebody sent this: the same afternoon they had, waiting to be begun.
+  picked = at && { id: "sent", name: "Sent to you", place, date: { y, m, d }, words: "Somebody else sat through this one. Same sun, same bag, same cats.", options: {} };
+  await choose(place, picked);
+} else title();
 window.ready = true;
