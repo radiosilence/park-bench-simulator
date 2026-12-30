@@ -19,7 +19,7 @@ export const FEET = {
   bin: slab(0.54, 0.54), stool: slab(0.36, 0.36), board: slab(0.62, 0.5), wheelie: slab(0.62, 0.74), frames: slab(1.1, 0.7), hire: slab(0.36, 1.7), car: slab(1.86, 4.2), stand: ({ bikes = [] }) => (bikes.length ? { w: 0.85, d: 1.7 } : { w: 0.12, d: 0.8 }),
   sign: post(0.05), hut: ({ wide = 1.6 }) => ({ w: wide + 0.09, d: 0.95 }), moped: slab(0.74, 1.6), turret: ({ r = 1.5 }) => ({ r }), pallet: ({ long }) => ({ w: long, d: 0.5 }), weeds: null, feather: ({ up = 0 }) => (up > 1 ? null : { r: 0.05 }),
   stall: ({ wide, deep }) => [{ at: [wide / 2, 0], to: [wide / 2, deep], r: 0.05 }, { at: [-wide / 2, deep - 0.05], r: 0.06 }, { at: [wide / 10, deep - 0.05], r: 0.06 }, ...[[-wide / 2 + 0.12, -wide * 0.12], [wide / 5, wide / 2 - 0.12]].map(([l, r]) => ({ at: [(l + r) / 2, deep - 1.05], w: r - l, d: 1.68 }))],
-  cabinet: ({ w, wide = 1.1, d = 0.46 }) => ({ w: w ?? wide, d }), map: slab(0.64, 0.16), cross: slab(1.3, 0.9), keep: slab(0.4, 0.4), cow: slab(1.34, 1.1),
+  cabinet: ({ wide = 1.1, deep = 0.42 }) => ({ w: wide + 0.06, d: deep + 0.06 }), map: slab(0.64, 0.16), cross: slab(1.3, 0.9), keep: slab(0.4, 0.4), cow: slab(1.34, 1.1),
 };
 const CAR = { w: 1.86, d: 4.2 }, LEANS = 0.08, STEP = 0.3; // how thick a railing is taken to be, from its middle, and how high something is stepped over
 /** The shapes a line of places makes, closed up into a ring if `round`. */
