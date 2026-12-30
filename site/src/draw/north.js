@@ -6,27 +6,8 @@ import { solidMaterial } from "./plate.js";
 import { LAMPS } from "./vehicles.js";
 import { face } from "./shopfronts.js";
 import { boards } from "./letters.js";
-
-const c = (hex) => new THREE.Color(hex);
-const WHITE = c("#f1eee6"), PALEST = c("#f7f5ef"), SHADED = c("#d5d3cb"), BLACK = c("#2b3238"), DIM = c("#46545e"), STEEL = c("#8d979a"), PANE = c("#93a4ab"), DARKER = c("#5d6c75");
-
-/** Codes in `base` for what a flat colour cannot say. Those of lamps are in vehicles.js; below WINDOW each window has a chance of its own. */
-const SPECKLE = -11, BARS = -12, WINDOW = -20;
-const MARKS = /* glsl */ `${LAMPS}
-  if (vBase < -19.5) {
-    float own = -20.0 - vBase;
-    lamp = vec4(mix(vec3(1.0, 0.80, 0.42), vec3(1.0, 0.90, 0.66), fract(own * 7.0)), step(own, uDusk * uDusk * 0.6) * mix(0.1, 0.9, dim));
-  } else if (vBase < -10.5) {
-    vec3 side = normalize(vec3(-n.z, 0.0, n.x)); float along = dot(vWorld, side);
-    if (vBase > -11.5) {
-      vec2 brick = vec2(along / 0.24, vWorld.y / 0.085); brick.x += 0.5 * mod(floor(brick.y), 2.0);
-      float r = mix(noise2(vec2(along * 2.6, vWorld.y * 7.0)) * 0.6 + noise2(vec2(along * 6.5, vWorld.y * 13.0)) * 0.4, hash21(floor(brick)), 1.0 - smoothstep(25.0, 60.0, d)), close = 1.0 - smoothstep(70.0, 200.0, d);
-      paper = mix(paper, mix(paper * 0.8, paper * vec3(1.32, 1.12, 0.92), smoothstep(0.4, 0.62, r)), 0.7 * close);
-    } else paper = mix(vec3(0.40, 0.45, 0.48), paper, mix(step(0.55, fract(along / 0.13)), 0.42, smoothstep(30.0, 70.0, d)));
-  }`;
-
-const mix = (a, b, t) => a + (b - a) * t, apart = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
-const chance = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+import { apart, BARS, BLACK, c, chance, DARKER, DIM, kit, MARKS, mass, mix, PALEST, PANE, SHADED, SPECKLE, STEEL, WHITE, WINDOW } from "./kit.js";
+import { parade } from "./parade.js";
 
 const RED = c("#bd4231"), BROWN = c("#855a3c"), BEIGE = c("#cdbf9c"), PLINTH = c("#4a4745");
 /** One of the towers: 17 floors over a dark ground floor, white fins at the corners with the balconies beside them. */
@@ -103,20 +84,6 @@ function tower(b, ring, z, { h, cap, mast }) {
   if (mast === 2) { const x = cx + (SW[0] - cx) * 0.45, y = cy + (SW[1] - cy) * 0.45; stick(x, y, h, h + 9.4, 0.05); for (const [e, t, o] of [[4.4, 1.4, 0.5], [5.9, 1.1, -0.4], [7.2, 1.3, 0.3]]) { b.box(x + o * 0.4, z + h + e, -y, t, 0.06, 0.06, STEEL); stick(x + o * 0.4 + t / 2, y, h + e - 0.9, h + e + 0.9, 0.035); stick(x + o * 0.4 - t / 2, y, h + e - 0.9, h + e + 0.9, 0.035); } }
 }
 
-/** Tools for a thing that stands at a point and looks along -z, as in street.js. */
-function kit(b, x, y, z, f) {
-  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (-f * Math.PI) / 180), new THREE.Vector3(1, 1, 1)), one = new THREE.Matrix4(), v = new THREE.Vector3();
-  const at = (p) => v.set(...p).applyMatrix4(m).toArray(), box = (cx, cy, cz, sx, sy, sz, colour, base) => b.add(new THREE.BoxGeometry(sx, sy, sz), colour, one.makeTranslation(cx, cy, cz).premultiply(m), base);
-  return {
-    at, box,
-    rod: (p, q, r, colour, sides = 6) => b.tube([[...at(p), r], [...at(q), r]], colour, { sides }),
-    quad: (p, q, r, s, colour, base) => b.quad(at(p), at(q), at(r), at(s), colour, base),
-    tri: (p, q, r, colour) => b.tri(at(p), at(q), at(r), colour),
-    /** The four sides of something square: each is given a function from metres to the right, up and out to a place. */
-    round: (draw) => { for (let k = 0; k < 4; k++) { const c = [1, 0, -1, 0][k], s = [0, 1, 0, -1][k]; draw((u, h, d) => at([d * s - u * c, h, -u * s - d * c]), k); } },
-  };
-}
-
 /** A telephone box of 1935: eight rows of panes on each side, a word over them, and a roof like a sail held down at its corners. */
 function telephone(b, { x, y, f }, z) {
   const PAINT = c("#c3202b"), DARK = c("#a51a25"), LIGHT = c("#cf3a40"), GILT = c("#d2a63c"), SHUT = c("#8e989b"), k = kit(b, x, y, z, f), H = 0.46;
@@ -153,16 +120,6 @@ function cabinet(b, { x, y, f }, z) {
   k.box(0, 0.68, -0.212, 0.72, 1.0, 0.008, c("#41474e")); k.box(0, 0.68, -0.217, 0.006, 1.0, 0.004, LID); k.box(0.08, 0.72, -0.222, 0.03, 0.14, 0.02, STEEL);
   for (let i = 0; i < 4; i++) k.box(-0.2, 0.28 + i * 0.035, -0.219, 0.2, 0.012, 0.004, LID);
   for (const [u, h, w, t, hex] of [[-0.16, 0.85, 0.34, 0.36, "#4a5157"], [0.2, 0.58, 0.26, 0.42, "#454c53"], [0.12, 1.02, 0.36, 0.16, "#4d545a"]]) k.box(u, h, -0.2175, w, t, 0.004, c(hex));
-}
-
-/** A ring of wall with a flat top, and what the bricks of it are. */
-function mass(b, p, z, h, colour, { code = 0, top = STEEL, edge = null, low = -1.2 } = {}) {
-  let ring = p.slice();
-  if (ring.reduce((s, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return s + x * v - u * y; }, 0) < 0) ring = ring.reverse();
-  const up = [0, 1, 0], sides = ring.map((q, i) => face(b, [...q, ...ring[(i + 1) % ring.length]], () => z));
-  for (const f of sides) { f.quad(0, f.l, low, h, 0, colour, code); if (edge) f.slab(-0.1, f.l + 0.1, h - 0.3, h + 0.1, 0.12, edge, 0); }
-  for (const t of THREE.ShapeUtils.triangulateShape(ring.map(([x, y]) => new THREE.Vector2(x, y)), [])) b.tri(...t.map((k) => [ring[k][0], z + h, -ring[k][1]]), top, 0, up, up, up);
-  return { ring, sides };
 }
 
 /** The petrol station: the roof over the pumps, the walls round it and what is on them. */
@@ -270,6 +227,7 @@ export function createNorth(world, plate, casts, ground) {
   const low = (o) => ({ ...o, z: o.z - world.minH });
   station(far, { ...low(fuel), shop: low(fuel.shop), wall: low(fuel.wall) });
   flats(far, low(block));
+  { const { parade: row } = world.north; parade(far, { ...low(row), wing: low(row.wing) }, ground); }
   group.add(new THREE.Mesh(far.geometry(), material));
 
   // What somebody on a bench could put a hand on takes the shade of the railings and of the bench.
