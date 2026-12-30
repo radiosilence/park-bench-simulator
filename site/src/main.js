@@ -267,7 +267,7 @@ async function choose(place = recall("place", "park"), sent = null) {
   for (const a of list) {
     const b = $("list").querySelector(`[data-id="${a.id}"]`), sky = skyFor(a);
     sky.come.then(() => {
-      const kind = kindOf(sky.sky), best = scores[scoreKey(a.place, a.date, a.options, kind)];
+      const kind = kindOf(sky.sky), best = Math.max(...[a.options, { ...a.options, now: undefined }].map((o) => scores[scoreKey(a.place, a.date, o, kind)] ?? 0)); // one of the same day that began three hours before sunset is shown as well
       if (kind !== "clear") b.querySelector("span").textContent += `, ${KIND[kind]}`;
       if (best) b.insertAdjacentHTML("beforeend", `<em>${escaped(best)}</em>`);
     });
