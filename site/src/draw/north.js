@@ -6,11 +6,12 @@ import { solidMaterial } from "./plate.js";
 import { LAMPS } from "./vehicles.js";
 import { face } from "./shopfronts.js";
 import { boards } from "./letters.js";
-import { apart, BARS, BLACK, c, chance, DARKER, DIM, kit, MARKS, mass, mix, PALEST, PANE, SHADED, SPECKLE, STEEL, WHITE, WINDOW } from "./kit.js";
+import { apart, BARS, BLACK, c, chance, DARKER, DIM, kit, lit, MARKS, mass, mix, PALEST, PANE, SHADED, SPECKLE, STEEL, WHITE, WINDOW } from "./kit.js";
 import { parade } from "./parade.js";
 import { hospital } from "./hospital.js";
 import { obelisk } from "./obelisk.js";
 import { kerb } from "./kerb.js";
+import { lawn } from "./lawn.js";
 
 const RED = c("#bd4231"), BROWN = c("#855a3c"), BEIGE = c("#cdbf9c"), PLINTH = c("#4a4745");
 /** One of the towers: 17 floors over a dark ground floor, white fins at the corners with the balconies beside them. */
@@ -126,13 +127,14 @@ function cabinet(b, { x, y, f }, z) {
 }
 
 /** The petrol station: the roof over the pumps, the walls round it and what is on them. */
-function station(b, { canopy, says, pumps, columns, kerb, tall, totem, shop, wall, boards: list, z }) {
+function station(b, { canopy, says, pumps, columns, kerb, tall, totem, shop, wall, boards: list, marks, z }, ground) {
   const RED_ = c("#d3202c"), PALE = c("#f3f2ee"), GREY = c("#474e56"), COPE = c("#8f959a"), UNDER = c("#d9dbd9"), BLUE = c("#2350a8"), { p, lo, hi } = canopy, up = [0, 1, 0], ringed = p.map((q, i) => face(b, [...q, ...p[(i + 1) % 4]], () => z));
   // --- the roof: red over white all the way round, and the name at the end that drivers come to first.
   b.quad(...p.map(([x, y]) => [x, z + hi - 0.15, -y]), STEEL, 0, up); b.quad(...p.map(([x, y]) => [x, z + lo, -y]), UNDER, 0, [0, -1, 0]);
   for (const f of ringed) { f.quad(0, f.l, lo, hi, 0, PALE); f.quad(0, f.l, lo + 0.42, hi - 0.08, 0.03, RED_); }
   const road = ringed[3], l = road.l; // seen from the road, north is on the left
   road.quad(0, 0.55, lo, hi, 0.05, PALE); road.quad(l - 4.9, l, lo, hi, 0.05, PALE); road.words([[says, "#c8202c"]], l - 2.45, lo + 0.27, 0.6, 4, 0.09);
+  { const f = ringed[2]; f.quad(f.l - 4.6, f.l, lo, hi, 0.05, PALE); f.words([[says, "#c8202c"]], f.l - 2.4, lo + 0.27, 0.6, 3.8, 0.09); } // and on the north end, at the corner by the road
   for (const f of ringed) for (let i = 1; i < 4; i++) { const [x, , y] = f.at((f.l * i) / 4, 0, -1.6); b.box(x, z + lo - 0.05, y, 0.3, 0.1, 0.3, PALE, -1); }
   const axis = Math.atan2(kerb[0][0] - kerb[1][0], kerb[0][1] - kerb[1][1]) * (180 / Math.PI);
   columns.forEach(([x, y]) => {
@@ -147,6 +149,9 @@ function station(b, { canopy, says, pumps, columns, kerb, tall, totem, shop, wal
       for (const d of [-1, 1]) for (const [h, size] of [[2.36, 0.14], [0.5, 0.16]]) { const { boards: letters, width } = boards(pumps, size, { solid: 0.86, space: 0.11 }), fit = Math.min(1, 0.78 / width); for (const four of letters) k.quad(...four.map(([u, v]) => [at(1.72) + d * (u - width / 2) * fit, h + v * fit, d * (h > 1 ? 0.316 : 0.36)]), PALE, h > 1 ? -1 : 0); }
     }
   });
+  // --- the ground at the way in: a drain across it, and the yellow lines of a place to stop.
+  const flat = (x0, y0, x1, y1, w, colour, lift = 0.02) => { const l = Math.hypot(x1 - x0, y1 - y0), u = ((x1 - x0) / l) * w, v = ((y1 - y0) / l) * w, at = (x, y) => [x, ground(x, y) + lift, -y]; for (let i = 0, n = Math.ceil(l / 1.5); i < n; i++) { const [p0, p1] = [i / n, (i + 1) / n].map((t) => [mix(x0, x1, t), mix(y0, y1, t)]); b.quad(at(p0[0] - v, p0[1] + u), at(p0[0] + v, p0[1] - u), at(p1[0] + v, p1[1] - u), at(p1[0] - v, p1[1] + u), colour, 0, up); } };
+  for (const [x0, y0, x1, y1, w, hex, lift] of marks) flat(x0, y0, x1, y1, w / 2, c(hex), lift);
   // --- the walls: a low one along the footway, and a tall one with boards along the top of it.
   const low = face(b, [...kerb[0], ...kerb[1]], () => z); low.slab(0, low.l, -0.4, 0.62, 0.12, GREY, -0.12); low.slab(-0.04, low.l + 0.04, 0.62, 0.7, 0.16, COPE, -0.16);
   { const [x, , y] = low.at(low.l + 0.35, 0, 0); b.box(x, z + 0.4, y, 0.16, 1.4, 0.16, PALE); }
@@ -169,14 +174,26 @@ function station(b, { canopy, says, pumps, columns, kerb, tall, totem, shop, wal
 }
 
 /** Five storeys of brown brick with white windows, the widest of them over white boards. */
-function flats(b, { p, z, h }) {
-  const { sides } = mass(b, p, z, h, c("#8a5f45"), { code: SPECKLE, edge: WHITE, top: c("#7a6f66") }), window = (f, s, up, wide, high) => { f.quad(s - wide / 2, s + wide / 2, up, up + high, 0.04, WHITE); const n = wide > 1.6 ? 3 : 2, w = (wide - 0.1) / n; for (let i = 0; i < n; i++) f.quad(s - wide / 2 + 0.05 + i * w + 0.04, s - wide / 2 + 0.05 + (i + 1) * w - 0.04, up + 0.1, up + high - 0.1, 0.07, PANE, WINDOW - 0.999 * chance(s, up + p[0][1])); };
+function flats(b, { p, z, h, stair }) {
+  const brick = c("#805a45"), dark = c("#6a4a3b"), { sides } = mass(b, p, z, h, brick, { code: SPECKLE, edge: WHITE, top: c("#7a6f66") }), window = (f, s, up, wide, high) => { f.quad(s - wide / 2, s + wide / 2, up, up + high, 0.04, WHITE); const n = wide > 1.6 ? 3 : 2, w = (wide - 0.1) / n; for (let i = 0; i < n; i++) f.quad(s - wide / 2 + 0.05 + i * w + 0.04, s - wide / 2 + 0.05 + (i + 1) * w - 0.04, up + 0.1, up + high - 0.1, 0.07, PANE, WINDOW - 0.999 * chance(s, up + p[0][1])); };
+  const [nw, ne, , inner] = stair.p, lofty = mass(b, stair.p, z, stair.h, dark, { code: SPECKLE, edge: c("#4d4a47"), top: c("#5d5650"), low: 0 }), on = (f, q) => { const m = f.at(f.l / 2, 0, 0); return Math.hypot(m[0] - q[0], -m[2] - q[1]) < 1.2; }, half = (q, r) => [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2];
   for (const f of sides) {
     if (f.l < 5.5) continue;
     const [, , y] = f.at(f.l / 2, 0, 0), south = f.at(0, 0, 1)[2] - f.at(0, 0, 0)[2] > 0.8 && f.l < 9; // the end by the pumps has none
-    if (south && -y < 1100) continue;
+    if ((south && -y < 1100) || on(f, half(nw, ne)) || on(f, half(nw, inner))) continue;
     const bays = Math.max(1, Math.round((f.l - 3.6) / 2.25)), first = f.l > 12;
-    for (let j = 0; j < 5; j++) { const up = 1.1 + j * 2.7; for (let i = 0; i <= bays; i++) { const s = 1.8 + ((f.l - 3.6) * i) / bays, wide = first && (i === 0 || i === bays); window(f, s, up, wide ? 1.95 : 1.3, 1.3); if (wide) f.slab(s - 1, s + 1, up - 0.78, up - 0.04, 0.12, WHITE, 0); } }
+    for (let j = 0; j < 5; j++) { const up = 1.1 + j * 2.7; for (let i = 0; i <= bays; i++) { const s = 1.8 + ((f.l - 3.6) * i) / bays, wide = first && (i === 0 || i === bays); window(f, s, up, wide ? 1.95 : 1.3, 1.3); if (wide) f.slab(s - 1.05, s + 1.05, up - 0.78, up - 0.04, 0.42, WHITE, 0); } }
+  }
+  // The tower with the stair in it: a tall strip of glass in white bars with the landings behind, and a blue door under it.
+  for (const f of lofty.sides) {
+    if (on(f, half(nw, ne))) for (const [s, up] of [[f.l * 0.3, 9.6], [f.l * 0.3, 4.2], [f.l * 0.62, 12.2]]) { f.quad(s - 0.3, s + 0.3, up, up + 0.75, 0.04, WHITE); f.quad(s - 0.23, s + 0.23, up + 0.07, up + 0.68, 0.06, DIM, lit(s, up)); }
+    if (!on(f, half(nw, inner))) continue;
+    const right = f.l - 2.1, left = right - 2.5, cream = c("#b7a07c");
+    f.quad(right, f.l, 0, stair.h - 1, 0.03, cream, SPECKLE); f.quad(left - 0.1, right + 0.06, 2.7, 13.7, 0.05, WHITE);
+    for (let j = 0; j < 12; j++) for (let i = 0; i < 4; i++) { const up = 2.8 + j * 0.905, w = 2.44 / 4, s = left + i * w, landing = j % 3 === 2; f.quad(s + 0.04, s + w - 0.02, up + 0.04, up + 0.85, 0.08, landing ? c("#cfc6ad") : (i + j) % 4 ? DIM : PANE, WINDOW - 0.5 - 0.49 * chance(1, j >> 1)); }
+    f.slab(left - 0.4, right + 0.7, 2.4, 2.66, 1.3, c("#c9c3b0"), 0); f.quad(left - 0.1, right + 0.3, 0, 2.4, 0.04, WHITE); f.quad(left + 0.2, left + 1.5, 0, 2.2, 0.06, c("#2d4a86")); f.quad(left + 1.7, right + 0.1, 0, 2.2, 0.06, DIM, lit(1, 1));
+    for (const s of [left - 1.1, left - 0.4]) for (const h1 of [0.55, 1]) b.tube([[...f.at(s, h1, 0.4), 0.025], [...f.at(s, h1, 2.6), 0.025]], c("#3b5d9b"), { sides: 5 });
+    for (const d of [0.4, 1.5, 2.6]) for (const s of [left - 1.1, left - 0.4]) b.tube([[...f.at(s, 0, d), 0.025], [...f.at(s, 1, d), 0.025]], c("#3b5d9b"), { sides: 5 });
   }
   for (const [x, y] of [[984.5, 1099.6], [985.8, 1108]]) b.box(x, z + h + 0.9, -y, 0.9, 1.9, 1.7, c("#a98a5e"));
 }
@@ -218,7 +235,7 @@ function paint(b, { p, wide }, ground) {
     const at = y(s), w = [...wide].reverse().find(([from]) => at > from)?.[1] ?? 13.5;
     if (at > 1144 && at < 1182) continue; // the crossing has its own
     for (const side of [-1, 1]) for (const o of [0.3, 0.52]) strip(s, s + 2, side * (w / 2 - o), side * (w / 2 - o), 0.09, RED_);
-    if (at < 1144 && at > 1108) strip(s, s + 2, 4.4, 4.4, 0.13, CHALK);
+    if (at < 1144) strip(s, s + 2, 4.4, 4.4, 0.13, CHALK);
     if (at > 1182 || (at < 1144 && at > 1108)) { for (const side of [-1, 1]) if (Math.floor(s / 2) % 3) strip(s, s + 2, side * 1.25, side * 1.25, 0.1, CHALK); if (Math.floor(s / 2) % 2) strip(s, s + 3.2, -1.15, 1.15, 0.13, CHALK); if (at > 1182) strip(s, s + 2, -4.4, -4.4, 0.13, CHALK); }
     else { if (Math.floor(s / 2) % 3 === 0) strip(s, s + 2, 0, 0, 0.11, CHALK); if (Math.floor(s / 2) % 4 === 0) for (const o of [-3.4, 3.4]) strip(s, s + 1.2, o, o, 0.1, CHALK); }
   }
@@ -229,12 +246,13 @@ export function createNorth(world, plate, casts, ground) {
   const far = builder();
   for (const { by, z, mast } of towers.at) tower(far, towers.ring.map(([x, y]) => [x + by[0], y + by[1]]), z - world.minH, { ...towers, mast });
   const low = (o) => ({ ...o, z: o.z - world.minH });
-  station(far, { ...low(fuel), shop: low(fuel.shop), wall: low(fuel.wall) });
+  station(far, { ...low(fuel), shop: low(fuel.shop), wall: low(fuel.wall) }, ground);
   flats(far, low(block));
   { const { parade: row } = world.north; parade(far, { ...low(row), wing: low(row.wing) }, ground); }
   hospital(far, world.north.hospital, ground);
   obelisk(far, world.north.obelisk, ground);
   kerb(far, world.north.kerb, ground);
+  lawn(far, world.north.lawn, ground);
   group.add(new THREE.Mesh(far.geometry(), material));
 
   // What somebody on a bench could put a hand on takes the shade of the railings and of the bench.
