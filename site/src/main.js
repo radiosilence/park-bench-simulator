@@ -2,6 +2,7 @@ import { loadWorld } from "./sim/world.js";
 import { today } from "./sim/sun.js";
 import { createRenderer } from "./draw/stage.js";
 import { createPlay } from "./play.js";
+import { createHeading } from "./draw/heading.js";
 import { showEnding } from "./ending.js";
 
 const $ = (id) => document.getElementById(id);
@@ -53,5 +54,9 @@ renderer.setAnimationLoop((now) => {
 const game = (window.game = { renderer, frames: 0, playAt, get scene() { return scene; }, get stage() { return scene?.stage; }, get afternoon() { return scene?.afternoon; }, get world() { return scene?.world; }, get round() { return scene?.round; }, get mode() { return scene?.mode; } });
 const [y, m, d] = params.get("d") ? params.get("d").split("-").map(Number) : [2026, 10, 1];
 const plain = !params.has("seat") && !params.has("d") && !params.has("t");
-await playAt(params.get("place") ?? "park", { y, m, d }, plain ? { seat: 8, end: 1, bag: ["tea", "lager", "crossword", "chapter", "doze"], out: "tea", says: "Tea poured. Twenty minutes, if the sun stays where it is. It won't." } : {});
+if (params.has("title")) {
+  scene = createHeading(renderer, { date: { y, m, d }, phone, calm, at: params.get("title") ? +params.get("title") : null });
+  $("panel").innerHTML = "";
+  resize();
+} else await playAt(params.get("place") ?? "park", { y, m, d }, plain ? { seat: 8, end: 1, bag: ["tea", "lager", "crossword", "chapter", "doze"], out: "tea", says: "Tea poured. Twenty minutes, if the sun stays where it is. It won't." } : {});
 window.ready = true;

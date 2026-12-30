@@ -208,7 +208,7 @@ export function createSeats(world, plate) {
   const eye = new THREE.OrthographicCamera(-SMALL_REACH * 0.4, SMALL_REACH * 0.4, SMALL_REACH * 0.4, -SMALL_REACH * 0.4, 0.1, 40);
   const depthOnly = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
   const smallScene = new THREE.Scene();
-  let hero = null, heroBench = null;
+  let hero = null, heroBench = null, model = null;
 
   return {
     group, sitter, things, hands, place,
@@ -247,23 +247,26 @@ export function createSeats(world, plate) {
       const x = seat.x + right[0] * end * END - ahead[0] * back, y = seat.y - right[1] * end * END - ahead[1] * back;
       return new THREE.Vector3(x, heightAt(world, seat.x, seat.y) + 1.32, -y);
     },
+    /** Gives the sharp shadow to something else, standing at `at`, where nobody sits. */
+    pose(object, at) { model = { object, at }; },
     /** `near` is anybody else close enough to need as sharp a shadow. */
     drawSmall(renderer, sun, near) {
-      if (!hero || !sitter.visible) return;
-      const mid = new THREE.Vector3(hero.x, heightAt(world, hero.x, hero.y) + 0.4, -hero.y);
+      if (!model && (!hero || !sitter.visible)) return;
+      const mid = model?.at ?? new THREE.Vector3(hero.x, heightAt(world, hero.x, hero.y) + 0.4, -hero.y);
       eye.position.copy(mid).addScaledVector(sun, 20);
       eye.lookAt(mid);
       eye.updateMatrixWorld();
       plate.uSmallMatrix.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
-      const parent = sitter.parent;
+      const parent = sitter.parent, posed = model?.object.parent;
       smallScene.overrideMaterial = depthOnly;
       const home = near.parent;
-      smallScene.add(heroBench, sitter, near);
+      smallScene.add(...(model ? [model.object] : [heroBench, sitter, near]));
       const before = renderer.getRenderTarget();
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(smallScene, eye);
       renderer.setRenderTarget(before);
+      if (model) return void posed.add(model.object);
       parent.add(sitter);
       home.add(near);
     },

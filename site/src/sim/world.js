@@ -14,6 +14,29 @@ function unpack(bytes, w, h) {
   return out;
 }
 
+/** Gives every cell without leaves, marked by NaN, the middle height of the crowns beside it, or failing that the ground. */
+export function fillGaps(field, w, h) {
+  const n = w * h;
+  const middles = new Float32Array(n);
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    const i = r * w + c;
+    if (field[i * 4 + CROWN] === field[i * 4 + CROWN]) continue;
+    let sum = 0, k = 0;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const rr = r + dr, cc = c + dc;
+      if (rr < 0 || cc < 0 || rr >= h || cc >= w) continue;
+      const o = (rr * w + cc) * 4;
+      if (field[o + CROWN] === field[o + CROWN]) { sum += (field[o + CROWN] + field[o + UNDER]) / 2; k++; }
+    }
+    middles[i] = k ? sum / k : field[i * 4 + GROUND];
+  }
+  for (let i = 0; i < n; i++) {
+    const o = i * 4;
+    if (field[o + CROWN] === field[o + CROWN]) continue;
+    field[o + CROWN] = field[o + UNDER] = middles[i];
+  }
+}
+
 /**
  * `field` holds four heights per cell: ground, the top of anything solid, and the top and underside of the leaves.
  * Leafless cells beside a crown carry the crown's middle height as both top and underside, so interpolating across the
@@ -35,24 +58,7 @@ export function buildWorld(scene, groundBytes, aboveBytes, under) {
     const o = (r * w + c) * 4;
     if (Math.hypot(c + 0.5 - x, r + 0.5 - y) < 2.5 && field[o + SOLID] - field[o + GROUND] < 1.6) field[o + SOLID] = field[o + GROUND];
   }
-  const middles = new Float32Array(n);
-  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
-    const i = r * w + c;
-    if (field[i * 4 + CROWN] === field[i * 4 + CROWN]) continue;
-    let sum = 0, k = 0;
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      const rr = r + dr, cc = c + dc;
-      if (rr < 0 || cc < 0 || rr >= h || cc >= w) continue;
-      const o = (rr * w + cc) * 4;
-      if (field[o + CROWN] === field[o + CROWN]) { sum += (field[o + CROWN] + field[o + UNDER]) / 2; k++; }
-    }
-    middles[i] = k ? sum / k : field[i * 4 + GROUND];
-  }
-  for (let i = 0; i < n; i++) {
-    const o = i * 4;
-    if (field[o + CROWN] === field[o + CROWN]) continue;
-    field[o + CROWN] = field[o + UNDER] = middles[i];
-  }
+  fillGaps(field, w, h);
   return { ...scene, field, top: scene.maxH - minH };
 }
 

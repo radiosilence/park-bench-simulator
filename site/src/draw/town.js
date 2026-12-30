@@ -8,7 +8,7 @@ const c = (hex) => new THREE.Color(hex);
 const GLASS = c("#56697a"), RED = c("#d2402f"), DARK = c("#33424e"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff"), TYRE = c("#3b434a"), POST = c("#5d6b6c"), AMBER = c("#ffc65a");
 const LIT = -1; // in place of the ground's height: a pane that glows as the light goes
 
-const LAMPS = /* glsl */ `
+export const LAMPS = /* glsl */ `
   if (vBase < -0.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, ink));`;
 
 /** Letters standing just off a flat face: `at(u, v)` places a point `u` along and `v` up. */
@@ -19,7 +19,7 @@ function letter(b, text, size, at, colour, base = 0) {
 const pane = (b, x, y, z, sx, sy, sz, colour = GLASS, base = LIT) => b.box(x, y, z, sx, sy, sz, colour, base);
 
 // Vehicles are built driving towards -z with their middles over the origin.
-function busParts(b, blind) {
+export function busParts(b, blind, { side = 0.2 } = {}) {
   const L = 10.4, W = 2.5;
   b.box(0, 1.32, 0, W, 1.96, L, RED);
   b.box(0, 3.27, 0.04, W, 1.94, L - 0.08, RED);
@@ -44,8 +44,8 @@ function busParts(b, blind) {
     letter(b, blind, 0.25, (u, v) => [-s * -u * 1, (s < 0 ? 2.43 : 2.48) + v, s * (L / 2 + 0.03)], AMBER, -2);
     for (const x of [-0.95, 0.95]) b.box(x, 0.78, s * (L / 2 + 0.01), 0.3, 0.2, 0.03, s < 0 ? CREAM : c("#8a2f2f"), s < 0 ? -2 : 0);
   }
-  b.box(-W / 2 - 0.02, 2.62, -1.0, 0.03, 0.34, 1.9, c("#26323b"));
-  letter(b, blind, 0.2, (u, v) => [-W / 2 - 0.045, 2.52 + v, -1.0 + u], AMBER, -2);
+  b.box(-W / 2 - 0.02, 2.52 + side / 2, -1.0, 0.03, side * 1.7, side * 9.5 * Math.max(1, blind.length / 11), c("#26323b"));
+  letter(b, blind, side, (u, v) => [-W / 2 - 0.045, 2.52 + v, -1.0 + u], AMBER, -2);
 }
 function carParts(b) {
   const side = [[-2.05, 0.35], [-2.08, 0.72], [-1.2, 0.86], [-0.62, 1.38], [0.85, 1.42], [1.62, 0.95], [2.05, 0.88], [2.08, 0.35]], W = 0.86;
