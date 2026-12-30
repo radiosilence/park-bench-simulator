@@ -3,6 +3,7 @@ import { sunDay } from "./sun.js";
 
 export const LENGTH = 180; // minutes from the start of an afternoon to sunset
 export const ENDS = [-1, 1];
+const UNKNOWN = 255;
 export const END_OFFSET = 0.42; // metres from the middle of the bench to each end's sitter
 
 /** Where a sitter is, in grid metres. Benches face `f` degrees clockwise from grid north; end 1 is the sitter's right. */
@@ -17,16 +18,21 @@ export function leafiness({ m, d }) {
   return day < 200 ? ramp(92, 135) : 1 - ramp(302, 340);
 }
 
-/** The last hours of one day: the light at both ends of every seat, minute by minute, and how far apart the seats are. */
+/**
+ * The last hours of one day: the light at both ends of every seat, minute by minute, and how far apart the seats are. It
+ * begins at `start`, or three hours before sunset; the light can be asked for at any minute the sun is up.
+ */
 export function createAfternoon(world, date, { start, minutes: length = LENGTH } = {}) {
-  const day = sunDay(world, date), from = start ?? day.sunset - length, minutes = day.sunset - from, n = world.seats.length;
-  const light = new Uint8Array(n * 2 * (minutes + 1)), leaf = leafiness(date);
+  const day = sunDay(world, date), { sunrise, sunset } = day, from = Math.min(sunset - 1, Math.max(sunrise, start ?? sunset - length)), n = world.seats.length;
+  const suns = [], span = sunset - sunrise + 1, light = new Uint8Array(n * 2 * span).fill(UNKNOWN), leaf = leafiness(date);
   const spots = world.seats.map((seat) => ENDS.map((end) => sitterAt(seat, end)));
-  for (let m = 0; m <= minutes; m++) {
-    const sun = day.at(from + m);
-    for (let s = 0; s < n; s++) for (let e = 0; e < 2; e++) light[(s * 2 + e) * (minutes + 1) + m] = lightAt(world, spots[s][e].x, spots[s][e].y, sun);
-  }
-  const at = (seat, e, t) => light[(seat * 2 + e) * (minutes + 1) + Math.min(minutes, Math.max(0, Math.floor(t - from)))];
+  const at = (seat, e, t) => {
+    const m = Math.min(span - 1, Math.max(0, Math.floor(t) - sunrise)), i = (seat * 2 + e) * span + m;
+    if (light[i] === UNKNOWN) light[i] = lightAt(world, spots[seat][e].x, spots[seat][e].y, (suns[m] ??= day.at(sunrise + m)));
+    return light[i];
+  };
+  // Three hours of it are worked out now; what comes before them waits until somebody asks.
+  for (let t = Math.max(from, sunset - LENGTH); t <= sunset; t++) for (let s = 0; s < n; s++) for (const e of [0, 1]) at(s, e, t);
   const dapple = 0.1 + 0.4 * leaf;
   /** Minutes of harm done by one minute in this light. Bare branches let most of the sun through. */
   const chill = (l) => (l === SUN ? 0 : l === DAPPLE ? dapple : 1);
@@ -36,16 +42,16 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH }
   function lasts(seat, end, t, { limit = 1, cold = false } = {}) {
     const harms = cold ? warming : chill;
     let harm = 0, m = 0;
-    for (; t + m < day.sunset; m++) {
+    for (; t + m < sunset; m++) {
       harm += end === undefined ? Math.min(harms(at(seat, 0, t + m)), harms(at(seat, 1, t + m))) : harms(at(seat, end, t + m));
       if (harm >= limit) break;
     }
     return m;
   }
   let last = { seat: 0, end: 0, t: from };
-  for (let s = 0; s < n; s++) for (let e = 0; e < 2; e++) for (let t = day.sunset; t > last.t; t--) if (at(s, e, t) === SUN) { last = { seat: s, end: e, t }; break; }
+  for (let s = 0; s < n; s++) for (let e = 0; e < 2; e++) for (let t = sunset; t > last.t; t--) if (at(s, e, t) === SUN) { last = { seat: s, end: e, t }; break; }
   return {
-    world, day, date, leaf, start: from, sunset: day.sunset, minutes, seats: n,
+    world, day, date, leaf, start: from, sunrise, sunset, minutes: sunset - from, seats: n,
     /** Light on seat number `seat`, end 0 (left) or 1 (right), at a London minute. */
     at, chill, warming, lasts,
     last,

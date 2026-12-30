@@ -1,6 +1,6 @@
 @font-face { font-family: Cabin; src: url("fonts/cabin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 /* `--left` and `--right` are the margins of the page, never narrower than a phone's notch. */
-:root { --edge: 26px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --paper: #fbf7ec; --ink: #24384c; --soft: #6d7b86; --rule: #d9d3c2; --red: #c8452f; --lit: #ffe36e; color-scheme: light; }
+:root { --edge: 26px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --paper: #fbf7ec; --ink: #24384c; --soft: #6d7b86; --rule: #d9d3c2; --red: #c8452f; --lit: #ffe36e; --glow: #ffc62e; color-scheme: light; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, sans-serif; display: grid; grid-template-rows: 1fr auto; overflow: hidden; }
@@ -17,10 +17,20 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #sheet > #margin { width: max(100%, min(1230px, 100vw - var(--left) - var(--right))); }
 /* Every button that can turn up fits in two rows and a remark in two lines, so that the picture keeps its size. */
 #margin { display: grid; grid-template-columns: auto 1fr minmax(300px, 620px); grid-template-areas: "moment bag moves" "talk talk talk"; gap: 6px 16px; align-items: center; min-height: 116px; }
-#moment { grid-area: moment; }
+#moment { grid-area: moment; display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: start; }
+/* The clock is a button, and says so by its line. */
+#when { grid-row: 1; text-align: left; padding: 0 0 3px; }
+#when #clock { width: max-content; border-bottom: 2px solid var(--ink); padding-bottom: 1px; margin-bottom: 3px; }
+@media (hover: hover) { #when:hover #clock { color: var(--red); border-color: var(--red); } }
+#when[aria-expanded="true"] #clock { background: var(--ink); color: var(--paper); box-shadow: 0 0 0 4px var(--ink); }
+#tally { grid-column: 1 / -1; white-space: nowrap; font-size: 15px; line-height: 19px; }
+#tally b { font-size: 17px; background: var(--lit); padding: 0 5px; margin: 0 2px 0 0; }
+#tally.up b { animation: earned 1.4s steps(1); }
+@keyframes earned { from { background: var(--ink); color: var(--lit); } }
+@media (prefers-reduced-motion: reduce) { #tally.up b { animation: none; } }
 #clock { display: block; font-size: 34px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 #place, #units { color: var(--soft); font-size: 15px; }
-#units { display: block; font-size: 14px; min-height: 19px; white-space: nowrap; }
+#units { font-size: 13px; line-height: 1.1; width: min-content; margin-top: 3px; }
 #talk { grid-area: talk; display: flex; gap: 14px; align-items: center; min-height: 49px; }
 #place { white-space: nowrap; }
 #says { margin: 0; font-size: 18px; }
@@ -36,12 +46,16 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #back, #ahead { touch-action: none; }
 button:disabled { cursor: default; }
-#bag button { width: 80px; padding: 4px 0 2px; text-align: center; font-size: 14px; line-height: 1.15; position: relative; }
+#bag button { width: 80px; padding: 2px 0 9px; text-align: center; font-size: 14px; line-height: 1.15; position: relative; }
 #bag svg { width: 46px; height: 40px; display: block; margin: 0 auto 1px; }
-#bag b { display: block; font-weight: 600; }
-#bag span { display: block; color: var(--soft); font-size: 13px; }
+#bag b { display: block; font-weight: 600; white-space: nowrap; }
+#bag span { display: block; white-space: nowrap; color: var(--soft); font-size: 13px; }
 @media (hover: hover) { #bag button:not(:disabled):hover { background: #f0ead9; } }
-#bag button.out { box-shadow: inset 0 -3px var(--ink); }
+/* What is out fills a line under it as it goes along, and the line and the words turn red when the light is wrong for it. */
+#bag button.out { background: linear-gradient(var(--glow), var(--glow)) 0 100% / calc(var(--done) * 100%) 4px no-repeat, linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 6px no-repeat; }
+#bag button.out.wrong { --glow: var(--red); }
+#bag button.out.wrong span { color: var(--red); font-weight: 700; }
+#bag button.out.sure b { background: var(--ink); color: var(--paper); }
 #bag button.out:disabled { opacity: 1; }
 #bag button:disabled { opacity: 0.45; }
 #bag button.done { opacity: 1; }
@@ -72,6 +86,22 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #tag-gift { font-size: 16px; }
 #note { position: absolute; left: 24px; top: 24px; margin: 0; max-width: 400px; background: var(--paper); padding: 13px 18px 15px; font-size: 18px; pointer-events: none; }
 #note[hidden], .tag[hidden] { display: none; }
+
+/* The clock's hands, along the foot of the picture. */
+#dial { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--paper); padding: 10px 14px 9px; display: flex; gap: 4px 16px; align-items: center; cursor: default; }
+#dial[hidden] { display: none; }
+#hour { font-size: 28px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+#hours { flex: 1; display: grid; grid-template-columns: 1fr auto; font-size: 13px; line-height: 1.1; color: var(--soft); font-variant-numeric: tabular-nums; }
+#sweep { grid-column: 1 / -1; width: 100%; height: 34px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: grab; touch-action: none; }
+#sweep:active { cursor: grabbing; }
+#sweep::-webkit-slider-runnable-track { height: 4px; background: var(--ink); }
+#sweep::-moz-range-track { height: 4px; background: var(--ink); }
+/* The sun. */
+#sweep::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; background: var(--glow); border: 3px solid var(--ink); }
+#sweep::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; background: var(--glow); border: 3px solid var(--ink); }
+#day { font: inherit; color: inherit; background: none; border: 1.5px solid var(--ink); border-radius: 0; padding: 6px 9px; min-width: 0; }
+#print:has(#dial:not([hidden])) :is(#scrap, #deck, #note) { display: none; }
+#sheet:has(#margin:not([hidden])) #hour, #sheet:has(#choose:not([hidden])) #let-go { display: none; }
 
 #deck { position: absolute; right: 18px; top: 18px; background: var(--paper); padding: 8px 10px 10px 12px; }
 #deck[hidden] { display: none; }
@@ -197,6 +227,8 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   :root { --edge: 10px; }
   #sheet { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: 0; gap: 8px; }
   #clock { font-size: 26px; }
+  #tally { font-size: 13.5px; }
+  #tally b { font-size: 15px; }
   #talk { min-height: 46px; }
   #says { font-size: 16px; }
   #bag { justify-content: space-between; gap: 0; }
@@ -226,17 +258,20 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
 @media (max-width: 600px) {
   #talk { min-height: 62px; }
   #says { font-size: 15px; }
-  #margin:has(#ask:not([hidden])) #talk, #margin:has(#foods:not([hidden])) #talk { min-height: 136px; }
+  #margin:has(#ask:not([hidden])) #talk, #margin:has(#foods:not([hidden])) #talk { min-height: 138px; }
   #margin { grid-template-columns: 1fr; grid-template-areas: "talk" "moment" "moves" "bag"; }
-  #moment { display: flex; gap: 10px; align-items: baseline; }
-  #moves { justify-content: stretch; gap: 5px 4px; }
+  #moves { justify-content: stretch; align-content: end; gap: 5px 4px; min-height: 93px; }
   #moves button { flex: 1 1 auto; font-size: 13px; padding: 8px 5px; }
-  #moves svg { display: none; }
-  #bag button { font-size: 12px; white-space: nowrap; height: 74px; }
+  #moves svg, #pack span { display: none; }
+  #bag button { font-size: 12px; white-space: nowrap; height: 76px; padding-top: 0; }
+  #bag svg { height: 36px; }
   #bag span { font-size: 11.5px; }
   footer { align-items: center; gap: 12px; }
   footer nav { gap: 12px; }
 }
+
+@media (max-width: 389px) { #moves:has(#pack:not([hidden])) button { font-size: 12px; padding: 8px 2px; letter-spacing: -0.01em; } }
+@media (min-width: 430px) and (max-width: 600px) { #moves:has(#pack[hidden]) #up { flex-basis: 60%; } }
 
 /* A phone on its side: the picture on the left, everything else beside it. */
 @media (max-height: 480px) and (orientation: landscape) {
@@ -245,7 +280,6 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #sheet > section, #sheet > #margin { width: 100%; }
   #sheet > section { max-height: 100%; overflow-y: auto; align-content: start; min-height: 0; }
   #margin { grid-template-columns: 1fr; grid-template-areas: "moment" "talk" "bag" "moves"; gap: 3px; }
-  #moment { display: flex; gap: 10px; align-items: baseline; }
   #clock { font-size: 24px; }
   #talk { min-height: 42px; }
   #says, #about, #cover p { font-size: 15px; }
@@ -255,13 +289,26 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #bag span { font-size: 11px; white-space: nowrap; }
   #moves { justify-content: stretch; gap: 4px 5px; }
   #moves button { flex: 1 1 auto; font-size: 13px; padding: 6px 4px; }
-  #moves svg { display: none; }
+  #moves svg, #pack span { display: none; }
   #list { grid-template-columns: 1fr; }
   #chosen { position: sticky; bottom: 0; background: var(--paper); padding-top: 6px; }
   #ending { grid-template-columns: 1fr; }
   #ending .stack { grid-auto-flow: column; }
   #ending .stack button { padding: 6px; }
   footer { align-items: center; font-size: 10px; padding-top: 0; padding-bottom: max(0px, env(safe-area-inset-bottom) - 12px); }
+}
+
+/* On either, everything about the time is on one line, and the hands go over their date and button. */
+@media (max-width: 600px), (max-height: 480px) and (orientation: landscape) {
+  #moment { display: flex; gap: 9px; align-items: center; }
+  #when { display: flex; gap: 9px; align-items: center; padding: 9px 0; margin: -7px 0; }
+  #when #clock { margin: 0; }
+  #units { margin: 0; font-size: 11px; order: 3; }
+  #tally { margin-left: auto; }
+  #dial { flex-wrap: wrap; padding: 6px 10px 8px; gap: 2px 10px; }
+  #hours { flex: 1 1 100%; order: -1; }
+  #hour { font-size: 24px; }
+  #let-go { margin-left: auto; font-size: 16px; }
 }
 
 /* On either, an answer or the food takes the place of the bag, which has to wait for it anyway. */
@@ -278,7 +325,8 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
 
 /* Whatever a finger has to press is as big as one. */
 @media (pointer: coarse) {
-  button, #letters { min-height: 44px; }
+  button, #letters, #day { min-height: 44px; }
+  #sweep { height: 44px; }
   #benches button { min-height: 0; }
   #benches button:not(.chosen)::after { content: ""; position: absolute; inset: -8px; }
   #deck button, #moves button, footer nav button { min-width: 44px; }

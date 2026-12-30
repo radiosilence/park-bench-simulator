@@ -47,8 +47,25 @@ export const USED = "You've done your thing here. Time for another bench, or ano
 /** The same, said on sitting down again, and in as many words as fit on a sign. */
 export const HAD = "You've had your go on this one. It's good for food and drink, and a sit.";
 export const HAD_SIGN = "you've had your go on this one";
-/** What the bag has to say of its things on such a bench. */
-export const SPENT = { once: "elsewhere", endless: "just because" };
+/** What is written on a thing in the bag: what it wants, how it is getting on, and what came of it. */
+export const BAG = {
+  wants: (kind) => `${THINGS[kind].minutes} min ${THINGS[kind].cold ? "shade" : "sun"}`,
+  going: (left) => `${left} min to go`, wrong: (left) => `spoils in ${left} min`, keeps: (n) => (n ? `keep ${n} min` : "keep nothing"),
+  earned: (n) => `+${n} min`, lost: "spoiled", soup: "gone warm",
+  // On a bench that has had its thing: the rest wait, and food and drink are only food and drink.
+  once: "next bench", endless: "0 min here",
+};
+/** Said the first time anything is seen through to the end. */
+export const FIRST_EARNED = (n) => `That's ${n} minutes well spent. A bench is good for one thing, so the next one wants another bench.`;
+/** Said as the light goes wrong for whatever is out. */
+export const WRONG = { sun: (n) => `You're in the shade, and this wants sun. ${some(n, "minute")} of that and it's spoiled.`, shade: (n) => `The sun's on the can, and it wants shade. ${some(n, "minute")} of that and it's soup.` };
+/** What stops a thing, in its own words, and what is said before it does. */
+export const STOP = { knitting: "Put it down", crossword: "Fold it up", radio: "Turn it off", chapter: "Shut the book", doze: "Wake up" };
+export const SURE = (kind, keeps) => `${STOP[kind]}? You'd ${keeps ? `keep ${keeps} of its ${THINGS[kind].minutes} minutes` : "keep nothing of it yet"}. Once more, if you mean it.`;
+/** Said once, as soon as somebody moves the clock's hands. */
+export const BY_HAND = "You've set the clock yourself, so this one won't go down as a best. Nobody minds.";
+export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the sun.`;
+export const ANY_DAY = (date) => `${dateWords(date)} ${date.y}, as the sun had it or is going to.`;
 export const SOUP = "It's been in the bag since lunch. It's as warm as you are.";
 /** The can, opened where its minutes would not count. */
 export const SUNNY = "You open it in the sun, so it's just a drink. Its minutes want shade. You can still have them later.";
@@ -128,6 +145,9 @@ export const TAKEN = "There's somebody sitting there now.";
 export const escaped = (words) => String(words).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+/** As short as it goes: the day of the week, or the year if it is another one. */
+const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }), YEAR = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const dayWords = ({ y, m, d }) => (y === new Date().getFullYear() ? DAY : YEAR).format(Date.UTC(y, m - 1, d)).replace(",", "");
 export const dateWords = ({ y, m, d }) => LONG.format(Date.UTC(y, m - 1, d));
 export const shortDate = ({ y, m, d }) => SHORT.format(Date.UTC(y, m - 1, d));
 const some = (n, one) => `${plain(n)} ${one}${n === 1 ? "" : "s"}`;

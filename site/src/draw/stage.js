@@ -60,11 +60,12 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
 
   const weather = createWeather({ renderer, scene, world, plate, palette, sky: skylight, ground, seats, date: afternoon.date, phone, calm });
   scene.add(weather.group);
+  let from = afternoon.start;
 
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
   function sunBeams(seat) {
     const index = world.seats.indexOf(seat), beams = [];
-    for (const end of [0, 1]) for (let t = afternoon.start; t < afternoon.sunset - 2; t += 2) {
+    for (const end of [0, 1]) for (let t = from; t < afternoon.sunset - 2; t += 2) {
       if (afternoon.at(index, end, t) !== SUN) continue;
       const p = sitterAt(seat, ENDS[end]), sun = day.at(t), length = Math.hypot(1, sun.rise);
       beams.push([p.x, p.y, heightAt(world, p.x, p.y) + HEART, sun.x / length, sun.y / length, sun.rise / length]);
@@ -90,6 +91,12 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       weather.settle(seat, life.path);
       chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => greens?.settle(seat)];
       if (!bit) for (const chore of chores.splice(0)) chore();
+    },
+    /** Makes way for the sun of an hour before the afternoon began: the leaves that would hide it from the seat are trimmed. */
+    morning(t) {
+      if (t >= from) return;
+      from = afternoon.sunrise;
+      if (settled) chores.push(() => leaves.settle(settled.x, settled.y, sunBeams(settled)));
     },
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {

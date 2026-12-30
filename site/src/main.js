@@ -11,7 +11,8 @@ import { keep, message, tallyOf } from "./cards.js";
 import { openShoebox, showCard } from "./shoebox.js";
 import { recall, remember } from "./store.js";
 import { skyOf } from "./skies.js";
-import { shortDate, dateWords, clockWords, escaped, LEFT } from "./words.js";
+import { shortDate, dateWords, clockWords, escaped, LEFT, BY_HAND, ANY_DAY } from "./words.js";
+import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
 
 const $ = (id) => document.getElementById(id);
@@ -83,24 +84,31 @@ function title() {
   $("go-on").hidden = !left;
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : recall("played", 0) ? "Sit down" : "Sit down for the first time";
-  $("cover").querySelector("p").textContent = left ? `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]}` : "Three hours till sunset. Five things in the bag, and the shade coming round.";
+  $("cover").querySelector("p").textContent = left ? `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]}` : "Three hours till sunset, and five things in the bag. Each wants its own minutes of sun, and a bench to itself.";
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
 }
 
 /** An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. */
-async function lay({ place, date, options = {} }, { hover = false, plain = false, left = null } = {}) {
+async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null } = {}) {
   const mine = ++turn, sky = skyOf(date, params.get("sky")), world = await openPlace(place);
   // The weather is waited for a little, so that the picture seldom changes under anybody.
   await Promise.race([sky.come, new Promise((r) => setTimeout(r, 1500))]);
   if (mine !== turn) return null;
-  const again = () => begin({ place, date, options });
   use(() => createPlay({
     renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
-    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, bag: options.bag }, ...sitting }) : undefined,
+    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, bag: options.bag, start: options.start }, ...sitting }) : undefined,
+    onDay: async (day, kept, options) => {
+      const next = await lay({ place, date: day, options, again: () => begin({ place, date: day }) }, { plain: true, left: kept });
+      if (!next) return;
+      show("margin");
+      next.start();
+      next.clock(true);
+      $("day").focus({ preventScroll: true });
+    },
     onOver(result) {
-      const key = scoreKey(place, date, options.seat), scores = recall("best", {}), last = scores[key] ?? 0, { warm } = result.round.state;
-      if (!params.has("still")) { remember("best", { ...scores, [key]: Math.max(last, warm) }); remember("played", recall("played", 0) + 1); }
+      const key = scoreKey(place, date, options.seat), scores = recall("best", {}), { warm, byHand } = result.round.state, last = byHand ? 0 : (scores[key] ?? 0);
+      if (!params.has("still")) { if (!byHand) remember("best", { ...scores, [key]: Math.max(last, warm) }); remember("played", recall("played", 0) + 1); }
       $("leave").textContent = "Back to the start";
       screen = "ending";
       const { picture } = result, card = picture && (async () => { const made = await keep({ place, date, t: picture.t, seat: picture.seat, picture: picture.canvas, warm, strip: [...result.round.state.strip], back: message(result), tally: tallyOf(result.round.state) }); sound.play("pencil"); showCard(made); });
@@ -133,15 +141,33 @@ async function choose(place = recall("place", "park"), sent = null) {
 async function pick(afternoon) {
   picked = afternoon;
   for (const b of $("list").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.id === afternoon.id);
-  $("about").textContent = afternoon.words;
-  const laid = await lay(afternoon, { hover: true, plain: true });
-  if (laid && screen === "choose") $("begin").focus({ preventScroll: true });
+  const { start, ...options } = afternoon.options, base = { ...afternoon, options }, typed = document.activeElement === $("day");
+  dial.away();
+  setStart(start);
+  const laid = await lay(base, { hover: true, plain: true });
+  if (!laid || screen !== "choose") return;
+  const { sunrise, sunset, start: usual } = laid.afternoon;
+  // The hands go round by themselves until somebody takes hold of them, and stay where they are put.
+  dial.show(afternoon.date, { t: usual, sunrise, sunset }, {
+    hold: (on) => { if (picked.options.start === undefined) laid.hold(on ? $("sweep").valueAsNumber : null); },
+    turn: (t) => { laid.hold(t); setStart(t === usual ? undefined : t); },
+    day: (date) => { const { y, m, d } = date, { start } = picked.options; pick(offered.find((a) => a.daily && a.place === picked.place && a.date.y === y && a.date.m === m && a.date.d === d) ?? { id: "any", place: picked.place, date, words: ANY_DAY(date), options: { start } }); },
+  });
+  if (picked.options.start !== undefined) { setStart(Math.min(sunset - 1, Math.max(sunrise, picked.options.start))); laid.hold(picked.options.start); dial.at(picked.options.start); }
+  $(typed ? "day" : "begin").focus({ preventScroll: true });
 }
-$("list").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && b.dataset.id !== picked?.id) pick(offered.find((a) => a.id === b.dataset.id)); });
+/** The time an afternoon is to begin at, if somebody has set one, and three hours before sunset if not. */
+function setStart(start) {
+  picked = { ...picked, options: { ...picked.options, start } };
+  if (start === undefined) delete picked.options.start;
+  $("begin").textContent = start === undefined ? "Sit down" : `Sit down at ${clockWords(start)}`;
+  $("about").textContent = start === undefined ? picked.words : BY_HAND;
+}
+$("list").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && (b.dataset.id !== picked?.id || picked.options.start !== undefined)) pick(offered.find((a) => a.id === b.dataset.id)); });
 $("begin").addEventListener("click", () => {
   if (!picked) return;
   remember("place", picked.place);
-  if (scene?.mode !== "opening" || scene.world?.place !== picked.place) return void begin(picked);
+  if (scene?.mode !== "opening" || scene.world?.place !== picked.place || picked.options.start !== undefined) return void begin(picked);
   show("margin");
   scene.start();
 });

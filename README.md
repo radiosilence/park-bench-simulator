@@ -1,6 +1,6 @@
 # Park Bench Simulator
 
-The last three hours of sun in a London park, spent on its benches. There are five things in the bag. Each takes its own
+An afternoon in a London park, spent on its benches: the last three hours of sun, or any other daylight on any date. There are five things in the bag. Each takes its own
 number of minutes and wants the sun, apart from the lager, which the sun ruins. Food, drink and tobacco never run out, but
 only the first of each thing earns its minutes, and only on a bench that has not earned any yet. The shadows are the real ones: a laser
 scan of the place, and the sun where it would be.
@@ -17,7 +17,8 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | Key | Button | |
 | --- | --- | --- |
 | drag, arrows | | look around |
-| 1 to 5 | the bag | take something out; a bench earns minutes for one thing, and the bag says so afterwards. Tea, oranges and lager again for a sip, a bite or a swig |
+| C | the clock | opens a slider for the time and a box for the date. Arrows move it a minute, Page Up and Page Down further; Escape puts it back |
+| 1 to 5 | the bag | take something out; a bench earns minutes for one thing, and the bag says so afterwards. Tea, oranges and lager again for a sip, a bite or a swig. The football, a book, the crossword or a doze again to stop it, which takes two presses; clicking the thing itself does the same |
 | hold B | Look back | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk |
 | R | Reckon | plant a twig where the edge of the shade will be in ten minutes |
 | hold N | Look ahead | the shade half an hour from now; each twig that was right earns one look |
@@ -30,7 +31,7 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | J | Play, or the speaker itself | plays and stops |
 | K | Skip | the next tune |
 | V | Turn up | four levels, and round again |
-| P | Pack up | stop early and keep half the minutes |
+| P | Pack up | stop early and keep half the minutes; the button says how many |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
 | M | Sound | off until asked for |
 | hold Space, or press and hold the picture | | let time go quickly; the first long thing to come out mentions it |
@@ -38,7 +39,7 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
-the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, fractions of a minute allowed), `seat`, `end` (0 left, 1
+the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
 right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
@@ -48,10 +49,14 @@ A value that makes no sense counts as left out, and a number too large is cut to
 
 An afternoon that is broken off, by a reload or by Go home, is kept in the browser and offered on the cover until it is
 finished or another is begun. It holds where and when it was, the bag, the can, the twig, the speaker and who was there,
-but not a lit rollup. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
+and whether its time was set by hand, but not a lit rollup. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
 whose benches have since changed is begun afresh. One opened from an address is not kept.
 
 ## What counts
+
+An afternoon whose time was set by hand goes on like any other, and its postcard too, but it is never a best score:
+turning the clock shows the shade to come. The first touch counts, even if the clock is put back, and so does a `t` in an
+address. No best route is shown for one either.
 
 The score is minutes well spent, and drinking and smoking never touch it. The lager's 25 minutes are for sitting in the
 shade with a cold can, whether or not anybody drinks it. Units are counted by the swig: a swig is 50 ml, and a 500 ml can
@@ -136,14 +141,14 @@ unless they are saved or sent. What is kept there is checked once, as it is read
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat
-is cleared, because the scan includes the bench itself.
+is cleared, because the scan includes the bench itself. The cats keep to the last three hours.
 
 ## Checking it
 
     mise run test       # the rules, the data and the opening; with Chrome installed, a real mouse and phone-sized pages too
     mise run players    # simulated players, good and bad judges of shade: [afternoons per date] [place]
     node tools/feeder.mjs   # simulated feeders, over several afternoons: [people] [afternoons] [place]
-    mise run check      # the drawing against the calculation, at every seat through the afternoon: [place] [date]
+    mise run check      # the drawing against the calculation, at every seat through the afternoon, or through HOURS=6-15: [place] [date]
     mise run frames     # frame times in a visible window; HEADLESS=1 if the screen is locked
     mise run shots      # reference pictures into shots/
 

@@ -41,7 +41,7 @@ export function isDate(date) {
 }
 export const today = () => london(Date.now());
 
-/** The sun over a place on one date: `at(minutes)` takes London wall-clock minutes and may be fractional. */
+/** The sun over a place on one date: `at(minutes)` takes London wall-clock minutes and may be fractional. It is up from `sunrise` until `sunset`. */
 export function sunDay(place, date) {
   const start = dayStart(date), turn = place.convergence * rad;
   const at = (minutes) => {
@@ -49,7 +49,8 @@ export function sunDay(place, date) {
     // Grid east and north, and metres of rise per metre along the ground.
     return { x: Math.sin(a), y: Math.cos(a), rise: Math.tan(altitude), azimuth: a, altitude };
   };
-  let sunset = 12 * 60;
+  let sunset = 12 * 60, sunrise = sunset;
   while (sunset < 24 * 60 && at(sunset).altitude > 0) sunset++;
-  return { date, at, sunset };
+  while (sunrise > 0 && at(sunrise - 1).altitude > 0) sunrise--;
+  return { date, at, sunrise, sunset };
 }
