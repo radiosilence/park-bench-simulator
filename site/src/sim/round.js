@@ -44,6 +44,9 @@ export function checkedRound(kept) {
   };
 }
 
+/** Whether a round went through a minute of the day with somebody in it, and not by the hands of the clock being moved over it. */
+export const satThrough = ({ since, t, had }, minute) => [...had, [since, t]].some(([a, b]) => a < minute && b >= minute);
+
 /**
  * One afternoon played on the benches. What it is worth is the minutes spent settled and comfortable, whatever was done
  * with them. A sitter in the shade is cold after a while and warms up again in the sun; a cold can keeps the shade off for

@@ -936,7 +936,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   // --- empties, and a bin that is near enough to be thrown at
   const ADRIFT = 30; // metres round whoever is there that the wind is let at what lies about
-  const lies = { floor: (u, w) => heightAt(world, u, w), kind: stage.ground.kind, blocks: blocksOf(world) };
+  const lies = { floor: (u, w) => heightAt(world, u, w), kind: stage.ground.kind, blocks: blocksOf(world), bins: world.bins ?? [] };
   const flying = [], reachable = new Map(); // what is in the air, and the bin there is from each end of each bench
   const binFrom = (k, s = seat(), end = handOf()) => { const key = `${world.seats.indexOf(s.of ?? s)} ${s.f} ${end} ${k}`; if (!reachable.has(key)) reachable.set(key, binFor(world, s, end, k)); return reachable.get(key); };
   /** Whether somebody on foot has a hand to pick something up with. */
@@ -996,7 +996,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     hands.fling(() => {
       things.hold("lager", false);
       if (!round.letFly(which)) return;
-      const lob = createLob({ k, at: [...hand, from.y], v, wind, bins: world.bins.filter((b) => Math.hypot(b.x - hand[0], b.y - hand[1]) < 12), ...lies });
+      const lob = createLob({ k, at: [...hand, from.y], v, wind, ...lies });
       flying.push(Object.assign(lob, { way: -yaw * rad, spin: 3 + power * 9, meant: power > 0.08 }));
       sound?.play("toss");
       drawBag();
@@ -1792,6 +1792,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     // The night has a picture of its own to look for.
     taken = wanted = null;
     snap(1);
+    store();
     keepBirds();
     drawBag();
   }
@@ -2111,10 +2112,11 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     return { made, speaker: box.out, tune: tunes?.title, ...(clue && { clue: { n: clue.n, typed: clue.typed, given: clue.given, since: clue.since } }), ...(s && { rollup: { burnt: s.burnt, lit: s.lit } }) };
   }
   function store() {
-    const now = `${state.t} ${state.log.length} ${box.out} ${tunes?.title} ${clue?.n} ${clue?.typed} ${hands.smoking?.lit}`;
-    if (!keep || now === stored || mode === "opening" || mode === "end" || state.phase !== "sitting") return;
+    if (!keep || mode === "opening" || mode === "end" || state.phase !== "sitting") return;
+    const sitting = { round: round.keep(), ...besides() }, now = JSON.stringify(sitting);
+    if (now === stored) return;
     stored = now;
-    keep({ round: round.keep(), ...besides(), back: written(), worth: taken ?? undefined });
+    keep({ ...sitting, back: written(), worth: taken ?? undefined });
     keepBirds();
   }
   /** The page may never come back, so a time that is being set counts as set. */

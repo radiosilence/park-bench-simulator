@@ -16,11 +16,11 @@ const routeWords = (world, { warm, steps }) => `${warm} minutes, by ${steps.map(
 
 /**
  * `reveal` draws the best route on the print; nobody is told how they might have done better unless they ask. `card` is the
- * postcard once it has been written, and is there to be turned over.
+ * postcard once it has been written, and is there to be turned over. `before` is the best there was, under a sky of that `kind`.
  */
-export function showEnding({ round, afternoon, best: found, reveal }, { again, other, card, before = 0 }) {
+export function showEnding({ round, afternoon, best: found, reveal }, { again, other, card, before = 0, kind = afternoon.kind }) {
   const { state } = round, best = found?.warm > state.warm ? found : null;
-  const record = !before ? "" : state.warm > before ? `That beats your ${before}.` : state.warm === before ? `That's your best here${BEST_IN[afternoon.kind]}.` : `Your best here${BEST_IN[afternoon.kind]} is ${before}.`;
+  const record = !before ? "" : state.warm > before ? `That beats your ${before}.` : state.warm === before ? `That's your best here${BEST_IN[kind]}.` : `Your best here${BEST_IN[kind]} is ${before}.`;
   const words = [!state.longest && "You never settled anywhere. Some would call that a walk.", state.stayed && "You were on the last bench in the sun when it went.", record].filter(Boolean).join(" ");
   $("ending").innerHTML = `<button id="card" type="button" aria-label="Your postcard" disabled></button><div id="result"><p><strong>${state.warm || !state.after ? state.warm : state.after}</strong> minutes well spent${!state.after ? "" : state.warm ? `, and <strong>${state.after}</strong> after dark` : " in the dark"}</p>
       ${words ? `<p>${words}</p>` : ""}

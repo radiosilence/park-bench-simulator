@@ -109,6 +109,19 @@ test("a wind shifts what is light, and only a strong one what is not, as far as 
   assert.ok(lob.lodged && Math.abs(y - (3 - 0.1 - EMPTIES.cup.r)) < 0.01, `it lies against the wall: ${y}`);
 });
 
+test("a cup that the wind has set going does not roll through a bin", () => {
+  const { r } = EMPTIES.cup, wide = { slats: 0.235, liner: 0.24 };
+  let met = 0;
+  for (const b of catford.bins.filter((b) => !b.guess)) for (const how of [{}, { bins: catford.bins }]) for (const [e, n] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    const x = b.x - e * 1.4, y = b.y - n * 1.4, floor = (x, y) => heightAt(catford, x, y), lob = createLob({ k: "cup", at: [x, y, floor(x, y) + r], v: [0, 0, 0], wind: [e * 9, n * 9], floor, kind: () => "paving", blocks: blocksOf(catford), ...how });
+    let least = Infinity;
+    for (let i = 0; i < 400 && !lob.still; i++) { lob.move(1 / 60); if (lob.at[2] - floor(b.x, b.y) < 0.5) least = Math.min(least, Math.hypot(lob.at[0] - b.x, lob.at[1] - b.y)); }
+    assert.ok(least > wide[b.k], `it came ${least} m from the middle of the bin at ${b.x}, ${b.y}`);
+    if (least < 0.36) met++;
+  }
+  assert.ok(met > 8, `${met} of them came up against one`);
+});
+
 for (const place of ["catford", "park"]) test(`${place}: whatever is thrown from a bench ends on the ground or on something, and in nothing`, () => {
   const world = loadPlace(place), blocks = blocksOf(world), floor = (x, y) => heightAt(world, x, y);
   for (let i = 0; i < world.seats.length; i += 5) for (const [n, k] of Object.keys(EMPTIES).entries()) {

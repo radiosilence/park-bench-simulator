@@ -65,6 +65,14 @@ test("the page says what it is doing until there is a picture, and says so if so
     await h.press("#retry");
     await h.until(`window.game?.mode === "seat" && document.getElementById("making").hidden`, 12000);
 
+    // The picture itself can fail to be made, and is made again from its beginning.
+    const spoilt = await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.spoilt) { const mark = performance.mark.bind(performance); performance.mark = (name) => { if (name === "making bench" && !sessionStorage.spoilt) { sessionStorage.spoilt = 1; throw new Error("spoilt"); } return mark(name); }; }` });
+    await chrome.send("Page.navigate", { url: `${page}place=catford&d=2026-10-01&seat=74&t=15:40` });
+    await h.until(`document.getElementById("retry")?.hidden === false`, 20000);
+    assert.deepEqual(await h.read(`(document.getElementById("retry").click(), [document.getElementById("retry").hidden, document.querySelectorAll("#making .laid").length, document.getElementById("making").hidden])`), [true, 0, false], "the button goes as soon as it is pressed");
+    await h.until(`window.game?.mode === "seat" && document.getElementById("making").hidden`, 20000);
+    await chrome.send("Page.removeScriptToEvaluateOnNewDocument", spoilt);
+
     // The files of a version that is no longer kept.
     const old = await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.old) { const get = window.fetch; window.fetch = (url, ...how) => get(String(url).includes("data/catford") ? "data/gone.gz" : url, ...how); sessionStorage.old = 1; }` });
     await chrome.send("Page.navigate", { url: `${page}place=catford&d=2026-10-01&seat=74&t=15:40` });
@@ -1256,6 +1264,90 @@ test("the sun goes down, and nobody has to: the evening goes on into the next mo
   const after = await saved();
   assert.deepEqual([after.played, after.sitting?.date.d], [1, 2]);
   assert.equal(await chrome.evaluate(`import("./src/cards.js").then((m) => m.shoebox()).then((all) => all.some((c) => c.date.d === 1 && /got light again/.test(c.back.lines.join())))`), true, "the card is posted");
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
+/** The start of the words on the cover once the page has been opened again, and what is on the device. */
+const kept = () => h.read("JSON.parse(localStorage['park-bench-simulator'] ?? '{}')"), coverOf = (query = "") => chrome.go(`http://127.0.0.1:${PORT}/?calm${query}`, "window.game?.frames > 3 && game.screen === 'cover'"), making = "!document.getElementById('making').hidden";
+
+test("the morning after can be gone on with from the moment it is light, and leaves another tab's afternoon alone", { skip, timeout: 90000 }, async () => {
+  await coverOf();
+  await forget();
+  await coverOf();
+  await h.press("#sit");
+  await h.seated();
+  const night = "game.round.plan.callers.length = 0, game.round.pass(12), game.round.state.can = { left: 300, heat: 0 }, game.round.state.t = game.afternoon.dawn - 0.4, 1";
+  await chrome.evaluate(night);
+  await quickly(making, 20000);
+  const first = (await kept()).sitting;
+  assert.deepEqual([first?.date.d, first?.round.can?.left], [2, 300], "the next day is on the device while it is being made");
+  await coverOf();
+  assert.equal(await h.read("document.getElementById('go-on').hidden"), false, "and can be gone on with if the page goes meanwhile");
+  await h.press("#go-on");
+  await h.until("game.mode === 'seat'", 20000);
+  assert.deepEqual(await h.read("[game.afternoon.date.d, game.round.state.can?.left]"), [2, 300]);
+
+  // Another tab sits down while this one is on its way to the next morning.
+  await chrome.evaluate(night);
+  await quickly(making, 20000);
+  await chrome.evaluate(`Promise.all([import("./src/sittings.js?another"), import("./src/store.js?another")]).then(([{ createSittings }, store]) => createSittings(store).take().keep(${JSON.stringify({ ...first, id: undefined, n: undefined, place: "catford", back: { lines: ["From another tab."], to: ["Nobody"] }, round: { ...first.round, gone: 40, well: 30 } })})).then(() => 1)`);
+  const { id } = (await kept()).sitting;
+  await h.until("document.getElementById('making').hidden", 20000);
+  await wait(3000);
+  const after = await kept();
+  assert.deepEqual([after.sitting?.id, after.sitting?.place, (after.over ?? []).includes(id)], [id, "catford", false], "it is still there, and not over");
+  await h.until("game.screen === 'cover'", 9000);
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("an afternoon is a best under the sky it was sat through, whatever the sky is when the page is opened again", { skip, timeout: 90000 }, async () => {
+  const best = async () => Object.entries((await kept()).well ?? {}).map(([k, v]) => [k.replace(/^\S+ \S+ ?/, ""), v]);
+  await coverOf();
+  await forget();
+  await chrome.go(`http://127.0.0.1:${PORT}/?calm&choose&place=park&sky=grey`, "window.game?.frames > 3 && !document.getElementById('dial').hidden");
+  await h.press("#begin");
+  await h.until("game.mode === 'seat'", 20000);
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.pass(9), game.round.state.well = 12, game.round.state.t = game.afternoon.sunset - 0.4, 1");
+  await quickly("game.round.state.t > game.afternoon.sunset + 0.5");
+  assert.deepEqual(await best(), [["grey now", 12]]);
+  assert.equal((await kept()).sitting.settled?.kind, "grey", "it is written down with the sitting at once");
+  const sitting = JSON.stringify((await kept()).sitting);
+  // The second time it is as a version that did not write that down had it.
+  for (const old of [false, true]) {
+    await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); s.sitting = ${sitting}; s.over = []; ${old ? "delete s.sitting.settled;" : ""} localStorage[k] = JSON.stringify(s); return 1; })()`);
+    await coverOf("&sky=rain");
+    await h.press("#go-on");
+    await h.until("game.mode === 'seat'", 20000);
+    assert.equal(await h.read("game.afternoon.kind"), "wet");
+    await chrome.evaluate("game.round.goHome(), 1");
+    await h.until("game.screen === 'ending'", 9000);
+    assert.deepEqual(await best(), [["grey now", 12]], old ? "nor from an older save" : "it is no best in the rain");
+  }
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("the clock's hands count as moved if the page goes straight after they were put back", { skip, timeout: 60000 }, async () => {
+  await coverOf();
+  await forget();
+  await coverOf();
+  await h.press("#sit");
+  await h.seated();
+  await h.goUp();
+  const turned = await h.read(`(() => {
+    const press = (key) => dispatchEvent(new KeyboardEvent("keydown", { key })), sweep = document.getElementById("sweep"), kept = () => JSON.parse(localStorage["park-bench-simulator"]).sitting.round.byHand;
+    dispatchEvent(new Event("pagehide"));
+    const was = kept();
+    press("c");
+    sweep.value = +sweep.value + 30;
+    sweep.dispatchEvent(new Event("input"));
+    press("Escape");
+    dispatchEvent(new Event("pagehide"));
+    return [was, game.round.state.byHand, kept()];
+  })()`);
+  assert.deepEqual(turned, [false, true, true]);
   await forget();
   assert.deepEqual(chrome.messages, []);
 });

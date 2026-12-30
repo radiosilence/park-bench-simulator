@@ -171,6 +171,7 @@ export function kindOf(sky) {
   const { sun, rain, snow, mist } = summed(sky);
   return rain > 0.3 ? "wet" : snow > 0.3 ? "snow" : mist > 0.4 ? "mist" : sun > 0.8 ? "clear" : sun > 0.12 ? "broken" : "grey";
 }
+export const KINDS = ["wet", "snow", "mist", "clear", "broken", "grey"];
 /** The kinds of day that have sun in them to follow. */
 export const SUNNY = ["clear", "broken", "mist"];
 /** Whether somebody would remember a day as a sunny one. */

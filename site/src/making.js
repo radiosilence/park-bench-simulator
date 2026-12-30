@@ -10,27 +10,32 @@ const turn = () => new Promise((done) => { setTimeout(done, 90); if (!document.h
 /** What is on the screen while a place is fetched and made: a picture laid down part by part, and under it a line about the part being done. */
 export function createMaking({ calm }) {
   const sheet = $("making"), line = $("doing"), retry = $("retry");
-  let part = null, town = false, since = 0;
+  let part = null, town = false, since = 0, told = "";
   sheet.classList.toggle("calm", calm);
   function say(words, along) {
     line.textContent = words;
     line.setAttribute("aria-valuetext", words);
     line.setAttribute("aria-valuenow", Math.round(along));
   }
+  /** A clean sheet. */
+  function clean() {
+    part = null;
+    since = 0;
+    sheet.hidden = false;
+    retry.hidden = true;
+    sheet.classList.remove("done");
+    sheet.classList.toggle("town", town);
+    sheet.style.setProperty("--mixed", 0);
+    for (const g of sheet.querySelectorAll("[data-part]")) g.classList.remove("laid");
+    if (told) $("told").textContent = told;
+  }
   return {
     get on() { return !sheet.hidden; },
     /** Begins afresh. `name` is where, or nothing for the title, and is all that is read out. */
     begin(name, isTown = false) {
       town = isTown;
-      part = null;
-      since = 0;
-      sheet.hidden = retry.hidden = false;
-      retry.hidden = true;
-      sheet.classList.remove("done");
-      sheet.classList.toggle("town", town);
-      sheet.style.setProperty("--mixed", 0);
-      for (const g of sheet.querySelectorAll("[data-part]")) g.classList.remove("laid");
-      if (name) $("told").textContent = MAKING.to(name);
+      told = name ? MAKING.to(name) : "";
+      clean();
     },
     /** How much of the map has come. */
     map(name, got, all) { say(MAKING.map(name, got, all), all && (ALONG.unfold * got) / all); },
@@ -55,13 +60,13 @@ export function createMaking({ calm }) {
       if (calm) sheet.hidden = true;
       else setTimeout(() => { if (sheet.classList.contains("done")) sheet.hidden = true; }, 260);
     },
-    /** Says that something did not come, and waits for the button that offers what can be done about it. */
+    /** Says that something did not come, waits for the button that offers what can be done about it, and begins the sheet again. */
     fail(words, button = MAKING.again) {
       retry.textContent = button;
       say(words, 0);
       $("told").textContent = words;
       retry.hidden = false;
-      return new Promise((again) => { retry.onclick = () => { retry.onclick = null; again(); }; });
+      return new Promise((again) => { retry.onclick = () => { retry.onclick = null; clean(); again(); }; });
     },
   };
 }
