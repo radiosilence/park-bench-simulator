@@ -1,9 +1,10 @@
 import { SUN, lightAt } from "./shade.js";
 import { THINGS, KINDS, RULES, SETTLE, CHILL, DOG, HOLD, HELD, CLUE, CLUES, CAN, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
-import { twoWay } from "./sides.js";
+import { twoWay, sideOf } from "./sides.js";
+import { EMPTIES, nook, REACH } from "./lob.js";
 import { planDay, catOn, dice } from "./plan.js";
 
-const EPS = 1e-9;
+const EPS = 1e-9, MOST = 80; // things lying about, at most
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
 const APART = 12; // minutes between one caller and the next, however late the next is
 
@@ -21,6 +22,9 @@ export function checkedRound(kept) {
   const begun = (v, kind = v?.kind) => (Object.hasOwn(THINGS, kind) && kind !== "lager" && num(v?.minutes, THINGS[kind].minutes) && num(v.done, v.minutes) ? { kind, minutes: v.minutes, done: v.done, solved: whole(v.solved, CLUES) ? v.solved : 0 } : null);
   return {
     rules, t, seat, seats, end: kept.end, ...side,
+    litter: list(kept.litter).filter((l) => Object.hasOwn(EMPTIES, l?.k) && num(l.x, 1e5) && num(l.y, 1e5) && num(l.up, 5)).map((l) => ({ k: l.k, x: l.x, y: l.y, up: l.up, turn: num(l.turn, 10) ? l.turn : 0, on: bench(l.on) ? l.on : null })).slice(-MOST),
+    lob: Object.hasOwn(EMPTIES, kept.lob?.k) && num(kept.lob.far, 100) && num(kept.lob.rims, 100) && num(kept.lob.t) && bench(kept.lob.seat) ? { k: kept.lob.k, far: kept.lob.far, rims: kept.lob.rims, t: kept.lob.t, seat: kept.lob.seat } : null,
+    binned: num(kept.binned, 1e5) ? kept.binned : 0,
     out: begun(out), bag: Object.fromEntries(KINDS.map((k) => [k, begun(kept.bag?.[k], k)]).filter(([, v]) => v)),
     finished: list(kept.finished).filter(had).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t })).slice(-200),
     ...Object.fromEntries(["well", "here", "longest"].map((k) => [k, num(kept[k], 1e5) ? kept[k] : 0])),
@@ -51,6 +55,8 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   const { world, day } = afternoon, rnd = dice(`round ${plan.seed}`);
   const state = {
     t: afternoon.start, gone: 0, byHand, seat: plan.seat, end: plan.end, side: plan.side, phase: "sitting", out: null, over: null,
+    // What has been finished with and is lying about, on a bench if it says which, and the best throw of the afternoon.
+    litter: [], lob: null, binned: 0,
     bag: {}, finished: [], log: [], strip: [], stayed: false, // `bag` has whatever is half done, as far as it has got
     // Minutes counted: altogether, on this bench, and on the bench that has had the most.
     well: 0, here: 0, longest: 0, longestAt: null,
@@ -68,7 +74,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   const light = (t = state.t) => afternoon.at(state.seat, state.end, t, state.side);
   const cat = (seat = state.seat, t = state.t) => catOn(plan, seat, t);
   const lit = (x, y, t) => lightAt(world, x, y, day.at(t), 0.05) === SUN;
-  const resumed = !!kept && kept.rules === RULES && kept.seats === afternoon.seats && kept.t >= afternoon.sunrise && kept.t < afternoon.sunset;
+  const resumed = !!kept && kept.rules === RULES && kept.seats <= afternoon.seats && kept.t >= afternoon.sunrise && kept.t < afternoon.sunset;
   if (resumed) {
     const { rules, seats, sits, waiting, ...rest } = kept;
     Object.assign(state, { side: afternoon.sides[kept.seat] }, structuredClone(rest), { log: sits.map((s) => ({ type: "sit", ...s })) });
@@ -87,6 +93,10 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     state.out = null;
     note("packed", { kind: out.kind, why });
   }
+  /** Stands something finished with on the bench beside the sitter. */
+  function leave(k) { state.litter.push({ k, ...nook(sideOf(world.seats[state.seat], state.side), state.litter), turn: Math.round(rnd() * 628) / 100, on: state.seat }); if (state.litter.length > MOST) state.litter.shift(); }
+  /** An empty can keeps the place of a full one until another is wanted there. */
+  const clearCan = () => { if (state.can && !state.can.left) { leave("can"); state.can = null; } };
   /** Whether the can beside the sitter has something in it, and the sun has not been at it. */
   const fresh = () => !!state.can?.left && state.can.heat < CHILL - EPS;
   /** Harm the shade can do before it is felt. */
@@ -180,7 +190,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     walkTo(next, { escort = 0, side = afternoon.sides[next] } = {}) {
       if (state.phase !== "sitting" || next === state.seat) return false;
       if (state.out) putAway("left");
-      if (!state.can?.left) state.can = null;
+      clearCan();
       const minutes = Math.max(1, afternoon.walk(state.seat, next) - escort);
       note("leave", { to: next });
       for (let i = 0; i < minutes; i++) state.strip.push("walk");
@@ -232,6 +242,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     /** Stands a cold can beside the sitter, whatever else is out, unless there is one there already. */
     open() {
       if (state.phase !== "sitting" || fresh()) return false;
+      clearCan();
       state.can = { left: CAN.ml, heat: 0 };
       note("opened");
       return true;
@@ -249,6 +260,40 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       note("swig");
       return can;
     },
+    /** What can be thrown from here, the last left first: an empty can at hand, then those beside it. A crossword that is out can be given up on. */
+    spare() {
+      const { litter, can, out, seat } = state;
+      return [...(can && !can.left ? [{ k: "can", from: "hand" }] : []), ...litter.map((l, i) => ({ k: l.k, from: i })).filter(({ from }) => litter[from].on === seat).reverse(), ...(out?.kind === "crossword" ? [{ k: "paper", from: "crossword" }] : [])];
+    },
+    /** Lets go of one of those. */
+    letFly({ k, from }) {
+      if (state.phase !== "sitting") return false;
+      if (from === "hand") state.can = null;
+      else if (from === "crossword") state.out = null;
+      else state.litter.splice(from, 1);
+      note("lobbed", { k });
+      return true;
+    },
+    /** Where it came down: in a bin, in the water, or lying at `x`, `y`. `far` is how far off the bin was, and `rims` how often it rang. */
+    landed({ k, x, y, up = 0, turn = 0, into = false, gone = false, far = 0, rims = 0 }) {
+      if (into) {
+        state.binned++;
+        if (!state.lob || far + rims * 0.4 >= state.lob.far + state.lob.rims * 0.4) state.lob = { k, far, rims, t: state.t, seat: state.seat };
+      } else if (!gone) { state.litter.push({ k, x, y, up, turn, on: null }); if (state.litter.length > MOST) state.litter.shift(); }
+      note("landed", { k, into, rims });
+    },
+    /** Another go: something lying near enough comes back to the bench. */
+    fetch(i) {
+      const l = state.litter[i], s = world.seats[state.seat];
+      if (state.phase !== "sitting" || !l || l.on === state.seat || Math.hypot(l.x - s.x, l.y - s.y) > REACH) return false;
+      state.litter.splice(i, 1);
+      leave(l.k);
+      return true;
+    },
+    /** Somebody else has it: a crow, or a passer-by who puts it in the bin. */
+    taken(l) { const i = state.litter.indexOf(l); if (i < 0) return false; state.litter.splice(i, 1); note("taken", { k: l.k }); return true; },
+    /** What is left of a rollup. */
+    stub() { leave("butt"); },
     /** Another rollup made. */
     roll() { state.rollups++; note("rolled"); },
 
@@ -305,6 +350,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         const { out } = state;
         if (out && !peeking && (out.done += step) >= out.minutes - EPS) {
           state.finished.push({ kind: out.kind, seat: state.seat, t: state.t });
+          if (out.kind === "orange") leave("peel");
           note("finished", { kind: out.kind });
           state.out = null;
         } else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !cat()) {

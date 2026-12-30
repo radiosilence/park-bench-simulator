@@ -29,7 +29,7 @@ function find(test) {
 
 test("the data carries no inscriptions and no names of people", () => {
   for (const place of fs.readdirSync(DATA)) {
-    const scene = JSON.parse(fs.readFileSync(path.join(DATA, place, "scene.json"), "utf8")), allowed = new Set(["id", "kind", "x", "y", "f", "material", "back", "near"]);
+    const scene = JSON.parse(fs.readFileSync(path.join(DATA, place, "scene.json"), "utf8")), allowed = new Set(["id", "kind", "x", "y", "f", "material", "make", "back", "near"]);
     for (const seat of scene.seats) for (const key of Object.keys(seat)) assert.ok(allowed.has(key), `${place} seat field ${key}`);
     assert.doesNotMatch(JSON.stringify(scene), /inscription|memory of|memorial/i);
   }
@@ -163,7 +163,8 @@ test("an afternoon broken off goes on as if it had not been", () => {
   assert.equal(two.units, one.units);
   assert.equal(two.fed, one.fed);
   assert.equal(two.strip.length, one.strip.length);
-  assert.equal(createRound(october, plan, { ...kept, seats: 5 }).resumed, false, "a place with other benches is begun afresh");
+  assert.equal(createRound(october, plan, { ...kept, seats: october.seats + 1 }).resumed, false, "a place that has lost a bench is begun afresh");
+  assert.equal(createRound(october, plan, { ...kept, seats: october.seats - 1 }).resumed, true, "and one that has gained a bench is not");
   assert.equal(createRound(october, plan, { ...kept, t: 5 }).resumed, false);
   const old = checkedRound({ ...kept, rules: undefined, bag: { tea: 0 }, used: [8] });
   assert.notEqual(old.rules, RULES);

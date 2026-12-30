@@ -71,7 +71,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   const hash = (a, b, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   const hue = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
   // Hollies, ivies and pines keep theirs all year.
-  const evergreen = (tree) => hash(tree, 8) < 0.13, green = new THREE.Color("#5b8050");
+  const evergreen = (tree) => !!(world.trees[tree]?.[5] ?? hash(tree, 8) < 0.13), green = new THREE.Color("#5b8050");
 
   const material = (isNear) => new THREE.ShaderMaterial({
     uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,

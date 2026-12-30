@@ -59,8 +59,11 @@ export function buildWorld(scene, groundBytes, aboveBytes, under) {
     if (Math.hypot(c + 0.5 - x, r + 0.5 - y) < 2.5 && field[o + SOLID] - field[o + GROUND] < 1.6) field[o + SOLID] = field[o + GROUND];
   }
   fillGaps(field, w, h);
-  return { ...scene, field, top: scene.maxH - minH, fences: [...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? [])] };
+  return { ...scene, field, top: scene.maxH - minH, fences: [...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? []), ...(scene.gates ?? []).flatMap(leaves)] };
 }
+
+/** What of a gate stands in the way: from post to post if it is shut, and otherwise its leaves, from the posts they hang on. */
+export const leaves = (g) => (g.shut ? [{ p: g.p }] : g.leaves.map(([hinge, tip]) => { const far = ([x, y]) => Math.hypot(x - hinge[0], y - hinge[1]), [a, b] = g.p; return { p: [far(a) < far(b) ? a : b, tip] }; }));
 
 /** One layer at a point, interpolated between cell centres exactly as the graphics card does it. */
 export function heightAt({ field, w, h }, x, y, layer = GROUND) {

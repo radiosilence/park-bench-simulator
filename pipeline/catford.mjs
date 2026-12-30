@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gunzip, unpackRows, unpackPlane, write } from "./pack.mjs";
+import { bins } from "./bins.mjs";
 import { greens } from "./greens.mjs";
 
 const from = process.argv[2];
@@ -172,12 +173,13 @@ for (const a of scene.areas) if (a.k === "parking") { const p = shift(a.p); if (
 const map = {
   avoid: seats.flatMap((s, i) => (late(s.id) >= 0 ? [i] : [])), town: true, w: W, h: H, origin: [scene.origin[0] + X0, scene.origin[1] + Y0],
   lat: scene.lat + (Y0 + H / 2 - h / 2) / 111200, lon: scene.lon + (X0 + W / 2 - w / 2) / 69500, convergence: scene.convergence,
-  outline: [], seats, buildings, cat: catAt, routes,
+  outline: [], seats, bins: [], buildings, cat: catAt, routes,
   trees: scene.trees.map(([x, y, t, s]) => [x - X0, y - Y0, t, s]).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H),
   water: [], lines,
   areas: [...scene.parks.map((p) => ({ k: "park", p: shift(p.p) })), ...scene.areas.map((a) => ({ k: a.k, p: shift(a.p) }))].filter((a) => touches(a.p)),
 };
 console.log("greens", JSON.stringify(greens({ local, scene: map, w: W, h: H, ground, above, under })));
+map.bins.push(...bins("catford", map.seats));
 let low = Infinity, high = 0;
 for (let i = 0; i < ground.length; i++) { low = Math.min(low, ground[i] * 0.05); high = Math.max(high, ground[i] * 0.05 + above[i] * 0.1); }
 write("catford", { ...map, minH: round(low - 0.1), maxH: round(high) }, ground, above, under);
