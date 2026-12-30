@@ -56,10 +56,6 @@ export const LOOKS = [
   { at: [970, 1041], wall: CREAM, roof: SLATE, style: "arch", sign: "#5f8a4c", stacks: 2 },
   { at: [970, 1047.5], wall: CREAM, roof: SLATE, style: "arch", sign: "#e8e6dc", stacks: 1 },
   { at: [972, 1053.5], wall: CREAM, roof: "#7d6a5e", style: "arch", sign: "#5a5fa0", stacks: 1 },
-  // The towers to the north-east, red and white.
-  { at: [1041.8, 1181.3], corner: 1, wall: "#c4503f", style: "tower", flat: 1 },
-  { at: [1052.4, 1242.6], corner: 1, wall: "#c4503f", style: "tower", flat: 1 },
-  { at: [1039.3, 1287.7], corner: 1, wall: "#c4503f", style: "tower", flat: 1 },
 ];
 const inside = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
 
@@ -125,8 +121,8 @@ export function street(scene) {
 
 /** Gives each building of a list like LOOKS its look. A stretch of the road may keep such a list, and one for shops(), in a file of its own. */
 export function dress(scene, list) {
-  for (const { at, corner, west, ...look } of list) {
-    const house = scene.buildings.find((b) => (corner ? b.p.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < 1) : inside(at, b.p)));
+  for (const { at, west, ...look } of list) {
+    const house = scene.buildings.find((b) => inside(at, b.p));
     if (!house) throw new Error(`No building at ${at}`);
     if (house.look) throw new Error(`Two looks for the building at ${at}`);
     house.look = look;

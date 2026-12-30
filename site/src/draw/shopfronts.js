@@ -27,7 +27,7 @@ export function createShopfronts(world, material, casts, ground) {
 }
 
 /** A face of a building to put things on: `quad` in metres along it from the left, up from the pavement and out from the wall. */
-function face(b, [ax, ay, bx, by], ground) {
+export function face(b, [ax, ay, bx, by], ground) {
   const l = Math.hypot(bx - ax, by - ay), [dx, dy] = [(bx - ax) / l, (by - ay) / l], z = ground((ax + bx) / 2 + dy * 0.6, (ay + by) / 2 - dx * 0.6), n = [dy, 0, dx];
   const at = (s, h, d) => [ax + dx * s + dy * d, z + h, -(ay + dy * s - dx * d)];
   const quad = (s0, s1, h0, h1, d, colour, base) => b.quad(at(s0, h0, d), at(s1, h0, d), at(s1, h1, d), at(s0, h1, d), colour, base, n);

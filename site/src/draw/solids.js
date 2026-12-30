@@ -109,7 +109,7 @@ export function createBuildings(world, plate, palette) {
   return mesh;
 }
 
-const PLANE = new THREE.Color("#a7a59a"), DARK = new THREE.Color("#3f362f"), SMOOTH = new THREE.Color("#8b8873");
+const PLANE = new THREE.Color("#a7a59a"), DARK = new THREE.Color("#3f362f"), SMOOTH = new THREE.Color("#8b8873"), OLD = new THREE.Color("#7f7264");
 const BARK = /* glsl */ `
   float ridge = noise2(vec2(atan(n.x, n.z) * 6.0 + vWorld.y * 0.35, vWorld.y * 1.3));
   // A plane sheds its bark in plates, cream and olive over grey.
@@ -154,7 +154,7 @@ export function createTrunks(world, plate, palette) {
         let seed = 1 + x * 31 + y * 17;
         const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         rnd();
-        const g = heightAt(world, cx, cy), vase = kind === 5, r = vase ? 0.15 : Math.max(0.13, Math.min(0.55, height / 40)), lime = kind === 6, old = kind === 7 || kind === 10, fork = vase ? 2.3 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = vase || kind === 10 ? palette.bark.clone().lerp(SMOOTH, 0.85) : kind === 2 ? palette.bark.clone().lerp(PLANE, 0.7) : kind === undefined ? palette.bark : palette.bark.clone().lerp(DARK, 0.6), far = Math.hypot(cx - sx, cy - sy);
+        const g = heightAt(world, cx, cy), vase = kind === 5, r = vase ? 0.15 : Math.max(0.13, Math.min(0.55, height / 40)), lime = kind === 6, old = kind === 7 || kind === 10, fork = vase ? 2.3 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = kind === 8 ? OLD : vase || kind === 10 ? palette.bark.clone().lerp(SMOOTH, 0.85) : kind === 2 ? palette.bark.clone().lerp(PLANE, 0.7) : kind === undefined ? palette.bark : palette.bark.clone().lerp(DARK, 0.6), far = Math.hypot(cx - sx, cy - sy);
         /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
         const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25]) => {
           const at = (t) => [from[0] + Math.cos(a) * out * t ** far1 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t ** high, from[2] + Math.sin(a) * out * t ** far1 + Math.cos(a) * bend * Math.sin(t * 3.14)];
@@ -169,8 +169,20 @@ export function createTrunks(world, plate, palette) {
           b.tube([[cx, g - 0.3, -cy, 0.6], [cx, g + 0.12, -cy, 0.44], [cx, g + 0.5, -cy, 0.33], [cx, g + 0.95, -cy, 0.33], [cx, g + 1.3, -cy, 0.2]], bark, { sides: 12, ground: g });
           continue;
         }
+        if (kind === 9) {
+          // A cedar: one stem to the top, and boughs held out level in tiers.
+          b.tube([[cx, g - 0.4, -cy, r * 1.6], [cx, g + height * 0.5, -cy, r * 0.8], [cx, g + height * 0.96, -cy, 0.04]], bark, { ground: g });
+          for (let k = 0; k < 26; k++) { const t = 0.14 + 0.78 * (k / 26); bough([cx, g + height * t, -cy], k * 2.4 + rnd(), spread * (1.02 - 0.86 * t) * (0.8 + 0.3 * rnd()), 0.35 - 0.3 * rnd(), r * 0.3 * (1.1 - t), 1); }
+          continue;
+        }
         const lean = [(rnd() - 0.5) * 0.09 * height, (rnd() - 0.5) * 0.09 * height], p = (t) => [cx + lean[0] * t * t, g + fork * t, -cy + lean[1] * t * t];
-        if (old) b.tube([[cx, g - 0.4, -cy, 1.05], [cx, g + 0.1, -cy, 0.82], [cx, g + 0.5, -cy, 0.66], [...p(0.4), 0.6], [...p(0.55), 0.68], [...p(0.8), 0.5], [...p(1), 0.52]], bark, { sides: 14, ground: g });
+        if (kind === 8) {
+          // Swollen at the foot and lumpy all the way up, where branches were taken off.
+          const lumps = Array.from({ length: 9 }, (_, i) => { const t = 0.1 + i * 0.1; return [...p(t), r * (1.2 - 0.4 * t) * (1 + (i % 2 ? 0.13 : -0.03) * (1.2 - t))]; });
+          b.tube([[cx, g - 0.4, -cy, r * 2.2], [cx, g + 0.1, -cy, r * 1.7], [cx, g + 0.35, -cy, r * 1.3], ...lumps, [...p(1), r * 0.8]], bark, { sides: 11, ground: g });
+          for (let i = 0; i < 11; i++) { const t = 0.08 + 0.075 * i, a = i * 2.4 + rnd(), [u, v, q] = p(t), d = r * (1.02 - 0.38 * t), size = r * (0.32 + 0.2 * rnd()); b.add(new THREE.SphereGeometry(1, 8, 6), bark, new THREE.Matrix4().makeScale(size, size * 0.75, size).setPosition(u + Math.cos(a) * d, v, q + Math.sin(a) * d)); }
+        }
+        else if (old) b.tube([[cx, g - 0.4, -cy, 1.05], [cx, g + 0.1, -cy, 0.82], [cx, g + 0.5, -cy, 0.66], [...p(0.4), 0.6], [...p(0.55), 0.68], [...p(0.8), 0.5], [...p(1), 0.52]], bark, { sides: 14, ground: g });
         else b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], bark, { ground: g });
         // Burrs: knots the size of a fist, or of a head, with a few shoots out of each.
         if (lime && far < 34) for (let k = 0; k < 26; k++) {

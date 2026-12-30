@@ -42,12 +42,12 @@ export function paletteFor({ m, d }) {
 }
 
 /** Uniforms every printed thing shares, so changing one changes the whole sheet. */
-export function createPlate(shade, palette, light) {
+export function createPlate(shade, palette, light, hazy = 1) {
   return {
     ...shade.uniforms, ...light,
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uMidFar: { value: 90 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
-    uAir: { value: 1 }, uDusk: { value: 0 }, uCoal: { value: 0 },
+    uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uCoal: { value: 0 },
   };
 }
 
@@ -62,7 +62,7 @@ uniform mat4 uMidMatrix;
 uniform float uMidFar; // and how far from the eye it is still looked for
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk; // how many windows have a light on
-uniform float uChalkFar, uAir; // uAir thins the haze when the view leaves the ground
+uniform float uChalkFar, uAir, uHazy; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
 
 float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
@@ -94,9 +94,9 @@ ${BARS_GLSL}
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.
 float hazeStep(float d) {
-  return uAir * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
+  return uAir * uHazy * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
 }
-float hazeSmooth(float d) { return uAir * 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
+float hazeSmooth(float d) { return uAir * uHazy * 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
 
 ${AIR_GLSL}
 `;

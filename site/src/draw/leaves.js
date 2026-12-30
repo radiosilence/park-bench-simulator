@@ -75,7 +75,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   const hash = (a, b, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   const hue = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
   // Hollies, ivies and pines keep theirs all year.
-  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1), green = new THREE.Color("#5b8050"), DARK = new THREE.Color("#34493a"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
+  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1 || kind(tree) === 9), green = new THREE.Color("#5b8050"), DARK = new THREE.Color("#34493a"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
 
   const material = (isNear) => new THREE.ShaderMaterial({
     uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,
@@ -162,7 +162,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
       const own = tree >= 0 && evergreen(tree), bare = tree >= 0 && !own && hash(i, 5) > leaf;
       place.set([x, z, -y, bare ? -size : size], i * 4);
       const jitter = 0.86 + 0.24 * hash(i, r);
-      colour.copy(bare ? TWIG : own && kind(tree) === 1 ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
+      colour.copy(bare ? TWIG : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), bare ? (kind(tree) === 4 ? seeds : plain)[Math.floor(r * 0.999 * (kind(tree) === 4 ? seeds : plain).length)] : r * 255], i * 4);
     });
     // Frees the last bench's leaves, whose number would otherwise be the most that could ever be drawn.
@@ -212,6 +212,12 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
         out.push([c + 0.5 + (1.1 - 0.7 * z / bush) * (hash(c, r, k * 9 + j) - 0.5), r + 0.5 + (1.1 - 0.7 * z / bush) * (hash(r, c, k * 9 + j) - 0.5), at(c, r, GROUND) + z, (0.95 - 0.35 * z / bush) * (0.8 + 0.4 * hash(c, r, j)), -1 - c * 7 - r, hash(c, k + r, j)]);
       if (thick(c, r) < 0.6) continue;
       const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = treeAt(c + 0.5, r + 0.5);
+      if (kind(tree) === 9) {
+        // A cedar's leaves lie along its boughs, with daylight between one tier and the next.
+        const [tx, ty, , wide] = world.trees[tree], d = Math.hypot(tx - c, ty - r) / wide, high = at(c, r, GROUND), top = world.trees[tree][2];
+        for (let k = 0; k < 8; k++) { const t = 0.16 + k * 0.115; if (d < 1.02 - 0.92 * t) for (let j = 0; j < 2; j++) out.push([c + hash(c, r, k + j) * 1.1, r + hash(r, c, k + j) * 1.1, high + top * t + 0.55 - d * 0.5 + 0.2 * hash(c, k, r), 1.25 + 0.4 * hash(c, r, k), tree, hash(c * 3 + j, r * 5, k)]); }
+        continue;
+      }
       let low = crown, rim = false;
       for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         if (thick(c + dc, r + dr) < 0.6) { rim = true; low = under; } else low = Math.min(low, at(c + dc, r + dr, CROWN));

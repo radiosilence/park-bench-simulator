@@ -10,7 +10,8 @@ const osm = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "rushey-gr
 
 /**
  * North to south, by OpenStreetMap way. `edge` is "rail" (black, upright bars with a finial) or "brick" (a raised bed),
- * and `why` how that is known: "photo", "scan", "map", or "guess" where it is only what the neighbours have.
+ * and `why` how that is known: "photo", "scan", "map", or "guess" where it is only what the neighbours have. `p` is an
+ * outline to use where the photographs have it otherwise than the map.
  *
  * `ways` are the ways through a railing. `side` is the side it is on, by the compass; `at` how far along that side, from 0 to
  * 1 going anticlockwise; `kind` a "gate" of `leaves` one or two, standing `open` by so many degrees, or a "gap" between two
@@ -20,20 +21,27 @@ const osm = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "rushey-gr
  * `bays` are paved bays let into the grass from the footway, each with its gate, its bin and two benches face to face. One
  * is laid out from its line here: `side` as above, `pair` the benches, the first of them looking north or east, `by` a
  * point beside its middle (else `at`, as above, or the middle of the pair as mapped), and `bin` which bench has it by its
- * end. BAY has the measurements, any of which a line may change. `rows` are benches side by side with a bin between them,
- * the middle of them `by` a point and looking `f`, on brick if `patch`. `walk` is a path of red brick, `shrubs` and
+ * end, or `beside` metres from the railing and from the middle. BAY has the measurements, any of which a line may change.
+ * `rows` are benches side by side with a bin between them, or `beside` metres to their right, the middle of them `by` a
+ * point and looking `f`, on brick if `patch`. `course` is a line of brick under the railing. `walk` is a path of red brick, `shrubs` and
  * `sapling` are planted, `spots` are benches on their own, `bin` a bin by one, and `lamps` are ones the map has not got, with the
  * way they lean. The numbers of the seats stay as they were, whatever moves.
  */
 const WALK = "first-hand photographs, December 2026";
 export const GREENS = [
-  { way: 753958764, edge: "rail", why: "photo", source: "Geograph 315855, 2007" },
-  { way: 753958763, edge: "rail", why: "guess", bays: [{ side: "west", at: 0.5, pair: [4000000000032, 4000000000033], bin: 0, why: "guess" }] },
-  { way: 753958762, edge: "rail", why: "guess", bays: [{ side: "west", pair: [11388830291, 11388830292], bin: 0, why: "guess" }] },
-  { way: 753958761, edge: "rail", why: "guess", bays: [{ side: "west", at: 0.5, pair: [4000000000030, 4000000000031], bin: 0, why: "guess" }], rows: [{ by: [950.4, 1138], f: 270, pair: [4000000000024, 4000000000025], bin: true, why: "guess" }] },
-  { way: 580349399, edge: "rail", why: "guess", bays: [{ side: "west", pair: [11388830294, 11388830293], bin: 0, why: "guess" }] },
-  { way: 580349398, edge: "rail", why: "guess", bays: [{ side: "west", pair: [11388830295, 11388830296], bin: 0, why: "guess" }], rows: [{ by: [944, 1096], f: 270, pair: [4000000000022, 4000000000023], bin: true, why: "guess" }] },
-  { way: 584182703, edge: "rail", why: "guess" },
+  // Round the telephone box, which has its back to the road.
+  { way: 753958764, edge: "rail", why: "photo", source: WALK, course: 1, p: [[961.2, 1225.8], [967.1, 1224.6], [976.9, 1283.7], [974.8, 1284.1], [961.2, 1225.8]],
+    bays: [{ side: "west", by: [967.4, 1253.1], pair: [4000000000022, 4000000000023], near: "on Lewisham High Street by the telephone box", wide: 7.4, deep: 4.2, apart: 5.2, off: 1.75, gate: { up: 0.5, open: 82 }, bin: 0, beside: [0.45, 2.45], why: "photo" }],
+    rows: [{ by: [964.5, 1224.6], f: 189, pair: [4000000000024], apart: 0, bin: true, beside: 1.75, near: "on Lewisham High Street by the bus shelter", why: "photo" }] },
+  // The benches on either side of the shelter have their backs to a railing: two on this green's, one on the next one's.
+  { way: 753958763, edge: "rail", why: "photo", source: WALK, course: 1, p: [[956.2, 1194.6], [959.4, 1194.7], [962.4, 1196], [964.3, 1198.8], [967.3, 1212.1], [962.4, 1213.1], [961.1, 1213], [960.1, 1212.3], [959.5, 1211.2], [956.2, 1194.6]],
+    rows: [{ by: [963.6, 1213.4], f: 9, pair: [4000000000032, 4000000000033], apart: 2.3, bin: true, beside: 2.75, near: "on Lewisham High Street by the bus shelter", why: "photo" }] },
+  { way: 753958762, edge: "rail", why: "photo", source: WALK, course: 1, bays: [{ side: "west", pair: [11388830291, 11388830292], bin: 0, why: "photo" }] },
+  { way: 753958761, edge: "rail", why: "photo", source: WALK, course: 1, bays: [{ side: "west", by: [945.4, 1137.4], pair: [4000000000030, 4000000000031], bin: 0, why: "photo" }] },
+  { way: 580349399, edge: "rail", why: "photo", source: WALK, course: 1, bays: [{ side: "west", pair: [11388830294, 11388830293], bin: 0, why: "photo" }] },
+  { way: 580349398, edge: "rail", why: "photo", source: WALK, course: 1, bays: [{ side: "west", pair: [11388830295, 11388830296], bin: 0, gate: { hinge: 1 }, why: "photo" }] },
+  { way: 584182703, edge: "rail", why: "photo", source: WALK, course: 1, add: [{ id: 5000000000010, x: 940, y: 1033, f: 94, near: "on Lewisham High Street by Albacore Crescent" }],
+    ways: [{ side: "west", by: [931.6, 1045], kind: "gate", leaves: 1, open: 88, hinge: 1, wide: 1.4, why: "photo" }], rows: [{ by: [939.3, 1034.6], f: 94, pair: [4000000000025, 5000000000010], apart: 2.6, near: "on Lewisham High Street by Albacore Crescent", why: "photo" }] },
   // The second pair is on either side of a big evergreen. The photographs show the one to the north of it.
   { way: 580349397, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [929, 1009.8], pair: [4000000000020, 4000000000021], bin: 0, why: "photo" }],
     ways: [{ side: "west", by: [925.4, 1002.4], kind: "gap", why: "guess" }], walk: { wide: 1, p: [[925.2, 1002.5], [930, 1002.3], [934.2, 1001.2]] },
@@ -158,31 +166,31 @@ export function greens({ local, scene, w, h, ground, above, under }) {
   const fences = new Map(all((t) => t.barrier === "fence").map((e) => [e.id, e.p])), off = ([x, y], [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y); };
   const rails = [], gates = [], fine = (q) => q.map((v) => Math.round(v * 100) / 100), beds = [], pads = [];
   // The areas already hold these greens as they were mapped, or nearly so; the ones here take their place.
-  const mine = GREENS.map((g) => ({ ...g, p: grass.get(g.way).map(([x, y]) => [round(x + (g.move?.[0] ?? 0)), round(y + (g.move?.[1] ?? 0))]) }));
+  const mine = GREENS.map((g) => ({ ...g, p: (g.p ?? grass.get(g.way)).map(([x, y]) => [round(x + (g.move?.[0] ?? 0)), round(y + (g.move?.[1] ?? 0))]) }));
   scene.areas = scene.areas.filter((a) => a.k !== "grass" || !mine.some((g) => { const [x, y] = middle(a.p), [u, v] = middle(g.p); return Math.hypot(x - u, y - v) < 7; }));
-  const edging = [], drifts = [], stubs = [], bricks = [], shrubs = [], saplings = [], lamps = [];
+  const courses = [], edging = [], drifts = [], stubs = [], bricks = [], shrubs = [], saplings = [], lamps = [];
   // A seat is known by its place in the list, so one that is found later goes at the end.
   for (const s of mine.flatMap((g) => g.add ?? []).sort((a, b) => a.id - b.id)) scene.avoid.push(scene.seats.length), scene.seats.push({ kind: "bench", back: true, ...s });
   for (const g of mine) {
     const ring = inset(g.p, 0.2), ways = [...(g.ways ?? [])], sat = (ids) => ids.map(seat);
-    for (const { side, at: along, by, bin, why, pair, ...own } of g.bays ?? []) {
+    for (const { side, at: along, by, bin, beside, near, why, pair, ...own } of g.bays ?? []) {
       const { wide, deep, apart, off: inwards, tin, gate: { up, ...gate } } = { ...BAY, ...own, gate: { ...BAY.gate, ...own.gate } }, [a, b] = sat(pair);
       const point = by ?? (along === undefined ? middle([[a.x, a.y], [b.x, b.y]]) : null), [{ p: [from, to] }] = railing(ring, [{ side, at: along, by: point, kind: "gap", wide: 0.5 }]).gates, l = Math.hypot(to[0] - from[0], to[1] - from[1]);
       const d = [(to[0] - from[0]) / l, (to[1] - from[1]) / l], m = middle([from, to]), into = (x, on) => [m[0] - d[1] * x + d[0] * on, m[1] + d[0] * x + d[1] * on];
       // `k` is which way along the railing the first bench is from the middle: behind it, as it looks.
       const f = bearing([0, 0], d), k = Math.cos(((a.f - f) * Math.PI) / 180) > 0 ? -1 : 1;
-      ways.push({ ...gate, side, by: into(0, -k * up), hinge: k > 0 ? 0 : 1, why });
-      [a, b].forEach((s, i) => { const on = i ? -k : k, [x, y] = into(inwards, (on * apart) / 2); Object.assign(s, { x: round(x), y: round(y), f: round((f + (on > 0 ? 180 : 0)) % 360), make: "plank" }); });
+      ways.push({ hinge: k > 0 ? 0 : 1, ...gate, side, by: into(0, -k * up), why });
+      [a, b].forEach((s, i) => { const on = i ? -k : k, [x, y] = into(inwards, (on * apart) / 2); Object.assign(s, { x: round(x), y: round(y), f: round((f + (on > 0 ? 180 : 0)) % 360), make: "plank", ...(near && { near }) }); });
       pads.push([into(-0.2, -wide / 2), into(deep, -wide / 2), into(deep, wide / 2), into(-0.2, wide / 2)].map(fine));
       edging.push([into(0.1, -wide / 2), into(deep, -wide / 2), into(deep, wide / 2), into(0.1, wide / 2)].map(fine));
       stubs.push(fine(into(1.25, -k * 1.45)));
-      const [x, y] = fine(into(0.62, (bin ? -k : k) * tin));
+      const [deepIn, upTo] = beside ?? [0.62, tin], [x, y] = fine(into(deepIn, (bin ? -k : k) * upTo));
       scene.bins.push({ k: "liner", x, y, f: round((f + 90) % 360), ...(why === "guess" && { guess: 1 }) });
     }
-    for (const { by: [x, y], f, pair, bin, patch, why, apart = ROW.apart } of g.rows ?? []) {
+    for (const { by: [x, y], f, pair, bin, beside = 0, near, patch, why, apart = ROW.apart } of g.rows ?? []) {
       const t = (f * Math.PI) / 180, on = (right, ahead) => [x + Math.cos(t) * right + Math.sin(t) * ahead, y - Math.sin(t) * right + Math.cos(t) * ahead];
-      sat(pair).forEach((s, i) => { const [u, v] = on(((i ? 1 : -1) * apart) / 2, 0); Object.assign(s, { x: round(u), y: round(v), f, make: "plank" }); });
-      if (bin) { const [u, v] = fine(on(0, 0.05)); scene.bins.push({ k: "liner", x: u, y: v, f, ...(why === "guess" && { guess: 1 }) }); }
+      sat(pair).forEach((s, i) => { const [u, v] = on(((i ? 1 : -1) * apart) / 2, 0); Object.assign(s, { x: round(u), y: round(v), f, make: "plank", ...(near && { near }) }); });
+      if (bin) { const [u, v] = fine(on(beside, 0.05)); scene.bins.push({ k: "liner", x: u, y: v, f, ...(why === "guess" && { guess: 1 }) }); }
       if (patch) bricks.push({ p: [on(-3, -0.75), on(3.4, -0.75), on(3.4, 1.2), on(-3, 1.2)].map(fine) });
     }
     for (const { id, ...at } of g.spots ?? []) Object.assign(seat(id), at, { make: "plank" });
@@ -191,7 +199,8 @@ export function greens({ local, scene, w, h, ground, above, under }) {
     shrubs.push(...(g.shrubs ?? []));
     if (g.sapling) saplings.push(g.sapling);
     lamps.push(...(g.lamps ?? []));
-    if (g.source === WALK) drifts.push(ring.map(fine));
+    if (g.source === WALK && !g.course) drifts.push(ring.map(fine));
+    if (g.course) courses.push({ way: g.way, p: [...ring, ring[0]].map(fine) });
     scene.areas.push({ k: "grass", p: g.p });
     if (g.edge === "brick") {
       beds.push({ p: g.p, h: BRICK });
@@ -248,7 +257,7 @@ export function greens({ local, scene, w, h, ground, above, under }) {
   scene.pads = pads;
   scene.edging = edging;
   scene.drifts = drifts;
-  Object.assign(scene, { stubs, bricks, shrubs, saplings });
+  Object.assign(scene, { courses, stubs, bricks, shrubs, saplings });
   scene.flowers = all((t) => t.landuse === "flowerbed").map((e) => e.p);
   scene.lamps = [...all((t) => t.highway === "street_lamp").map((e) => e.p[0]), ...lamps];
   return { rails: rails.length, gates: gates.length, metres: Math.round(rails.reduce((s, r) => s + r.p.slice(1).reduce((t, q, i) => t + Math.hypot(q[0] - r.p[i][0], q[1] - r.p[i][1]), 0), 0)), beds: beds.length, trees: kept.length, of: planted.length, lamps: scene.lamps.length, flowers: scene.flowers.length };
