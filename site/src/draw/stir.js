@@ -6,11 +6,11 @@ const FAR = 90, WIDE = 0.35; // metres beyond which nobody counts, and radians o
  */
 export function createStir() {
   const was = new WeakMap(), gone = new Map(), eye = { x: 0, y: 0, z: 0 }, ahead = { x: 0, y: 0, z: -1 }, from = new Float64Array(16);
-  let dt = 0, half = 1, most = 0, fresh = true;
+  let dt = 0, edge = 0, most = 0, fresh = true;
   /** What a point that went from q to p counts for. */
   function point(px, py, pz, qx, qy, qz) {
     const x = px - eye.x, y = py - eye.y, z = pz - eye.z, d = Math.max(0.2, Math.hypot(x, y, z)), vx = px - qx, vy = py - qy, vz = pz - qz;
-    if (d > FAR || (d > 1.5 && Math.acos(Math.min(1, Math.max(-1, (x * ahead.x + y * ahead.y + z * ahead.z) / d))) > half)) return;
+    if (d > FAR || (d > 1.5 && x * ahead.x + y * ahead.y + z * ahead.z < edge * d)) return;
     const off = (vx * x + vy * y + vz * z) / (d * d), turned = Math.hypot(vx - x * off, vy - y * off, vz - z * off) / (d * dt);
     if (turned > most) most = turned;
   }
@@ -21,7 +21,7 @@ export function createStir() {
       dt = Math.max(1 / 240, seconds);
       [eye.x, eye.y, eye.z] = [a[12], a[13], a[14]];
       [ahead.x, ahead.y, ahead.z] = [-a[8], -a[9], -a[10]];
-      half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect)) + WIDE;
+      edge = Math.cos(Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect)) + WIDE);
       most = fresh ? 1 : (2.5 * Math.max(Math.hypot(a[8] - b[8], a[9] - b[9], a[10] - b[10]), Math.hypot(a[4] - b[4], a[5] - b[5], a[6] - b[6]), Math.hypot(a[12] - b[12], a[13] - b[13], a[14] - b[14]) / 3)) / dt;
       from.set(a);
       fresh = false;
