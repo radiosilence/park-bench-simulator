@@ -24,6 +24,7 @@ import { createSkylight, createWeather, windBelow } from "./weather.js";
 import { madeSky } from "../sim/weather.js";
 import { createNight } from "./night.js";
 import { awake } from "../sim/hours.js";
+import { moonDay, MOONLIT } from "../sim/moon.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
@@ -99,6 +100,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const cells = createCells();
   await cells.sort(scene, casts, (n, of) => step("blocks", n, of));
   let from = afternoon.start;
+  /** What throws the shadows: the sun, or the moon once the sun is well down. */
+  const moon = moonDay(world, afternoon.date), aloft = { at(t) { const sun = day.at(t); return sun.altitude < MOONLIT ? moon.at(t) : sun; } };
 
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
   function sunBeams(seat) {
@@ -230,7 +233,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     },
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {
-      const drawn = shade.show(day, from, to, blend, next), now = from + (to - from) * blend, altitude = day.at(now).altitude;
+      const drawn = shade.show(aloft, from, to, blend, next), now = from + (to - from) * blend, sun = day.at(now), { altitude } = sun;
       plate.uSunTint.value.copy(palette.sun).lerp(amber, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
       skylight.show(now, altitude);
       // Benches are looked at every other minute, and again when there is another sky. The title has none that can be wet.
@@ -244,7 +247,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * THREE.MathUtils.smoothstep(skylight.now.dark, 0.3, 0.9));
       plate.uAwake.value = plate.uDusk.value * awake(now);
       plate.uHour.value = now;
-      night.light(altitude, now);
+      night.light(sun, now, altitude < MOONLIT ? moon.at(now) : null);
       return drawn;
     },
     resize(width, height, dpr) {
