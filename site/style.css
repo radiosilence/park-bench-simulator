@@ -48,6 +48,7 @@ button:disabled { cursor: default; }
 #bag button.done svg { background: radial-gradient(circle at 50% 50%, var(--lit) 0 19px, transparent 20px); }
 #bag button.packed { opacity: 1; }
 #bag button.packed svg { opacity: 0.55; }
+#bag button.spent svg { opacity: 0.4; }
 #bag button.lost { opacity: 1; color: var(--soft); }
 #bag button.lost svg { opacity: 0.25; }
 #bag button.lost span { color: var(--red); }
@@ -221,12 +222,18 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   dialog { padding: 16px; }
 }
 
-/* A phone held upright. */
+/* A phone held upright. Three lines of remark, two rows of buttons and the bag, whose place an answer or the food takes. */
 @media (max-width: 600px) {
+  #talk { min-height: 62px; }
+  #says { font-size: 15px; }
+  #margin:has(#ask:not([hidden])) #talk, #margin:has(#foods:not([hidden])) #talk { min-height: 136px; }
   #margin { grid-template-columns: 1fr; grid-template-areas: "talk" "moment" "moves" "bag"; }
   #moment { display: flex; gap: 10px; align-items: baseline; }
-  #moves { justify-content: stretch; }
-  #moves button { flex: 1 1 auto; }
+  #moves { justify-content: stretch; gap: 5px 4px; }
+  #moves button { flex: 1 1 auto; font-size: 13px; padding: 8px 5px; }
+  #moves svg { display: none; }
+  #bag button { font-size: 12px; white-space: nowrap; height: 74px; }
+  #bag span { font-size: 11.5px; }
   footer { align-items: center; gap: 12px; }
   footer nav { gap: 12px; }
 }
@@ -247,7 +254,8 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #bag button svg { width: 28px; height: 28px; }
   #bag span { font-size: 11px; white-space: nowrap; }
   #moves { justify-content: stretch; gap: 4px 5px; }
-  #moves button { flex: 1 1 auto; font-size: 13px; padding: 6px; }
+  #moves button { flex: 1 1 auto; font-size: 13px; padding: 6px 4px; }
+  #moves svg { display: none; }
   #list { grid-template-columns: 1fr; }
   #chosen { position: sticky; bottom: 0; background: var(--paper); padding-top: 6px; }
   #ending { grid-template-columns: 1fr; }
