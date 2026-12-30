@@ -366,6 +366,19 @@ test("on foot an empty is picked up, carried, dropped, thrown and sat down with,
   await chrome.mouse.down(x, y); await wait(1000); await chrome.mouse.up(x, y);
   await h.until(`/on the ground/.test(document.getElementById("near").textContent)`);
   assert.ok(await h.read(`Math.hypot(${litter}[0].x - game.foot.x, ${litter}[0].y - game.foot.y)`) > 1.5, "held, it goes further");
+  // At the bin, a busy machine may be late to let go, so there are a few goes at it.
+  for (let go = 0, into = false; !into; go++) {
+    assert.ok(go < 6, "never in the bin");
+    await h.until("!game.stage.seats.hands.held.visible");
+    await h.read(stand);
+    await h.until(`!${label}.hidden`);
+    await h.read("(document.getElementById('near').textContent = '', 1)");
+    await hold("e");
+    await up();
+    await hold("e", 810);
+    await h.until(`/in the bin|on the ground/.test(document.getElementById("near").textContent)`);
+    into = !(await h.read(`${litter}.length`));
+  }
   // It goes along to the view from above, and to a bench.
   await h.read(stand);
   await h.until(`!${label}.hidden`);
