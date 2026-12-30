@@ -496,3 +496,16 @@ test("back to now, no minute counts for the time between, and none counts twice"
   round.setClock(here - 2, { now: true });
   assert.equal(round.had, here, "and three minutes are only three minutes");
 });
+
+test("whoever is due leaves a minute after settling, and after waking up", () => {
+  const round = sit(13, { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }, { type: "stranger", t: october.start + 50, stays: 20, who: 1 }] }), { state } = round;
+  const comes = (from) => { while (!state.caller && state.phase === "sitting") round.pass(0.5); return state.t - from; };
+  while (state.settled < SETTLE) round.pass(0.5);
+  assert.ok(comes(state.t) >= 1, "after settling");
+  round.answer(false);
+  round.takeOut("doze");
+  wait(round, 60);
+  assert.equal(state.caller, null, "nobody wakes a sleeper");
+  round.packUp();
+  assert.ok(comes(state.t) >= 1, "after waking up");
+});
