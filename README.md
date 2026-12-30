@@ -473,6 +473,10 @@ a sign can be read from any bench for little.
 them), `BUILT` for what the map lacks, `THINGS` that stand on the pavement, the `YARDS`, `WALLS` and `BUSHES` before the
 buildings, and `LITTER` for where leaves lie in winter. Everybody walks round the walls. A stretch of the road may have lists of its own in another file, for `dress()` and `shops()`.
 
+`draw/night.js` turns the street down after sunset. The colours that everything shares go dark, and where lamplight falls is painted, seen from above, into two
+small maps: one of the whole street, painted once from `lampsOf()`, and a finer one round the eye, painted for each picture with the headlamps in it. `plate()` looks
+the light up for each pixel and prints it in two flat steps, so the number of lamps does not change what a picture costs. None of it is on until the sun is about to set.
+
 `PAINT` in the same file is what is painted on the road from the lights to the bookshop: lines, dashes, zigzags and words,
 measured from the kerbs given in `ROAD`. It becomes `paint` in the scene, which any stretch may add to, and `draw/paint.js`
 draws it. South of the lights, down to the fork, `paint()` in `pipeline/south.mjs` lays the red lines along both kerbs from the line of

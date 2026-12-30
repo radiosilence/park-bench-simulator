@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CEILING, SPAN } from "../sim/weather.js";
+import { NIGHT_GLSL } from "./night.js";
 
 // The light of a sky, as the plates print it. draw/shade.js and draw/plate.js take in the two pieces of shader below, so
 // that everything on the sheet is under the same clouds; draw/weather.js has what falls, blows and lies about.
@@ -71,12 +72,15 @@ float mistTo(vec3 world) {
   return min(0.965, mix(m, (floor(s) + smoothstep(0.3, 0.7, f)) / 7.0, 0.5));
 }
 
+${NIGHT_GLSL}
+
 /** One flat piece of paper printed with the light on it, \`ink\` where the sun is kept off. */
 vec3 plate(vec3 paper, float ink, float haze) {
   float lit = sunned < 0.0 ? uStrong : sunned;
   // Under cloud there is no yellow light to share, so colours keep to themselves; under a storm they go out.
   paper = max(vec3(0.0), mix(paper, vec3(dot(paper, vec3(0.3, 0.55, 0.15))), (0.24 * uGloom - 0.08) * (1.0 - lit)));
   vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.26, 1.0, lit)) * (1.0 + uFlash * 0.5);
+  if (uNight > 0.0) c = afterDark(paper, c, stands);
   c = mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink * lit), haze);
   return mix(c, uFog, mistTo(stands));
 }
