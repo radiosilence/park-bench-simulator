@@ -61,6 +61,19 @@ const KINDS = {
       says.forEach(([text, colour], i) => { const size = Math.min(step * 0.62, 0.44 / boards(text, 1, { solid: 0.86 }).width), { boards: four, width } = boards(text, size, { solid: 0.86 }), up = 0.55 + 0.36 - (i + 0.5) * step - size / 2; for (const q of four) b.quad(...q.map(([u, v]) => p.set(width / 2 - u, up + v, -0.045).applyMatrix4(side).toArray()), c(colour)); });
     }
   },
+  /** A palm with a coat of old leaves under its head, `high` metres to the top of the trunk. */
+  palm: (b, m, { high }) => {
+    const BARK = c("#7d6b55"), OLD = c("#9a8a5e"), LEAF = ["#5f7a3f", "#71894a", "#4f6a38"].map(c), p = new THREE.Vector3(), blade = (from, to, wide, colour, droop) => {
+      const a = new THREE.Vector3(...from), z = new THREE.Vector3(...to), side = new THREE.Vector3().subVectors(z, a).cross(new THREE.Vector3(0, 1, 0)).normalize().multiplyScalar(wide), mid = a.clone().lerp(z, 0.5); mid.y += droop;
+      const at = (v, s) => p.copy(v).addScaledVector(side, s).applyMatrix4(m).toArray();
+      b.quad(at(a, -0.6), at(a, 0.6), at(mid, 1), at(mid, -1), colour); b.quad(at(mid, -1), at(mid, 1), at(z, 0.1), at(z, -0.1), colour);
+    };
+    cylinder(b, 0.12, 0.2, high + 0.3, -0.3, BARK, m, 9);
+    for (let k = 0; k < 90; k++) { const a = k * 2.39996, lift = Math.sin(((k + 0.5) / 90) * 1.9 - 0.75), out = Math.cos(Math.asin(lift)), long = 0.95 + 0.2 * ((k * 7) % 5) / 5; blade([0, high, 0], [Math.cos(a) * out * long, high + lift * long - 0.06, Math.sin(a) * out * long], 0.032, lift < -0.45 ? OLD : LEAF[k % 3], 0.05); }
+  },
+  pole: (b, m, { high }) => { cylinder(b, 0.2, 0.22, 0.4, -0.1, WHITE, m, 12); cylinder(b, 0.105, 0.16, high, 0, WHITE, m, 12); cylinder(b, 0.07, 0.07, 0.3, high, BLACK, m, 8); box(b, 0, high + 0.35, -0.08, 0.14, 0.14, 0.34, BLACK, m); },
+  /** Window frames leaning on a wall, one before the other. */
+  frames: (b, m, { many = 3 }) => { for (let k = 0; k < many; k++) { const lean = m.clone().multiply(new THREE.Matrix4().makeTranslation((k % 2) * 0.3 - 0.1, 0, -0.12 * k)).multiply(new THREE.Matrix4().makeRotationX(0.16)), w = 0.9 + (k % 3) * 0.12, h = 1.9 - (k % 2) * 0.25; box(b, 0, h / 2, 0, w, h, 0.05, WHITE, lean); for (const s of [-1, 1]) box(b, s * w * 0.24, h / 2, 0, w * 0.4, h - 0.2, 0.062, c("#8fa0a8"), lean); } },
   // For hire, from nobody in particular.
   hire: (b, m) => { bicycle(b, m, { frame: c("#eeeae0"), fork: c("#4fa06a"), guards: 1, basket: c("#4fa06a"), tyre: 0.026 }); for (const s of [-0.03, 0.03]) box(b, s, 0.62, 0.52, 0.012, 0.24, 0.5, BLACK, m); rod(b, [0.05, 0.3, 0.16], [0.17, 0.0, 0.2], 0.012, BLACK, m); },
 };

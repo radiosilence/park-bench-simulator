@@ -158,7 +158,7 @@ export function createTrunks(world, plate, palette) {
         /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
         const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25]) => {
           const at = (t) => [from[0] + Math.cos(a) * out * t ** far1 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t ** high, from[2] + Math.sin(a) * out * t ** far1 + Math.cos(a) * bend * Math.sin(t * 3.14)];
-          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.8 * t))]), bark, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
+          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.9 * t))]), bark, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
           if (deep) for (let k = 0, n = deep > 1 ? 3 : 2 + (thick < 0.03); k < n; k++) { const t = 0.32 + (0.5 * (k + rnd() * 0.6)) / n, turn = (k % 2 ? 1 : -1) * (0.45 + 0.5 * rnd()), l = (1 - t * 0.55) * (0.6 + 0.3 * rnd()); bough(at(t), a + turn, out * l * 0.75, up * l * 0.8, thick * (1 - 0.8 * t) * 0.62, deep - 1, (rnd() - 0.5) * out * 0.16); }
           return at(1);
         };

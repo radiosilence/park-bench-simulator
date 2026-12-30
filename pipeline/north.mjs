@@ -220,7 +220,7 @@ export function landmarks(cut) {
   }
   for (const [x0, y0, x1, y1, high] of HEDGES) each([x0, y0, x1, y1], () => [high]);
   scene.saplings.push(...SAPLINGS);
-  scene.litter = scene.courses.filter((c) => LEAVES[c.way]).map(({ way, p }) => ({ p, deep: LEAVES[way] }));
+  scene.litter = [...(scene.litter ?? []), ...scene.courses.filter((c) => LEAVES[c.way]).map(({ way, p }) => ({ p, deep: LEAVES[way] }))];
   for (const c of scene.courses) delete c.way;
   for (const l of scene.lines) if (l.main && l.w > 9 && l.p.every(([, y]) => y > 1062)) for (const [y, w] of WIDE) if (l.p[0][1] >= y || l.p.at(-1)[1] >= y) l.w = w;
   // Trees that nobody has looked at are bare in winter here: there are few evergreens, and the photographs have them all.
