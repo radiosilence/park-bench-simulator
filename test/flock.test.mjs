@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
 import { createAfternoon } from "../site/src/sim/afternoon.js";
-import { createFlock, scout, scouts, FRIEND, ARMY, SCOUTED } from "../site/src/sim/flock.js";
+import { createFlock, scout, scouts, FRIEND, ARMY } from "../site/src/sim/flock.js";
+import { KNOWS } from "../site/src/sim/plan.js";
 import { CAST, GIFT_KINDS, byId } from "../site/src/sim/cast.js";
 
 const R = 1 / 12, bench = { x: 0, y: 0, z: 0, yaw: 0, end: 1, back: true };
@@ -81,7 +82,7 @@ test("a crow on a bench is telling the truth", () => {
       assert.ok(found.length <= 3 && !found.includes(seat));
       for (const s of found) {
         const at = t + a.walk(seat, s);
-        assert.ok(s === a.last.seat || Math.min(a.lasts(s, 0, at), a.lasts(s, 1, at)) >= SCOUTED, `${place} ${m} seat ${s} at ${t}`);
+        assert.ok(s === a.last.seat || Math.min(a.lasts(s, 0, at), a.lasts(s, 1, at)) >= KNOWS, `${place} ${m} seat ${s} at ${t}`);
       }
     }
   }

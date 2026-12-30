@@ -14,11 +14,33 @@ export function dice(text) {
 const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
 
 /**
- * Where the cats are. A cat is never wrong: whatever bench it sleeps on has an hour of sun left at both ends, and when
+ * Whoever is on a bench knows. A cat, a crow that is a friend, or somebody you have sat with before only stays on one that
+ * will have its sun at both ends for so many minutes yet, or in the rain its dry, and what a neighbour says of a bench
+ * is about one of those too. None of them is ever wrong.
+ */
+export const KNOWS = 45;
+/** For how many minutes from `t` a bench goes on as it is, at whichever end is the first to change. */
+export const keeps = (afternoon, seat, t, { clear = true } = {}) => Math.min(afternoon.lasts(seat, 0, t, { clear }), afternoon.lasts(seat, 1, t, { clear }));
+/**
+ * The benches within `far` minutes on foot of a seat that will still be good when you get there, nearest first, as
+ * [minutes, seat]. A bench that is lost in the mist is only for somebody who has been there: `told` is for them.
+ */
+export function goodFrom(afternoon, seat, t, { far = 9, told = false } = {}) {
+  const good = [], wet = afternoon.rains(t);
+  if (wet || afternoon.sunny) for (let s = 0; s < afternoon.seats; s++) {
+    const walk = afternoon.walk(seat, s), at = Math.ceil(t) + walk;
+    if (s === seat || walk > far || at >= afternoon.sunset || !(told || afternoon.sees(seat, s, t)) || (wet && [0, 1].some((e) => afternoon.feel(s, e, at) === "rain"))) continue;
+    if (keeps(afternoon, s, at, { clear: !wet }) >= KNOWS) good.push([walk, s]);
+  }
+  return good.sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * Where the cats are. A cat wants more than the others: whatever bench it sleeps on has an hour of sun left at both ends, and when
  * no bench has, it goes to the one that will be lit last. In the rain it is an hour of dry that it wants, or it stays at home.
  */
 function catNaps(afternoon, rnd, avoid, clear = true) {
-  const { start, sunset, seats } = afternoon, naps = [], left = (s, t) => Math.min(afternoon.lasts(s, 0, t, { clear }), afternoon.lasts(s, 1, t, { clear }));
+  const { start, sunset, seats } = afternoon, naps = [], left = (s, t) => keeps(afternoon, s, t, { clear });
   for (let t = start, before = -1; t < sunset;) {
     const good = [];
     for (let s = 0; s < seats; s++) if (s !== avoid && s !== before && left(s, t) >= 60) good.push(s);
@@ -31,11 +53,35 @@ function catNaps(afternoon, rnd, avoid, clear = true) {
   return naps;
 }
 
+const STAY = 20; // minutes that somebody sits for, at least
 /**
- * Everything about one afternoon that is not sunshine: where you start, where the cats are, and who turns up. It is the same
- * whatever the weather, apart from the cats, who would sooner be dry.
+ * Where those of the regulars you have sat with (`known`) are sitting themselves, one after another. Each has benches they
+ * like, the same ones every day, and is on the best of those near `from` for as long as it is good and they are out.
+ * Whoever is going to ask to sit with you has got up in time to walk over.
  */
-export function planDay(afternoon, { name = "", seat, end, side, avoid = [] } = {}) {
+function haunts(afternoon, known, { from, naps, callers }) {
+  const { start, sunset, world, date } = afternoon, clear = afternoon.kind !== "wet", held = naps.flat(), sitters = [];
+  const near = world.seats.map((_, s) => s).filter((s) => s !== from && afternoon.walk(from, s) <= 4);
+  for (const id of SITTERS.filter((one) => known.includes(one))) {
+    const who = OTHERS + SITTERS.indexOf(id), asks = Math.min(sunset, ...callers.filter((c) => c.type === "stranger" && c.who === who).map((c) => c.t - 5)), liking = new Map(near.map((s) => [s, dice(`${id} ${world.place} ${world.seats[s].id ?? s}`)()])), liked = near.toSorted((a, b) => liking.get(b) - liking.get(a));
+    for (let t = start; t + STAY <= asks;) {
+      const s = [t, t + STAY].every((at) => about(date, at).includes(id)) ? liked.find((one) => !held.some((n) => n.seat === one && n.to > t) && keeps(afternoon, one, t, { clear }) >= KNOWS + STAY) : undefined;
+      if (s === undefined) { t += 10; continue; }
+      let to = t;
+      for (const good = Math.min(asks, t + keeps(afternoon, s, t, { clear }) - KNOWS + 1); to < good && about(date, to).includes(id);) to++;
+      sitters.push({ who, seat: s, end: liking.get(s) < 0.5 ? 0 : 1, from: t, to });
+      held.push(sitters.at(-1));
+      t = to + 6;
+    }
+  }
+  return sitters;
+}
+
+/**
+ * Everything about one afternoon that is not sunshine: where you start, where the cats are, who turns up, and where those
+ * you have sat with before are. It is the same whatever the weather, apart from who is on a bench, who would sooner be dry.
+ */
+export function planDay(afternoon, { name = "", seat, end, side, avoid = [], known = [] } = {}) {
   const { y, m, d } = afternoon.date, rnd = dice(`${name} ${y}-${m}-${d}`), { start } = afternoon;
   const first = [];
   for (let s = 0; s < afternoon.seats; s++) for (const e of [0, 1]) {
@@ -61,7 +107,7 @@ export function planDay(afternoon, { name = "", seat, end, side, avoid = [] } = 
       if (one && again() < 0.8) { asked.push(one); c.who = OTHERS + SITTERS.indexOf(one); }
     }
   }
-  return { seat: from, end: seat === undefined ? e0 : (end ?? 1), side: side ?? afternoon.sides[from], naps, callers, seed: Math.floor(rnd() * 1e9) };
+  return { seat: from, end: seat === undefined ? e0 : (end ?? 1), side: side ?? afternoon.sides[from], naps, callers, sitters: known.length ? haunts(afternoon, known, { from, naps, callers }) : [], seed: Math.floor(rnd() * 1e9) };
 }
 
 /** The cat on a seat at a minute, if there is one. */

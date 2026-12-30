@@ -129,6 +129,7 @@ export const ROLLUP = {
 
 /** What there is to say about your own bicycle, by what it is against. */
 export const BIKE = {
+  stand: "Your bicycle, on an actual bicycle stand. It's not used to being catered for.",
   rail: "Your bicycle, locked to the railings. It's got one gear, and has never asked about another.",
   lamp: "Your bicycle, against a lamp post. It'd say it was waiting for somebody.",
   tree: "Your bicycle, leaning on a tree. The tree's been leant on by better.",
@@ -171,6 +172,10 @@ export const ALONE = "They get up, say “right then”, and go. You can shuffle
 export const CAT = "There's a cat asleep on the other end. You don't move a cat.";
 export const SHUFFLE = "Shuffle along";
 export const TAKEN = "There's somebody sitting there now.";
+/** Sitting down by somebody you have sat with before. */
+export const JOINED = (name) => ` ${name} was here first, and budges up.`;
+/** Said once, of the first of them to be seen on another bench. */
+export const KNOWS = (name, bench, wet) => `${name} is on the ${bench}. Somebody who sits out every day knows which benches ${wet ? "stay dry" : "keep their sun"}.`;
 
 /** Words on their way into a page's markup. */
 export const escaped = (words) => String(words).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

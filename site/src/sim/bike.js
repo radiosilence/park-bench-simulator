@@ -14,7 +14,7 @@ const within = ([...p], x, y) => { let odd = false; for (let i = 0, j = p.length
 /**
  * Where a bicycle is left by somebody who is going to sit on `seat`: { x, y } in the grid, `f` the way it points in degrees
  * clockwise from north, `lean` how far it is over to its right in radians, or to its left if that is less than nothing, and
- * `on` what it is against: "rail", "lamp", "tree", "bench", or "grass", where it lies down. `kind(x, y)` tells what is
+ * `on` what it is against: "stand", "rail", "lamp", "tree", "bench", or "grass", where it lies down. `kind(x, y)` tells what is
  * underfoot and `trunks` lists the trees as they are drawn: [x, y, radius]. It is near enough to be seen by whoever looks
  * round, but not between them and what is in front of the bench, and it is in nobody's way.
  */
@@ -22,8 +22,9 @@ export function parkBike(world, from, { kind = () => "paving", trunks = [] } = {
   const seat = from.of ?? from, both = twoWay(seat), inRoad = kind(seat.x, seat.y) === "road"; // turning round on a bench moves nothing beside it
   const a = seat.f * rad, ahead = [Math.sin(a), Math.cos(a)], right = [Math.cos(a), -Math.sin(a)], local = (u, d) => [seat.x + right[0] * u + ahead[0] * d, seat.y + right[1] * u + ahead[1] * d];
   const near = (list, far) => (list ?? []).filter((o) => Math.hypot((o.x ?? o[0]) - seat.x, (o.y ?? o[1]) - seat.y) < far), point = (o) => [o.x ?? o[0], o.y ?? o[1]];
+  const stands = (world.street ?? []).filter((o) => o.k === "stand");
   const beds = [...(world.beds ?? []).map((b) => b.p), ...(world.flowers ?? [])].filter((p) => p.some(([x, y]) => Math.hypot(x - seat.x, y - seat.y) < 30));
-  const about = [[near(world.bins, 16), 0.42], [near(world.lamps, 16), 0.25], [near(world.street, 16), 1.1], [near(world.shrubs, 16), 0.9], [near(world.saplings, 16), 0.4], [near(world.seats.filter((s) => s !== seat && s !== seat.of && s.id !== seat.id), 16), 1.25]];
+  const about = [[near(world.bins, 16), 0.42], [near(world.lamps, 16), 0.25], [near(stands, 16), 0.3], [near(world.street?.filter((o) => o.k !== "stand"), 16), 1.1], [near(world.shrubs, 16), 0.9], [near(world.saplings, 16), 0.4], [near(world.seats.filter((s) => s !== seat && s !== seat.of && s.id !== seat.id), 16), 1.25]];
   const gates = (world.gates ?? []).flatMap((g) => [...g.p, ...(g.leaves ?? []).map(([, tip]) => tip)]).filter((p) => Math.hypot(p[0] - seat.x, p[1] - seat.y) < 20);
   const fences = { fences: (world.fences ?? []).flatMap(({ p }) => p.slice(1).map((b, i) => ({ p: [p[i], b] }))).filter(({ p: [a, b] }) => Math.min(a[0], b[0]) < seat.x + 14 && Math.max(a[0], b[0]) > seat.x - 14 && Math.min(a[1], b[1]) < seat.y + 14 && Math.max(a[1], b[1]) > seat.y - 14) };
   /** Whether a bicycle can stand there without being on or in anything. `past` is whatever it is leaning on, which it may touch. */
@@ -50,6 +51,12 @@ export function parkBike(world, from, { kind = () => "paving", trunks = [] } = {
     return { x, y, f: ((f % 360) + 360) % 360, lean: side * Math.atan2(off, TOP), ...more };
   };
 
+  // A stand for bicycles is what it is for: beside the hoop, which runs the way `f` says.
+  for (const o of near(stands, 14)) for (const side of [-1, 1]) for (const way of [0, 180]) {
+    const x = o.x + Math.cos(o.f * rad) * side * 0.2, y = o.y - Math.sin(o.f * rad) * side * 0.2, spot = against(x, y, o.f + way, [o.x, o.y], 0.09, { on: "stand" });
+    if (fits(x, y, spot.f, { past: o, wide: 0.12 })) consider(score(x, y), spot);
+  }
+  if (found) return found;
   // Locked to a railing: on the footway's side of it if there is the room, as everybody else does.
   for (const { k, p } of world.rails ?? []) if (k === "rail") for (let i = 0; i + 1 < p.length; i++) {
     const [ax, ay] = p[i], l = Math.hypot(p[i + 1][0] - ax, p[i + 1][1] - ay), dx = (p[i + 1][0] - ax) / l, dy = (p[i + 1][1] - ay) / l, off = 0.205;

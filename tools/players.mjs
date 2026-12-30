@@ -4,9 +4,9 @@ import fs from "node:fs";
 import { loadPlace, DATA } from "../test/load.mjs";
 import { createAfternoon } from "../site/src/sim/afternoon.js";
 import { createRound } from "../site/src/sim/round.js";
-import { planDay } from "../site/src/sim/plan.js";
+import { planDay, KNOWS } from "../site/src/sim/plan.js";
 import { bestRoute } from "../site/src/sim/route.js";
-import { scout, scouts, ARMY, SCOUTED, ESCORT, LONG_WALK } from "../site/src/sim/flock.js";
+import { scout, scouts, ARMY, ESCORT, LONG_WALK } from "../site/src/sim/flock.js";
 import { madeSky } from "../site/src/sim/weather.js";
 import { PACE, AHEAD, NEAR_ENOUGH, TWIG, SETTLE, CHILL } from "../site/src/sim/things.js";
 
@@ -51,7 +51,7 @@ function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = 
       let lasts = guess(s, t);
       if (does("share") && told) lasts = told.until - t;
       if (does("cat") && round.cat(s)) lasts = Math.max(lasts, 60);
-      if (pointed.includes(s)) lasts = Math.max(lasts, SCOUTED);
+      if (pointed.includes(s)) lasts = Math.max(lasts, KNOWS);
       // The share of the time that would count, with what it costs to get there and settle.
       const worth = (lasts - SETTLE) / (lasts + walk);
       if (worth > most) [most, best] = [worth, s];
