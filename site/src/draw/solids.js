@@ -271,7 +271,7 @@ export function createTrunks(world, plate, palette) {
       changed = true;
     }
     for (const [i, { mesh }] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) > GONE) { mesh.removeFromParent(); mesh.geometry.dispose(); standing.delete(i); changed = true; }
-    if (changed || Math.hypot(x - perched.x, y - perched.y) > 1) { Object.assign(perched, { x, y }); tips.length = 0; for (const [i, tree] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) < FULL) tips.push(...tree.tips); }
+    if (changed || x !== perched.x || y !== perched.y) { Object.assign(perched, { x, y }); tips.length = 0; for (const [i, tree] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) < FULL) tips.push(...tree.tips); }
   }
   return {
     group,
