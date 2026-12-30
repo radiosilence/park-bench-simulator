@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { PLATE_GLSL } from "./plate.js";
-import { UNDERFOOT_GLSL } from "./underfoot.js";
+import { PLAN_SPAN, UNDERFOOT_GLSL } from "./underfoot.js";
 import { heightAt, isLeafy } from "../sim/world.js";
 
-/** Paths in red, water in green, tarmac in blue; the shader cuts each at half strength, so edges stay sharp up close. */
+/** Draws the plan of `span` metres from a corner across a canvas, which may be taller than it is wide. Paths in red, water in green, tarmac in blue; the shader cuts each at half strength, so edges stay sharp up close. */
 function drawPlan(world, canvas, x0, y0, span) {
   if (world.town) return drawTown(world, canvas, x0, y0, span);
   const ctx = canvas.getContext("2d"), k = canvas.width / span;
@@ -38,7 +38,7 @@ function drawPlan(world, canvas, x0, y0, span) {
 function drawTown(world, canvas, x0, y0, span) {
   const ctx = canvas.getContext("2d"), k = canvas.width / span;
   ctx.globalCompositeOperation = "source-over";
-  const near = (p, rim) => p.some(([x, y]) => x > x0 - rim && x < x0 + span + rim && y > y0 - rim && y < y0 + span + rim) || span > 500;
+  const near = (p, rim) => span > 500 || p.some(([x, y]) => x > x0 - rim && x < x0 + span + rim && y > y0 - rim && y < y0 + canvas.height / k + rim);
   const trace = (pts, close) => {
     ctx.beginPath();
     pts.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"]((x - x0) * k, canvas.height - (y - y0) * k));
@@ -65,7 +65,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const { p, w } of world.bricks ?? []) if (near(p, 10)) { trace(p, !w); if (w) { ctx.strokeStyle = BRICK; ctx.lineWidth = w * k; ctx.stroke(); } else { ctx.fillStyle = BRICK; ctx.fill(); } }
   for (const a of areas) if (a.k === "parking") { trace(a.p, true); ctx.fillStyle = ROAD; ctx.fill(); }
   for (const l of of("rail")) stroke(l, ROAD, l.w);
-  for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.36);
+  for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.3);
   for (const l of of("road", "service")) stroke(l, ROAD, l.w);
   ctx.lineCap = "butt";
   for (const l of of("road")) if (!l.painted && (l.main && l.w < 12) || (!l.main && !l.one)) { ctx.setLineDash(l.main ? [4 * k, 2 * k] : [2 * k, 4 * k]); trace(l.p); ctx.strokeStyle = PAINT; ctx.lineWidth = Math.max(0.6, 0.13 * k); ctx.stroke(); }
@@ -79,16 +79,22 @@ const planTexture = (canvas) => {
   t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
 };
-const canvasOf = (size) => Object.assign(document.createElement("canvas"), { width: size, height: size });
-export const PLAN_SPAN = 140;
+const canvasOf = (width, height = width) => Object.assign(document.createElement("canvas"), { width, height });
+const PLAN = 2048, TEXEL = PLAN_SPAN / PLAN, STRIP = 128, BLOCK = 512; // the fine plan is moved along by strips, painted in blocks
+const RED = 1, GREEN = 2, BLUE = 4, LAWN = 8;
+// Tufts are thickest underfoot. Each square of ground has its own, in an order that never changes, and shows as many of them as it is near.
+const TUFTS = 15000, PATCH = 3, THICK = 118, FIELD = 21.5;
+const dense = (r) => (r > FIELD ? 0 : Math.min(1, (2 / Math.max(r, 0.1)) ** 0.75));
 
-export function createGround(world, plate, palette, { cells = 200, fallen = 1, upside = false } = {}) {
-  const farPlan = canvasOf(2048), nearPlan = canvasOf(2048);
-  nearPlan.getContext("2d", { willReadFrequently: true }); // it is read back at every bench, which is slow from the graphics card
+export function createGround(renderer, world, plate, palette, { cells = 200, fallen = 1, upside = false } = {}) {
+  const farPlan = canvasOf(2048), farTexture = planTexture(farPlan), scratch = canvasOf(1), nearPlan = Object.assign(new THREE.DataTexture(null, PLAN, PLAN), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, flipY: true });
+  scratch.getContext("2d", { willReadFrequently: true }); // it is read back, which is slow from the graphics card
+  nearPlan.needsUpdate = true;
   drawPlan(world, farPlan, 0, 0, Math.max(world.w, world.h));
+  farTexture.onUpdate = () => { farPlan.width = farPlan.height = 0; farTexture.onUpdate = null; };
   const uniforms = {
     ...plate,
-    uFarPlan: { value: planTexture(farPlan) }, uNearPlan: { value: planTexture(nearPlan) }, uPlanBox: { value: new THREE.Vector4(0, 0, PLAN_SPAN, PLAN_SPAN) },
+    uFarPlan: { value: farTexture }, uNearPlan: { value: nearPlan }, uPlanSpot: { value: new THREE.Vector3() }, uTufts: { value: new THREE.Vector3(0, 0, 1) },
     uCentre: { value: new THREE.Vector2() }, uReach: { value: 1500 },
     uLawn: { value: palette.lawn }, uLawnDark: { value: palette.lawnDark }, uRough: { value: palette.rough }, uFloor: { value: palette.floor },
     uPath: { value: palette.path }, uRoad: { value: world.town ? new THREE.Color("#7d7c7a") : palette.road }, uWater: { value: palette.water },
@@ -113,8 +119,6 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
       }`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}
-      uniform sampler2D uFarPlan, uNearPlan;
-      uniform vec4 uPlanBox;
       uniform vec3 uLawn, uLawnDark, uRough, uFloor, uPath, uRoad, uWater, uLeafA, uLeafB, uPaving, uKerb;
       uniform vec2 uSlabs;
       uniform float uFallen; // how many of the leaves are down
@@ -129,7 +133,9 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           vec3 p = from + dir * t;
           if (p.y > ${world.top.toFixed(1)}) break;
           vec4 f = texture(uField, vec2(p.x, -p.z) / uWorld);
-          if (f.b - f.a > 0.5 && p.y < f.b) {
+          // A crown is ragged at its rim, and there is sky under it. Only a look that meets one has to work out how.
+          if (f.b - f.a > 0.1 && p.y < f.b) f = texture(uField, (vec2(p.x, -p.z) + (vec2(noise2(p.xz * 1.9 + p.y), noise2(p.zx * 1.9 + 17.0 - p.y)) - 0.5) * 2.4) / uWorld);
+          if (f.b - f.a > 0.5 && p.y < f.b && p.y > f.a) {
             float lit = step(p.y - f.r, shadeHeights(vec2(p.x, -p.z)).a);
             return plate(mix(mix(uLawnDark, uLeafA, 0.25 * hash21(floor(p.xz * 0.2))), SNOW, uGround.z * 0.6), 0.55 + 0.4 * lit, hazeStep(t) * 0.8);
           }
@@ -143,14 +149,14 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
       void main() {
         vec2 at = vec2(vWorld.x, -vWorld.z);
         float d = distance(vWorld, cameraPosition);
-        // A cutter's hand wanders a few centimetres.
-        vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35 + (vec2(noise2(at * 7.0), noise2(at * 7.0 + 9.0)) - 0.5) * 0.08;
         #ifdef TOWN
-          wander *= 0.3;
+          vec3 plan = planOf(at); // kerbs and paving are laid to a line
+        #else
+          // A cutter's hand wanders a few centimetres.
+          vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35;
+          if (d < 60.0) wander += (vec2(noise2(at * 7.0), noise2(at * 7.0 + 9.0)) - 0.5) * 0.08;
+          vec3 plan = planOf(at + wander);
         #endif
-        vec2 near = (at - uPlanBox.xy) / uPlanBox.zw;
-        bool close = min(min(near.x, near.y), min(1.0 - near.x, 1.0 - near.y)) > 0.01;
-        vec3 plan = close ? texture(uNearPlan, near + wander / uPlanBox.zw).rgb : texture(uFarPlan, (at + wander) / max(uWorld.x, uWorld.y)).rgb;
         vec4 f = texture(uField, at / uWorld);
         #ifdef TOWN
           float grass = cut(min(plan.r, plan.g)), path = cut(plan.r) * (1.0 - grass), brick = path * cut(plan.b + 0.42), setts = brick * cut(plan.b + 0.14), kerb = cut(plan.b + 0.32) * (1.0 - path) * (1.0 - smoothstep(0.02, 0.12, plan.r)), road = cut(plan.b - 0.04), paint = cut(plan.b - 0.36), water = 0.0;
@@ -158,10 +164,19 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           float path = cut(plan.r), water = cut(plan.g), road = cut(plan.b);
         #endif
         float wood = f.b - f.a;
+        #ifdef TOWN
+          // Only the papers that show are worked out. A neighbour that shows one measures its lines against this one's.
+          float over = max(grass, max(path, road));
+          bool turf = grass > 0.0 || fwidth(grass) > 0.0, slabs = over < 1.0 || fwidth(over) > 0.0;
+        #else
+          bool turf = true;
+        #endif
         float fine = 1.0 - smoothstep(18.0, 45.0, d);
 
-        vec3 paper = mix(uLawn, uLawnDark, smoothstep(0.49, 0.51, noise2(at * 0.21) * 0.65 + noise2(at * 0.9) * 0.35));
-        float litter = noise2(at * 0.23 + 5.0) * 0.6 + noise2(at * 1.3) * 0.25 + noise2(at * 6.0) * 0.06 + min(wood, 8.0) * 0.034 - 0.05, lw = max(fwidth(litter), 0.004);
+        vec3 paper = uLawn;
+        if (turf) {
+          paper = mix(uLawn, uLawnDark, smoothstep(0.49, 0.51, noise2(at * 0.21) * 0.65 + noise2(at * 0.9) * 0.35));
+          float litter = noise2(at * 0.23 + 5.0) * 0.6 + noise2(at * 1.3) * 0.25 + noise2(at * 6.0) * 0.06 + min(wood, 8.0) * 0.034 - 0.05, lw = max(fwidth(litter), 0.004);
         #ifdef TOWN
           // Little greens wear down to earth, in patches, wherever the crowns keep the light off.
           litter += (noise2(at * 11.0) - 0.5) * 0.12 + (noise2(at * 27.0) - 0.5) * 0.08 - 0.03; lw = max(fwidth(litter), 0.01);
@@ -171,28 +186,34 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           paper = mix(paper, uRough, min(1.0, uFallen) * (0.4 * smoothstep(0.56, 0.62, thin) + 0.35 * smoothstep(0.66, 0.69, thin)));
           paper = mix(paper, mix(uFloor, vec3(0.47, 0.41, 0.33), 0.62), litter);
         #else
-          litter = smoothstep(0.62 - lw, 0.62 + lw, litter);
-          paper = mix(paper, uFloor, litter);
+            litter = smoothstep(0.62 - lw, 0.62 + lw, litter);
+            paper = mix(paper, uFloor, litter);
         #endif
-        // Short strokes for grass, gone before they could shimmer.
-        vec2 g = at * vec2(9.0, 5.0); vec2 cell = floor(g); vec2 in1 = fract(g) - 0.5;
-        float stroke = step(abs(in1.x + (hash21(cell) - 0.5) * 0.6), 0.07) * step(abs(in1.y), 0.36) * step(0.45, hash21(cell + 3.0));
-        paper = mix(paper, paper * 0.86, stroke * fine * smoothstep(3.0, 7.0, d) * (1.0 - litter));
+          // Short strokes for grass, gone before they could shimmer.
+          vec2 g = at * vec2(9.0, 5.0); vec2 cell = floor(g); vec2 in1 = fract(g) - 0.5;
+          float stroke = step(abs(in1.x + (hash21(cell) - 0.5) * 0.6), 0.07) * step(abs(in1.y), 0.36) * step(0.45, hash21(cell + 3.0));
+          paper = mix(paper, paper * 0.86, stroke * fine * smoothstep(3.0, 7.0, d) * (1.0 - litter));
+        }
         #ifdef TOWN
-          // Slabs, laid square to the seat and none of them quite the same.
-          vec2 slab = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.6, 0.75);
-          slab.x += 0.5 * mod(floor(slab.y), 2.0);
-          vec2 joint = abs(fract(slab) - 0.5), jw = fwidth(slab) + 0.012;
-          float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
-          // A cool grey, some a little lighter than others, all of them trodden, and moss keeps to the joints.
-          float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0), nigh = 1.0 - smoothstep(10.0, 26.0, d);
-          vec3 paving = uPaving * mix(vec3(0.765, 0.81, 0.885), mix(vec3(0.74, 0.788, 0.866), vec3(0.79, 0.832, 0.90), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.05 * fine);
-          // Wear crosses the joints in wide, faint stains, and only the odd slab has a mark of its own.
-          float worn = noise2(at * 0.37 + 3.0) * 0.5 + noise2(at * 1.1) * 0.3 + noise2(at * 5.3) * 0.2;
-          paving *= 1.0 - (0.10 * smoothstep(0.38, 0.74, worn) + 0.06 * step(0.86, other) * smoothstep(0.5, 0.58, noise2(at * 3.1 + whose * 40.0))) * nigh;
-          paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
-          paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);
-          paper = mix(paving, paper, grass);
+          float nigh = 1.0 - smoothstep(10.0, 26.0, d);
+          if (slabs) {
+            // Slabs, laid square to the seat and none of them quite the same.
+            vec2 slab = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.6, 0.75);
+            slab.x += 0.5 * mod(floor(slab.y), 2.0);
+            vec2 joint = abs(fract(slab) - 0.5), jw = fwidth(slab) + 0.012;
+            float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
+            // A cool grey, some a little lighter than others, all of them trodden, and moss keeps to the joints.
+            float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0);
+            vec3 paving = uPaving * mix(vec3(0.765, 0.81, 0.885), mix(vec3(0.74, 0.788, 0.866), vec3(0.79, 0.832, 0.90), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.05 * fine);
+            // Wear crosses the joints in wide, faint stains, and only the odd slab has a mark of its own.
+            if (nigh > 0.0) {
+              float worn = noise2(at * 0.37 + 3.0) * 0.5 + noise2(at * 1.1) * 0.3 + noise2(at * 5.3) * 0.2;
+              paving *= 1.0 - (0.10 * smoothstep(0.38, 0.74, worn) + 0.06 * step(0.86, other) * smoothstep(0.5, 0.58, noise2(at * 3.1 + whose * 40.0))) * nigh;
+              paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
+              paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);
+            }
+            paper = mix(paving, paper, grass);
+          }
         #endif
         paper = mix(paper, uPath, path);
         #ifdef TOWN
@@ -219,35 +240,37 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
         paper = mix(paper, uRoad, road);
         #ifdef TOWN
           float hard = 1.0 - grass;
-          paper = mix(paper, vec3(0.97, 0.95, 0.88), paint * step(0.2, noise2(at * 6.0)));
+          paper = mix(paper, vec3(0.97, 0.95, 0.88), paint > 0.0 ? paint * step(0.2, noise2(at * 6.0)) : 0.0);
         #endif
         #ifndef TOWN
           float hard = max(path, road);
         #endif
         // Grit on the path, and fallen leaves over everything.
-        vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
-        paper = mix(paper, paper * 0.86, path * fine * step(0.955, hash21(grit)) * step(length(gf), 0.14 + 0.3 * hash21(grit + 4.0)));
-        vec2 lc = floor(at * 3.2); vec2 lf = fract(at * 3.2) - 0.5; float lr = hash21(lc + 17.0);
-        vec2 off = vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 - 0.3; float turn = lr * 6.283;
-        vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - off);
+        if (d < 45.0 && road < 1.0) {
+          vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
+          paper = mix(paper, paper * 0.86, path * fine * step(0.955, hash21(grit)) * step(length(gf), 0.14 + 0.3 * hash21(grit + 4.0)));
+          vec2 lc = floor(at * 3.2); vec2 lf = fract(at * 3.2) - 0.5; float lr = hash21(lc + 17.0);
+          vec2 off = vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 - 0.3; float turn = lr * 6.283;
+          vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - off);
         #ifdef TOWN
-          // Plane leaves, with five points to them. They lie from October until the wind or the council has them.
-          float points = 0.15 * (0.5 + 0.5 * abs(cos(atan(lp.y, lp.x) * 2.5)));
-          float drift = smoothstep(0.42, 0.7, noise2(at * 0.45 + 21.0) * 0.7 + noise2(at * 1.7) * 0.3), much = uFallen * (0.012 + grass * (0.16 + 0.3 * drift) + 0.10 * smoothstep(0.0, 3.0, wood));
-          float leaf = step(length(lp), points) * step(1.0 - 0.004 - much, hash21(lc + 5.0));
-          // Smaller ones between them, thick where they have drifted.
-          vec2 mc = floor(at * 6.1 + 0.37); vec2 mf = fract(at * 6.1 + 0.37) - 0.5; float mr = hash21(mc + 41.0), spin = mr * 6.283;
-          vec2 mp = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * (mf - vec2(hash21(mc + 7.0), hash21(mc + 9.0)) * 0.5 + 0.25);
-          float less = step(length(mp), 0.27 * (0.5 + 0.5 * abs(cos(atan(mp.y, mp.x) * 2.5)))) * step(1.0 - much * 0.9, hash21(mc + 13.0));
-          if (less > leaf) lr = mr;
-          leaf = max(leaf, less) * (1.0 - smoothstep(18.0, 40.0, d)) * (1.0 - road);
+            // Plane leaves, with five points to them. They lie from October until the wind or the council has them.
+            float points = 0.15 * (0.5 + 0.5 * abs(cos(atan(lp.y, lp.x) * 2.5)));
+            float drift = smoothstep(0.42, 0.7, noise2(at * 0.45 + 21.0) * 0.7 + noise2(at * 1.7) * 0.3), much = uFallen * (0.012 + grass * (0.16 + 0.3 * drift) + 0.10 * smoothstep(0.0, 3.0, wood));
+            float leaf = step(length(lp), points) * step(1.0 - 0.004 - much, hash21(lc + 5.0));
+            // Smaller ones between them, thick where they have drifted.
+            vec2 mc = floor(at * 6.1 + 0.37); vec2 mf = fract(at * 6.1 + 0.37) - 0.5; float mr = hash21(mc + 41.0), spin = mr * 6.283;
+            vec2 mp = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * (mf - vec2(hash21(mc + 7.0), hash21(mc + 9.0)) * 0.5 + 0.25);
+            float less = step(length(mp), 0.27 * (0.5 + 0.5 * abs(cos(atan(mp.y, mp.x) * 2.5)))) * step(1.0 - much * 0.9, hash21(mc + 13.0));
+            if (less > leaf) lr = mr;
+            leaf = max(leaf, less) * (1.0 - smoothstep(18.0, 40.0, d)) * (1.0 - road);
         #else
-          float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
+            float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
         #endif
-        paper = mix(paper, (lr > 0.5 ? uLeafA : uLeafB) * (fract(lr * 7.0) > 0.6 ? 0.78 : 1.0), leaf);
+          paper = mix(paper, (lr > 0.5 ? uLeafA : uLeafB) * (fract(lr * 7.0) > 0.6 ? 0.78 : 1.0), leaf);
+        }
 
         // A gust goes over the grass as a paler wave, combed the way it blows.
-        if (uBlow.w > 0.12 && d < 120.0) {
+        if (uBlow.w > 0.12 && d < 120.0 && hard < 1.0) {
           float comb = noise2(vec2(dot(at, vec2(uBlow.x, -uBlow.y)) * 0.55 - uTime * 2.2, dot(at, vec2(uBlow.y, uBlow.x)) * 1.7)), g = gustAt(vWorld.xz) * min(1.0, uBlow.w * 1.6);
           paper = mix(paper, uLawn * 1.12, (1.0 - hard) * 0.42 * smoothstep(0.62, 0.66, comb * 0.55 + g * 0.45) * (1.0 - smoothstep(60.0, 120.0, d)));
         }
@@ -259,7 +282,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           paper *= mix(vec3(1.0), mix(vec3(0.86, 0.88, 0.84), vec3(0.66, 0.68, 0.72), hard), damp);
         }
         pool = d < 160.0 ? poolOn(at, hard) : 0.0;
-        white = snowOn(at, hard, wood) * (1.0 - 0.72 * road * step(0.4, noise2(at * 0.8) * 0.5 + noise2(at * vec2(3.0, 5.0)) * 0.5));
+        if (uGround.z > 0.0) white = snowOn(at, hard, wood) * (1.0 - 0.72 * road * step(0.4, noise2(at * 0.8) * 0.5 + noise2(at * vec2(3.0, 5.0)) * 0.5));
         pool *= 1.0 - white;
         if (white > 0.0) {
           float fall = noise2(at * 0.55 + 7.0) * 0.65 + noise2(at * 2.4) * 0.35;
@@ -346,27 +369,29 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
   mesh.renderOrder = 5; // it costs the most of anything to print, so whatever stands in front of it goes first
 
   // Tufts near the seat, each one wholly in sun or in shade, so the edge of the shade is made of grass.
-  const TUFTS = 15000, blade = [];
+  const blade = [];
   for (let b = 0; b < 4; b++) {
     const a = b * 1.7, lean = 0.05 + 0.03 * b, hgt = 0.1 + 0.035 * ((b * 7) % 4), bx = Math.cos(a) * 0.03, bz = Math.sin(a) * 0.03;
     blade.push(bx - 0.008, 0, bz, bx + 0.008, 0, bz, bx + Math.cos(a) * lean, hgt, bz + Math.sin(a) * lean);
   }
   const tuftGeometry = new THREE.InstancedBufferGeometry();
   tuftGeometry.setAttribute("position", new THREE.Float32BufferAttribute(blade, 3));
-  const roots = new THREE.InstancedBufferAttribute(new Float32Array(TUFTS * 4), 4);
+  const roots = new THREE.InstancedBufferAttribute(new Float32Array(TUFTS * 4), 4).setUsage(THREE.DynamicDrawUsage);
   tuftGeometry.setAttribute("root", roots);
   const tufts = new THREE.Mesh(tuftGeometry, new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       ${PLATE_GLSL.replaceAll("fwidth", "abs")}
-      attribute vec4 root;
+      attribute vec4 root; // and which of its square's tufts it is
+      uniform vec3 uTufts; // who they grow round, and how many of them there are
       varying vec3 vRoot; varying float vTip, vKind;
       void main() {
-        float a = root.w * 40.0, s = 0.55 + fract(root.w * 7.0) * 0.6;
+        float own = hash21(root.xz * 19.0), a = own * 40.0, r = distance(root.xz, uTufts.xy), some = uTufts.z * min(1.0, pow(2.0 / max(r, 0.1), 0.75)) * smoothstep(${FIELD.toFixed(1)}, ${(FIELD - 1.5).toFixed(1)}, r);
+        float s = (0.55 + fract(own * 7.0) * 0.6) * smoothstep(1.0, 0.88, root.w / max(some, 1e-4));
         vec3 p = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a)) * s;
         // Snow buries it, and the wind lays it over.
-        p.y *= (1.0 - 0.6 * uGround.w * uGround.z) * step(uGround.z * min(0.92, 0.35 + uGround.w * 0.8), fract(root.w * 29.0)); p += bent(root.xyz, 2.0, fract(root.w * 13.0)) * (p.y / 0.2) * vec3(0.55, 0.3, 0.55);
-        vRoot = root.xyz; vTip = position.y; vKind = root.w;
+        p.y *= (1.0 - 0.6 * uGround.w * uGround.z) * step(uGround.z * min(0.92, 0.35 + uGround.w * 0.8), fract(own * 29.0)); p += bent(root.xyz, 2.0, fract(own * 13.0)) * (p.y / 0.2) * vec3(0.55, 0.3, 0.55);
+        vRoot = root.xyz; vTip = position.y; vKind = own;
         gl_Position = projectionMatrix * (viewMatrix * vec4(root.xyz + p, 1.0));
       }`,
     fragmentShader: /* glsl */ `
@@ -384,40 +409,139 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
 
   const group = new THREE.Group();
   group.add(mesh, tufts);
-  let seen = null;
+  // --- the fine plan. Each texel has its place on the card whatever is round it, so only what is new is ever painted.
+  const marks = new Uint8Array(PLAN * PLAN), wrap = (v) => ((v % PLAN) + PLAN) % PLAN, whole = { x0: 0, y0: 0, x1: 0, y1: 0 }, sheetOf = new THREE.DataTexture(null, 1, 1), put = new THREE.Vector2(), jobs = [];
+  /** Paints texels, counted from the corner of the world. They must not go round the edge. */
+  function paint(x, y, wide, tall) {
+    scratch.width = wide; scratch.height = tall;
+    drawPlan(world, scratch, x * TEXEL, y * TEXEL, wide * TEXEL);
+    const { data } = scratch.getContext("2d").getImageData(0, 0, wide, tall), u = wrap(x), v = wrap(y);
+    for (let r = 0, i = 0; r < tall; r++) for (let c = 0, to = (v + tall - 1 - r) * PLAN + u; c < wide; c++, i += 4) {
+      const red = data[i], green = data[i + 1], blue = data[i + 2];
+      marks[to + c] = (red > 127 && RED) | (green > 127 && GREEN) | (blue > (world.town ? 60 : 127) && BLUE) | ((world.town ? Math.min(red, green) >= 200 : red + green + blue <= 90) && LAWN);
+    }
+    sheetOf.image = { data: new Uint8Array(data.buffer), width: wide, height: tall };
+    renderer.copyTextureToTexture(sheetOf, nearPlan, null, put.set(u, v));
+  }
+  /** The same for any texels, block by block, now or `later`. */
+  function lay(x0, y0, x1, y1, block, later) {
+    for (let y = y0; y < y1; ) { const top = Math.min(y1, y + Math.min(block, PLAN - wrap(y))); for (let x = x0; x < x1; ) { const right = Math.min(x1, x + Math.min(block, PLAN - wrap(x))), job = [x, y, right - x, top - y]; if (later) jobs.push(job); else paint(...job); x = right; } y = top; }
+  }
+  const markAt = (x, y) => { const c = Math.floor(x / TEXEL), r = Math.floor(y / TEXEL); return c < whole.x0 || r < whole.y0 || c >= whole.x1 || r >= whole.y1 ? -1 : marks[wrap(r) * PLAN + wrap(c)]; };
+  const cornerFor = (v) => Math.round((v / TEXEL - PLAN / 2) / STRIP) * STRIP;
+  /** How far off the nearest edge of the plan is. */
+  const room = (x, y) => Math.min(x - whole.x0 * TEXEL, whole.x1 * TEXEL - x, y - whole.y0 * TEXEL, whole.y1 * TEXEL - y) - 1;
+  function layRound(x, y) {
+    jobs.length = 0;
+    const x0 = cornerFor(x), y0 = cornerFor(y);
+    Object.assign(whole, { x0, y0, x1: x0 + PLAN, y1: y0 + PLAN });
+    lay(x0, y0, x0 + PLAN, y0 + PLAN, PLAN, false);
+    uniforms.uPlanSpot.value.set(x, y, room(x, y));
+  }
+  /** Moves the plan along with somebody, a block at a time. */
+  function layAhead(x, y) {
+    const { uPlanSpot: { value: spot } } = uniforms;
+    if (!jobs.length) {
+      if (whole.next) { Object.assign(whole, whole.next); whole.next = null; }
+      for (const [v, lo, hi, across] of [[x, "x0", "x1", true], [y, "y0", "y1", false]]) {
+        const off = v / TEXEL - PLAN / 2 - whole[lo];
+        if (Math.abs(off) < STRIP * 0.75 || jobs.length) continue;
+        // What is lost on one side goes at once, and what is gained on the other counts when all of it is there.
+        const way = Math.sign(off), next = { x0: whole.x0, x1: whole.x1, y0: whole.y0, y1: whole.y1, next: null };
+        next[lo] += way * STRIP; next[hi] += way * STRIP;
+        const from = way > 0 ? whole[hi] : next[lo], span = across ? [from, whole.y0, from + STRIP, whole.y1] : [whole.x0, from, whole.x1, from + STRIP];
+        if (way > 0) whole[lo] = next[lo]; else whole[hi] = next[hi];
+        whole.next = next;
+        lay(...span, BLOCK, true);
+      }
+    }
+    if (jobs.length) paint(...jobs.shift());
+    spot.set(x, y, Math.max(0, Math.min(room(x, y), spot.z + 0.05)));
+  }
+
+  // --- the tufts
+  const patches = new Map(), grown = { x: Infinity, y: Infinity }, EVERY = THICK * PATCH * PATCH;
+  /** Grows the first `share` of the tufts of a square. */
+  function grow(c, r, share) {
+    const key = `${c},${r}`, patch = patches.get(key) ?? { c, r, tried: 0, seed: 1 + (Math.imul(c + 7, 73856093) ^ Math.imul(r + 3, 19349663)) >>> 1 || 1, list: [] }, upto = Math.min(EVERY, Math.ceil(share * EVERY));
+    patches.set(key, patch);
+    const rnd = () => (patch.seed = (patch.seed * 16807) % 2147483647) / 2147483647;
+    if (!patch.tried) { patch.seed %= 2147483646; patch.seed++; rnd(); rnd(); }
+    for (; patch.tried < upto; patch.tried++) {
+      const x = (c + rnd()) * PATCH, y = (r + rnd()) * PATCH, may = rnd(), mark = markAt(x, y);
+      if (mark < 0 || !(mark & LAWN) || (may < 0.72 && isLeafy(world, x, y))) continue;
+      patch.list.push(x, heightAt(world, x, y) - 0.01, -y, patch.tried / EVERY);
+    }
+    return patch;
+  }
+  /** Those near (x, y), with how much of each square's grass can be seen from there. `work` is how many tufts may be tried. */
+  function sow(x, y, work = Infinity) {
+    const { uTufts: { value: spot } } = uniforms, near = [];
+    let all = 0, short = false;
+    for (let r = Math.floor((y - FIELD - 1) / PATCH); r * PATCH < y + FIELD + 1; r++) for (let c = Math.floor((x - FIELD - 1) / PATCH); c * PATCH < x + FIELD + 1; c++) {
+      const d = Math.hypot(Math.max(c * PATCH - x, 0, x - (c + 1) * PATCH), Math.max(r * PATCH - y, 0, y - (r + 1) * PATCH));
+      if (d < FIELD + 1) near.push([c, r, Math.min(1, (2 / Math.max(d - 1, 0.1)) ** 0.75)]);
+    }
+    near.sort((a, b) => b[2] - a[2]);
+    const shown = near.map(([c, r, share]) => {
+      let patch = patches.get(`${c},${r}`);
+      const want = Math.ceil(share * EVERY) - (patch?.tried ?? 0);
+      if (want > 0) { if (work > 0) { work -= want; patch = grow(c, r, share); } else short = true; }
+      if (!patch) return null;
+      let a = 0, b = patch.list.length / 4;
+      while (a < b) { const m = (a + b) >> 1; if (patch.list[m * 4 + 3] < share) a = m + 1; else b = m; }
+      all += a;
+      return [patch.list, a];
+    });
+    const many = Math.min(1, TUFTS / Math.max(1, all));
+    spot.z = Number.isFinite(grown.x) && work !== Infinity ? spot.z + Math.max(-0.02, Math.min(0.02, many - spot.z)) : many;
+    let n = 0;
+    for (const [i, one] of shown.entries()) {
+      if (!one) continue;
+      const [list, a] = one, most = near[i][2] * spot.z;
+      for (let k = 0; k < a && n < TUFTS && list[k * 4 + 3] < most; k++, n++) for (let q = 0; q < 4; q++) roots.array[n * 4 + q] = list[k * 4 + q];
+    }
+    roots.clearUpdateRanges();
+    roots.addUpdateRange(0, n * 4);
+    roots.needsUpdate = true;
+    tuftGeometry.instanceCount = n;
+    Object.assign(grown, short || Math.abs(many - spot.z) > 0.01 ? { x: 1e9, y: 1e9 } : { x, y });
+    if (patches.size > 900) for (const [key, { c, r }] of patches) if (Math.hypot(c * PATCH - x, r * PATCH - y) > FIELD * 2) patches.delete(key);
+  }
+
+  const bays = (world.pads ?? []).map((p) => [0, 1].map((k) => p.reduce((s, q) => s + q[k], 0) / p.length));
+  /** The paving of a bay has sunk in the middle, and holds more the nearer somebody is to see it. */
+  function dip(x, y, now) {
+    const bay = bays.reduce((a, b) => (a && Math.hypot(a[0] - x, a[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? a : b), null), { value } = uniforms.uDip, to = bay && Math.hypot(bay[0] - x, bay[1] - y) < 6 ? 1.1 : 0;
+    if (now || value.z < 0.02) value.set(...(bay ?? [0, 0]), now ? to : Math.min(to, 0.02));
+    else { const same = bay && bay[0] === value.x && bay[1] === value.y; value.z += Math.max(-0.02, Math.min(0.02, (same ? to : 0) - value.z)); }
+  }
+
   return {
     group, uniforms, material,
-    /** What is underfoot near the seat: "path", "paving", "grass", "road" or "water". */
+    /** What is underfoot near whoever is there: "path", "paving", "grass", "road" or "water". */
     kind(x, y) {
-      const { px, x0, y0, k, size } = seen, c = Math.floor((x - x0) * k), r = size - 1 - Math.floor((y - y0) * k), i = (r * size + c) * 4;
-      if (c < 0 || r < 0 || c >= size || r >= size) return "grass";
-      const [red, green, blue] = [px[i] > 127, px[i + 1] > 127, px[i + 2]];
-      if (world.town) return red && green ? "grass" : red ? "path" : blue > 60 ? "road" : "paving";
-      return green ? "water" : blue > 127 ? "road" : red ? "path" : "grass";
+      const mark = markAt(x, y), red = mark & RED, green = mark & GREEN, blue = mark & BLUE;
+      if (mark < 0) return "grass";
+      if (world.town) return red && green ? "grass" : red ? "path" : blue ? "road" : "paving";
+      return green ? "water" : blue ? "road" : red ? "path" : "grass";
     },
     centre(x, y) { uniforms.uCentre.value.set(x, y); },
-    /** Redraws the fine plan and regrows the grass around a seat. */
+    /** Draws the fine plan and grows the grass around a seat that faces `f`. */
     settle(x, y, f = 0) {
       uniforms.uSlabs.value.set(Math.cos((f * Math.PI) / 180), -Math.sin((f * Math.PI) / 180));
-      // The paving of a bay has sunk in the middle.
-      const bay = world.pads?.map((p) => [0, 1].map((k) => p.reduce((s, q) => s + q[k], 0) / p.length)).find(([u, v]) => Math.hypot(u - x, v - y) < 6);
-      uniforms.uDip.value.set(...(bay ?? [0, 0]), bay ? 1.1 : 0);
-      const x0 = x - PLAN_SPAN / 2, y0 = y - PLAN_SPAN / 2;
-      drawPlan(world, nearPlan, x0, y0, PLAN_SPAN);
-      uniforms.uNearPlan.value.needsUpdate = true;
-      uniforms.uPlanBox.value.set(x0, y0, PLAN_SPAN, PLAN_SPAN);
-      const px = nearPlan.getContext("2d").getImageData(0, 0, nearPlan.width, nearPlan.height).data, k = nearPlan.width / PLAN_SPAN;
-      seen = { px, x0, y0, k, size: nearPlan.width };
-      let seed = 1 + Math.round(x * 13 + y * 7), n = 0;
-      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let tries = 0; tries < TUFTS * 3 && n < TUFTS; tries++) {
-        const r = 0.5 + 21 * rnd() ** 0.8, a = rnd() * 6.283, tx = x + Math.cos(a) * r, ty = y + Math.sin(a) * r;
-        const i = ((nearPlan.height - 1 - Math.floor((ty - y0) * k)) * nearPlan.width + Math.floor((tx - x0) * k)) * 4;
-        if ((world.town ? Math.min(px[i], px[i + 1]) < 200 : px[i] + px[i + 1] + px[i + 2] > 90) || (isLeafy(world, tx, ty) && rnd() < 0.72)) continue;
-        roots.setXYZW(n++, tx, heightAt(world, tx, ty) - 0.01, -ty, rnd());
-      }
-      tuftGeometry.instanceCount = n;
-      roots.needsUpdate = true;
+      dip(x, y, true);
+      layRound(x, y);
+      uniforms.uTufts.value.set(x, -y, 1);
+      patches.clear();
+      sow(x, y);
+    },
+    /** The same for somebody on foot, a little at a time. */
+    follow(x, y) {
+      dip(x, y, false);
+      layAhead(x, y);
+      uniforms.uTufts.value.x = x; uniforms.uTufts.value.y = -y;
+      if (Math.hypot(x - grown.x, y - grown.y) > 0.7) sow(x, y, 600);
     },
   };
 }

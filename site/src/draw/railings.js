@@ -1,18 +1,19 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
+import { crowd } from "./cells.js";
 import { solidMaterial, PLATE_GLSL } from "./plate.js";
 import { END, railKind } from "./bars.js";
 import { UNDERFOOT_GLSL } from "./underfoot.js";
 import { heightAt } from "../sim/world.js";
 
-const BLACK = new THREE.Color("#36434d"), STEEL = new THREE.Color("#8d9797"), M = new THREE.Matrix4();
+const BLACK = new THREE.Color("#36434d"), STEEL = new THREE.Color("#8d9797");
 const BAR = 0.11, SPAN = 2.4; // metres between bars, and between posts
-const CLOSE = 5.5, ABOUT = 9, MOST = 8; // how far from the seat bars are solid and railings shade what is by it, and how many
+const CLOSE = 6, ABOUT = 9, MOST = 8, BARS = 500, STRIDE = 0.25; // how far from whoever is there bars are solid and railings shade what is by them, how many, and how far they go before that is seen to again
 
 /** What tops a bar or a post, by the sum in bars.js. */
 const finial = (tall, r, sides) => new THREE.LatheGeometry([[0, 0.95], [0.1, 0.95], [0.11, 0.6], [0.18, 0.6], [0.24, 1], [0.76, 0.42], [0.8, 0.62], [0.87, 0.72], [0.94, 0.58], [1, 0.02]].map(([t, k]) => new THREE.Vector2(r * k, t * tall)), sides);
 
-/** Railings and the ways through them. Bars are sheets from a distance and solid beside the seat; either way their shadows are worked out by `bars.js`. */
+/** Railings and the ways through them. Bars are sheets from a distance and solid beside whoever is there; either way their shadows are worked out by `bars.js`. */
 export function createRailings(world, plate, ground) {
   const group = new THREE.Group(), show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return mesh; };
   // The scan's ground is in steps of five centimetres, which a rail smooths out.
@@ -77,7 +78,7 @@ export function createRailings(world, plate, ground) {
         vWorld.y = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r + 0.012;
         gl_Position = distance(position, cameraPosition) > 130.0 || uSunDir.y < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
       }`,
-    fragmentShader: /* glsl */ `${PLATE_GLSL} ${UNDERFOOT_GLSL} ${carried} uniform sampler2D uFarPlan, uNearPlan; uniform vec4 uPlanBox;
+    fragmentShader: /* glsl */ `${PLATE_GLSL} ${UNDERFOOT_GLSL} ${carried}
       void main() {
         float low = length(uSunDir.xz), s = max(abs(uSunDir.x * vDir.y - uSunDir.z * vDir.x) / low, 0.03), lean = abs(dot(uSunDir.xz, vDir)) / low, blur = 0.0093 * vAt.y / uSunDir.y;
         float a = railing(vAt, vMake, vKind, 1.0 / s, lean / s, 0.012 + 0.03 * uSunDir.y / low * s, 1.0, true, max(fwidth(vAt), vec2(blur / s, blur / low)));
@@ -87,8 +88,8 @@ export function createRailings(world, plate, ground) {
         if (a < 0.004) discard;
         if (uGround.x > 0.0 && d < 160.0) {
           // Standing water and wet paving show the street and not what falls across them.
-          vec2 at = vec2(vWorld.x, -vWorld.z), near = (at - uPlanBox.xy) / uPlanBox.zw;
-          vec3 plan = min(min(near.x, near.y), min(1.0 - near.x, 1.0 - near.y)) > 0.01 ? texture(uNearPlan, near).rgb : texture(uFarPlan, at / max(uWorld.x, uWorld.y)).rgb;
+          vec2 at = vec2(vWorld.x, -vWorld.z);
+          vec3 plan = planOf(at);
           float hard = 1.0 - smoothstep(0.45, 0.55, min(plan.r, plan.g)), graze = pow(1.0 + normalize(vWorld - cameraPosition).y, 3.0);
           float pool = poolOn(at, hard), wet = uGround.x * hard * (1.0 - uGround.z) * max(0.0, 0.72 * graze - 0.03);
           a *= 1.0 - max(pool * (0.62 + 0.35 * graze), wet) * (1.0 - smoothstep(60.0, 160.0, d));
@@ -99,48 +100,59 @@ export function createRailings(world, plate, ground) {
   shadow.renderOrder = -1;
 
   const paint = solidMaterial(plate), knob = (b, y, tall, r) => b.add(finial(tall, r, 10), BLACK, new THREE.Matrix4().makeTranslation(0, y, 0));
-  const set = (list, make) => { if (!list.length) return; const b = builder(); make(b); const mesh = new THREE.InstancedMesh(b.geometry(), paint, list.length); list.forEach((q, i) => mesh.setMatrixAt(i, M.makeRotationY(-q.yaw).setPosition(q.x, q.z, -q.y))); show(mesh); };
+  const set = (list, make) => { if (!list.length) return; const b = builder(); make(b); group.add(crowd(b.geometry(), paint, list.map((q) => new THREE.Matrix4().makeRotationY(-q.yaw).setPosition(q.x, q.z, -q.y)))); };
   set(posts.filter((q) => q.sort === END.gate), (b) => { b.box(0, 0.41, 0, 0.055, 1.02, 0.055, BLACK); knob(b, 0.92, 0.2, 0.036); });
   set(posts.filter((q) => q.sort === END.post && !q.guard), (b) => { b.box(0, 0.39, 0, 0.036, 0.98, 0.036, BLACK); knob(b, 0.88, 0.17, 0.029); });
   set(posts.filter((q) => q.guard), (b) => b.box(0, 0.48, 0, 0.06, 1.16, 0.06, STEEL));
 
-  const solid = show(new THREE.Mesh(new THREE.BufferGeometry(), solidMaterial(plate, { near: true, settles: true })));
+  // --- what is solid close to: a bar, what tops it, and a length of rail. The hardware of the gates always is.
+  const near = solidMaterial(plate, { near: true, settles: true }), WHITE = new THREE.Color("#ffffff"), latches = builder();
+  const some = (fill) => { const b = builder(); fill(b); const mesh = show(new THREE.InstancedMesh(b.geometry(), near, BARS)); mesh.setColorAt(0, WHITE); mesh.count = 0; return mesh; };
+  const bars = some((b) => b.box(0, 0, 0, 0.021, 1, 0.021, WHITE)), heads = some((b) => b.add(finial(0.12, 0.021, 8), WHITE)), lengths = some((b) => b.box(0, 0, 0, 0.04, 0.014, 1, WHITE));
+  for (const { ax, ay, dx, dy, yaw, l, h, leaf, high, points } of edges) if (leaf) {
+    // The ring of the latch, and the ends of the gate.
+    const u = l - 0.02, turn = Math.PI / 2 - yaw;
+    for (const [g, by] of [[new THREE.TorusGeometry(0.062, 0.012, 6, 16), 0.085], [new THREE.BoxGeometry(0.15, 0.024, 0.02), 0.012], [new THREE.BoxGeometry(0.15, 0.024, 0.02), 0.158]]) latches.add(g, BLACK, new THREE.Matrix4().makeRotationY(turn).setPosition(ax + dx * (u - 0.07), high(u) + h - 0.17 - by, -(ay + dy * (u - 0.07))));
+    for (const q of [points[0], points.at(-1)]) latches.add(new THREE.BoxGeometry(0.05, h - 0.02, 0.018), BLACK, new THREE.Matrix4().makeRotationY(turn).setPosition(q.x, q.z + h / 2, -q.y));
+  }
+  if (latches.corners) { const mesh = new THREE.Mesh(latches.geometry(), near); group.add(mesh); }
+
+  const M = new THREE.Matrix4(), S = new THREE.Vector3(), last = { x: Infinity, y: Infinity };
+  /** Makes solid what is within reach of a hand, or nearly, and says which railings shade things there. */
+  function round(x, y) {
+    const about = [], n = new Map([[bars, 0], [heads, 0], [lengths, 0]]), near1 = (u, v) => Math.hypot(u - x, v - y);
+    const put = (mesh, colour) => { const i = n.get(mesh); if (i >= BARS) return; mesh.setMatrixAt(i, M); mesh.setColorAt(i, colour); n.set(mesh, i + 1); };
+    for (const e of edges) {
+      const { ax, ay, dx, dy, l, h, pitch, span, guard, high, points } = e, mid = (x - ax) * dx + (y - ay) * dy, at = Math.min(l, Math.max(0, mid)), off = near1(ax + dx * at, ay + dy * at);
+      if (off > ABOUT) continue;
+      const reach = Math.sqrt(ABOUT ** 2 - (mid < 0 || mid > l ? 0 : off) ** 2), u0 = Math.max(-0.2, mid - reach), u1 = Math.min(l + 0.2, mid + reach), z = (u) => high(Math.min(l, Math.max(0, u)));
+      about.push({ off, m: new THREE.Matrix4().set(ax, u0, h, e.kind, -ay, u1, pitch, 0, dx, z(u0), span, 0, -dy, z(u1), l, 0) });
+      if (off > CLOSE) continue;
+      const rail = guard ? h - 0.02 : h - 0.17, colour = guard ? STEEL : BLACK, turn = Math.PI / 2 - e.yaw, tall = rail + (guard ? 0 : 0.06);
+      for (let u = pitch * (0.5 + Math.max(0, Math.floor((mid - CLOSE) / pitch))); u < Math.min(l, mid + CLOSE); u += pitch) {
+        // The last of them come out of the sheet, or go into it, by degrees.
+        const px = ax + dx * u, py = ay + dy * u, thick = Math.min(1, CLOSE - near1(px, py));
+        if (thick <= 0) continue;
+        M.makeRotationY(turn).scale(S.set(thick, tall, thick)).setPosition(px, high(u) + tall / 2, -py); put(bars, colour);
+        if (!guard) { M.makeRotationY(turn).scale(S.set(thick, 1, thick)).setPosition(px, high(u) + h - 0.12, -py); put(heads, colour); }
+      }
+      for (let k = Math.max(0, Math.floor(((mid - CLOSE) / l) * (points.length - 1))); k + 1 < points.length; k++) {
+        const p = points[k], q = points[k + 1], thick = Math.min(1, CLOSE + 0.5 - near1((p.x + q.x) / 2, (p.y + q.y) / 2));
+        if (p.u > mid + CLOSE + 1) break;
+        if (thick <= 0) continue;
+        for (const up of [rail, 0.13]) { M.set(-dy * thick, 0, q.x - p.x, (p.x + q.x) / 2, 0, thick, q.z - p.z, (p.z + q.z) / 2 + up, -dx * thick, 0, p.y - q.y, -(p.y + q.y) / 2, 0, 0, 0, 1); put(lengths, colour); }
+      }
+    }
+    for (const [mesh, count] of n) { mesh.count = count; for (const a of [mesh.instanceMatrix, mesh.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; } }
+    about.sort((p, q) => p.off - q.off).length = Math.min(about.length, MOST);
+    about.forEach(({ m }, i) => plate.uRails.value[i].copy(m));
+    plate.uRailCount.value = about.length;
+    Object.assign(last, { x, y });
+  }
   return {
     group, edges, shadow,
-    settle(seat) {
-      const b = builder(), about = [], round = new THREE.BoxGeometry(0.021, 1, 0.021), head = finial(0.12, 0.021, 8);
-      for (const e of edges) {
-        const { ax, ay, dx, dy, l, h, pitch, span, guard, leaf, high, points } = e, rail = guard ? h - 0.02 : h - 0.17, colour = guard ? STEEL : BLACK, near = (x, y) => Math.hypot(x - seat.x, y - seat.y);
-        const mid = (seat.x - ax) * dx + (seat.y - ay) * dy, off = near(ax + dx * Math.min(l, Math.max(0, mid)), ay + dy * Math.min(l, Math.max(0, mid)));
-        if (off < ABOUT) {
-          const reach = Math.sqrt(ABOUT ** 2 - (mid < 0 || mid > l ? 0 : off) ** 2), u0 = Math.max(-0.2, mid - reach), u1 = Math.min(l + 0.2, mid + reach), z = (u) => high(Math.min(l, Math.max(0, u)));
-          about.push({ off, m: new THREE.Matrix4().set(ax, u0, h, e.kind, -ay, u1, pitch, 0, dx, z(u0), span, 0, -dy, z(u1), l, 0) });
-        }
-        if (off > CLOSE) continue;
-        const stick = (g, x, y, z, turn, sy = 1) => b.add(g, colour, new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(1, sy, 1)).setPosition(x, z, -y));
-        for (let u = pitch / 2; u < l; u += pitch) {
-          const x = ax + dx * u, y = ay + dy * u, z = high(u), turn = Math.PI / 2 - e.yaw;
-          if (near(x, y) > CLOSE) continue;
-          stick(round, x, y, z + (rail + (guard ? 0 : 0.06)) / 2, turn, rail + (guard ? 0 : 0.06));
-          if (!guard) stick(head, x, y, z + h - 0.12, turn);
-        }
-        for (let n = 0; n + 1 < points.length; n++) {
-          const p = points[n], q = points[n + 1];
-          if (near((p.x + q.x) / 2, (p.y + q.y) / 2) > CLOSE) continue;
-          for (const up of [rail, 0.13]) {
-            const c = (k, s, t) => [k.x - dy * s * 0.02, k.z + up + t * 0.007, -(k.y + dx * s * 0.02)];
-            for (const [s, t, v, w] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) b.quad(c(p, s, t), c(q, s, t), c(q, v, w), c(p, v, w), colour);
-          }
-        }
-        // The ring of the latch.
-        if (leaf) { const u = l - 0.02; for (const [g, by] of [[new THREE.TorusGeometry(0.062, 0.012, 6, 16), 0.085], [new THREE.BoxGeometry(0.15, 0.024, 0.02), 0.012], [new THREE.BoxGeometry(0.15, 0.024, 0.02), 0.158]]) b.add(g, colour, new THREE.Matrix4().makeRotationY(Math.PI / 2 - e.yaw).setPosition(ax + dx * (u - 0.07), high(u) + rail - by, -(ay + dy * (u - 0.07)))); }
-        if (leaf) for (const q of [points[0], points.at(-1)]) b.add(new THREE.BoxGeometry(0.05, h - 0.02, 0.018), colour, new THREE.Matrix4().makeRotationY(Math.PI / 2 - e.yaw).setPosition(q.x, q.z + h / 2, -q.y));
-      }
-      solid.geometry.dispose();
-      solid.geometry = b.geometry();
-      about.sort((p, q) => p.off - q.off).length = Math.min(about.length, MOST);
-      about.forEach(({ m }, i) => plate.uRails.value[i].copy(m));
-      plate.uRailCount.value = about.length;
-    },
+    settle({ x, y }) { round(x, y); },
+    /** The same for somebody on foot. */
+    follow(x, y) { if (Math.hypot(x - last.x, y - last.y) > STRIDE) round(x, y); },
   };
 }
