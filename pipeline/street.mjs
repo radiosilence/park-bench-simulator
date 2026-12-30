@@ -117,7 +117,7 @@ const BANDS = [[923, 846.5, 916.9, 846.6], [922.9, 858.9, 914.9, 859.2], [922.4,
  * The road between the lights and the turning to the north, as the photographs have it: its middle line, how wide it is
  * there, and what is painted on it. The list of paint is `paint` in the scene, and draw/paint.js says what may be in it.
  */
-const ROAD = [[946.2, 986.3, 9.5], [947, 1001.2, 9.5], [947.2, 1005.1, 9.5], [947.3, 1009.4, 10.8], [947.3, 1027.7, 12], [948.5, 1043.3, 12], [948.9, 1049.3, 12], [951.2, 1063.2, 13]];
+const ROAD = [[946.2, 986.3, 9.5], [947, 1001.2, 9.5], [947.2, 1005.1, 9.5], [947.3, 1009.4, 10.8], [947.3, 1027.7, 12], [948.5, 1043.3, 12], [948.9, 1049.3, 12], [949.7, 1063.2, 11]];
 const width = (y) => { const i = Math.max(1, Math.min(ROAD.length - 1, ROAD.findIndex((r) => r[1] >= y))), [a, b] = [ROAD[i - 1], ROAD[i]], t = (y - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]; };
 /** A point `d` metres in from the east kerb, or from the west one. */
 const east = (d, y) => { const [x, w] = width(y); return [x + w / 2 - d, y]; }, west = (d, y) => { const [x, w] = width(y); return [x - w / 2 + d, y]; };

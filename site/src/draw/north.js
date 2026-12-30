@@ -227,17 +227,17 @@ function shelter(b, { x, y, f }, z) {
 }
 
 /** What is painted on the road: red along the kerbs, and slanting bars between two lines up the middle. */
-function paint(b, { p, wide }, ground) {
+function paint(b, { p }, ground) {
   const RED_ = c("#a8464a"), CHALK = c("#dcdcd6"), lengths = p.slice(1).map((q, i) => apart(p[i], q)), whole = lengths.reduce((s, l) => s + l, 0), up = [0, 1, 0];
   const on = (s, off) => { let i = 0; while (i < lengths.length - 1 && s > lengths[i]) s -= lengths[i++]; const [ax, ay] = p[i], [bx, by] = p[i + 1], l = lengths[i], x = ax + ((bx - ax) * s + (by - ay) * off) / l, y = ay + ((by - ay) * s - (bx - ax) * off) / l; return [x, ground(x, y) + 0.014, -y]; };
   const strip = (s0, s1, o0, o1, w, colour) => b.quad(on(s0, o0 - w / 2), on(s0, o0 + w / 2), on(s1, o1 + w / 2), on(s1, o1 - w / 2), colour, 0, up), y = (s) => -on(s, 0)[2];
   for (let s = 12; s < whole - 16; s += 2) {
-    const at = y(s), w = [...wide].reverse().find(([from]) => at > from)?.[1] ?? 13.5;
+    const at = y(s), i = Math.max(1, p.findIndex(([, y]) => y > at)), w = mix(p[i - 1][2], p[i][2], (at - p[i - 1][1]) / (p[i][1] - p[i - 1][1]));
     if (at > 1144 && at < 1182) continue; // the crossing has its own
     for (const side of [-1, 1]) for (const o of [0.3, 0.52]) strip(s, s + 2, side * (w / 2 - o), side * (w / 2 - o), 0.09, RED_);
-    if (at < 1144) strip(s, s + 2, 4.4, 4.4, 0.13, CHALK);
+    if (at < 1144) strip(s, s + 2, w / 2 - 2.6, w / 2 - 2.6, 0.13, CHALK);
     if (at > 1182 || (at < 1144 && at > 1108)) { for (const side of [-1, 1]) if (Math.floor(s / 2) % 3) strip(s, s + 2, side * 1.25, side * 1.25, 0.1, CHALK); if (Math.floor(s / 2) % 2) strip(s, s + 3.2, -1.15, 1.15, 0.13, CHALK); if (at > 1182) strip(s, s + 2, -4.4, -4.4, 0.13, CHALK); }
-    else { if (Math.floor(s / 2) % 3 === 0) strip(s, s + 2, 0, 0, 0.11, CHALK); if (Math.floor(s / 2) % 4 === 0) for (const o of [-3.4, 3.4]) strip(s, s + 1.2, o, o, 0.1, CHALK); }
+    else if (Math.floor(s / 2) % 3 === 0) strip(s, s + 2, -1, -1, 0.11, CHALK);
   }
 }
 

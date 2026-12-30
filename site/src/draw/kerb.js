@@ -17,6 +17,8 @@ const DRAW = {
   lights(b, k) { k.box(0, 1.6, 0, 0.11, 3.3, 0.11, BLACK); k.box(0, 2.95, -0.1, 0.34, 0.98, 0.2, BLACK); k.box(0, 2.95, -0.02, 0.52, 1.16, 0.03, BLACK); [["#4a2626", 3.25], ["#4d4022", 2.95], ["#43d08a", 2.65]].forEach(([hex, h]) => { k.box(0, h, -0.205, 0.19, 0.19, 0.012, c(hex)); k.box(0, h + 0.12, -0.27, 0.24, 0.02, 0.16, BLACK); }); k.box(0.1, 1.15, 0.05, 0.2, 0.34, 0.16, YELLOW); k.box(0.17, 2.35, 0.1, 0.26, 0.42, 0.18, BLACK); },
   keep(b, k) { k.box(0, 0.5, 0, 0.36, 1.05, 0.24, PALEST); k.box(0, 0.52, -0.125, 0.3, 0.62, 0.012, YELLOW); k.box(0, 0.52, 0.125, 0.3, 0.62, 0.012, YELLOW); k.box(0, 0.06, 0, 0.42, 0.14, 0.3, BLACK); },
   drum(b, k, { x, y }, z) { round(b, x, y, z, [[0, 0.3], [0.86, 0.33], [0.9, 0.35], [0.94, 0.33]], c("#2f5140")); round(b, x, y, z, [[0.88, 0.32], [0.881, 0.01]], BLACK); },
+  // Whoever comes out of the side road is asked to wait.
+  yield(b, k) { k.box(0, 0.5, 0, 0.18, 1.3, 0.18, BLACK); k.box(0, 1.9, 0, 0.09, 3.6, 0.09, BLACK); const tri = (r, z, colour) => k.tri([-r * 0.87, 2.95 + r * 0.5, z], [r * 0.87, 2.95 + r * 0.5, z], [0, 2.95 - r, z], colour); tri(0.44, -0.06, RED); tri(0.29, -0.065, PALEST); tri(0.44, -0.055, STEEL); },
   cross(b, k) { const stone = c("#b9b19c"); k.box(0, 0.18, 0, 1.3, 0.36, 0.9, stone); k.box(0, 0.45, 0, 0.9, 0.24, 0.6, stone); k.box(0, 1.05, 0, 0.26, 1.1, 0.2, stone); k.box(0, 1.28, 0, 0.92, 0.28, 0.2, stone); },
 };
 
