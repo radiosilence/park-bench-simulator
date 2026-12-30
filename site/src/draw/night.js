@@ -8,15 +8,16 @@ import { createLamplit, LAMPLIT_GLSL } from "./lamplit.js";
 // which plate() in draw/skylight.js looks at once for each pixel. However many lamps there are, it costs the same look.
 // Once the sun is well down the moon stands in its place, and what drew the shade by day draws it by moonlight.
 
+// These are measured as light and come out darker than they are written, unlike the colours of draw/plate.js.
 const c = (hex) => new THREE.Color(hex), MOON = c("#9aabd8"), GLINT = c("#aeb5a2"), { lerp, smoothstep } = THREE.MathUtils;
 const DARK = { light: c("#66749c"), ink: c("#454f78"), zenith: c("#232e4f"), horizon: c("#56546a"), cloud: c("#4a5069"), shade: c("#333c58"), haze: c("#38425f"), fog: c("#4d5268") };
 const TOWN = { ...DARK, light: c("#606d94"), ink: c("#3f4a72"), zenith: c("#19233f"), horizon: c("#4c5878"), cloud: c("#2d3757"), shade: c("#222b47"), haze: c("#38425f"), fog: c("#4b5570") }; // where a town lights its own sky
 const LID = { zenith: c("#3a3b55"), horizon: c("#6a5f69"), cloud: c("#544f63"), shade: c("#3a3a54") }; // and where cloud hands that light back
 const DEEP = { light: c("#4c5a84"), ink: c("#323d63"), horizon: c("#2f3b58"), haze: c("#28324c") }; // with most of the town in bed
 // The hours in between: the blue once the sun is down, the grey rose before it is up, and the last and the first of the sun itself.
-const BLUE = { light: c("#93abda"), ink: c("#4a63a4"), zenith: c("#3258a6"), horizon: c("#a9bbdd"), cloud: c("#7f97c9"), shade: c("#5874b3"), haze: c("#7f9acb"), fog: c("#93a8d2") };
+const BLUE = { light: c("#9babd2"), ink: c("#54689c"), zenith: c("#456199"), horizon: c("#a9b8d6"), cloud: c("#8395bd"), shade: c("#6076a8"), haze: c("#8198c2"), fog: c("#96a8cc") };
 const FIRST = { light: c("#b1b3cf"), ink: c("#646f9c"), zenith: c("#6d86b8"), horizon: c("#e6bcbd"), cloud: c("#c3aec2"), shade: c("#8c90b4"), haze: c("#a9a9c6"), fog: c("#c0b8cc") };
-const LAST = { sun: c("#ff9448"), ink: c("#7683c6"), haze: c("#f0a878"), early: c("#ffb58a") };
+const LAST = { sun: c("#ffcf9c"), ink: c("#b9c3e6"), haze: c("#f8d8bc"), early: c("#ffdcc0") };
 export const SODIUM = "#ffc873", WINDOW = "#ffdf9c", BEAM = "#fff0cf", TAIL = "#ff4a36", COLD = "#dbe6ee";
 const FINE = 512, SPAN = 104; // texels and metres across the map that follows the eye
 
