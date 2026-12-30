@@ -39,7 +39,11 @@ export const LOOKS = [
   { at: [968, 835], wall: "#8f7650", roof: SLATE, style: "fitted", eave: 9.9, stacks: 2, fore: 960, low: "#c8302a", bows: [[2, 5.5, 7.1]], wins: [{ at: [4.9, 6], wide: 0.8, from: 5.6, to: 7.1 }, { at: [1.2, 2.6, 4.9, 6], wide: 0.85, from: 7.9, to: 9.3 }] },
   { at: [968, 830], wall: "#8f7650", roof: SLATE, style: "fitted", eave: 9.9, stacks: 1, fore: 960, low: "#cfcdc6", bows: [[2.2, 5.5, 7.1]], wins: [{ at: [4.6], wide: 0.8, from: 5.6, to: 7.1 }, { at: [1.6, 2.8, 4.7], wide: 0.85, from: 7.9, to: 9.3 }] },
   { at: [968, 823], wall: "#8f7650", roof: SLATE, style: "fitted", eave: 9.9, stacks: 2, fore: 960, low: "#4a5054", bows: [[3.2, 5.5, 7.1]], wins: [{ at: [2.5, 3.9], wide: 0.85, from: 7.9, to: 9.3 }] },
-  { at: [965, 860], wall: "#c0a074", style: "flats", flat: 1, top: "#54443c" },
+  // Balconies let into yellow brick, and tall windows between them with dark boards under each, over a ground floor of pale stone.
+  { at: [965, 860], wall: "#c8a25a", style: "fitted", around: "flats", flat: 1, eave: 16, top: "#54443c", cope: "#c0994f",
+    panels: [[0, 34.25, -0.4, 3.75, "#ddd8cc", 0.05], ...[2.6, 9.6, 16.7, 25.7, 32.3].flatMap((s) => [3.95, 6.85, 9.75, 12.65].flatMap((h) => [[s - 1.4, s + 1.4, h, h + 2.5, "#4a3f3c", 0.03], [s - 1.45, s + 1.45, h - 0.24, h, "#54443c", 0.34]])), ...[6.1, 13, 19.9, 22.4, 29].map((s) => [s - 0.72, s + 0.72, 3.95, 15.15, "#54443c", 0.03])],
+    wins: [...[3.95, 6.85, 9.75, 12.65].flatMap((h) => [{ at: [2.6, 9.6, 16.7, 25.7, 32.3], wide: 2.3, from: h, to: h + 2.25, lights: 3, cross: 0, cill: 0, on: "#3a3432", rail: "#4a3f3c" }, { at: [6.1, 13, 19.9, 22.4, 29], wide: 1.36, from: h + 0.1, to: h + 2.15, lights: 2, cross: 0.4, cill: 0, on: "#3a3432" }]),
+      { at: [3.2, 11.2, 19.2, 27.4], wide: 6, from: 0.15, to: 3.2, lights: 5, cross: 0, cill: 0, on: "#33302f", behind: "#a9c4b8", out: 0.08 }] },
   { at: [966, 885], wall: "#99694f", style: "towers", flat: 1, eave: 16, top: "#8fa3ab", sign: "#2f5aa8" },
   { at: [968, 918], wall: CREAM, roof: SLATE, style: "plain", gable: 1, sign: "#2c3f7a", stacks: 2 },
   { at: [968, 924], wall: SKY, roof: "#74665c", style: "plain", gable: 1, sign: "#e8ecec" },
