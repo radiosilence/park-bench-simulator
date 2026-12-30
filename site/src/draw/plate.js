@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SHADE_GLSL } from "./shade.js";
+import { NOISE_GLSL, SHADE_GLSL } from "./shade.js";
 import { BARS_GLSL } from "./bars.js";
 import { AIR_GLSL } from "./skylight.js";
 
@@ -168,8 +168,11 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
         float d = distance(vWorld, cameraPosition), facing = dot(n, uSunDir);
         float ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
-        float ink = max(shadeInk(vWorld + n * 0.03, vWorld.y - ground), smoothstep(0.03, -0.03, facing));
-        if (d < uMidFar) ink = max(ink, midInk(vWorld + n * 0.05));
+        // What is turned from the sun is in shade already, whatever else stands in its way.
+        float ink = smoothstep(0.03, -0.03, facing);
+        lightHere(vWorld + n * 0.03);
+        if (facing > -0.06) ink = max(ink, shadeInk(vWorld + n * 0.03, vWorld.y - ground));
+        if (ink < 1.0 && d < uMidFar) ink = max(ink, midInk(vWorld + n * 0.05));
         ${near ? "float across = fineness(vWorld); if (ink < 1.0) ink = max(ink, max(smallInk(vWorld + n * 0.006), railInk(vWorld, across)));" : ""}
         vec3 paper = vTint;
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
@@ -183,19 +186,17 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
 }
 
 /** Paper grain and the slightly starved look of ink rolled over it. */
-export function createPress(renderer) {
+export function createPress(renderer, noise) {
   const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector4(1, 1, 1, 1) }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uSway: { value: 0 } },
+    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector4(1, 1, 1, 1) }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uNoise: { value: noise }, uSway: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: /* glsl */ `
       uniform sampler2D uSheet; uniform vec2 uSize;
       uniform vec4 uFine; // the share of the sheet that is printed on, and the last of it that can be read
       uniform float uDpr, uLids, uLidLight, uTime, uSway; varying vec2 vUv;
-      float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      ${NOISE_GLSL}
       vec3 sheet(vec2 at) { return texture2D(uSheet, min(clamp(at, 0.0, 1.0) * uFine.xy, uFine.zw)).rgb; }
       void main() {
         vec2 px = vUv * uSize / uDpr;
@@ -210,14 +211,14 @@ export function createPress(renderer) {
           // Eyelids: red with the sun through them, cold without it, and never quite still.
           vec2 e = vUv - 0.5;
           float open = 0.57 * (1.0 - uLids) * (1.0 - 1.9 * e.x * e.x) - 0.01, edge = abs(e.y + 0.05);
-          float drift = n(e * vec2(3.0, 4.0) + vec2(uTime * 0.07, -uTime * 0.05)) * 0.65 + n(e * 9.0 - uTime * 0.04) * 0.35;
+          float drift = noise2(e * vec2(3.0, 4.0) + vec2(uTime * 0.07, -uTime * 0.05)) * 0.65 + noise2(e * 9.0 - uTime * 0.04) * 0.35;
           vec3 red = drift > 0.56 ? vec3(0.90, 0.42, 0.20) : drift > 0.42 ? vec3(0.85, 0.34, 0.18) : vec3(0.77, 0.27, 0.17);
           vec3 cold = drift > 0.5 ? vec3(0.15, 0.20, 0.29) : vec3(0.12, 0.16, 0.24);
           float warmth = smoothstep(0.35, 0.65, uLidLight + (drift - 0.5) * 0.7);
           c = mix(c, mix(cold, red, warmth), smoothstep(open - 0.004, open + 0.004, edge));
         }
         float dark = 1.0 - dot(c, vec3(0.3, 0.59, 0.11));
-        float tooth = 0.55 * n(px * 0.9) + 0.45 * n(px * vec2(0.23, 0.31) + 9.0);
+        float tooth = 0.55 * noise2(px * 0.9) + 0.45 * noise2(px * vec2(0.23, 0.31) + 9.0);
         c += (tooth - 0.5) * mix(0.018, 0.075, smoothstep(0.35, 0.85, dark));
         c = mix(c, vec3(0.97, 0.93, 0.84), 0.28 * smoothstep(0.84, 0.93, tooth) * smoothstep(0.4, 0.8, dark));
         gl_FragColor = vec4(c, 1.0);

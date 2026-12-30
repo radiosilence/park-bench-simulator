@@ -54,7 +54,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const l of of("road")) stroke(l, PAVING, l.main ? Math.max(24.5, l.w + 9) : l.w + 6.5);
   for (const l of of("service")) stroke(l, PAVING, l.w + 2);
   ctx.fillStyle = PAVING;
-  for (const b of world.buildings) if (b.t !== "house" && b.t !== "shed" && near(b.p, 60)) { trace(b.p, true); ctx.strokeStyle = PAVING; ctx.lineWidth = (b.t === "shop" ? 16 : 11) * k; ctx.stroke(); ctx.fill(); }
+  for (const b of world.buildings) if (b.t !== "house" && b.t !== "shed" && near(b.p, 60)) { trace(b.p, true); ctx.strokeStyle = PAVING; ctx.lineWidth = (b.t === "shop" ? 20 : 11) * k; ctx.stroke(); ctx.fill(); }
   for (const l of of("plaza")) { stroke(l, PAVING, l.w + 6); if (l.area) { trace(l.p, true); ctx.fill(); } }
   // Rows of small bricks run along the outside of the railings and across the pavement.
   for (const p of world.drifts ?? []) if (near(p, 10)) { trace(p, true); ctx.strokeStyle = SETTS; ctx.lineWidth = 0.62 * k; ctx.stroke(); }
@@ -289,8 +289,9 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           paper = mix(paper, SNOW * (1.0 - 0.045 * smoothstep(0.52, 0.54, fall)), white);
         }
 
-        float ink = max(shadeInk(vWorld, 0.0), d < 25.0 ? smallInk(vWorld) : 0.0);
-        if (d < uMidFar) ink = max(ink, midInk(vWorld));
+        float ink = shadeInk(vWorld, 0.0);
+        if (ink < 1.0 && d < 25.0) ink = max(ink, smallInk(vWorld));
+        if (ink < 1.0 && d < uMidFar) ink = max(ink, midInk(vWorld));
         vec3 c = plate(paper, ink, hazeSmooth(d));
 
         if (d < 160.0 && (pool > 0.0 || damp * hard > 0.0) && water < 1.0) {
