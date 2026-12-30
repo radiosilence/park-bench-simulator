@@ -132,6 +132,8 @@ export function createHands(material, plate, things) {
     /** What is in the hand, in the sitter's frame. */
     held,
     smoking: null,
+    /** Whether they are somebody's on foot, who has the one arm in the picture. */
+    afoot: false,
     get drinking() { return !!drink; },
     /** Whether the drinking hand is still busy with something it is throwing or has just thrown. */
     get flinging() { return !!(empty?.then || empty?.gone); },
@@ -257,7 +259,7 @@ export function createHands(material, plate, things) {
         api.nod = 0;
       } else api.nod = 0;
 
-      const s = api.smoking, hand = -side;
+      const s = api.afoot ? null : api.smoking, hand = -side;
       pinch.visible = smokeArm.visible = !!s;
       lighter.visible = false;
       if (!s) return;

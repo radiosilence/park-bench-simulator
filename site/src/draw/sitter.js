@@ -258,7 +258,8 @@ export function createSeats(world, plate) {
   const feet = boots.map((b, i) => { const m = new THREE.Mesh(b.geometry().translate(...ankles[i].map((k) => -k)), sitterMaterial); m.position.set(...ankles[i]); return m; }), box = createBox(plate);
   sitter.add(legMesh, ...feet, things.group, things.aside, hands.group, box.group);
   sitter.visible = false;
-  group.add(sitter);
+  const walker = new THREE.Group(), EYES = [0, 1.26, 0.5]; // whoever is on foot, and where their eyes are from the hands
+  group.add(sitter, walker);
 
   // The bench and sitter are too small for the scan, so their own shadow is drawn from the sun into a small depth map.
   const target = new THREE.WebGLRenderTarget(SMALL, SMALL, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(SMALL, SMALL, THREE.UnsignedIntType) });
@@ -294,6 +295,7 @@ export function createSeats(world, plate) {
     /** Puts the sitter on a seat; `end` is -1 or 1, and may be anything between while shuffling. */
     sit(seat, end) {
       sitter.visible = !!seat;
+      if (hands.afoot) { hands.afoot = false; sitter.add(hands.group); }
       if (!seat) return;
       const m = place(seat), offset = new THREE.Matrix4().makeTranslation(end * END, 0, 0);
       sitter.matrixAutoUpdate = false;
@@ -315,6 +317,13 @@ export function createSeats(world, plate) {
       if (arm || table) things.stand(0, 0, 0);
       else things.stand(-Math.sign(end) * 0.36 - 0.12, -0.1, 0.06);
       sharpen(seat);
+    },
+    /** Gives the hands to somebody on foot, whose eyes are at `at` and look `yaw` and `pitch` degrees, until `sit` is next called. */
+    carry(at, yaw, pitch) {
+      hands.afoot = true;
+      walker.add(hands.group);
+      walker.rotation.set((0.6 * pitch * Math.PI) / 180, (-yaw * Math.PI) / 180, 0, "YXZ");
+      walker.position.set(...EYES).applyEuler(walker.rotation).negate().add(at);
     },
     /** Takes the sharp shadow to the bench nearest to somebody on foot, where it fades in. True when it has just come to another. */
     pass(x, y, dt) {
