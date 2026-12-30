@@ -155,9 +155,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!box.out || mode === "end") return;
     // Pressing play is asking for sound.
     if (on && !sound.on) await hear(true);
+    if (stop.signal.aborted) return;
     box.on = on;
     sound.play("button");
-    if (stop.signal.aborted) return;
     if (on) { stand(); tunes.play(box.loud); box.title = tunes.title; if (!hush) begins(); } else { tunes.pause(box.loud); say(L.STOPPED); }
   }
   /** Lets the place answer it: every bench has an echo of its own. */
@@ -168,9 +168,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     stage.seats.box.show(out, calm);
     if (!out) { sound.play("button"); box.on = false; tunes.pause(box.loud); say(L.AWAY); return drawBag(); }
     if (!sound.on) await hear(true);
+    if (stop.signal.aborted) return;
     sound.play("wake");
     say(recall("speaker") ? L.TAKEN_OUT.again : L.TAKEN_OUT.first);
-    if (stop.signal.aborted) return;
     remember("speaker", 1);
     // It stands lower than anybody looks, so the first thing is a glance at it and back.
     glance = calm ? null : { left: 2.6, yaw: look.yaw, pitch: look.pitch };
@@ -565,6 +565,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   $("bag").innerHTML = plan.bag.map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b>${W.NAMES[k] ?? ""}</b><span></span></button>`).join("");
   const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind, b]));
   for (const [id, icon] of [["swig", "lager"], ["toke", "rollup"], ["speaker", "speaker"]]) if (!$(id).querySelector("svg")) $(id).insertAdjacentHTML("afterbegin", ICONS[icon]);
+  const put = (el, words) => { if (el.textContent !== words) el.textContent = words; };
   function drawBag() {
     const asleep = state.out?.kind === "doze", ready = mode === "seat" && !state.caller && !aiming;
     for (const [kind, b] of Object.entries(bagButtons)) {
@@ -572,8 +573,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       b.className = isOut ? "out" : done ? "done" : packed ? "packed" : lost || soup ? "lost" : "";
       const handy = isOut && W.HANDS[kind];
       b.disabled = !ready || asleep || (!THINGS[kind].endless && (!!state.out || !!done || !!lost || !!packed));
-      b.querySelector("b").textContent = handy || W.NAMES[kind];
-      b.querySelector("span").textContent = done ? "done" : packed ? `${packed.minutes} min kept` : lost ? "spoiled" : soup ? "gone warm" : THINGS[kind].keeps && !isOut ? `${THINGS[kind].minutes} min, shade` : isOut ? `${Math.ceil(state.out.minutes - state.out.done)} min left` : `${THINGS[kind].minutes} min`;
+      put(b.querySelector("b"), handy || W.NAMES[kind]);
+      put(b.querySelector("span"), done ? "done" : packed ? `${packed.minutes} min kept` : lost ? "spoiled" : soup ? "gone warm" : THINGS[kind].keeps && !isOut ? `${THINGS[kind].minutes} min, shade` : isOut ? `${Math.ceil(state.out.minutes - state.out.done)} min left` : `${THINGS[kind].minutes} min`);
     }
     const s = hands.smoking;
     $("toke").querySelector("b").textContent = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : "roll"];
@@ -743,10 +744,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (mode === "end") return;
     release();
     mode = "end";
+    $("near").textContent = told = "";
     feed(false);
     if (box.out) { box.out = box.on = false; tunes.pause(box.loud); stage.seats.box.show(false, true); drawDeck(); }
     aiming = solving = march = null;
-    $("near").textContent = told = "";
     const best = bestRoute(afternoon, plan.seat, { bag: plan.bag }), sits = state.log.filter((e) => e.type === "sit").map((e) => e.seat), places = [plan.seat, ...sits, ...best.steps.map((s) => s.seat)].map((s) => world.seats[s]);
     const mid = (key) => (Math.min(...places.map((p) => p[key])) + Math.max(...places.map((p) => p[key]))) / 2, from = seated();
     over = { x: mid("x"), y: mid("y"), yaw: 0, high: 130, tilt: 62 };
@@ -892,7 +893,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   /** How close the lake is, from 0 to 1, for the ducks. */
   const lapping = () => { const { x, y } = seat(); return world.water.length ? clamp(1.3 - Math.min(...world.water[0].map(([u, v]) => Math.hypot(u - x, v - y))) / 70, 0, 1) : 0; };
 
-  let toldAt = 0;
+  let toldAt = 0, counted = "";
   function frame(now, dt) {
     let t = state.t;
     if (flight) {
@@ -916,6 +917,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         round.pass(dt * (rush ? PACE.hurry : PACE[state.out?.kind ?? "idle"]), { peeking: held === "peek" });
         if (state.log.length > heard || state.phase === "over") react();
         else if (state.out && !hands.drinking) things.show(state.out.kind, state.out.done / state.out.minutes);
+        // The bag counts down by the minute.
+        const left = `${Math.floor(state.t)} ${Math.ceil((state.out?.minutes ?? 0) - (state.out?.done ?? 0))}`;
+        if (left !== counted) { counted = left; drawBag(); }
         smoulder(dt);
         readOn();
         hint();
