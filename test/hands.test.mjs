@@ -1057,6 +1057,7 @@ test("the first word about the cold is said once, though the tea is finished mea
   const told = await h.read("told");
   assert.equal(told.filter((words) => words.includes("The tea is cold.")).length, 1, JSON.stringify(told));
   assert.ok(told.some((words) => words.startsWith("You finish the tea cold")), JSON.stringify(told));
+  await h.until("game.stage.seats.hands.chafing", 20000); // whoever is cold rubs their hands now and then
 });
 
 test("the light is told as the rules have it, and an edge to reckon is only offered where there is one", { skip, timeout: 60000 }, async () => {
