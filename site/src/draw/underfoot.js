@@ -9,10 +9,10 @@ uniform float uRain;
 /** The rings of drops on water: how the surface leans, and a line round each. \`px\` is the size of a pixel. */
 vec3 rings(vec2 at, float much, float px) {
   vec3 sum = vec3(0.0);
-  for (int i = 0; i < 3; i++) {
-    float j = float(i), scale = 7.0 - j * 1.6;
+  for (int i = 0; i < 2; i++) {
+    float j = float(i), scale = 6.6 - j * 2.4;
     vec2 q = at * scale + j * 17.3, cell = floor(q);
-    float t = uTime * (1.5 - 0.2 * j) + hash21(cell + j * 31.0) * 7.0, turn = floor(t), k = fract(t);
+    float t = uTime * (1.7 - 0.3 * j) + hash21(cell + j * 31.0) * 7.0, turn = floor(t), k = fract(t);
     if (hash21(cell + turn * 3.1 + 9.0) > much) continue;
     vec2 r = fract(q) - 0.5 - (vec2(hash21(cell + turn * 1.7), hash21(cell + turn * 2.3 + 5.0)) - 0.5) * 0.4;
     float l = length(r), w = max(0.035, px * scale), line = (1.0 - smoothstep(0.0, w, abs(l - k * 0.3))) * (1.0 - k) * min(1.0, 0.05 / w);

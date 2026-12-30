@@ -192,11 +192,11 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         // Wet, it is darker, and it dries in patches.
         float damp = 0.0, pool = 0.0, white = 0.0;
         if (uGround.x > 0.0) {
-          float n = noise2(at * 0.7) * 0.6 + noise2(at * 2.9) * 0.4, dw = max(fwidth(n), 0.01);
-          damp = 1.0 - smoothstep(uGround.x * 1.3 - 0.15 - dw, uGround.x * 1.3 - 0.15 + dw, n);
+          damp = 1.0;
+          if (uGround.x < 0.88) { float n = noise2(at * 0.7) * 0.6 + noise2(at * 2.9) * 0.4, dw = max(fwidth(n), 0.01); damp = 1.0 - smoothstep(uGround.x * 1.3 - 0.15 - dw, uGround.x * 1.3 - 0.15 + dw, n); }
           paper *= mix(vec3(1.0), mix(vec3(0.86, 0.88, 0.84), vec3(0.66, 0.68, 0.72), hard), damp);
         }
-        pool = poolOn(at, hard);
+        pool = d < 160.0 ? poolOn(at, hard) : 0.0;
         white = snowOn(at, hard, wood) * (1.0 - 0.72 * road * step(0.4, noise2(at * 0.8) * 0.5 + noise2(at * vec2(3.0, 5.0)) * 0.5));
         pool *= 1.0 - white;
         if (white > 0.0) {
@@ -211,7 +211,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         if (d < 160.0 && (pool > 0.0 || damp * hard > 0.0) && water < 1.0) {
           vec3 v = normalize(vWorld - cameraPosition);
           float px = max(length(fwidth(at)) * 0.6, 1e-4), graze = pow(1.0 + v.y, 3.0), far = 1.0 - smoothstep(60.0, 160.0, d);
-          vec3 drops = uRain > 0.0 && d < 24.0 ? rings(at, uRain, px) * smoothstep(24.0, 12.0, d) : vec3(0.0);
+          vec3 drops = uRain > 0.0 && hard > 0.0 && d < 20.0 ? rings(at, uRain, px) * smoothstep(20.0, 10.0, d) : vec3(0.0);
           float shake = (noise2(at * 2.2 + uClock * 0.6 * uBlow.xy) - 0.5) * (0.010 + 0.012 * uBlow.z);
           if (pool > 0.0) {
             vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0) : mirror(vWorld + vec3(0.0, 0.05, 0.0), normalize(reflect(v, vec3(0.0, 1.0, 0.0)) + vec3(drops.x * 0.22 + shake, abs(shake), drops.y * 0.22)));
@@ -223,10 +223,13 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
           }
           if (uPuddleAt.y > 0.5) {
             // Wet tarmac shows the street too, drawn out into strokes.
-            float grain = noise2(at * vec2(13.0, 13.0)) - 0.5;
-            vec3 smear = vec3(0.0), best = vec3(0.0);
-            for (int i = 0; i < 6; i++) { vec3 s = upsideDown(vWorld, vec2(grain * 0.006 + shake * 0.3, grain * 0.022), (float(i) - 1.5) * 0.017 * (1.0 + grain)); smear += s / 6.0; best = max(best, s); }
-            c = mix(c, mix(smear, best, 0.45), damp * hard * (1.0 - pool) * (1.0 - white) * (0.07 + 0.62 * graze) * far);
+            float shows = damp * hard * (1.0 - pool) * (1.0 - white) * max(0.0, 0.72 * graze - 0.03) * far;
+            if (shows > 0.0) {
+              float grain = noise2(at * 13.0) - 0.5;
+              vec3 smear = vec3(0.0), best = vec3(0.0);
+              for (int i = 0; i < 4; i++) { vec3 s = upsideDown(vWorld, vec2(grain * 0.006 + shake * 0.3, grain * 0.022), (float(i) - 1.0) * 0.024 * (1.0 + grain)); smear += s / 4.0; best = max(best, s); }
+              c = mix(c, mix(smear, best, 0.45), shows);
+            }
           } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far);
           if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);
         }
