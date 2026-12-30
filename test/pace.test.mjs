@@ -7,7 +7,7 @@ const run = (pace, seconds, dt) => { const out = []; for (let t = 0; t < seconds
 test("late frames are met with fewer pixels, a little at a time, and never too few", () => {
   const pace = createPace(), shares = [1, ...run(pace, 60, 1 / 30)];
   for (let i = 1; i < shares.length; i++) assert.ok(shares[i] <= shares[i - 1] && shares[i - 1] - shares[i] < 0.031);
-  assert.ok(shares[1 + 30 * 3] < 1, "within three seconds");
+  assert.ok(shares[1 + 30 * 3] < 0.75, "a good deal within three seconds");
   assert.equal(shares.at(-1), 0.55);
 });
 

@@ -16,7 +16,7 @@ export function createPace() {
     late += dt > due * SLACK ? 1 : 0;
     wait = Math.max(0, wait - dt);
     if (wait === 0) roof = 1;
-    if (++counted < LOOK) return share + spare;
+    if (++counted < LOOK && late <= LOOK / 6) return share + spare;
     if (late > LOOK / 6) {
       if (spare > 0) spare = Math.max(0, spare - DOWN);
       else {
