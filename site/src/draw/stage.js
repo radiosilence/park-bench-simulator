@@ -91,8 +91,24 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
     return beams;
   }
 
-  const warm = new THREE.Color("#ffc98f");
-  let settled = null, before = 0, chores = [], soaked = {};
+  const amber = new THREE.Color("#ffc98f");
+  /** Draws everything there is once, seen or not. A graphics card gets a thing ready when it is first drawn, which would hold up whichever frame that was. */
+  function warmUp() {
+    const was = [];
+    scene.traverse((o) => {
+      const many = o.isInstancedMesh ? o : o.geometry?.isInstancedBufferGeometry ? o.geometry : null, key = o.isInstancedMesh ? "count" : "instanceCount";
+      was.push([o, o.visible, o.frustumCulled, many, key, many?.[key]]);
+      o.visible = true;
+      o.frustumCulled = false;
+      if (many?.[key] === 0) many[key] = 1;
+    });
+    casts.draw(renderer, plate.uSunDir.value, camera.position.x, camera.position.y, camera.position.z);
+    weather.warm(camera);
+    press.print(scene, camera);
+    for (const [o, visible, culled, many, key, n] of was) { o.visible = visible; o.frustumCulled = culled; if (many) many[key] = n; }
+  }
+
+  let settled = null, before = 0, chores = [], soaked = {}, warm = false;
   return {
     renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, ground, press, twig, names, bike, empties,
     get settling() { return chores.length > 0; },
@@ -120,7 +136,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {
       const drawn = shade.show(day, from, to, blend, next), now = from + (to - from) * blend, altitude = day.at(now).altitude;
-      plate.uSunTint.value.copy(palette.sun).lerp(warm, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
+      plate.uSunTint.value.copy(palette.sun).lerp(amber, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
       skylight.show(now, altitude);
       // Benches are looked at every other minute, and again when there is another sky. The title has none that can be wet.
       const { sky } = skylight, look = Math.floor(now / 2) * 2;
@@ -169,6 +185,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near);
       skylight.pass(dt);
+      if (!warm) { warm = true; warmUp(); }
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
     },

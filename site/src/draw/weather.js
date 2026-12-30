@@ -188,6 +188,10 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     if (drawnAt >= 0 && far < 0.1 && (++since < 2 || (drawnAt === clock && far < 0.004))) return;
     drawnAt = clock;
     since = 0;
+    turnOver(camera, hidden);
+  }
+  function turnOver(camera, hidden) {
+    const u = ground.uniforms;
     looked.copy(camera.matrixWorld);
     under.projectionMatrix.copy(camera.projectionMatrix);
     under.position.set(camera.position.x, 2 * level.y - camera.position.y, camera.position.z);
@@ -211,6 +215,8 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   let seconds = 0, seat = null, flash = 0, struck = -1, told = null, trail = null;
   return {
     group,
+    /** Draws the street upside down whether or not anything shows it. */
+    warm(camera) { if (upside) turnOver(camera, []); },
     /** The height of the water that shows the street upside down, or null while nothing does. */
     get water() { return upside && plate.uGround.value.x > 0.12 ? level.y : null; },
     /** Hears of a stroke of lightning as it is seen: { far }, in kilometres. */
