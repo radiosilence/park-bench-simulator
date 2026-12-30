@@ -8,7 +8,10 @@ import { pigeonParts } from "./birds.js";
 import { fillGaps, heightAt, GROUND, SOLID, CROWN, UNDER } from "../sim/world.js";
 import { leafiness } from "../sim/afternoon.js";
 
-const c = (hex) => new THREE.Color(hex), rad = Math.PI / 180, W = 240, H = 240, BENCH = { x: 120, y: 70, f: 0 };
+const c = (hex) => new THREE.Color(hex), rad = Math.PI / 180, W = 240, H = 240;
+export const BENCH = { x: 120, y: 70, f: 0, make: "title" };
+/** Where it is looked at from, in metres to the right of it, above the ground and behind it, by the shape of the window. */
+export const EYES = { wide: [0.5, 1.72, 4.35], narrow: [0.2, 1.72, 5.2] };
 const PAINT = c("#5b9558"), IRON = c("#566164");
 const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
@@ -41,7 +44,7 @@ function place() {
 }
 
 /** The bench, with the game's name sawn through its back so that the sun can read it out. */
-function bench() {
+export function bench() {
   const b = builder(), wide = 2.04, holes = [];
   for (let i = 0; i < 4; i++) b.box(0, 0.45 - 0.012 * (3 - i), -0.24 + i * 0.115, wide, 0.035, 0.1, PAINT);
   ["SIMULATOR", "PARK BENCH"].forEach((word, i) => {
@@ -114,7 +117,7 @@ export function createHeading(renderer, { date, phone, calm, at = null }) {
       stage.light(floor, floor + 1, t - floor, floor + 2);
       plate.uAir.value = 0.8;
       // One eye, because that is as much as the light is worth.
-      const wide = camera.aspect > 1.15, open = sunOnFace(sun);
+      const wide = camera.aspect > 1.15, eye1 = EYES[wide ? "wide" : "narrow"], open = sunOnFace(sun);
       awake += ((open ? 1 : 0) - awake) * Math.min(1, dt * (open ? 5 : 2.5));
       if ((blink -= dt) < 0) blink = 2.5 + Math.random() * 4;
       lid.visible = awake < 0.5 || blink < 0.13;
@@ -126,7 +129,7 @@ export function createHeading(renderer, { date, phone, calm, at = null }) {
       if (run > 62) { run = -40; which = 1 - which; }
       buses.forEach((m, i) => { m.visible = i === which && run > -36; m.position.set(BENCH.x + (i ? 34 - run : run - 34), heightAt(world, 120, i ? 86 : 90), i ? -86 : -90); for (const w of m.userData.wheels) w.rotation.x = -run / BUS.wheel; });
       if (at < 0) { buses[1].visible = true; buses[1].position.x = BENCH.x - 3.4; }
-      camera.position.set(BENCH.x + (wide ? 0.5 : 0.2), z + 1.72, -BENCH.y + (wide ? 4.35 : 5.2));
+      camera.position.set(BENCH.x + eye1[0], z + eye1[1], -BENCH.y + eye1[2]);
       camera.rotation.set(-15.5 * rad, (wide ? 4 : 2) * rad, 0, "YXZ");
       const fov = wide ? 50 : Math.min(72, 2 * Math.atan(Math.tan(25 * rad) * 1.15 / camera.aspect) / rad);
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
