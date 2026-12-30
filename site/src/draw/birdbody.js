@@ -10,6 +10,7 @@ const WAYS = {
   crow: { stride: 0.27, rock: 0.15, thrust: 1, hz: 3.9, beat: 0.72, glide: 0.2, quick: 4.5, tail: 0.6 },
   magpie: { stride: 0.17, rock: 0.09, thrust: 0.8, hz: 6.4, beat: 0.8, glide: 0.12, quick: 5.5, tail: 0.32 },
   robin: { stride: 0.07, rock: 0.05, thrust: 0, hz: 14, beat: 0.95, glide: -0.1, quick: 8, tail: 0.38 },
+  pigeon: { stride: 0.16, rock: 0.07, thrust: 1.7, hz: 6.5, beat: 0.95, glide: 0.35, quick: 6, tail: 0.6 },
 };
 /** Down with a jab and back up more slowly, after drawing back a little. */
 export const strike = (k) => (k < 0.2 ? -0.13 * Math.sin((k / 0.2) * Math.PI * 0.5) : k < 0.42 ? mix(-0.13, 1, ((k - 0.2) / 0.22) ** 2.2) : k < 0.56 ? 1 + 0.03 * Math.sin((k - 0.42) * 45) : 1 - smooth(k, 0.56, 1));
@@ -27,7 +28,7 @@ export class BirdBody {
     const s = (hz, damping = 1) => new Spring(hz, damping);
     this.s = {
       lean: s(4, 0.72), roll: s(3.2, 0.7), turn: s(w.quick, 0.92), nod: s(w.quick, 0.85), tilt: s(4, 0.8), cock: s(4.5, 0.45), fan: s(4.5, 0.8), gape: s(9), down: s(5.5, 0.55), open: s(4.2), power: s(3.5), reach: s(5),
-      tuck: s(2.6), loose: s(8), yaw: s(3.4, 0.9), go: s(4), vx: s(4), vz: s(4), droop: s(3), wag: s(3.4, 0.24), brake: s(3),
+      tuck: s(2.6), loose: s(8), yaw: s(3.4, 0.9), go: s(4), vx: s(4), vz: s(4), droop: s(3), fluff: s(1.2), tip: s(2), buffet: s(2.5), shake: s(6), wag: s(3.4, 0.24), brake: s(3),
     };
     this.free = SIDES.map(() => ({ x: 0, y: 0, z: 0 }));
   }
@@ -43,7 +44,7 @@ export class BirdBody {
     const { s, shape: S, way } = this, fresh = this.fresh || !this.at || Math.hypot(at[0] - this.at[0], at[1] - this.at[1], at[2] - this.at[2]) > 2;
     if (this.scale !== scale) { this.scale = scale; this.feet = Object.assign(new Steps(SIDES.map((k, i) => ({ side: k * S.hipAt[0] * 0.92 * scale, fore: -0.004 * scale, phase: i / 2, toe: k * 0.12 })), this.ground), { phase: 0.05 }); if (!fresh) this.feet.place(at, yaw); }
     const goals = {
-      lean: pose.lean ?? S.pitch, roll: pose.roll ?? 0, turn: pose.turn ?? 0, nod: pose.nod ?? 0, tilt: pose.tilt ?? 0, cock: pose.cock ?? 0, fan: pose.fan ?? 0, gape: pose.gape ?? 0, down: pose.down ?? 0,
+      lean: (pose.lean ?? S.pitch) + (air ? 0 : pose.tip ?? 0), fluff: pose.fluff ?? 0, buffet: pose.buffet ?? 0, shake: pose.shake ?? 0, roll: pose.roll ?? 0, turn: pose.turn ?? 0, nod: pose.nod ?? 0, tilt: pose.tilt ?? 0, cock: pose.cock ?? 0, fan: pose.fan ?? 0, gape: pose.gape ?? 0, down: pose.down ?? 0,
       open: pose.air ? 1 : pose.droop ? 0.32 : 0, power: pose.power ?? 0, reach: pose.reach ?? 1, tuck: air ? pose.tuck ?? 0 : 0, droop: pose.droop ?? 0, brake: pose.land ?? 0,
     };
     const hop = part(hops), up = hop > 0 && hop < 1 && !air ? hop : 0, off = air || up > 0 || lift > 0.012;
@@ -96,19 +97,21 @@ export class BirdBody {
   build(at, k, up, pecks) {
     const { s, shape: S, way, bones, time } = this, hip = S.hipAt, go = s.go.x, yaw = s.yaw.x, stride = this.feet.phase, peck = part(pecks), p = peck > 0 ? strike(peck) : 0;
     const beat = this.flap * TAU, power = s.power.x, open = clamp(s.open.x, 0, 1), rows = Math.sin(beat) * power * open;
+    // Wind comes in lumps and a shake in a blur, and a bird that is cold or wet sits inside its own feathers.
+    const lump = s.buffet.x * this.quiet, toss = lump * (Math.sin(time * 5.3) + 0.6 * Math.sin(time * 9.7 + 1)), pitch = lump * 0.12 * (Math.sin(time * 4.1 + 2) + Math.sin(time * 7.9)), blur = s.shake.x * Math.sin(time * TAU * 9) * this.quiet, fluff = clamp(s.fluff.x + 0.4 * s.shake.x, 0, 1.2);
     // A bird on foot leans over whichever leg it is on, and its tail goes the other way.
-    const rock = way.rock * go * Math.sin(TAU * (stride + 0.05)) * this.quiet, lean = mix(s.lean.x, PECK.lean, Math.max(0, p)) - 0.12 * Math.min(0, p) + 0.02 * Math.sin(time * 1.9) * (1 - open), down = (Math.max(0, s.down.x) + 0.12 * S.at * Math.max(0, p)) * k - 0.02 * S.at * k * go * Math.cos(TAU * 2 * stride);
-    const root = axes(yaw), body = axes(yaw + rock * 0.5, -lean, s.roll.x + rock), hips = from(at, root, rock * hip[1] * 0.35 * k, hip[1] * k - Math.min(down, hip[1] * k * 0.55) - rows * 0.09 * S.at * k * this.quiet, -hip[2] * k);
+    const rock = way.rock * go * Math.sin(TAU * (stride + 0.05)) * this.quiet, lean = mix(s.lean.x, PECK.lean, Math.max(0, p)) - 0.12 * Math.min(0, p) + 0.02 * Math.sin(time * 1.9) * (1 - open) + pitch, down = (Math.max(0, s.down.x) + 0.12 * S.at * Math.max(0, p)) * k - 0.02 * S.at * k * go * Math.cos(TAU * 2 * stride);
+    const root = axes(yaw), body = axes(yaw + rock * 0.5, -lean, s.roll.x + rock + 0.17 * toss + 0.3 * blur), hips = from(at, root, rock * hip[1] * 0.35 * k, hip[1] * k - Math.min(down, hip[1] * k * 0.55) - rows * 0.09 * S.at * k * this.quiet, -hip[2] * k);
     const trunk = from(hips, body, 0, (S.at - hip[1]) * k, hip[2] * k);
-    this.set(BONE.body, trunk, body, k);
+    this.set(BONE.body, trunk, body, k, [1 + 0.13 * fluff, 1 + 0.1 * fluff, 1 - 0.02 * fluff]);
     // The folded wing thins into the flank as the open one leaves it.
     const shut = 1 - smooth(open, 0.12, 0.5);
-    for (const i of [0, 1]) this.set(BONE.folded[i], add(trunk, body.y, -0.004 * k * s.droop.x), within(body, 0, 0, SIDES[i] * 0.16 * s.droop.x), k, [mix(0.62, 1, shut), mix(0.8, 1, shut), mix(0.9, 1, shut)]);
+    for (const i of [0, 1]) this.set(BONE.folded[i], add(trunk, body.y, -0.004 * k * s.droop.x + 0.007 * k * fluff), within(body, 0, 0, SIDES[i] * (0.16 * s.droop.x + 0.1 * Math.abs(blur))), k, [mix(0.62, 1, shut), mix(0.8, 1, shut), mix(0.9, 1, shut)]);
 
     // The head keeps still while the body goes on without it, and then catches up all at once.
     const half = part(stride * 2), hold = 0.62, reachOn = clamp(way.stride * 0.5 * hold * 0.5, 0, 0.026) * way.thrust * go * k, thrust = reachOn * (half < hold ? 1 - (2 * half) / hold : smooth(half, hold, 1) * 2 - 1);
-    const neck = add(add(from(trunk, body, S.neck[0] * k, S.neck[1] * k, -S.neck[2] * k), ahead(yaw), thrust + 0.12 * S.at * k * Math.max(0, p)), [0, 1, 0], (rows * 0.07 * this.quiet - 0.16 * Math.max(0, p)) * S.at * k);
-    const nod = s.nod.x + (PECK.nod - s.nod.x) * Math.max(0, p) - 0.6 * Math.min(0, p), head = axes(yaw + s.turn.x * (1 - 0.9 * Math.max(0, p)), -nod, s.tilt.x);
+    const neck = add(add(from(trunk, body, S.neck[0] * k, S.neck[1] * k, -S.neck[2] * k), ahead(yaw), thrust + 0.12 * S.at * k * Math.max(0, p)), [0, 1, 0], (rows * 0.07 * this.quiet - 0.16 * Math.max(0, p) - 0.1 * fluff * (1 - open)) * S.at * k);
+    const nod = s.nod.x + (PECK.nod - s.nod.x) * Math.max(0, p) - 0.6 * Math.min(0, p), head = axes(yaw + s.turn.x * (1 - 0.9 * Math.max(0, p)), -nod, s.tilt.x - 0.9 * blur);
     this.set(BONE.head, neck, head, k);
     const gape = clamp(s.gape.x + (peck > 0.2 && peck < 0.46 ? 0.5 : 0), 0, 1);
     this.set(BONE.jaw, from(neck, head, S.gape[0] * k, S.gape[1] * k, -S.gape[2] * k), within(head, -gape * 0.42, 0, 0), k);
@@ -121,7 +124,7 @@ export class BirdBody {
     // Wings: a stroke from the shoulder, the hand late and bent on the way up, and everything folded away when not wanted.
     const upstroke = Math.max(0, Math.cos(beat)) * power, late = Math.sin(beat - 1.05) * power, quiver = s.droop.x * Math.sin(time * TAU * 9) * 0.16;
     for (const [i, side] of SIDES.entries()) {
-      const out = clamp(open * (s.reach.x - 0.3 * upstroke), 0, 1), q = 1 - out, seen = open > 0.03 ? smooth(open, 0.03, 0.2) : 0, raise = mix(-0.35, way.glide * (1 - power * 0.7) + 0.1 + Math.sin(beat) * power * way.beat, open) + quiver, twist = 0.05 - 0.3 * Math.cos(beat) * power * open - 0.35 * s.brake.x * open;
+      const out = clamp(open * (s.reach.x - 0.3 * upstroke), 0, 1), q = 1 - out, seen = open > 0.03 ? smooth(open, 0.03, 0.2) : 0, raise = mix(-0.35, way.glide * (1 - power * 0.7) + 0.1 + Math.sin(beat) * power * way.beat, open) + quiver + SIDES[i] * 0.2 * toss * open, twist = 0.05 - 0.3 * Math.cos(beat) * power * open - 0.35 * s.brake.x * open;
       const shoulder = from(trunk, body, side * S.shoulder[0] * k, S.shoulder[1] * k, -S.shoulder[2] * k), near = within(body, -twist * 0.6, side * 0.4 * q, side * raise), span = mix(0.28, 1, smooth(out, 0, 0.85)) * S.open.inner;
       this.set(BONE.shoulder[i], shoulder, near, k * seen, [span / S.open.inner, 1, 1]);
       const wrist = add(shoulder, near.x, side * span * k), hang = side * (late * 0.5 * way.beat - upstroke * 0.35) * open;

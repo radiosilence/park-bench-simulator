@@ -51,7 +51,7 @@ right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other wa
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen` or `gale`: made up in place of the
 day's own weather), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
-(seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you),
+(seconds the birds have already had), `pigeons` (`green`, `roof` or `up`: where they are) and `aloft` (for `up`, how many seconds they have flown), `with` (`dog-0,stranger-2`: who is beside you; `stranger-6` to `stranger-10` are regulars),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
@@ -113,7 +113,7 @@ do with a rougher mirror. With reduced motion rain and snow thin out, gusts carr
 told apart, and lightning is only heard. Otherwise lightning is a slow glow.
 
 Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. The wind
-takes smoke and leaves, and the birds do not feel it.
+takes smoke, leaves and birds.
 
 ## The birds
 
@@ -127,6 +127,32 @@ Friends among the crows sit on benches that will have 45 minutes of sun at both 
 never wrong, so that a scout is information about the shade. Five friends are an army. They walk you to a bench three or
 more minutes away and save a minute of it. Someone who judges shade well gains nothing from this; someone who follows the
 crows does better than someone who sits anywhere, and worse than someone who judges.
+
+The birds are told the wind near the ground, the rain and the cold as `air` (`airNow` in `play.js`). They stand facing a
+wind, put their wings out for a gust, fly slower into it and go wide with their noses turned into one from the side, and
+pick lower perches in a gale. In the wet they fluff up and shake, and in foul weather fewer come. What they think of you
+is the same in any weather.
+
+A click counts for a bird within 64 pixels, and also where one was drawn in the last 0.8 s, because they do not wait.
+
+### The pigeons
+
+One green in Catford has 240 pigeons, who are one crowd. `sim/pigeons.js` has them walk, peck, squabble and doze in loose
+knots, one of which stays by the seed that is put down there, and sit along the backs of benches nobody is using. Now and
+then all of them go up, wheel over the road and settle on one roof, and later they come back. How long they stay is drawn
+afresh each time, from half a minute to seven on the grass and up to two on the roof, so there is nothing to learn; a dog, a bus pulling in or something thrown
+on the grass sets them off only seldom. Rain keeps them down longer, and they go to the roof before dark. The game never
+mentions them and they are worth nothing.
+
+A fright spreads from bird to bird. In the air each one keeps its place about a point that flies ahead, later the further
+back it is, so the crowd stretches as it turns; they come down by twos and threes, the last well after the first. They go
+by the seconds that pass, and after a jump of the clock or a reload they are at one place or the other. Reduced motion
+keeps them on foot. All of them are one mesh, posed on the graphics card. In the view from above theirs are the only
+shadows drawn into the wide depth map.
+
+`PIGEONS` in `pipeline/greens.mjs` says which green and roof they have, by a point in each, and where the seed is. The roof
+is drawn from `HIPPED` there by `sim/roofs.js`, which also gives the ridge, hips and gutters they sit along. The regulars
+do not stand about by that house.
 
 ## The speaker
 
@@ -149,6 +175,25 @@ over there instead. One that cannot give a mood or a beat may return null for th
 
 Every sound goes through one gate, which the sound button shuts, and then a limit it cannot pass. Blasting is about -15 LUFS
 on the bench with peaks near half of full scale; the setting it comes with is about -29.
+
+## The regulars
+
+Seven people are out in Catford on most days, each with hours, an errand and an opinion of whatever you are doing.
+`sim/regulars.js` says who is about at a given minute of a given date, the same for everybody, and what each does in what
+order. They stay for one errand and do not come back until everybody else who is out has had a turn, except the Phils, who
+have an armchair to move. Rain, an open can, the speaker or a crow on the ground may interrupt them, once a visit each.
+Two of them stay in when it is heavy: `dry` in `sim/regulars.js` is as much rain as they put up with.
+
+Most benches there have no path in front of them, so `sim/ways.js` searches the ground round the seat for a clear place to
+stand in view and a way in and out of it that avoids walls, railings, roads, bins and other benches, and keeps to the seat's side of a railing where there is room. Where there is no such place
+nobody comes. Mags watches the real buses: her hand goes up when one stops and beckons when it pulls out.
+
+Five of them are also among the strangers who ask to sit down, drawn from dice of their own so that the rest of the day's
+plan is as it was. The browser keeps how often you have seen each, how often they have sat with you, and whether you said no
+last time, and what they say when they ask follows from that. None of it touches the score.
+
+The words are in `regularwords.js`. The person on the bench has the same can as they do, so the jokes are for sharing:
+nobody is a threat or a warning, nobody is based on anybody, and drugs are never shown or mentioned.
 
 ## How it is put together
 
@@ -186,7 +231,8 @@ change twelve times a second on purpose, as a drawn film does.
 There are no recorded movements. `draw/motion.js` has the springs, the two-boned limbs and the feet; `draw/body.js` makes
 a person of them, `draw/birdbody.js` a bird and `draw/dogs.js` a dog. A foot that is down stays exactly where it was put,
 and the hips, back, arms and head follow from the feet through springs, so walking, stopping, turning and sitting down
-run into one another with no change of pose to hide. Each person in `FIGURES` (`draw/people.js`) is a build, a manner of
+run into one another with no change of pose to hide. Each person in `FIGURES` (`draw/people.js`) and `REGULARS`
+(`draw/regulars.js`) is a build, a manner of
 walking and what they carry; `draw/carriers.js` is two people with something between them. These sums know nothing of
 three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted feet and no jumps at any frame rate.
 
@@ -262,6 +308,7 @@ known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into t
 - Confirmed by openly licensed photographs: black railings round the greens by the almshouses, opposite Davenport Road,
   opposite Lewisham Park and by the cat; the two facing benches, their paving and the garden wall at Thackeray's
   Almshouses; and the two raised brick beds by Davenport Road. The scan shows a third bed, and the garden wall.
+- Seen on the spot, December 2026: which green the pigeons live on, where they are fed, and which roof they go to.
 - Guessed: the railings of the other greens, and that their benches have bays like the ones photographed. The pairs by the
   brick beds are left as they were.
 

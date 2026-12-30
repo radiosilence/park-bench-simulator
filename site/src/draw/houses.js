@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { solidMaterial } from "./plate.js";
 import { heightAt, SOLID } from "../sim/world.js";
+import { hipped } from "../sim/roofs.js";
 
 // What a wall is made of. The whole number travels to the shader with a fraction that is the building's own.
 const BLANK = 0, HOUSE = 1, SHOP = 2, BLOCK = 3, CHURCH = 4;
@@ -277,14 +278,15 @@ export function createHouses(world, plate, palette) {
     const [first, second] = [measure(long), measure([-long[1], long[0]])], roof = drawn && !drawn.flat ? turned(measure, ring, ahead, drawn, house) : second.rise > first.rise + 0.3 ? second : first, { ridge, tm, inset } = roof, [s0, s1, t0, t1] = roof.box;
     long = roof.dir;
     const fall = (side, room) => Math.max(ridge * 0.5, side - ((ridge - side) * inset) / Math.max(1, room - inset)), seen = Math.abs(ridge - house.h) < house.h * 0.5;
-    const pitched = drawn ? !drawn.flat : kind !== BLOCK && kind !== BLANK && n <= 16 && seen && ridge > 4 && roof.rise > 0.8 && Math.abs(area) < 700 && Math.abs(area) / ((s1 - s0) * (t1 - t0)) > 0.55;
+    const pitched = drawn ? !drawn.flat : !house.hip && kind !== BLOCK && kind !== BLANK && n <= 16 && seen && ridge > 4 && roof.rise > 0.8 && Math.abs(area) < 700 && Math.abs(area) / ((s1 - s0) * (t1 - t0)) > 0.55;
     const [e0, e1] = roof.eave ? [z + roof.eave, z + roof.eave] : [z + fall(roof.sides[0], tm - t0), z + fall(roof.sides[1], t1 - tm)];
-    const top = z + ridge, eave = pitched ? Math.min(e0, e1) : drawn ? z + (drawn.eave ?? house.h) : z + (seen ? Math.max(2.4, Math.min(house.h * 1.1, ridge)) : house.h);
+    const top = z + ridge, eave = house.hip ? z + house.hip.eave : pitched ? Math.min(e0, e1) : drawn ? z + (drawn.eave ?? house.h) : z + (seen ? Math.max(2.4, Math.min(house.h * 1.1, ridge)) : house.h);
     ring.forEach(([x, y], k) => {
       const [u, v] = ring[(k + 1) % n], l = Math.hypot(u - x, v - y);
       if (l < 0.05) return;
       const out = [(v - y) / l, 0, (u - x) / l], front = drawn && STYLES.indexOf(drawn.style) > 3 ? (k === ahead || AROUND.includes(drawn.style) ? HOUSE : BLANK) : kind === SHOP ? (shops.has(k) ? SHOP : l > 2.6 && l < 9 ? HOUSE : BLANK) : kind === HOUSE && l < 2.2 ? BLANK : kind;
-      const at = (along, up) => [along, l, eave - z, front ? front + own : 0];
+      // Counted from the far end of the wall, no bay is the one with the door: a hipped house has its only one between the wings.
+      const past = house.hip && k !== 2 ? l : 0, at = (along) => [along + past, l, eave - z, front ? front + own : 0];
       face([[x, low, -y], [u, low, -v], [u, eave, -v], [x, eave, -y]], out, colour, z, [at(0), at(l), at(l), at(0)]);
       const dx = (u - x) / l, dy = (v - y) / l, over = (s, reach, h) => [x + dx * s + dy * reach, h, -(y + dy * s - dx * reach)];
       if (front === SHOP) {
@@ -301,8 +303,22 @@ export function createHouses(world, plate, palette) {
           }
         }
       }
-      if (!pitched && kind !== BLANK && l > 1.5) flat([over(0, 0.08, eave - 0.3), over(l, 0.08, eave - 0.3), over(l, 0.08, eave + 0.45), over(0, 0.08, eave + 0.45)], palette.kerb);
+      if (!pitched && !house.hip && kind !== BLANK && l > 1.5) flat([over(0, 0.08, eave - 0.3), over(l, 0.08, eave - 0.3), over(l, 0.08, eave + 0.45), over(0, 0.08, eave + 0.45)], palette.kerb);
     });
+    if (house.hip) {
+      const { a, b, deep, eave: gutter, ridge: high } = house.hip, l = Math.hypot(b[0] - a[0], b[1] - a[1]), dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], { faces, lines } = hipped(house.hip, z);
+      const tiles = palette.roof.clone().lerp(palette.slate, 0.3), moss = tiles.clone().lerp(palette.lawnDark, 0.6), rise = (high - gutter) / (deep / 2);
+      for (const points of faces) flat(points.map(([x, y, h]) => [x, h, -y]), tiles);
+      // A white board under the gutter all the way round, and moss on the tiles just above it, thicker in some places than in others.
+      for (const { a: [x, y, h], b: [u, v], out: [ox, oy], low } of lines) if (low) {
+        flat([[x, h - 0.2, -y], [u, h - 0.2, -v], [u, h, -v], [x, h, -y]], palette.kerb);
+        const m = Math.hypot(u - x, v - y), [dx, dy] = [(u - x) / m, (v - y) / m], bits = Math.ceil(m / 0.3);
+        const upTo = (s, w) => { const e = Math.min(m - w, Math.max(w, s)); return [x + dx * e - ox * w, h + rise * w + 0.025, -(y + dy * e - oy * w)]; }, thick = (j) => 0.42 + 0.16 * Math.sin(j * 0.33 + x) + 0.11 * Math.sin(j * 0.81 + y);
+        for (let j = 0; j < bits; j++) { const s = [j, j + 1].map((q) => (q / bits) * m); flat([upTo(s[0], 0), upTo(s[1], 0), upTo(s[1], thick(j + 1)), upTo(s[0], thick(j))], moss); }
+      }
+      for (const s of [0.36, 0.7]) box(a[0] + dir[0] * l * s - dir[1] * deep * 0.36, a[1] + dir[1] * l * s + dir[0] * deep * 0.36, z + gutter + 1, z + high + 0.75, dir, [0.5, 0.36], colour);
+      return;
+    }
     if (drawn) extras(drawn, ring, ahead, { eave, top, z, colour, roof, pitched, e0 });
     if (pitched) {
       const o = 0.25, tiles = drawn ? new THREE.Color(drawn.roof) : street > 0.5 ? palette.slate : palette.roof;
