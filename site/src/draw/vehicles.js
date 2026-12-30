@@ -10,11 +10,11 @@ const LIT = -1; // in place of the ground's height: a pane that glows as the lig
 
 export const BRAKE = -3, LEFT = -4, RIGHT = -5; // and lamps that come on when they are wanted
 export const PRINT = -6; // and something with a light behind it, which keeps its own colours
-export const SHOWN = -7; // and something with a lamp over it, which has them after dark
+export const SHOWN = -8; // and something with a lamp over it, which has them after dark
 export const LAMPS = /* glsl */ `
   if (vBase < -0.5 && vBase > -2.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim));
   if (vBase < -5.5 && vBase > -6.5) lamp = vec4(vTint * 1.06, smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.92, dim));
-  if (vBase < -6.5 && vBase > -7.5) lamp = vec4(vTint * vec3(0.92, 0.88, 0.78), uLamps * 0.86);`;
+  if (vBase < -7.5 && vBase > -8.5) lamp = vec4(vTint * vec3(0.92, 0.88, 0.78), uLamps * 0.86);`;
 
 /** What vehicles are printed with: besides the glow of dusk, the lamps that each of them has on by itself. */
 export function vehicleMaterial(plate) {
