@@ -4,6 +4,7 @@ import { createRenderer } from "./draw/stage.js";
 import { createHeading } from "./draw/heading.js";
 import { createPlay } from "./play.js";
 import { createSound } from "./sound.js";
+import { createTape } from "./music/tape.js";
 import { showEnding } from "./ending.js";
 import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
 import { keep, message, tallyOf } from "./cards.js";
@@ -20,7 +21,8 @@ document.body.classList.toggle("bare", params.has("bare"));
 
 const at = params.get("d")?.split("-").map(Number), [y, m, d] = at ?? [2026, 10, 1], place = PLACES[params.get("place")] ? params.get("place") : "park";
 
-const print = $("print"), renderer = createRenderer(print), sound = createSound(), worlds = new Map(), loading = new Map();
+// The speaker plays what it is given here: anything with the methods described in music/tape.js.
+const print = $("print"), renderer = createRenderer(print), sound = createSound(createTape()), worlds = new Map(), loading = new Map();
 let scene = null, frames = 0, before = 0, screen = "", turn = 0;
 
 function fetchPlace(place, onProgress) {
@@ -84,7 +86,7 @@ async function lay({ place, date, options = {} }, { hover = false, plain = false
   if (mine !== turn) return null;
   const again = () => begin({ place, date, options });
   use(createPlay({
-    renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound,
+    renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound, hear,
     onOver(result) {
       const key = scoreKey(place, date, options.seat), scores = recall("best", {}), last = scores[key] ?? 0, { warm } = result.round.state;
       if (!params.has("still")) { remember("best", { ...scores, [key]: Math.max(last, warm) }); remember("played", recall("played", 0) + 1); }

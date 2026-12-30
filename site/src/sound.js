@@ -1,24 +1,34 @@
 // Every sound is made here, in the browser, out of noise and a few plain waves. Nothing plays until it is asked for.
 const RATE = 0.6; // seconds the tune is written ahead of the clock
 
-export function createSound() {
-  let ctx = null, on = false, master, tone, dry, room, hiss, beds = {}, mood = {}, timers = {};
+import { createSpeaker } from "./speaker.js";
+import { reply } from "./sim/acoustics.js";
+
+/** Everything the page can be heard doing. `source` is what the little speaker plays; see music/tape.js for what one has to be. */
+export function createSound(source) {
+  let ctx = null, on = false, master, speaker, ears, opened = false, tone, dry, room, hiss, beds = {}, mood = {}, timers = {};
   const now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a), hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
   function build() {
     ctx = new AudioContext();
+    const mix = new GainNode(ctx, { gain: 0.85 }), squash = new DynamicsCompressorNode(ctx, { threshold: -16, ratio: 5, attack: 0.004, release: 0.2 });
+    // The last gate, which everything goes through, and a lid past which nothing is let out however many things happen at once.
+    const lid = new Float32Array(1025).map((_, i) => { const x = i / 512 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.2 * Math.tanh((a - 0.7) / 0.2)); });
     master = new GainNode(ctx, { gain: 0 });
-    const squash = new DynamicsCompressorNode(ctx, { threshold: -16, ratio: 5, attack: 0.004, release: 0.2 });
+    master.connect(new WaveShaperNode(ctx, { curve: lid })).connect(ctx.destination);
     tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 16000 }); // closed eyes and shade take the top off
     dry = new GainNode(ctx);
-    dry.connect(tone).connect(master).connect(squash).connect(ctx.destination);
+    dry.connect(tone).connect(mix).connect(squash).connect(master);
+    ears = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
+    ears.connect(master);
+    speaker = createSpeaker(ctx, ears);
     // A small wooden room for the tune, and for nothing else: outdoors has no walls.
     const length = ctx.sampleRate * 1.6, tail = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: ctx.sampleRate });
     for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3.2; }
     room = new GainNode(ctx, { gain: 0.8 });
     const wet = new ConvolverNode(ctx, { buffer: tail }), damp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 2600 });
-    room.connect(master);
-    room.connect(damp).connect(wet).connect(new GainNode(ctx, { gain: 0.16 })).connect(master);
+    room.connect(mix);
+    room.connect(damp).connect(wet).connect(new GainNode(ctx, { gain: 0.16 })).connect(mix);
     hiss = new AudioBuffer({ length: ctx.sampleRate * 4, sampleRate: ctx.sampleRate });
     const d = hiss.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -111,6 +121,10 @@ export function createSound() {
     caw({ times = 3, far = 5 } = {}) { const base = rnd(0.92, 1.08); for (let i = 0; i < times; i++) caw(i * 0.46, base, 0.2 * near(far)); },
     chatter({ far = 5 } = {}) { for (let i = 0; i < 9; i++) { puff({ at: i * 0.075, long: 0.055, from: 2900, to: 1900, Q: 2.2, level: 0.32 * near(far) }); note({ at: i * 0.075, long: 0.05, from: 1250, to: 900, wave: "sawtooth", level: 0.035 * near(far) }); } },
     song({ far = 2 } = {}) { robin(0.075 * near(far)); },
+    button() { note({ long: 0.02, from: 1500, to: 900, wave: "square", level: 0.05 }); puff({ long: 0.02, from: 2600, Q: 3, level: 0.14 }); },
+    wake() { [[0, 67], [0.12, 74], [0.24, 71], [0.36, 79]].forEach(([at, key]) => note({ at, long: 0.16, from: hz(key), wave: "triangle", level: 0.07 })); },
+    howl() { for (let i = 0; i < 2; i++) { note({ at: i * 1.15, long: 0.42, attack: 0.08, from: 430, to: 690, wave: "triangle", level: 0.1 }); note({ at: 0.38 + i * 1.15, long: 0.72, attack: 0.05, from: 690, to: 540, wave: "triangle", level: 0.1, shake: 6 }); } },
+    tut() { for (const at of [0, 0.26]) puff({ at, long: 0.035, from: 2500, Q: 4, level: 0.4 }); },
     no() { note({ long: 0.16, from: 196, to: 165, wave: "triangle", level: 0.12 }); },
   };
   const tick = (at = 0) => { note({ at, long: 0.03, from: rnd(2300, 2900), to: 1700, wave: "triangle", level: 0.05 }); puff({ at, long: 0.02, from: 5000, Q: 4, level: 0.09 }); };
@@ -144,7 +158,7 @@ export function createSound() {
   let bar = 0, barAt = null;
   function tune(playing) {
     if (!playing) { barAt = null; return; }
-    if (barAt === null) { bar = 0; barAt = now() + 0.3; }
+    if (barAt === null || barAt < now() - 0.5) { bar = 0; barAt = now() + 0.3; }
     while (barAt < now() + RATE + 0.1) {
       const k = bar % 8, round = Math.floor(bar / 8) % 4, at = barAt - now(), chord = CHORDS[k], put = (beat, key, level, soft) => pluck(key, { at: at + beat * BEAT + rnd(0, 0.012), level, soft });
       put(0, chord[0], 0.42, 0.85);
@@ -166,8 +180,29 @@ export function createSound() {
       on = want;
       if (!ctx) return;
       if (on) await ctx.resume();
-      master.gain.setTargetAtTime(on ? 0.85 : 0, now(), 0.08);
+      master.gain.setTargetAtTime(on ? 1 : 0, now(), 0.08);
       if (!on) setTimeout(() => { if (!on) ctx.suspend(); }, 500);
+    },
+    /** The little speaker on the bench. It is silent, like everything else, unless sound has been asked for. */
+    speaker: {
+      get playing() { return on && source.playing; },
+      get title() { return source.title; },
+      get mood() { return source.mood; },
+      beats: () => source.beats(),
+      /** How hard its cone is being pushed, from 0 to 1. */
+      push: () => (on && speaker ? speaker.push() : 0),
+      play(level) {
+        if (!on) return;
+        if (!opened) { source.open(ctx, speaker.input); opened = true; }
+        speaker.set(level, true);
+        source.play();
+      },
+      pause(level = 0) { source.pause(); speaker?.set(level, false); },
+      next() { source.next(); },
+      set(level) { if (speaker) speaker.set(level, source.playing); },
+      /** Stands it somewhere: `place` is what sim/acoustics.js found round the bench. */
+      enter(place, yaw) { speaker?.enter(reply(place, yaw, ctx.sampleRate)); },
+      hear(how) { speaker?.hear(how); },
     },
     play(name, how) { if (on && SOUNDS[name]) SOUNDS[name](how); },
     /** What the place sounds like now. Called every frame; it only turns knobs, and now and then sets off a bird. */
@@ -177,6 +212,7 @@ export function createSound() {
       mood = m;
       const { light = 2, asleep = 0, above = false, t = 0, sunset = 1e9, place, leaf = 1, water = 0, out = null } = m, town = place === "catford", music = !place || m.waiting || m.over, late = Math.min(1, Math.max(0, (t - sunset + 70) / 60));
       const gust = 0.5 + 0.35 * Math.sin(now() * 0.31) + 0.15 * Math.sin(now() * 1.07 + 2), hush = music ? 0.35 : 1;
+      glide(ears.frequency, asleep > 0.3 ? 900 : 18000, 0.4);
       glide(tone.frequency, asleep > 0.3 ? 700 : light === 0 ? 8000 : 16000, 0.4);
       glide(beds.leaves.g.gain, hush * (town ? 0.012 : 0.034) * (0.25 + 0.75 * leaf) * gust * (above ? 0.5 : 1));
       glide(beds.wind.g.gain, hush * (above ? 0.5 : 0.16) * gust);
