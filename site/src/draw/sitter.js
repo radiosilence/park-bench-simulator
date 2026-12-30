@@ -119,8 +119,8 @@ function createThings(material) {
   const step = letters.geometry.attributes.position.count;
   return {
     group, onLap: false,
-    /** The flask needs something flat to stand on. */
-    stand(flat) { flask.visible = flat; },
+    /** Moves the flask away from the cup, as when one is on a knee and the other on the slats. */
+    stand(x, y, z) { flask.position.set(x, y, z); },
     show(kind, progress = 0) {
       this.onLap = kind === "chapter" || kind === "crossword";
       for (const [k, g] of Object.entries(all)) g.visible = k === kind;
@@ -185,7 +185,8 @@ export function createSeats(world, plate) {
       // A cup goes on the arm of the bench; anything to read goes across the knees.
       things.group.position.set(arm ? Math.sign(end) * (0.82 - END) : table ? -0.1 : lap ? 0 : 0.12, table ? 0.29 : arm ? 0.211 : lap ? 0.135 : 0.1, table ? -0.5 : arm ? -0.13 : lap ? -0.3 : -0.27);
       things.group.rotation.x = lap && !table ? 0.3 : 0;
-      things.stand(arm || table);
+      if (arm || table) things.stand(0, 0, 0);
+      else things.stand(-Math.sign(end) * 0.36 - 0.12, -0.1, 0.06);
       if (hero !== seat) {
         hero = seat;
         const [mesh] = slots.get(seat);

@@ -17,7 +17,7 @@ const PACE = { idle: 0.25, orange: 1, tea: 1, crossword: 1.5, chapter: 2, doze: 
 const LOOK_BACK = 10; // minutes
 const OPENING_SEAT = 8; // its two ends and the bench facing it lose the sun at three very different times
 
-// --- which moment, from the address: ?d=2026-10-01&t=16:30&seat=26&end=1&yaw=0&pitch=-12&view=seat|up|end&thing=tea&done=0.4&back&still&bare
+// --- which moment, from the address: ?d=2026-10-01&t=16:30&seat=26&end=1&yaw=0&pitch=-12&fov=64&view=seat|up|end&thing=tea&done=0.4&back&still&bare
 const [y, m, d] = (query.get("d") ?? "2026-10-01").split("-").map(Number), date = { y, m, d };
 const clockIn = query.get("t")?.split(":").map(Number), startAt = clockIn && clockIn[0] * 60 + (clockIn[1] || 0);
 const still = query.has("still");
@@ -26,7 +26,7 @@ document.body.classList.toggle("bare", query.has("bare"));
 const world = await loadWorld("data/park", (part) => { $("loading").textContent = `Fetching the park, ${Math.round(part * 100)}%`; });
 await new Promise((r) => setTimeout(r));
 const afternoon = createAfternoon(world, date);
-const print = $("print"), stage = createStage(print, world, afternoon.day, { phone });
+const print = $("print"), stage = createStage(print, afternoon, { phone });
 const firstSeat = clamp(number("seat", OPENING_SEAT), 0, world.seats.length - 1);
 
 let round, mode = "opening", look, back = 0, backHeld = false, slow = false, slide = 0, lids = 0, flight = null, chalk = 0, over = null, replay = null, chosen = null;
@@ -55,7 +55,7 @@ const say = (words) => { $("says").textContent = words; };
 const pose = (position, yaw, pitch, fov) => ({ position, yaw, pitch, fov });
 /** The print is wider or taller than the view was composed for, so the shorter side keeps its angle. */
 const spread = (fov) => (stage.camera.aspect >= 1.2 ? fov : 2 * Math.atan(Math.tan((fov * rad) / 2) * Math.min(1.35, 1.2 / stage.camera.aspect)) / rad);
-const seated = () => pose(stage.seats.eye(seat(), slide), seat().f + look.yaw, look.pitch, 64);
+const seated = () => pose(stage.seats.eye(seat(), slide), seat().f + look.yaw, look.pitch, number("fov", 64));
 function above() {
   const { x, y, yaw, high, tilt = 46 } = over, away = high / Math.tan(tilt * rad);
   return pose(new THREE.Vector3(x - Math.sin(yaw * rad) * away, heightAt(world, clamp(x, 1, world.w - 2), clamp(y, 1, world.h - 2)) + high, -(y - Math.cos(yaw * rad) * away)), yaw, -tilt, 50);

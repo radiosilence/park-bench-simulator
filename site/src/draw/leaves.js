@@ -152,7 +152,7 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
     for (let r = Math.floor(y - NEAR); r <= y + NEAR; r++) for (let c = Math.floor(x - NEAR); c <= x + NEAR; c++) {
       if (c < 0 || r < 0 || c >= w || r >= h || Math.hypot(c + 0.5 - x, r + 0.5 - y) > NEAR) continue;
       const bush = scrub(c, r);
-      if (bush > 0.3) for (let z = Math.min(0.25, bush / 2), k = 0; z < bush && k < 6; z += 0.4, k++) for (let j = 0; j < 3; j++)
+      if (bush > 0.3) for (let z = Math.min(0.25, bush / 2), k = 0; z < bush; z += Math.max(0.4, bush / 9), k++) for (let j = 0; j < 3; j++)
         out.push([c + 0.5 + (1.1 - 0.7 * z / bush) * (hash(c, r, k * 9 + j) - 0.5), r + 0.5 + (1.1 - 0.7 * z / bush) * (hash(r, c, k * 9 + j) - 0.5), at(c, r, GROUND) + z, (0.95 - 0.35 * z / bush) * (0.8 + 0.4 * hash(c, r, j)), c * 7 + r, hash(c, k + r, j)]);
       if (thick(c, r) < 0.6) continue;
       const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = treeAt(c + 0.5, r + 0.5);
@@ -167,6 +167,23 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
       const lift = rim ? 0.9 : 0;
       put(under + lift + 0.5 * hash(c, r, 21), 2, 1.7);
       put(under + lift + 1.1 + 0.8 * hash(c, r, 22), 3, 1.9);
+    }
+    return out;
+  }
+
+  /** Trims the sprays that would hide a sun the simulation says is out: a spray is wider than the cell it stands for. */
+  function clearSun(sprays, beams) {
+    const out = [];
+    for (const spray of sprays) {
+      let near = Infinity;
+      for (const [ox, oy, oz, dx, dy, dz] of beams) {
+        const ax = spray[0] - ox, ay = spray[1] - oy, az = spray[2] - oz, along = ax * dx + ay * dy + az * dz;
+        if (along > 0) near = Math.min(near, ax * ax + ay * ay + az * az - along * along);
+      }
+      const room = Math.sqrt(Math.max(0, near)) / 0.4;
+      if (room < 0.45) continue;
+      if (room < spray[3]) spray[3] = room;
+      out.push(spray);
     }
     return out;
   }
@@ -186,5 +203,5 @@ export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
 
   const group = new THREE.Group();
   group.add(close, distant);
-  return { group, settle(x, y) { fill(close, closeSprays(x, y)); }, counts: () => [close.geometry.instanceCount, distant.geometry.instanceCount] };
+  return { group, settle(x, y, beams = []) { fill(close, clearSun(closeSprays(x, y), beams)); }, counts: () => [close.geometry.instanceCount, distant.geometry.instanceCount] };
 }

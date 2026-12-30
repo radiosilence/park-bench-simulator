@@ -6,9 +6,12 @@ import { createLeaves } from "./leaves.js";
 import { createBuildings, createTrunks } from "./solids.js";
 import { createSeats } from "./sitter.js";
 import { heightAt } from "../sim/world.js";
+import { sitterAt, ENDS, SUN } from "../sim/afternoon.js";
+import { HEART } from "../sim/shade.js";
 
 /** Draws the park at a moment from a seat or from above. It reads the simulation and never changes it. */
-export function createStage(container, world, day, { phone = false, palette = OCTOBER } = {}) {
+export function createStage(container, afternoon, { phone = false, palette = OCTOBER } = {}) {
+  const { world, day } = afternoon;
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // Colours are already what the screen should show.
   renderer.autoClear = true;
@@ -30,6 +33,17 @@ export function createStage(container, world, day, { phone = false, palette = OC
   sky.renderOrder = 10;
   scene.add(ground.group, leaves.group, trunks.group, createBuildings(world, plate, palette), seats.group, sky);
 
+  /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
+  function sunBeams(seat) {
+    const index = world.seats.indexOf(seat), beams = [];
+    for (const end of [0, 1]) for (let t = afternoon.start; t < afternoon.sunset - 2; t += 2) {
+      if (afternoon.at(index, end, t) !== SUN) continue;
+      const p = sitterAt(seat, ENDS[end]), sun = day.at(t), length = Math.hypot(1, sun.rise);
+      beams.push([p.x, p.y, heightAt(world, p.x, p.y) + HEART, sun.x / length, sun.y / length, sun.rise / length]);
+    }
+    return beams;
+  }
+
   const warm = new THREE.Color("#ffc98f");
   let settled = null;
   return {
@@ -43,7 +57,7 @@ export function createStage(container, world, day, { phone = false, palette = OC
       plate.uSeat.value.set(seat.x, 1, -seat.y);
       shade.centre(seat.x, seat.y, z);
       ground.settle(seat.x, seat.y);
-      leaves.settle(seat.x, seat.y);
+      leaves.settle(seat.x, seat.y, sunBeams(seat));
       trunks.settle(seat.x, seat.y);
     },
     /** Shows the shade part way between two whole moments. */
