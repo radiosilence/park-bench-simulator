@@ -111,7 +111,8 @@ export function birdsAt(t, { m, sunset, dawn, lamp = false, sky: { rain = 0, win
   return {
     chorus: mind * sings * eased(up, -55, -15) * (1 - eased(up, 25, 100)),
     dusk: mind * eased(down, -25, -2) * (1 - eased(down, 12, 34)),
-    robin: day || lamp ? mind : 0,
+    // By a lamp one goes on all night, with minutes between.
+    robin: day ? mind : lamp ? 0.12 * mind : 0,
     pigeon: day ? mind : 0,
   };
 }

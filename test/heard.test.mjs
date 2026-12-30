@@ -60,7 +60,7 @@ test("the birds are at their loudest before sunrise in spring, fuss at dusk, and
   assert.ok(most(spring) > 0.9 && most(winter) < 0.3 && at(spring.dawn - 10, spring).chorus > 0.9 && at(780, spring).chorus === 0);
   assert.ok(at(winter.sunset + 3, winter).dusk > 0.9 && at(winter.sunset + 40, winter).dusk === 0);
   assert.deepEqual(at(THREE, winter), { chorus: 0, dusk: 0, robin: 0, pigeon: 0 });
-  assert.ok(at(THREE, winter, { lamp: true }).robin === 1 && at(780, winter, { sky: { rain: 4 } }).robin === 0);
+  assert.ok(at(THREE, winter, { lamp: true }).robin > 0 && at(THREE, winter, { lamp: true }).robin < 0.2 && at(780, winter).robin === 1 && at(780, winter, { sky: { rain: 4 } }).robin === 0);
 });
 test("a lamp, a fryer and a shutter are heard when they are going and close", () => {
   const door = town.doors[0], lamps = town.seats.map((s) => lampBy(town, s.x, s.y, true));

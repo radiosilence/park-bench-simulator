@@ -86,7 +86,7 @@ export function createFarSound({ ctx, now, rnd, puff, note, towards, noise, ever
       const { chorus = 0, dusk = 0, robin = 0, pigeon = 0 } = birds, quiet = (town ? 0.5 : 1) * gone;
       if (chorus > 0.05) for (const [name, least] of [["blackbird", 2.5], ["robin", 3.5], ["wren", 7], ["tit", 6]]) every(`dawn ${name}`, least / chorus, (least * 2.4) / chorus, () => FAR[name]());
       if (dusk > 0.05) { every("chink", 3 / dusk, 9 / dusk, () => FAR.chink({ level: 0.035 * quiet })); every("last robin", 5 / dusk, 13 / dusk, () => FAR.robin({ level: 0.05 * quiet })); }
-      if (robin > 0.4) every("robin", 7, 26, () => FAR.robin({ level: 0.05 * quiet * robin }));
+      if (robin > 0.1) every("robin", 7 / robin, 26 / robin, () => FAR.robin({ level: 0.05 * quiet }));
       if (pigeon > 0.4) every("pigeon", 16, 50, () => FAR.pigeon({ level: 0.034 * quiet * pigeon }));
     },
   };
