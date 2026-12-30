@@ -6,7 +6,7 @@
 // middle of the front, so it says which wall that is as well, and `part` is how much of the wall a shop has, from 0 at the
 // left to 1, where several share one.
 import { dress } from "./street.mjs";
-import { shops } from "./shops.mjs";
+import { shops, doors } from "./shops.mjs";
 
 const WHITE = "#f3efe4", BLACK = "#24272b", GOLD = "#d9b45c", NAVY = "#26356f", RED = "#a4513d", STOCK = "#a88c60", SLATE = "#6f7580", TILE = "#7d5548", PAINT = "#e6e4de", BUFF = "#b3946c";
 const G = { fruit: ["#d98a3a", "#8fa648", "#c94c3c", "#e6c04a"], tins: ["#c94c3c", "#e6d9b0", "#3f6fa8", "#d9a441"], cakes: ["#d9a765", "#efe0c0", "#a8653c"], hair: ["#e9d9cf", "#c9a7a0", "#8f5fa0"], meat: ["#c94c3c", "#efe0d8", "#a83a34"], food: ["#d9a441", "#efe4c8", "#8f4a34"], gold: ["#d9b45c", "#efe4c8", "#8fa0ad"] };
@@ -28,11 +28,22 @@ const MASSES = [
   ] },
 ];
 
+// The showroom stands before a hall with its gable to the road.
+MASSES.push({ at: [930, 650], parts: [
+  { p: [[927.7, 664.8], [958.2, 650.9], [949.8, 632.5], [944.8, 634.7], [938.2, 637.8], [931.4, 640.9], [919.2, 646.5]], h: 12.6, look: { wall: "#94805a", roof: "#4a4d52", style: "plain", gable: 1, eave: 8.6 } },
+  { p: [[913.8, 648.9], [922.3, 667.3], [927.7, 664.8], [919.2, 646.5]], h: 8.2, s: [0] },
+] });
+
 const INN = [770.1, 309.8];
 export const LOOKS = [
   // --- the west side, from the north
   { at: [918.6, 755.7], known: "map", wall: "#8f9498", style: "store", flat: 1, eave: 6.4, sign: BLACK },
-  { at: [905.8, 692.9], known: "map", wall: "#a9674a", roof: "#8d9296", style: "store", eave: 4.9, sign: "#2b4a94" },
+  // Rendered walls of different heights between square piers of brick with red bands, and boards in the windows.
+  { at: [905.8, 692.9], known: "photo", wall: "#eceae4", style: "fitted", flat: 1, eave: 3.5, cope: "#eceae4",
+    parapets: [[0, 4.3, 7.4, 4.45, 0.3], [8.4, 4.45, 14.6, 4.45], [15.6, 4.4, 21.4, 3.75, 0.3], [22.4, 3.9, 27.6, 3.9], [28.6, 3.9, 33.6, 3.9], [34.6, 4.3, 41, 4.3], [42, 3.9, 48, 3.9], [49, 3.75, 59.9, 4.4, 0.4]],
+    piers: { at: [7.9, 15.1, 21.9, 28.1, 34.1, 41.5, 48.5], wide: 1, high: 4.85, on: "#a08c5e", bands: "#96493a", out: 0.32 },
+    wins: [{ at: [11.5], wide: 6.1, from: 0.85, to: 2.75, lights: 4, behind: "#58b2d6" }, { at: [25, 31.1, 45], wide: 4.9, from: 0.85, to: 2.75, lights: 4, behind: "#6f8a5a" }].map((w) => ({ ...w, on: "#2f3a48", cill: 0, cross: 0 })),
+    panels: [[0, 59.9, -0.4, 0.22, "#9a8152", 0.05], [8.4, 14.6, 2.78, 3.02, "#3a434c", 0.3], [22.4, 27.6, 2.78, 3.02, "#3a434c", 0.3], [28.6, 33.6, 2.78, 3.02, "#3a434c", 0.3], [42, 48, 2.78, 3.02, "#3a434c", 0.3], [7.16, 7.32, 0, 3.1, "#26292c", 0.14], [7.08, 7.4, 3.1, 3.38, "#26292c", 0.2], [21.06, 21.2, 0, 2.9, "#26292c", 0.14], [17, 18, 0, 2.1, "#565d62", 0.06], [48.9, 49.04, 0, 2.9, "#26292c", 0.14]] },
   { at: [895.2, 661.5], known: "map", wall: PAINT, style: "plain", flat: 1, sign: "#2f7f4a" },
   { at: [891.6, 652.9], known: "map", wall: RED, roof: SLATE, style: "band", sign: "#2b5fa8", stacks: 1 },
   { at: [888.5, 647.6], known: "map", wall: RED, roof: SLATE, style: "band", sign: "#e6c42a", stacks: 1 },
@@ -75,17 +86,22 @@ export const LOOKS = [
   // --- the east side, from the north
   ...[[960.9, 805.2], [959.9, 796.3], [959.3, 789.1], [958.4, 779.9], [957.7, 772.8], [956.2, 763.1], [955.5, 756]].map((at, i) => ({ at, known: "photo", wall: i % 2 ? "#99604a" : "#a56a50", roof: SLATE, style: "plain", eave: 6.7, bays: [i % 2 ? 0.27 : 0.73], stacks: 1 })),
   { at: [953.4, 741.8], known: "map", wall: BUFF, style: "plain", flat: 1, sign: "#5f6a6e" },
-  { at: [919.4, 657.5], known: "old", wall: "#ded6c2", style: "plain", flat: 1, sign: "#2b4a94" },
-  { at: [912.8, 642.4], known: "old", wall: "#4f4540", style: "plain", flat: 1, sign: "#3a3f45", cope: "#d8d2c4" },
-  { at: [909.3, 633.9], known: "old", wall: PAINT, roof: SLATE, style: "plain", eave: 6.4, sign: "#e6b32a", stacks: 1 },
-  { at: [906.8, 628.3], known: "old", wall: PAINT, roof: SLATE, style: "plain", eave: 6.4, sign: "#2b5fa8" },
-  { at: [901.7, 617.8], known: "old", wall: "#eceaf0", style: "plain", flat: 1, sign: BLACK },
-  { at: [893, 592.3], known: "old", wall: PAINT, roof: SLATE, style: "plain", gable: 1, sign: "#5f8fb0" },
-  { at: [890.3, 585.1], known: "old", wall: "#e9e4d8", roof: SLATE, style: "plain", gable: 1, sign: "#a83028" },
-  { at: [888.1, 579.5], known: "old", wall: PAINT, roof: SLATE, style: "plain", gable: 1, sign: "#e6c42a" },
-  { at: [884.3, 570], known: "map", wall: STOCK, roof: SLATE, style: "plain", sign: "#3a3f45", stacks: 2 },
-  { at: [879.8, 558.6], known: "map", wall: RED, roof: SLATE, style: "band", sign: "#2b2630", stacks: 1 },
-  { at: [871.5, 540.9], known: "map", wall: "#b9845f", style: "plain", flat: 1, sign: "#2f7f4a", cope: "#e0d9c8" },
+  // A showroom of the thirties: bays between flat pillars, windows in many lights, and dark piers under a long brown board.
+  { at: [919.4, 657.5], known: "photo", wall: "#e6e4de", style: "fitted", flat: 1, eave: 7.9, cope: "#d6d4cc",
+    wins: [0, 1, 2, 3, 4].map((i) => ({ at: [2.3 + i * 4.06], wide: 2.8, from: 5, to: 6.55, lights: 4, on: "#d9dcdc", cross: 0.7 })),
+    panels: [...[0, 1, 2, 3, 4].flatMap((i) => [[4.06 * i + 4.06 - 0.32, 4.06 * i + 4.06 + 0.24, 4.05, 7.15, "#f1efe9", 0.14], [4.06 * i + 4.06 - 0.42, 4.06 * i + 4.06 + 0.34, 7.0, 7.2, "#dcdad2", 0.2]]), [0, 20.3, 7.2, 7.34, "#cfcdc4", 0.24]] },
+  { at: [912.8, 642.4], known: "photo", wall: "#5d4338", style: "fitted", flat: 1, eave: 8.75, cope: "#3f3a38", wins: [[4, 5.5], [6.25, 7.7]].map(([from, to]) => ({ at: [0, 1, 2, 3].flatMap((i) => [0.98 + 3.2 * i, 2.42 + 3.2 * i]), wide: 1.05, from, to, behind: "#a9bccb" })), panels: [3.82, 5.6, 7.8].map((h) => [0, 12.9, h, h + 0.24, "#6f4b3c", 0.03]) },
+  { at: [909.3, 633.9], known: "photo", wall: "#e9e6dc", roof: "#4d4f45", style: "fitted", flat: 1, brow: [3.6, 1.7], eave: 5.9, wins: [{ at: [1.8, 2.75, 5], wide: 0.68, from: 4.15, to: 5.15, arch: 1, on: "#5f6468" }] },
+  { at: [906.8, 628.3], known: "photo", wall: "#e9e7e2", roof: SLATE, style: "fitted", flat: 1, brow: [3.6, 1.4], eave: 5.9, wins: [{ at: [0.6], wide: 0.6, from: 4.2, to: 5.4 }, { at: [3.1, 4.1], wide: 0.8, from: 4.2, to: 5.5 }] },
+  { at: [901.7, 617.8], known: "photo", wall: "#e6e8ec", style: "fitted", flat: 1, eave: 7.6, wins: [{ at: [0.75], wide: 0.9, from: 4.3, to: 5.4 }, { at: [3.6, 5.4, 8.7, 10.5, 14.4], wide: 1.1, from: 4.6, to: 6.2, behind: "#8794a0" }], panels: [[2.1, 2.28, 3.7, 7.6, "#d3d6dc", 0.1], [0, 16.9, 3.72, 3.9, "#cfd1d6", 0.16]] },
+  { at: [893, 592.3], known: "photo", wall: "#c6c7c4", roof: "#4a4d52", style: "fitted", flat: 1, brow: [4, 2.1], eave: 6.4, wins: [{ at: [2.3, 6.7], wide: 2.6, from: 4.35, to: 6, lights: 4, cross: 0.7 }] },
+  { at: [890.3, 585.1], known: "photo", wall: "#dcdad4", roof: "#4a4d52", style: "fitted", flat: 1, brow: [4, 2], eave: 6.4, wins: [{ at: [3.1], wide: 5.6, from: 4.35, to: 5.9, lights: 7, cross: 0.72 }] },
+  { at: [888.1, 579.5], known: "photo", wall: "#efeeea", roof: "#4a4d52", style: "fitted", flat: 1, brow: [4, 2], eave: 6.3, stacks: 1, wins: [{ at: [1.15], wide: 1.3, from: 4.35, to: 5.7, lights: 3, cross: 0.7 }, { at: [3.9], wide: 1.6, from: 4.25, to: 5.7, lights: 3, cross: 0.7 }] },
+  { at: [884.3, 570], known: "photo", wall: "#b8926a", style: "fitted", flat: 1, eave: 10, top: "#3a3e42", cope: "#8f7452",
+    panels: [[0.9, 3.4], [5.1, 6.7], [8.7, 10.3], [11.9, 14.3]].map(([a, d]) => [a, d, 3.9, 9.35, "#a8a03c", 0.03]),
+    wins: [{ at: [2.15, 13.1], wide: 1.9, from: 4.05, to: 6.1, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [2.15, 13.1], wide: 1.9, from: 7, to: 9.1, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [5.9, 9.5], wide: 1.1, from: 4.7, to: 6, on: "#3a3e42", cross: 0 }, { at: [5.9, 9.5], wide: 1.1, from: 7.5, to: 8.8, on: "#3a3e42", cross: 0 }] },
+  { at: [879.8, 558.6], known: "photo", wall: "#b5a582", style: "fitted", flat: 1, eave: 9.4, top: "#6a4e3c", cope: "#3a3e42", panels: [[0.8, 2.9, 3.9, 9, "#93855f", 0.02]], wins: [{ at: [1.85], wide: 1.5, from: 4.1, to: 6, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [1.85], wide: 1.5, from: 6.9, to: 8.7, lights: 2, cross: 0, on: "#3a3e42", cill: 0, rail: 1 }, { at: [5.3, 7.8], wide: 1.6, from: 4.5, to: 5.9, lights: 2, cross: 0 }, { at: [5.3, 7.8], wide: 1.6, from: 7.1, to: 8.5, lights: 2, cross: 0 }] },
+  { at: [871.5, 540.9], known: "photo", wall: "#97764a", style: "plain", flat: 1, top: "#565b60", sign: "#2f7f4a", cope: "#6a5a44" },
   { at: [862.3, 522], known: "map", wall: PAINT, roof: TILE, style: "plain", sign: "#2f8a44" },
   { at: [856.1, 509], known: "old", wall: "#a9593f", roof: TILE, style: "plain", eave: 5.9, sign: NAVY, stacks: 2 },
   { at: [853.2, 501.4], known: "map", wall: PAINT, roof: SLATE, style: "plain", sign: "#a83028" },
@@ -115,8 +131,8 @@ export const LOOKS = [
 export const SHOPS = [
   // --- the west side, from the north
   { at: [918.6, 755.7], trade: "car repair", known: "map", boards: [{ u: 0.5, up: 4.7, wide: 11, high: 1.2, on: BLACK, says: [["HALFWORDS", WHITE], ["AUTOCENTRE", "#e8762a"]] }] },
-  { at: [905.8, 692.9], part: [0, 0.4], trade: "supermarket", known: "map", front: "#7f8488", open: "glass", panes: 11, door: 99, sill: 0.7, blinds: "#c9d3d8" },
-  { at: [905.8, 692.9], part: [0.4, 0.66], trade: "supermarket", known: "map", front: "#3a4a6a", sign: { on: "#26356f", says: [] }, strip: { on: "#e8762a", says: [] }, open: "glass", panes: 8, door: 4, sill: 0.15, goods: G.fruit, boards: [{ u: 0.5, up: 4.15, wide: 5.2, high: 1.5, on: "#26356f", says: [["ALDER", WHITE, 1.2]], lit: 1 }] },
+  { at: [905.8, 692.9], trade: "supermarket", known: "photo", boards: [{ u: 0.19, up: 3.75, wide: 1.15, high: 1.2, on: NAVY, says: [["ALDER", WHITE]], border: "#e8a22a", lit: 1 }, { u: 0.63, up: 3.72, wide: 2.3, high: 0.8, on: NAVY, says: [["ALDER", WHITE]], border: "#e8a22a", lit: 1 }] },
+  { at: [905.8, 692.9], part: [0.578, 0.684], trade: "supermarket", known: "photo", top: 3.2, sign: { on: "#3a434c", says: [], tall: 0.3 }, front: "#2f3a48", open: "glass", panes: 5, door: 2, sill: 0.15, goods: G.fruit, awning: { on: "#4a545e", reach: 1.5 } },
   { at: [895.2, 661.5], trade: "convenience", known: "map", sign: { on: "#2f7f4a", says: [["RETRO'S LOCAL", WHITE]] }, strip: { on: "#e6c42a", says: [["OFF LICENCE  GROCERIES  NEWS", BLACK]] }, front: "#2f5f42", open: "glass", panes: 4, door: 2, sill: 0.4, goods: G.tins, awning: { on: "#2f7f4a" } },
   { at: [891.6, 652.9], trade: "pawnbroker", known: "map", sign: { on: "#2b5fa8", says: [["A&T", "#f0c23a", 1.2], ["PAWNBROKERS", WHITE]] }, front: "#26508f", open: "glass", panes: 3, door: 1, sill: 0.8, goods: G.gold },
   { at: [888.5, 647.6], trade: "photographs", known: "map", sign: { on: "#e6c42a", says: [["PHOTO CENTRE", "#c8302a", 1.1]] }, front: "#e9e4d6", open: "glass", panes: 4, door: 2, sill: 0.5, goods: ["#3f7fc4", "#e9e4d6", "#d94a3a"] },
@@ -149,16 +165,24 @@ export const SHOPS = [
   { at: [756.6, 371.3], trade: "barber", known: "map", sign: { on: "#33383d", says: [["BURSA BARBERS", WHITE]] }, front: "#2b3036", open: "glass", panes: 3, door: 2, sill: 0.45, goods: ["#e9e4d6", "#c94c3c", "#3f6fa8"] },
 
   // --- the east side, from the north
-  { at: [957.8, 824.3], trade: "funeral directors", known: "map", sign: { on: "#2b4a5f", says: [["THE COPSE", WHITE, 1.1]], sub: [["FUNERAL CARE", WHITE]], serif: 1 }, front: "#26404f", open: "glass", panes: 3, door: 1, sill: 0.6, blinds: "#d8dcd6" },
-  { at: [919.4, 657.5], trade: "furniture", known: "map", sign: { on: "#eceef0", says: [["KISMET FURNITURE", "#26508f", 1.2]] }, front: "#e9e4d6", open: "glass", panes: 11, door: 5, sill: 0.2, goods: ["#c9a7a0", "#8f8a80", "#5f6a8f", "#d9c9a8"] },
-  { at: [912.8, 642.4], part: [0, 0.42], trade: "dry cleaners", known: "map", sign: { on: "#2f6fbe", says: [["DSHC DRY CLEANING", WHITE]] }, front: "#e6e8ea", open: "glass", panes: 3, door: 1, sill: 0.5, goods: ["#e9e4d6", "#8fa0ad", "#c9a7a0"] },
-  { at: [912.8, 642.4], part: [0.42, 1], trade: "restaurant", known: "map", sign: { on: BLACK, says: [["B4 LOUNGE", GOLD, 1.2]], lit: 1 }, front: "#2b2622", open: "glass", panes: 5, door: 2, sill: 0.4, blinds: "#4a3a34" },
-  { at: [909.3, 633.9], trade: "chicken", known: "map", sign: { on: "#e6b32a", says: [["CLUCK CHICKEN", "#c8302a", 1.1]], slant: 0.16 }, front: "#c8302a", open: "glass", panes: 3, door: 1, sill: 0.5, goods: ["#e8b23a", "#d4302c", "#efe4c8"] },
-  { at: [901.7, 617.8], part: [0, 0.55], trade: "restaurant", known: "map", sign: { on: "#8f2a2a", says: [["EASTERN KING", "#f0c86a", 1.15]] }, front: "#2b2622", open: "glass", panes: 6, door: 2, sill: 0.4, goods: G.food, awning: { on: "#2f3337" } },
+  { at: [957.8, 824.3], trade: "funeral directors", known: "photo", top: 4.4, sign: { on: "#4a5054", says: [], tall: 1.35 }, front: "#4a5054", open: "glass", panes: 4, door: 0, sill: 0.35, blinds: "#a9b4b6", boards: [{ u: 0.145, up: 1.2, wide: 0.92, high: 2.2, on: "#26356f" }] },
+  { at: [919.4, 657.5], trade: "furniture", known: "photo", top: 4, sign: { on: "#4a2f26", says: [["FURNITURE", WHITE, 0.6], ["KISMET", WHITE, 1.15], ["MATTRESS", WHITE, 0.6]], lit: 1, tall: 1.05, border: "#e6c42a" }, front: "#4a5560", open: "glass", panes: 5, door: 2, sill: 0.35, goods: ["#c9c4bc", "#8f8a80", "#a8503c", "#d9c9a8", "#5f7a5a"], boards: [0, 1, 2, 3, 4, 5].map((i) => ({ u: (0.5 + i * 3.86) / 20.3, up: 1.4, wide: 1, high: 3.1, on: "#46525e" })) },
+  { at: [912.8, 642.4], part: [0, 0.41], trade: "dry cleaners", known: "photo", sign: { on: "#2f8a5a", says: [["HDSC", WHITE, 1.2]], serif: 1, tall: 0.62 }, strip: { on: "#46b866", tall: 0.42, says: [["QUALITY DRY CLEANING", WHITE]] }, front: "#e6e8ea", open: "glass", panes: 4, door: 2, sill: 0.5, shelves: 2, goods: ["#e9e4d6", "#8fa0ad", "#c9a7a0", "#5f6a6e"] },
+  { at: [912.8, 642.4], part: [0.41, 0.735], trade: "restaurant", known: "photo", glow: "#ffc890", sign: { on: "#33383d", says: [["PLUCKY BEE", "#e6bc4a", 1.15]], sub: [["AFRICAN CUISINE", "#e6bc4a"]], lit: 1, tall: 0.95 }, front: "#33383d", open: "glass", panes: 3, door: 2, sill: 0.35, blinds: "#4a4a4a", boards: [{ u: 0.12, up: 2.1, wide: 0.6, high: 0.3, on: "#24272b", says: [["OPEN", "#6f8aff"]], lit: 1 }, { u: 0.22, up: 0.98, wide: 1.1, high: 0.95, on: "#3a3230", food: ["wings", "chips", "burger", "pizza"], across: 2, lit: 1 }, { u: 0.52, up: 1.1, wide: 0.9, high: 1.1, on: "#3a3230", food: ["pizza", "wings"], across: 1, lit: 1 }] },
+  { at: [912.8, 642.4], part: [0.735, 1], trade: "phones", known: "photo", sign: { on: "#a9cbe6", says: [["EGLISE MATIN CLAIR", "#26508f"]], sub: [["CHURCH UPSTAIRS  ALL WELCOME", "#26508f"]], tall: 0.95 }, strip: { on: "#3f8fd0", tall: 0.4, says: [["CALL SPOT", WHITE], ["MOBILE & ACCESSORIES", WHITE, 0.7]] }, front: "#4a5054", open: "glass", panes: 3, door: 1, sill: 0.2, shelves: 4, goods: ["#3f7fc4", "#e9e4d6", "#d94a3a", "#2b3036", "#e6c42a"], boards: [{ u: 0.83, up: 1.15, wide: 0.98, high: 2.3, on: "#8d9294" }, ...[0.35, 0.7, 1.05, 1.4, 1.75, 2.1].map((up) => ({ u: 0.83, up, wide: 0.98, high: 0.03, on: "#6f7678", out: 0.2 }))] },
+  { at: [909.3, 633.9], trade: "chicken", known: "photo", enter: 1, glow: "#ffcf9a", sign: { on: "#d0282e", says: [["CLUCK", WHITE], ["CHICKEN", WHITE]], cock: 0.34, sub: [["CATFORD", WHITE]], lit: 1, tall: 1.1 }, strip: { on: "#7a1f22", tall: 0.26, says: [["BEST FOOD SHOP FOR YARDS AROUND", "#f0c23a"]] }, front: "#c8282e", open: "glass", panes: 4, door: 1, sill: 0.45, counter: ["#c8302a", "#f0c23a", "#26292c"], boards: [
+    { u: 0.155, up: 1.35, wide: 0.72, high: 0.95, on: "#f4e02c", says: [["LOOK", "#c8302a"]], sub: [["INSIDE", "#c8302a"]], lit: 1 }, { u: 0.63, up: 2.02, wide: 0.72, high: 0.3, on: BLACK, says: [["OPEN", "#ff7a5a"]], lit: 1 }, { u: 0.63, up: 0.95, wide: 1.05, high: 0.7, on: WHITE, food: ["burger", "wings", "chips", "cup", "pizza", "burger"], across: 3, lit: 1 }, { u: 0.87, up: 1.35, wide: 0.7, high: 1.6, on: WHITE, food: ["wings", "burger", "chips"], across: 1, lit: 1 }] },
+  { at: [906.8, 628.3], part: [0.25, 1], trade: "money and haircuts", known: "photo", sign: { on: "#7fb2de", says: [], tall: 0.85 }, strip: { on: "#c8302a", says: [["SPLENDOUR BARBERS", WHITE]] }, front: "#2f78c8", open: "glass", panes: 4, door: 1, sill: 0.35, goods: ["#c8302a", "#e9e4d6", "#2b3036"], boards: [{ u: 0.26, up: 3.25, wide: 2.3, high: 0.8, on: "#8fbce6", says: [["FAB BUSINESS SERVICES", "#26508f"]], sub: [["COPIES  TICKETS  FORMS", "#26508f"]] }, { u: 0.75, up: 3.25, wide: 2.3, high: 0.8, on: "#eadb2c", says: [["JB MONEY", "#26409f", 1.25]] }, { u: 0.14, up: 1.3, wide: 0.7, high: 0.9, on: "#c8302a" }] },
+  { at: [901.7, 617.8], part: [0, 0.55], trade: "restaurant", known: "photo", front: "#6a352a", open: "arches", arches: [[1.1, 1.1, 2.4, 0], [3, 1.35, 2.75, 1], [5.1, 1.3, 2.55, 0], [7.4, 1.3, 2.55, 0]], boards: [{ u: 0.11, up: 3.25, wide: 1.5, high: 0.7, on: "#dfe6ea", says: [["EASTERN KING", "#26508f"]], sub: [["RESTAURANT", "#c8302a"]] }, { u: 0.45, up: 1.45, wide: 0.32, high: 1.2, on: WHITE }] },
   { at: [901.7, 617.8], part: [0.55, 1], trade: "tacos", known: "map", sign: { on: BLACK, says: [["ORAN TACOS", "#6fbf5a", 1.15]], lit: 1 }, front: "#24272b", open: "glass", panes: 5, door: 2, sill: 0.4, goods: ["#6fbf5a", "#e8b23a", "#c94c3c"], awning: { on: "#2f3337" } },
-  { at: [893, 592.3], trade: "dentist", known: "map", sign: { on: "#eceef0", says: [["DENTAL PRACTICE", "#2f6f9f"]] }, front: "#5f8fb0", open: "glass", panes: 5, door: 2, sill: 0.8, blinds: "#dfe8ea" },
-  { at: [888.1, 579.5], trade: "off licence", known: "map", sign: { on: "#e6c42a", says: [["LOCAL FOOD CENTRE", "#2f5f42"]] }, front: "#2f5f42", open: "glass", panes: 3, door: 1, sill: 0.4, goods: G.tins },
-  { at: [879.8, 558.6], trade: "desserts", known: "map", sign: { on: "#2b2630", says: [["CASPIAN'S", "#e88ab0", 1.2]], sub: [["DESSERTS", WHITE]], lit: 1 }, front: "#33262f", open: "glass", panes: 5, door: 2, sill: 0.4, goods: ["#e88ab0", "#efe0c0", "#8f4a34"] },
+  { at: [893, 592.3], trade: "estate agent", known: "photo", glow: "#e6ecff", sign: { on: "#26345c", says: [["ROBERTSON", WHITE], ["JAMESON", WHITE]], tight: 1, lit: 1, slant: 0.12, tall: 0.95 }, front: "#26345c", open: "glass", panes: 5, door: 3, sill: 0.4, shelves: 4, goods: ["#e9e4d6", "#8fa0ad", "#c94c3c", "#9fb48a"], boards: [{ u: 0.93, up: 3.28, wide: 0.5, high: 0.4, on: "#e6c42a" }] },
+  { at: [890.3, 585.1], trade: "vacant", known: "photo", top: 4, sign: { on: "#26304f", says: [], tall: 1.2 }, front: "#26304f", entry: { wide: 1.35, on: "#e4e6e6", door: "#f3f4f2" }, open: "glass", panes: 4, door: 9, sill: 0.3, blinds: "#3a3f48", boards: [
+    { u: 0.34, up: 1.8, wide: 0.95, high: 0.85, on: "#eadb2c", says: [["DAMP SOCKS", "#c22a7c"]], sub: [["LIVE SATURDAY", BLACK]] }, { u: 0.34, up: 0.85, wide: 0.95, high: 0.95, on: "#eadb2c", says: [["FOUR BANDS", BLACK]], sub: [["AND A RAFFLE", "#c22a7c"]] }, { u: 0.5, up: 1.35, wide: 0.9, high: 1.5, on: "#e87a8a", says: [["THE LATE TRAM", BLACK]], sub: [["ON THE GREEN", BLACK]] }, { u: 0.66, up: 1.35, wide: 0.95, high: 1.9, on: "#7a2f2a", says: [["LAUGHTER", "#f0c23a"]], sub: [["EVERY TUESDAY", WHITE]] }, { u: 0.87, up: 1.9, wide: 1.2, high: 0.8, on: "#8a5a3c", says: [["TWO TUBAS", "#efe5cd"]] }, { u: 0.81, up: 1, wide: 0.6, high: 0.85, on: "#4f8a5a", says: [["LOST CAT", WHITE]], sub: [["FOUND", WHITE]] }, { u: 0.92, up: 1, wide: 0.6, high: 0.85, on: "#a8623c" }] },
+  { at: [888.1, 579.5], trade: "food centre", known: "photo", enter: 1, glow: "#ffe4b4", top: 4, sign: { on: "#1f2224", says: [["RUSHEY FOOD CENTRE", WHITE, 1.05]], sub: [["OPEN ALL NIGHT", "#f0c23a"]], badge: "24", serif: 1, lit: 1, tall: 0.95 }, front: "#24272b", open: "glass", panes: 5, door: 2, sill: 0.1, shelves: 5, goods: [...G.fruit, ...G.tins] },
+  { at: [884.3, 570], part: [0.02, 0.25], trade: "off licence", known: "photo", sign: { on: BLACK, says: [["CORNER OF CATFORD", WHITE]], tall: 0.5 }, front: "#565b5e", open: "shutter", metal: "#a9adab" },
+  { at: [884.3, 570], part: [0.26, 0.69], trade: "flats", known: "photo", front: "#b5ab3a", top: 3.9, open: "wall", door: 0.55, timber: "#3a3e42", boards: [{ u: 0.55, up: 2.95, wide: 1.25, high: 0.75, on: "#3a3e42", says: [["THE HEIFERS", "#d9d6c4"]], sub: [["FLATS", "#d9d6c4"]] }] },
+  { at: [884.3, 570], part: [0.7, 1], trade: "second-hand goods", known: "photo", glow: "#dfe8ff", top: 4, sign: { on: "#4a3fa0", says: [["CASH", WHITE, 1.2], ["BOOSTERS", "#7fd08a", 1.1]], lit: 1, tall: 1.4 }, front: "#24272b", open: "glass", panes: 4, door: 1, sill: 0.2, shelves: 5, goods: ["#3f7fc4", "#e9e4d6", "#2b3036", "#8fa0ad", "#d94a3a"] },
+  { at: [879.8, 558.6], trade: "desserts", known: "photo", glow: "#ffb8d0", sign: { on: "#241f24", says: [["CASPIAN'S", "#f0b0c8", 1.2]], sub: [["DESSERTS", WHITE]], lit: 1, border: "#e8508a", tall: 0.85 }, front: "#33262f", open: "glass", panes: 5, door: 2, sill: 0.35, blinds: "#4a3f48", boards: [{ u: 0.2, up: 1.4, wide: 1.1, high: 0.5, on: "#33262f", says: [["OPEN", "#f07aa8"]], lit: 1 }] },
   { at: [871.5, 540.9], part: [0, 0.46], trade: "supermarket", known: "map", sign: { on: "#2f7f4a", says: [["KORUNA", "#f4cf3a", 1.2], ["SUPERMARKET", WHITE]] }, front: "#2f6f42", open: "glass", panes: 8, door: 4, sill: 0.3, goods: G.fruit, awning: { on: "#2f7f4a", says: [["POLISH  LITHUANIAN  ROMANIAN  BULGARIAN", WHITE]] } },
   { at: [871.5, 540.9], part: [0.46, 0.74], trade: "halal food", known: "map", sign: { on: "#c8302a", says: [["RAJAH'S", "#f4cf3a", 1.2], ["HALAL FOOD", WHITE]] }, front: "#c8302a", open: "glass", panes: 5, door: 2, sill: 0.5, goods: ["#e8b23a", "#6fb84f", "#c94c3c"] },
   { at: [871.5, 540.9], part: [0.74, 1], trade: "vacant", known: "map", sign: { on: "#8f8a80", says: [] }, front: "#6a6f74", open: "shutter", metal: "#9aa09e" },
@@ -199,6 +223,25 @@ const LOOPS = [820, 395, 180], PUMP = [812.6, 397.4, 316], SHAPE = [822, 470, 29
 /** By the point in MASSES of what they are on: whether there is a railing round the roof, and aerials as [x, y, height]. */
 const ROOFS = [{ on: [805, 380], masts: [[803, 384, 3.2], [806, 376, 2.4], [812, 377.5, 6.8]] }, { on: [833.3, 389.5], masts: [[830, 390.4, 2.6], [837.4, 388.8, 3]] }];
 
+/** What the shops put out, each by the wall it belongs to: metres along it from the left, metres out from it, and how it is turned against it. */
+const CHICKEN = [909.1, 637.1, 906.8, 631.8], GROCER = [887.8, 582.7, 885.7, 577.5];
+const by = ([ax, ay, bx, by]) => { const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, f = (Math.atan2(dy, -dx) * 180) / Math.PI; return (s, d, k, more = {}, turn = 0) => ({ k, x: round(ax + dx * s + dy * d), y: round(ay + dy * s - dx * d), f: (Math.round(f + turn) + 720) % 360, ...more }); };
+const LETTERS = [{ says: "BUS STOP", x: 899.7, y: 640.3, f: 207, wide: 3.6, long: 1.6, on: "yellow" }];
+const OUTSIDE = () => {
+  const c = by(CHICKEN), g = by(GROCER);
+  return [
+    c(1, 4.2, "hut", { wide: 1.65, low: 1, food: ["pizza", "burger", "cup", "chips", "wings", "wings"] }), c(5, 3.5, "hut", { wide: 1.65, food: ["burger", "burger", "wings", "chips"] }),
+    c(4.6, 1.3, "moped", {}, 70), c(3.1, 0.35, "feather", { up: 3.8, tall: 3.2, on: "#e9e4d6", food: ["wings", "burger", "wings", "pizza"] }), c(-0.35, 0.5, "feather", { up: 2.4, tall: 2.3, tilt: 0.22, food: ["burger", "wings", "pizza"] }), c(5.95, 0.5, "feather", { up: 1.9, tall: 1.6, tilt: 0.2, on: "#a8242a" }),
+    c(11.6, 2.1, "pillar"), g(2.8, 0.2, "stall", { wide: 5.5, deep: 2.6 }),
+    ...[[2.2, 1.1], [3.2, 1.1], [4.9, 1.1]].map(([s, d]) => by([889.9, 588.5, 887.8, 582.7])(s, d, "bollard", { on: "#e6c42a" })),
+    { k: "cabinet", x: 884.2, y: 587, f: 293, wide: 1.25, tall: 1.4, on: "#3c5a42" }, { k: "cabinet", x: 880.9, y: 583.7, f: 293, wide: 1.7, tall: 1.05, on: "#3c5a42" }, { k: "cabinet", x: 879.7, y: 582.3, f: 293, wide: 0.7, tall: 1.25, on: "#4a4d50" },
+    ...[[878.6, 580.6, 20], [877.7, 579.4, 32], [878.9, 578.4, 12]].map(([x, y, f]) => ({ k: "hire", x, y, f })), { k: "sign", x: 870.7, y: 585.9, f: 325, high: 1.15, disc: 0.98 },
+    { k: "sign", x: 904.6, y: 642.9, f: 27, high: 3, panels: [{ y: 2.7, wide: 0.5, high: 0.5, on: "#c8402f", says: [["BUS", 0.7]] }, { y: 1.5, wide: 0.3, high: 0.5, on: "#8f9a94", says: [["B", 0.05]] }] },
+    c(10.6, 1, "board", { frame: "#e9e4d6", on: "#e9e4d6", says: [["LUNCH", "#a83028"], ["ALL DAY", "#2b3036"]] }),
+    { k: "turret", x: 922.1, y: 667, f: by([922.3, 667.3, 913.8, 648.9])(0, 0, "").f, high: 8.6, on: "#e6e4de", dark: "#46525e", board: "#4a2f26" },
+  ];
+};
+
 const round = (v) => Math.round(v * 100) / 100;
 const inside = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
 
@@ -225,7 +268,13 @@ export function south({ scene, w, h, ground, above, under }) {
   for (const shop of scene.shops.slice(from)) if (shop.part) { const [ax, ay, bx, by] = shop.wall, on = (u) => [round(ax + (bx - ax) * u), round(ay + (by - ay) * u)]; shop.wall = [...on(shop.part[0]), ...on(shop.part[1])]; delete shop.part; }
   const top = ({ on, masts }) => { const { p, z, h: high } = scene.buildings.find((b) => inside(on, b.p)), foot = round(z + high); return { rail: { p, z: round(foot + 0.4) }, masts: masts.map(([x, y, tall]) => [x, y, foot, tall]) }; };
   scene.south = { kiosks: KIOSKS, loops: LOOPS, pump: PUMP, shape: SHAPE, roofs: ROOFS.map(top), spire: { at: [768.6, 305.6], foot: round(scene.buildings.find((b) => inside(INN, b.p)).z + 10.8) } };
-  scene.street.push(PILLAR);
+  // There is only paving before the grocer's now, and by the turning up the road.
+  scene.lines.push({ k: "plaza", p: [[953.4, 817.5], [954.2, 842]], w: 1 });
+  scene.areas = scene.areas.filter(({ k, p }) => k !== "grass" || !inside([880, 583], p));
+  scene.rails = scene.rails.filter(({ p }) => !inside([880, 583], p));
+  scene.paint = [...(scene.paint ?? []), ...LETTERS];
+  scene.street.push(PILLAR, ...OUTSIDE());
+  doors(scene);
   // The scan saw balconies and signs as leaves, and the stalls, vans and shoppers of one morning as bushes on the pavement.
   const houses = scene.buildings.filter(({ p }) => p.some((q) => beside(q, ROAD, 0) < WIDE + 30)), tall = MASSES.flatMap(({ parts }) => parts.map(({ p }) => p)), lawns = scene.areas.filter(({ k }) => k === "grass");
   for (let y = 331; y < 822; y++) for (let x = 720; x < 1010; x++) {
@@ -237,6 +286,8 @@ export function south({ scene, w, h, ground, above, under }) {
     if (under[i] && !scene.trees.some(([u, v, , wide]) => Math.hypot(u + 0.5 - q[0], v + 0.5 - q[1]) < wide + 1.5)) { above[i] = under[i] = 0; continue; }
     if (!under[i] && above[i] < 60 && !houses.some(({ p }) => inside(q, p) || beside(q, p) < 0.8) && !lawns.some(({ p }) => inside(q, p))) above[i] = 0;
   }
+  // Nothing grows in front of the shops by the turning.
+  for (let y = 818; y < 843; y++) for (let x = 945; x < 962; x++) { const i = (h - 1 - y) * w + x; if (!scene.trees.some(([u, v, , wide]) => Math.hypot(u - x, v - y) < wide + 1.5)) above[i] = under[i] = 0; }
   // Bare in winter until somebody has seen that they are not.
   for (const t of scene.trees) if (t[1] > 330 && t[1] < 822 && beside([t[0], t[1]], ROAD, 0) < WIDE) { t[4] ??= 0; t[5] ??= 0; }
   return LOOKS.length;
