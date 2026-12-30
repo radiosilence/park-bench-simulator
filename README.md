@@ -45,7 +45,7 @@ the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date),
 right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
-(seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you),
+(seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you; `stranger-6` to `stranger-10` are regulars),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
@@ -101,6 +101,24 @@ over there instead. One that cannot give a mood or a beat may return null for th
 Every sound goes through one gate, which the sound button shuts, and then a limit it cannot pass. Blasting is about -15 LUFS
 on the bench with peaks near half of full scale; the setting it comes with is about -29.
 
+## The regulars
+
+Seven people are out in Catford on most days, each with hours, an errand and an opinion of whatever you are doing.
+`sim/regulars.js` says who is about at a given minute of a given date, the same for everybody, and what each does in what
+order. They stay for one errand and do not come back until everybody else who is out has had a turn, except the Phils, who
+have an armchair to move. An open can, the speaker or a crow on the ground may interrupt them, once a visit.
+
+Most benches there have no path in front of them, so `sim/ways.js` searches the ground round the seat for a clear place to
+stand in view and a way in and out of it that avoids walls, railings, roads and other benches. Where there is no such place
+nobody comes. Mags watches the real buses: her hand goes up when one stops and beckons when it pulls out.
+
+Five of them are also among the strangers who ask to sit down, drawn from dice of their own so that the rest of the day's
+plan is as it was. The browser keeps how often you have seen each, how often they have sat with you, and whether you said no
+last time, and what they say when they ask follows from that. None of it touches the score.
+
+The words are in `regularwords.js`. The person on the bench has the same can as they do, so the jokes are for sharing:
+nobody is a threat or a warning, nobody is based on anybody, and drugs are never shown or mentioned.
+
 ## How it is put together
 
 `site/src/sim` holds the rules and knows nothing about drawing, so a simulated player can play hundreds of afternoons in
@@ -134,7 +152,8 @@ change twelve times a second on purpose, as a drawn film does.
 There are no recorded movements. `draw/motion.js` has the springs, the two-boned limbs and the feet; `draw/body.js` makes
 a person of them, `draw/birdbody.js` a bird and `draw/dogs.js` a dog. A foot that is down stays exactly where it was put,
 and the hips, back, arms and head follow from the feet through springs, so walking, stopping, turning and sitting down
-run into one another with no change of pose to hide. Each person in `FIGURES` (`draw/people.js`) is a build, a manner of
+run into one another with no change of pose to hide. Each person in `FIGURES` (`draw/people.js`) and `REGULARS`
+(`draw/regulars.js`) is a build, a manner of
 walking and what they carry; `draw/carriers.js` is two people with something between them. These sums know nothing of
 three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted feet and no jumps at any frame rate.
 
