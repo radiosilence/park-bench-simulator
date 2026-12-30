@@ -43,6 +43,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | | Go home | ends the afternoon there; it takes two presses |
 | hold Space, or press and hold the picture | | let time go quickly; the first long sit mentions it |
 | click a bird | | who it is and what it likes |
+| click your bicycle | | one line about it |
 
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
@@ -292,6 +293,12 @@ with the afternoon, so that a page that goes before the end still leaves one (`p
 Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
 `checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
 
+The player comes on a bicycle, which is near whichever bench they are on: `sim/bike.js` chooses the place and
+`draw/bike.js` draws it, with its stickers and its rear guard from `draw/bikeart.js`. It is locked to a railing if there
+is one within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. It
+is never in a gate, a flowerbed or the road, nor between a sitter and the shade. It changes no walking time and no rule,
+and nobody takes it. A crow or a robin may sit on the saddle.
+
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
 even in the calculation and its coins of light are decoration; hedges are filled solid; low clutter within 2.5 m of a seat
 is cleared, because the scan includes the bench itself. Clouds drift at about a fifth of the speed of the wind, because an
@@ -328,6 +335,12 @@ address in the page is therefore relative, except the preview picture in `index.
 `site/data/park` is repacked from bpp-sun by `pipeline/park.mjs`, and `site/data/catford` is cut from the rushey-sun scan by
 `pipeline/catford.mjs`. Only listed fields are copied, and pubs and shops lose their names; the ones on the shop fronts are made up. Bench inscriptions are
 other people's memorials and are left out of the data as well as the page; a test holds that line.
+
+The names lettered on the view from above are in `names.json`, beside each scene. `pipeline/names.mjs` picks them out of the
+raw OpenStreetMap answers that the two sun projects keep, by class for roads and paths and from a list for public places, so
+that no shop, pub or house is named. `site/src/draw/lettering.js` lays them out for the view: along the road, never upside
+down, clear of the benches and their signs, in the sun where it can, and by rank, so that from high up only the main roads
+are left. Something without a name on the map, such as the lake in Beckenham Place Park, has none in the picture.
 
 ### The greens along Rushey Green
 

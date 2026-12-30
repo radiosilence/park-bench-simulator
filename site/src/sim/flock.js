@@ -74,6 +74,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     const ends = seat.arms === false ? [at("arm", e * 0.86, -0.1, 0.47, -e * 0.9), at("far", -e * 0.84, -0.1, 0.47, e * 0.5)] : [at("arm", e * 0.82, -0.235, mood.can ? 0.851 : 0.682, -e * 0.9), at("far", -e * 0.82, -0.16, 0.682, e * 0.5)];
     return [...ends, at("rail1", -e * 0.62, 0.317, 0.9, 0), at("rail2", -e * 0.2, 0.317, 0.9, 0.2), at("rail3", -e * 0.41, 0.317, 0.9, -0.1)];
   }
+  /** Where there is room for one more: the far parts of the bench, and the bicycle that whoever sits there came on. */
+  const roosts = () => { const bike = seat.bike?.(); return [...benchSpots().filter((s) => s.name !== "arm"), ...(bike ? [{ name: "bike", ...bike }] : [])].filter((s) => !taken(s.name)); };
   /** On top of the little speaker, which a robin takes for a rival. */
   const topOf = () => { const [x, z, h] = speakerSpot({ back: seat.arms ?? seat.back, table: seat.table }, seat.end); return { name: "speaker", ...local(x, z), z: seat.z + h + 0.144, yaw: seat.yaw + Math.PI + seat.end * 0.6 }; };
   const boot = () => { const [x, z, h] = seat.end > 0 ? [-0.135, -1.13, 0.236] : [0.1, -1.08, 0.236]; return { name: "boot", ...local(seat.end * 0.42 + x, z), z: seat.z + h, yaw: seat.yaw + Math.PI + 0.4 }; };
@@ -323,9 +325,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   // --- what each kind does with its afternoon
   /** A friend's idea of company: the back of the bench, the far arm, or standing about near your feet. */
   function* company(b) {
-    const spots = benchSpots().filter((s) => s.name !== "arm" && !taken(s.name));
-    const r = rnd();
-    if (r < 0.34 && spots.length) { yield* fly(b, any(spots), { spot: "?" }); return yield* rest(b, between(5, 13)); }
+    const spots = roosts(), r = rnd();
+    if (r < 0.34 && spots.length) { const on = any(spots); yield* fly(b, on, { spot: on.name }); return yield* rest(b, between(5, 13)); }
     if (r < 0.8) {
       const p = clearing(between(1.6, 3.4));
       if (p) { if (gap(b, p) > 3 || b.at !== "ground") yield* fly(b, p); else yield* go(b, p); if (rnd() < 0.3) yield* preen(b); return yield* rest(b, between(2, 6), { face: rnd() < 0.5 ? towards(b, sitter) : null }); }
@@ -474,6 +475,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     const r = rnd(), arm = benchSpots()[0];
     if (arm && bold > 0.24 && r < 0.4 && !mood.busy && !taken("arm") && !flock.gifts.some((g) => g.on === "arm")) { yield* fly(b, arm, { spot: "arm" }); tell("arm", { who: b.id, can: !!mood.can && !seat.table, table: !!seat.table }); if (rnd() < 0.6) yield* caw(b); for (const end = t + between(4, 8); t < end && !mood.busy;) yield* rest(b, 0.3); if (mood.busy) { const p = clearing(1.6); if (p) yield* fly(b, p); } return; }
     if (bold > 0.14 && r < 0.72 && !seat.table && !taken("boot")) { yield* fly(b, boot(), { spot: "boot" }); tell("boot", { who: b.id }); return yield* rest(b, between(5, 9), { face: seat.yaw + Math.PI + 0.35, lean: 0.62 }); }
+    const bike = r > 0.9 && seat.bike?.();
+    if (bike && !taken("bike")) { yield* fly(b, bike, { spot: "bike" }); if (rnd() < 0.5) yield* caw(b); return yield* rest(b, between(5, 10)); }
     const p = clearing(clamp(comfort(b), 1.4, 3) * between(1, 1.4));
     if (p) { if (b.at !== "ground" || gap(b, p) > 2) yield* fly(b, p); else yield* go(b, p); }
     if (rnd() < 0.25) yield* caw(b);
@@ -484,7 +487,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   // --- the army
   const RANK = [[-1.5, -3], [1.5, -3], [-0.5, -3.3], [0.5, -3.3], [-2.4, -2.4], [2.4, -2.4], [-3.1, -1.5], [3.1, -1.5]];
   function* rank(b, i) {
-    const spots = benchSpots().filter((s) => s.name !== "arm" && !taken(s.name)), [x, z] = RANK[i % RANK.length], p = local(x, z);
+    const spots = roosts(), [x, z] = RANK[i % RANK.length], p = local(x, z);
     if (i % 3 === 2 && spots.length) { yield* fly(b, spots[0], { spot: spots[0].name }); return yield* rest(b, between(9, 13)); }
     if (ok(p)) { yield* fly(b, { ...onGround(p), yaw: seat.yaw }); return yield* rest(b, between(9, 12), { face: seat.yaw + x * 0.15, watch: null }); }
     yield* up(b);
