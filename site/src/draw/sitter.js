@@ -4,7 +4,7 @@ import { solidMaterial } from "./plate.js";
 import { createCan } from "./lager.js";
 import { createHands } from "./hands.js";
 import { createBox } from "./speaker.js";
-import { heightAt } from "../sim/world.js";
+import { footing } from "../sim/sides.js";
 import { speakerSpot } from "../sim/things.js";
 
 const c = (hex) => new THREE.Color(hex);
@@ -183,7 +183,7 @@ function createThings(material, plate) {
 const SMALL = 2048, SMALL_REACH = 7;
 
 export function createSeats(world, plate) {
-  const place = (seat) => new THREE.Matrix4().compose(new THREE.Vector3(seat.x, heightAt(world, seat.x, seat.y), -seat.y),
+  const place = (seat) => new THREE.Matrix4().compose(new THREE.Vector3(seat.x, footing(world, seat), -seat.y),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(seat.f * Math.PI) / 180), new THREE.Vector3(1, 1, 1));
   const parts = { bench: builder(), stool: builder(), table: builder() };
   benchParts(parts.bench, true);
@@ -261,14 +261,14 @@ export function createSeats(world, plate) {
     eye(seat, end) {
       const f = (seat.f * Math.PI) / 180, back = 0.5, right = [Math.cos(f), Math.sin(f)], ahead = [Math.sin(f), Math.cos(f)];
       const x = seat.x + right[0] * end * END - ahead[0] * back, y = seat.y - right[1] * end * END - ahead[1] * back;
-      return new THREE.Vector3(x, heightAt(world, seat.x, seat.y) + 1.32, -y);
+      return new THREE.Vector3(x, footing(world, seat) + 1.32, -y);
     },
     /** Gives the sharp shadow to something else, standing at `at`, where nobody sits. */
     pose(object, at) { model = { object, at }; },
     /** `near` is anybody else close enough to need as sharp a shadow. */
     drawSmall(renderer, sun, near) {
       if (!model && (!hero || !sitter.visible)) return;
-      const mid = model?.at ?? new THREE.Vector3(hero.x, heightAt(world, hero.x, hero.y) + 0.4, -hero.y);
+      const mid = model?.at ?? new THREE.Vector3(hero.x, footing(world, hero) + 0.4, -hero.y);
       eye.position.copy(mid).addScaledVector(sun, 20);
       eye.lookAt(mid);
       eye.updateMatrixWorld();
