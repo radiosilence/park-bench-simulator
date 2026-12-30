@@ -121,7 +121,7 @@ export function createNight(renderer, world, plate, palette, town) {
   if (town) {
     const xs = fixed.map((l) => l.x), ys = fixed.map((l) => l.y), x0 = Math.min(...xs) - 16, y0 = Math.min(...ys) - 16, w = Math.max(...xs) + 16 - x0, h = Math.max(...ys) + 16 - y0;
     plate.uPoolBox.value.set(x0, y0, w, h);
-    far = { target: sheet(Math.round(w * 2), Math.round(h * 2)), stale: true };
+    far = { target: sheet(Math.round(w), Math.round(h)), stale: true };
     near = sheet(FINE, FINE);
   }
   return {
