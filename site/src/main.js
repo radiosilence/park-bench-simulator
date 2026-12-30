@@ -5,6 +5,7 @@ import { createHeading } from "./draw/heading.js";
 import { createPlay } from "./play.js";
 import { createSound } from "./sound.js";
 import { createTape } from "./music/tape.js";
+import { STREET } from "./music/street.js";
 import { showEnding } from "./ending.js";
 import { afternoons, present, PLACES, PICKED, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
 import { putAside, post, shoebox, tallyOf } from "./cards.js";
@@ -38,7 +39,7 @@ const skyFor = ({ date, options = {} }) => skyOf(date, options.sky ?? (at && !mo
 const carried = (place, date, sky) => (sky && !PICKED.some((a) => a.place === place && same(a.date, date)) ? { sky } : {});
 
 // The speaker plays what it is given here: anything with the methods described in music/tape.js.
-const print = $("print"), renderer = createRenderer(print), sound = createSound(createTape()), worlds = new Map(), loading = new Map();
+const print = $("print"), renderer = createRenderer(print), sound = createSound(createTape(), createTape({ tunes: STREET })), worlds = new Map(), loading = new Map();
 const making = createMaking({ calm }), LEFT_OFF = Symbol("the page has gone on to something else");
 const sittings = createSittings({ latest, remember });
 let scene = null, frames = 0, before = 0, screen = "", turn = 0, hold = null; // `hold` is what this tab has of the afternoon in the picture, if that is kept

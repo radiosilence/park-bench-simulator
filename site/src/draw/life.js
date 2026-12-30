@@ -9,6 +9,8 @@ import { createPerson, FIGURES, PASSERS, CALLERS } from "./people.js";
 import { createCarriers, HAULIERS } from "./carriers.js";
 import { createDog, DOGS } from "./dogs.js";
 import { createRegulars, PHILS, REGULARS } from "./regulars.js";
+import { createFriends } from "./friends.js";
+import { standing } from "../sim/friends.js";
 import { regularOf, WET } from "../sim/regulars.js";
 import { underRoost } from "../sim/pigeons.js";
 import { createUmbrellas } from "./umbrellas.js";
@@ -248,6 +250,9 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   const events = [], you = { at: [0, 0, 0] }, WIDE = { sofa: 1, phils: 0.6 };
   const things = [...(world.bins ?? []).map((b) => [b.x, b.y]), ...(world.shrubs ?? []), ...(world.saplings ?? [])], clear = (x, y) => free(x, y) && !things.some(([u, v]) => Math.hypot(u - x, v - y) < 0.6) && !["water", "road"].includes(ground.kind(x, y)) && !underRoost(world, x, y);
   const regulars = world.place === "catford" ? createRegulars({ date, person, go, free: clear, parted: (x, y) => crosses(world, [seat.x, seat.y], [x, y]), seen, heightOf: at, lanes, plate, casts, ground: (x, z) => at(x, -z), group: near, seats: world.seats, calm }) : null;
+  // The friends outside the cafe are not made until the first evening that they are out.
+  const there = standing(world);
+  let friends = null;
   /** Everybody the callers in words.js may be. */
   const callerOf = (who) => regularOf(who) ?? CALLERS[who % CALLERS.length];
 
@@ -258,6 +263,14 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     events,
     /** The regulars of the place, if it has any. */
     regulars,
+    /** What the friends' speaker throws on the pavement. */
+    get glows() { return friends?.glows ?? []; },
+    /** Has the friends out, or not: see `move` in draw/friends.js. */
+    party(dt, how) {
+      if (!friends && !how.is) return;
+      friends ??= createFriends({ there, person: (look) => createPerson(look, kit()), plate, casts, ground: (x, z) => at(x, -z), group, seen, calm });
+      friends.move(dt, how);
+    },
     /** Where people go by: metres in front of the seat, and how far to either side. */
     get lane() { return lane; },
     /** Points along that line, from one end to the other, or none if somebody walked here and saw who has been by. */
@@ -279,6 +292,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       walks = [];
       call = guest = hound = null;
       regulars?.settle(to, lane);
+      friends?.settle();
       for (const f of flakes) { f.p = null; f.lies = 0; }
     },
     /** Whoever is on foot has got as far as this. Those who are about go on with what they are doing, and the next to come go by here. */
@@ -303,7 +317,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     /** The dog here puts its head back, if it is the kind that does. */
     sing() { if (hound) hound.sings = 2.2; },
     /** Where everybody on their feet is, and how much room they take up to either side. */
-    get folk() { return [...walks, call, guest].filter((o) => o?.p && !o.p.body.seated).map(({ kind, p }) => ({ x: p.at[0], y: -p.at[2], r: WIDE[kind] ?? 0.24 })).concat((regulars?.here ?? []).map(({ id, p }) => ({ x: p.at[0], y: -p.at[2], r: WIDE[id] ?? 0.24 }))); },
+    get folk() { return [...walks, call, guest].filter((o) => o?.p && !o.p.body.seated).map(({ kind, p }) => ({ x: p.at[0], y: -p.at[2], r: WIDE[kind] ?? 0.24 })).concat((regulars?.here ?? []).map(({ id, p }) => ({ x: p.at[0], y: -p.at[2], r: WIDE[id] ?? 0.24 })), friends?.folk ?? []); },
     /** Where every dog about is, and whether it is drawn. */
     get dogs() { return [...walks.map((w) => [w.kind, w.p.things?.dog]), ["caller", hound?.d]].filter(([, d]) => d).map(([id, d]) => ({ id, x: d.at[0], y: -d.at[2], drawn: d.mesh.visible })); },
     get dog() { return hound && hound.state !== "goes" ? hound.who : null; },

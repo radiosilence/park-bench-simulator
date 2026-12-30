@@ -60,6 +60,14 @@ export const FOX = {
   bolts: ["The fox was there, and then it wasn't."],
 };
 
+/** The four outside the cafe: when they are first noticed, when somebody walks over, when there are two speakers, and once theirs is off. */
+export const FRIENDS = {
+  there: ["Four friends outside the cafe have a speaker the size of a fridge, with lights. They're very proud of it, and they're right.", "There's bass coming through the bench. It's four friends outside the cafe, and a speaker with lights on."],
+  over: ["The one telling the story puts a hand up to you, and doesn't stop telling it.", "They make room, the way people do when there's plenty. You've missed the start of the story. Everybody has."],
+  ours: ["She looks at your speaker, and then at hers. Then she nods, one owner to another."],
+  goodbyes: ["The music's off. Now there's only the goodbyes, which take longer.", "That's the last tune. They've been leaving for ten minutes, and nobody has moved."],
+};
+
 /** It is light again, and another day, on the same bench. */
 export const DAWN = "It's got light. Same bench, new day, and everything's where you left it.";
 export const GOING = (warm, after) => `Home, with ${warm ? `${some(warm, "minute")} well spent, and ${after} after dark` : `${some(after, "minute")} well spent in the dark`}? Press it again if you mean it.`;

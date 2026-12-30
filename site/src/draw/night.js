@@ -139,8 +139,8 @@ export function createNight(renderer, world, plate, palette, town) {
       plate.uStrong.value += strong * power;
       plate.uSunTint.value.lerp(MOON, power);
     },
-    /** Paints the light round the eye, with whatever is driving about in it. */
-    draw(at) {
+    /** Paints the light round the eye, with whatever is driving about in it and whatever else `glows`. */
+    draw(at, glows = []) {
       if (!town || plate.uLamps.value <= 0) return;
       const still = fixed.reduce((n, one) => n + (one.shop && isLit(one.shop, minute) ? 1 : 0), 0);
       if (still !== lit) { lit = still; far.stale = true; }
@@ -155,6 +155,7 @@ export function createNight(renderer, world, plate, palette, town) {
         brush.add({ x: vx - e * tail, y: vy - n * tail, out: [-e, -n], half: 0.8, deep: 3.4, spread: 0.12, hue: TAIL });
         if (bus) for (const s of [-1, 1]) brush.add({ x: vx + n * s * 1.25, y: vy - e * s * 1.25, out: [n * s, -e * s], half: 4.6, deep: 3.2, spread: 0.2, hue: WINDOW });
       }
+      for (const one of glows) brush.add(one);
       brush.paint(renderer, near, plate.uPoolNearBox.value);
       plate.uPools.value = far.target.texture;
       plate.uPoolsNear.value = near.texture;
