@@ -8,7 +8,7 @@ import { planDay, KNOWS } from "../site/src/sim/plan.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { scout, scouts, ARMY, ESCORT, LONG_WALK } from "../site/src/sim/flock.js";
 import { madeSky } from "../site/src/sim/weather.js";
-import { PACE, AHEAD, NEAR_ENOUGH, TWIG, SETTLE, CHILL } from "../site/src/sim/things.js";
+import { AHEAD, NEAR_ENOUGH, TWIG, SETTLE, CHILL } from "../site/src/sim/things.js";
 
 const days = +(process.argv[2] ?? 3), only = process.argv[3];
 let seed = 7;
@@ -59,7 +59,7 @@ function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = 
     return best;
   }
   while (state.phase !== "over") {
-    if (state.caller) { round.answer(state.caller.type === "dog" ? does("dog") : does("share")); seconds += 5; continue; }
+    if (state.caller) { round.answer(state.caller.type === "dog" ? does("dog") : does("share")); continue; }
     if (thing && !state.out) round.takeOut(thing);
     if (does("drink")) round.open();
     if (does("drink") && rnd() < 0.05) round.swig();
@@ -73,7 +73,6 @@ function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = 
       const next = moves ? find() : null;
       if (next !== null && next !== undefined && state.t + a.walk(state.seat, next) + SETTLE < a.sunset) {
         round.walkTo(next, { escort: crows >= ARMY && a.walk(state.seat, next) >= LONG_WALK ? ESCORT : 0 });
-        seconds += 18;
         if (state.phase !== "over" && harm(state.seat, state.end, state.t) > 0.3) round.shuffle();
         continue;
       }
@@ -85,9 +84,9 @@ function play(a, plan, { moves = true, error = 0, uses = [], crows = 0, thing = 
       planted = state.t;
       if (rnd() < 0.6 && Math.abs((rnd() * 2 - 1) * error * TWIG) <= NEAR_ENOUGH) known = state.t + AHEAD;
     }
-    seconds += round.pass(0.5) / PACE[state.out?.kind ?? (state.can?.left ? "lager" : "idle")];
+    round.pass(0.5);
   }
-  return { spent: state.warm, benches: state.log.filter((e) => e.type === "sit").length, longest: state.longest, seconds };
+  return { spent: state.warm, benches: state.log.filter((e) => e.type === "sit").length, longest: state.longest };
 }
 
 const careful = ["shuffle", "can", "twig", "share", "dog", "cat", "paper"], without = (what) => careful.filter((c) => c !== what), judge = { error: 0.3, uses: careful };
@@ -130,11 +129,11 @@ function sit(world, place, sky, who) {
 for (const place of fs.readdirSync(DATA).filter((p) => fs.existsSync(`${DATA}/${p}/ground.gz`) && (!only || p === only))) {
   const world = loadPlace(place), clear = sit(world, place, null, Object.keys(people)), ideal = clear.map((s) => s.best), spent = (list) => mean(list.map((r) => r.spent));
   console.log(`\n${place}: minutes well spent under a clear sky, by season`);
-  row("", Object.keys(seasons), "      mean   benches   longest   minutes of play");
+  row("", Object.keys(seasons), "      mean   benches   longest");
   row("best route found", [...ideal, mean(ideal)]);
   for (const who in people) {
     const all = clear.flatMap((s) => s.cells[who]), of = (key) => mean(all.map((r) => r[key]));
-    row(who, [...clear.map((s) => spent(s.cells[who])), of("spent")], `${of("benches").toFixed(1).padStart(10)}${of("longest").toFixed(0).padStart(10)}${(of("seconds") / 60).toFixed(1).padStart(18)}`);
+    row(who, [...clear.map((s) => spent(s.cells[who])), of("spent")], `${of("benches").toFixed(1).padStart(10)}${of("longest").toFixed(0).padStart(10)}`);
   }
   // The same dates and benches under other skies: the mean of the four seasons, and then the worst of the wet ones apart.
   const under = Object.entries(skies).map(([, sky]) => (sky ? sit(world, place, sky, several) : clear)), wet = under[Object.keys(skies).indexOf("wet")];

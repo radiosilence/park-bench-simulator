@@ -7,7 +7,7 @@ import { createSound } from "./sound.js";
 import { createTape } from "./music/tape.js";
 import { STREET } from "./music/street.js";
 import { showEnding } from "./ending.js";
-import { afternoons, present, PLACES, PICKED, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
+import { afternoons, present, PLACES, PICKED, FIRST_AFTERNOON, sameDay, scoreKey } from "./afternoons.js";
 import { putAside, post, shoebox, tallyOf } from "./cards.js";
 import { openShoebox } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
@@ -17,7 +17,7 @@ import { kindOf, SUNNY, MADE } from "./sim/weather.js";
 import { KIND, TODAY, ANY_DAY, NO_SUN, LAST_SUN } from "./skywords.js";
 import { createPace } from "./pace.js";
 import { createMaking } from "./making.js";
-import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ELSEWHERE, MAKING } from "./words.js";
+import { shortDate, dateWords, clockWords, escaped, FIRST_COVER, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ELSEWHERE, MAKING } from "./words.js";
 import * as N from "./nightwords.js";
 import { RULES, SETTLE } from "./sim/things.js";
 import { dial } from "./dial.js";
@@ -32,7 +32,7 @@ document.body.classList.toggle("bare", params.has("bare"));
 
 const at = dateIn(params, "d"), date = at ?? { y: 2026, m: 10, d: 1 }, named = oneOf(params, "place", Object.keys(PLACES)), place = named ?? "park";
 const moment = ["seat", "t", "view", "thing"].some((k) => params.has(k)), air = oneOf(params, "sky", Object.keys(MADE));
-const noonOf = ({ y, m, d }) => Date.UTC(y, m - 1, d, 12), same = (a, b) => noonOf(a) === noonOf(b);
+const noonOf = ({ y, m, d }) => Date.UTC(y, m - 1, d, 12), same = sameDay;
 /** The sky of an afternoon: the one it was chosen with, or the day's own. One in the address goes with the afternoon there, or with all of them if there is none. */
 const skyFor = ({ date, options = {} }) => skyOf(date, options.sky ?? (at && !moment ? null : air));
 /** What of a clear sky goes on to another date. One that came with a hand-picked afternoon stays with that. */
@@ -120,7 +120,7 @@ function cover() {
   if (($("box").hidden = !played && !latest("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : played ? "Sit down" : "Sit down for the first time";
-  const how = !left ? (news || sunless ? "" : present().t === null ? COVER : played ? N.COVER : N.FIRST_COVER) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
+  const how = !left ? (news || sunless ? "" : played ? (present().night ? N.COVER : COVER) : present().night ? N.FIRST_COVER : FIRST_COVER) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
   $("cover").querySelector("p").textContent = [news, how, sunless].filter(Boolean).join(" ");
 }
 async function title() {
@@ -136,11 +136,11 @@ async function title() {
 
 /** Says so on the cover when today has no sun, and offers the last day that had. The first afternoon is always a sunny one, so nobody is told before that. */
 async function withoutSun() {
-  const mine = turn, { date, t } = present(), sky = skyFor({ date });
+  const mine = turn, { date, night } = present(), sky = skyFor({ date });
   await sky.come;
-  const kind = kindOf(sky.sky), light = t === null && SUNNY.includes(kind), sun = light ? null : await lastSunny();
+  const kind = kindOf(sky.sky), light = !night && SUNNY.includes(kind), sun = light ? null : await lastSunny();
   if (mine !== turn || light) return;
-  sunless = `${t === null ? NO_SUN[kind] : N.NO_SUN}${sun ? ` ${LAST_SUN(sun)}` : ""}`;
+  sunless = `${night ? N.NO_SUN : NO_SUN[kind]}${sun ? ` ${LAST_SUN(sun)}` : ""}`;
   cover();
   if (!sun) return;
   $("sunny").textContent = `Sit down on ${shortDate(sun)}`;
@@ -194,7 +194,7 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
   function settle({ warm, byHand }, kind) {
     if (settled || !plain) return;
     settled = true;
-    const key = scoreKey(place, date, options.seat, kind), scores = latest("well", {});
+    const key = scoreKey(place, date, options, kind), scores = latest("well", {});
     last = byHand ? 0 : (scores[key] ?? 0);
     if (!byHand && warm) remember("well", { ...scores, [key]: Math.max(last, warm) });
   }
@@ -218,7 +218,7 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
     // The night has run into the next day. It is laid once the frame that it was light in is over.
     onDawn: (day, next, seated) => setTimeout(async () => {
       if (mine !== turn) return;
-      const air = carried(place, date, options.sky), laid = await lay({ place, date: day, options: { ...seated, ...air }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain, left: next, held: plain ? sittings.take() : null });
+      const air = carried(place, date, options.sky), laid = await lay({ place, date: day, options: { ...seated, ...air, now: 0 }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain, left: next, held: plain ? sittings.take() : null });
       if (!laid) return;
       show("margin");
       laid.start();
@@ -266,9 +266,9 @@ async function choose(place = recall("place", "park"), sent = null) {
   for (const a of list) {
     const b = $("list").querySelector(`[data-id="${a.id}"]`), sky = skyFor(a);
     sky.come.then(() => {
-      const kind = kindOf(sky.sky), best = scores[scoreKey(a.place, a.date, a.options.seat, kind)];
+      const kind = kindOf(sky.sky), best = scores[scoreKey(a.place, a.date, a.options, kind)];
       if (kind !== "clear") b.querySelector("span").textContent += `, ${KIND[kind]}`;
-      if (best && a.options.now === undefined) b.insertAdjacentHTML("beforeend", `<em>${escaped(best)}</em>`);
+      if (best) b.insertAdjacentHTML("beforeend", `<em>${escaped(best)}</em>`);
     });
   }
   pick(list.find((a) => a.id === picked?.id && a.place === place) ?? list.find((a) => a.place === place));
@@ -301,7 +301,7 @@ async function pick(afternoon) {
     ...air(),
     hold: (on) => { if (picked.options.start === undefined) laid.hold(on ? $("sweep").valueAsNumber : null); },
     turn: (t) => { laid.hold(t); setStart(t === usual ? undefined : t); },
-    day: (date) => { const options = { start: picked.options.start, ...carried(picked.place, picked.date, picked.options.sky) }, listed = offered.find((a) => a.daily && a.place === picked.place && same(a.date, date)); pick(listed ? { ...listed, options } : { id: "any", place: picked.place, date, options }); },
+    day: (date) => { const options = { start: picked.options.start, ...carried(picked.place, picked.date, picked.options.sky) }, listed = offered.find((a) => a.daily && a.place === picked.place && same(a.date, date)); pick(listed ? { ...listed, options: { ...listed.options, ...options } } : { id: "any", place: picked.place, date, options }); },
     clear: (on) => {
       const { start } = picked.options, listed = offered.find((a) => a.id === picked.id), { sky, says, ...rest } = picked.options;
       pick(on && listed?.options.sky ? { ...listed, options: { ...listed.options, start } } : { ...picked, words: undefined, options: { ...rest, ...(on && { sky: "clear" }) } });
@@ -321,15 +321,19 @@ function setStart(start) {
   $("about").textContent = `${start === undefined ? picked.words : BY_HAND}${left ? ` ${GIVES_UP(clockWords(left.round.t))}` : ""}`;
 }
 $("list").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && (b.dataset.id !== picked?.id || picked.options.start !== undefined || picked.options.sky !== offered.find((a) => a.id === picked.id)?.options.sky)) pick(offered.find((a) => a.id === b.dataset.id)); });
+/** Today in a place, from this minute. */
+const todayIn = (place) => afternoons().find((a) => a.daily && a.place === place);
 $("begin").addEventListener("click", () => {
   if (!picked) return;
+  // The list may have been open since yesterday.
+  if (picked.options.now !== undefined && !same(picked.date, present().date)) return void begin(todayIn(picked.place));
   remember("place", picked.place);
   if (scene?.mode !== "opening" || scene.world?.place !== picked.place || picked.options.start !== undefined) return void begin(picked);
   show("margin");
   scene.start();
 });
 
-$("sit").addEventListener("click", () => { const places = recall("place", "park"); begin(latest("played", 0) ? afternoons().find((a) => a.daily && a.place === places) : FIRST_AFTERNOON); });
+$("sit").addEventListener("click", () => { const places = recall("place", "park"); begin(latest("played", 0) ? todayIn(places) : FIRST_AFTERNOON); });
 $("go-on").addEventListener("click", () => { const left = sittings.find(); if (left) return begin(left, left); news = ELSEWHERE.over; cover(); $("sit").focus(); });
 $("other-one").addEventListener("click", () => choose());
 $("box").addEventListener("click", openShoebox);

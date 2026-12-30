@@ -20,11 +20,11 @@ export function sunPosition(ms, lat, lon) {
 }
 
 const parts = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
+  timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
 });
 function london(ms) {
   const f = Object.fromEntries(parts.formatToParts(ms).map((p) => [p.type, +p.value]));
-  return { y: f.year, m: f.month, d: f.day, minutes: f.hour * 60 + f.minute };
+  return { y: f.year, m: f.month, d: f.day, minutes: f.hour * 60 + f.minute, seconds: f.second };
 }
 
 /** UTC ms of midnight London wall-clock minutes 0 on a date, from its offset at noon. */

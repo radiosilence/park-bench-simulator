@@ -3,21 +3,22 @@
  * out on any bench, at any time and as often as wanted, and none of it is worth more than sitting there with nothing.
  */
 export const THINGS = {
-  orange: { minutes: 12, endless: true },
+  orange: { minutes: 6, endless: true },
   tea: { minutes: 20, endless: true },
   coffee: { minutes: 22, endless: true },
   lager: { minutes: 25, endless: true },
   knitting: { minutes: 28 },
-  crossword: { minutes: 35 },
+  crossword: { minutes: 25 },
   radio: { minutes: 45 },
-  chapter: { minutes: 50 },
+  chapter: { minutes: 20 },
   doze: { minutes: 75 },
 };
 export const KINDS = Object.keys(THINGS);
 export const RULES = 2; // goes up when an afternoon begun under the last rules cannot be gone on with
 export const SETTLE = 5; // minutes on a bench before sitting there counts
-export const CHILL = 3; // minutes of full shade before a sitter is cold, or of full sun before a can is warm
-export const WAITS = 6; // minutes somebody stands there before taking it for a no
+export const CHILL = 3; // minutes of full shade before a sitter is cold
+export const WARMS = 12; // minutes of full sun before a can is warm
+export const WAITS = 2; // minutes somebody stands there before taking it for a no
 export const DOG = 2; // times as long, with a dog lying on your feet
 export const HOLD = THINGS.lager.minutes; // minutes of an afternoon, in shade or under leaves, that a sitter with a cold can does not mind
 export const HELD = 3; // how a minute of those goes down among the light sat in
@@ -26,7 +27,7 @@ export const DARK = 6, LAMP = 7; // the same after sunset, and for one in the li
 export const SOAKED = 3; // millimetres an hour that wets a sitter as fast as full shade chills one
 export const PEACE = 25; // minutes of being soaked on a bench after which a sitter stops minding
 export const DAMP = { felt: 0.15, chills: 1, dries: 20 }; // how wet a bench has to be to be felt, the harm a wet one does in a minute, and the minutes it takes to dry under somebody
-export const STORY = { parts: 4, every: 7 }; // how many parts whoever sits down tells one in, and the minutes between
+export const STORY = { parts: 4, every: 5, stays: 32 }; // how many parts whoever sits down tells one in, the minutes between, and how long they stay where there is no sun to go home by
 export const CLUE = 4; // minutes a solved clue takes off the crossword
 export const CLUES = 3;
 export const CAN = { ml: 500, strength: 5, swig: 50 }; // strength in per cent by volume
@@ -49,5 +50,8 @@ export const BACK = { seat: 10, above: 30 }, AHEAD = 30; // minutes seen by look
  */
 export const speakerSpot = ({ back, table }, end) => (table ? [end * 0.74, -0.62, 0.761] : back ? [end * -0.07, -0.13, 0.468] : [end * 0.76, -0.12, 0.468]);
 
-/** London minutes that pass in a second of play with each thing out, or a can beside you. Time goes quicker in a good book. */
-export const PACE = { idle: 0.3, orange: 0.32, tea: 0.4, coffee: 0.4, lager: 0.42, knitting: 0.45, crossword: 0.45, radio: 0.6, chapter: 0.65, doze: 1.35, hurry: 5 };
+/**
+ * London minutes that pass in a second of play. A minute on the bench is a minute outside, except with your eyes shut, or
+ * for as long as somebody holds the picture; whoever stands there asking is `asked` for a while even then.
+ */
+export const PACE = { real: 1 / 60, doze: 1.35, hurry: 5, asked: 0.2 };

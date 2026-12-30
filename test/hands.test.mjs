@@ -596,13 +596,14 @@ test("the picture from above turns under the mouse, by its buttons and by the ke
     const to = await middle();
     return [to[0] - from[0], to[1] - from[1]];
   };
-  for (const [keys, way] of [[["w"], 0], [["d"], 90], [["s"], 180], [["a"], 270], [["w", "d"], 45]]) {
+  for (const [keys, way] of [[["w"], 0], [["d"], 90], [["s"], 180], [["a"], 270], [["w", "d"], 45], [["s", "a"], 225]]) {
     const [e, n] = await goes(...keys), far = Math.hypot(e, n);
     assert.ok(far > 20 && far < 400 && Math.abs(between((Math.atan2(e, n) * 180) / Math.PI, way)) < 3, `${keys}: ${e}, ${n}`);
   }
   await h.press("#clockwise");
   const [e, n] = await goes("w");
   assert.ok(Math.abs(between((Math.atan2(e, n) * 180) / Math.PI, await bearing())) < 3, `up the picture once it is turned: ${e}, ${n}`);
+  await goes("s");
   await h.press("#anticlockwise");
 
   let tried = 0;
@@ -961,6 +962,8 @@ test("a thing put away is there again as it was, and somebody dozing hears that 
 });
 
 const key = (k) => chrome.evaluate(`dispatchEvent(new KeyboardEvent("keydown", { key: "${k}" })), dispatchEvent(new KeyboardEvent("keyup", { key: "${k}" })), 1`);
+/** Holds the space bar down until something is so. */
+const quickly = async (test, ms = 8000) => { const space = (type) => chrome.evaluate(`dispatchEvent(new KeyboardEvent("${type}", { key: " " })), 1`); await space("keydown"); try { await h.until(test, ms); } finally { await space("keyup"); } };
 const slide = async (part) => { const b = await h.read(`(({ x, y, width: w, height: t }) => ({ x, y, w, t }))(document.getElementById("sweep").getBoundingClientRect())`), y = b.y + b.t / 2, from = await h.read(`(({ value, min, max }) => (value - min) / (max - min))(document.getElementById("sweep"))`), at = (k) => b.x + 14 + (b.w - 28) * k; await chrome.mouse.move(at(from), y); await chrome.mouse.down(at(from), y); for (let i = 1; i <= 6; i++) await chrome.mouse.move(at(from + ((part - from) * i) / 6), y); return () => chrome.mouse.up(at(part), y); };
 
 test("the clock is a button, and its hands move the sun while they are held", { skip, timeout: 90000 }, async () => {
@@ -1029,7 +1032,7 @@ test("the sun goes down, and nobody has to: the evening goes on into the next mo
   await h.press("#sit");
   await h.seated();
   await chrome.evaluate("game.round.plan.callers.length = 0, game.round.plan.sitters.length = 0, game.round.pass(9), game.round.state.well = 12, game.round.state.t = game.afternoon.sunset - 0.4, 1");
-  await h.until("game.round.state.t > game.afternoon.sunset + 0.5");
+  await quickly("game.round.state.t > game.afternoon.sunset + 0.5");
   assert.match(await says(), /sun/);
   assert.deepEqual(await h.read("[game.mode, game.screen, game.round.state.phase]"), ["seat", "margin", "sitting"]);
   assert.deepEqual(Object.values((await saved()).well), [12], "the afternoon is counted up at once");
@@ -1042,14 +1045,15 @@ test("the sun goes down, and nobody has to: the evening goes on into the next mo
   await h.until("document.getElementById('clock').textContent === '01:05'");
   assert.match(await h.read("document.getElementById('place').textContent"), /2 October/);
   await h.press("#let-go");
-  await h.until("game.round.state.t > 1505.3");
+  await quickly("game.round.state.t > 1505.3");
   await cover();
   assert.match(await h.read("document.querySelector('#cover p').textContent"), /01:05/);
   await h.press("#go-on");
   await h.until("game.mode === 'seat' && game.round.state.t > 1505");
 
   await chrome.evaluate("game.round.state.litter.push({ k: 'can', x: 1, y: 1, up: 0, turn: 0, on: null }), game.round.state.t = game.afternoon.dawn - 0.4, 1");
-  await h.until("game.afternoon?.date.d === 2 && game.mode === 'seat'", 20000);
+  await quickly("game.afternoon?.date.d === 2", 20000);
+  await h.until("game.mode === 'seat'", 20000);
   assert.match(await says(), /got light/);
   assert.match(await clock(), /^07:0/);
   assert.ok(await h.read("game.round.state.litter.some((l) => l.k === 'can') && game.screen === 'margin' && !game.round.state.strip.some((s) => s > 5)"));
@@ -1141,8 +1145,8 @@ test("the margin says how it is to sit there, and when the minutes count", { ski
   await h.until("document.getElementById('mood').textContent === 'comfortable' && /^[1-9]\\d* min$/.test(document.querySelector('#tally b').textContent)", 9000);
   await open("seat=8&t=15:46");
   await chrome.evaluate("game.round.state.settled = 5, game.round.pass(1), 1");
-  await h.until("/^cold in \\d min$/.test(document.getElementById('mood').textContent)", 15000);
-  await h.until("game.round.state.cold && document.getElementById('mood').textContent === 'too cold' && document.getElementById('tally').classList.contains('stopped')", 20000);
+  await quickly("/^cold in \\d min$/.test(document.getElementById('mood').textContent)", 15000);
+  await quickly("game.round.state.cold && document.getElementById('mood').textContent === 'too cold' && document.getElementById('tally').classList.contains('stopped')", 20000);
   assert.match(await says(), /Nothing counts till you've warmed up/);
   await h.take("lager");
   await h.until("document.getElementById('mood').textContent === \"can's good for 25 min\"");

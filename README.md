@@ -1,6 +1,7 @@
 # Park Bench Simulator
 
-An afternoon in a London park, spent on its benches: the last three hours of sun, or any other hour of any date, and as much of the night as anybody likes. Every minute sat settled
+An afternoon in a London park, spent on its benches: the last three hours of sun, or any other hour of any date, and as much of the night as anybody likes. A minute on
+the bench is a minute outside, and today begins at whatever time it is, under the weather that there is. Every minute sat settled
 and comfortable counts, whatever is done with it. The bag holds the same eight things every afternoon, and any of them can
 come out on any bench, at any time, as often as anybody likes. The shadows are the real ones: a laser scan of the place, and
 the sun where it would be.
@@ -50,7 +51,7 @@ is broken into comes back afterwards, and what only a newcomer needs is said onc
 | M | Turn sound on | off until asked for |
 | | Pause | leaves the afternoon where it is and goes back to the title |
 | | Go home | ends the afternoon there; it takes two presses |
-| hold Space, or press and hold the picture | | let time go quickly; the first long sit mentions it |
+| hold Space, or press and hold the picture | | let time go quickly, five minutes to a second. The first long sit mentions it. Dozing is the other way to let an hour go by |
 | click a bird | | who it is and what it likes |
 | click your bicycle | | one line about it |
 
@@ -80,8 +81,7 @@ A bench without a back and a picnic table can be sat on from both sides. OpenStr
 `openSide` in `sim/sides.js` begins on the other side where that sees a quarter as far again. The end of the bench stays the
 same whichever way one faces, and the light at a table is that of the side sat on.
 
-A walk takes as many minutes on foot as it does to a bench that is picked from above, eighty metres to each, however quickly
-the keys get through it (`minutesOn` in `sim/walk.js`). Whoever stands still for a few seconds is back at the clock's usual pace. Being on foot neither
+Time on foot goes by as it does on a bench. The walk to a bench that is picked from above takes a minute for every eighty metres, all at once. Being on foot neither
 counts as comfortable nor costs anything else. What was in hand goes back in the bag, and the bicycle stays where it is until another bench is sat on.
 
 ## What counts
@@ -95,17 +95,19 @@ shuffling along does not. Three minutes of full shade, or six under summer leave
 while they are. A minute in the sun puts it right. A dog on the feet doubles how long it takes. Under the clock are the
 minutes so far, lit while they are counting, and which of these it is.
 
-People and dogs come to somebody who has settled, one at a time. They stand there for six minutes while the afternoon goes
+People and dogs come to somebody who has settled, one at a time. They stand there for two minutes while the afternoon goes
 on, and nobody has to answer. Making room gives the other end away for as long as they stay, and somebody who sits down says
-where there will be sun later. Doing nothing, getting up, turning round or smoking sends them on their way. Time goes at
-its slowest while somebody waits, whatever is out, so that there is long enough to look up.
+where there will be sun later. Doing nothing, getting up, turning round or smoking sends them on their way. Even
+hurried, time gives them ten seconds, so that there is long enough to look up.
 
 A cold can on the bench keeps the shade off for 25 minutes in an afternoon, whether or not anybody drinks it, and further
-cans carry on with whatever is left of them. The sun warms a can in three minutes, and a warm one is only a drink. This is
+cans carry on with whatever is left of them. The sun warms a can in twelve minutes, and a warm one is only a drink. This is
 a help and never a condition: everything in the bag goes on in the shade as well, though the cold wakes a dozer once.
 
 The best afternoon found from the first bench is worked out in `sim/route.js` and shown at the end to whoever asks. Best
-scores are kept under `well`, one for each kind of sky an afternoon has been sat under; those made when finishing things was what counted stay under `best`, where nothing reads them.
+scores are kept under `well`, one for each kind of sky an afternoon has been sat under. They are minutes of the place's own clock,
+so how quickly it is let go by makes no difference to them. A day begun at whatever time it was may have more than three hours in it: its best is kept
+apart, under a name that ends in `now`, and no best route is worked out for it; those made when finishing things was what counted stay under `best`, where nothing reads them.
 
 Units are counted by the swig: a swig is 50 ml, and a 500 ml can
 at 5% holds 500 × 5 / 1000 = 2.5. The running total is beside the date, and the units, cans and rollups go on the postcard;
@@ -189,8 +191,7 @@ hours in `kindOf`, the same for everybody:
   neither of them with reduced motion. Hands that hold nothing are rubbed together during the last minutes before the cold.
 - Mist hides far benches, which cannot be gone to unless somebody has told of one.
 
-The afternoon begins on the same bench under any sky, with the same callers, none of them within two minutes of settling and
-none twice running; only cats look for a dry place in the rain. What is
+The afternoon begins on the same bench under any sky, with the same callers, none twice running; only cats look for a dry place in the rain. What is
 said about the sky is in `skywords.js`, apart from the rest, because each line has to be true in the weather it is shown in.
 `mise run players` compares the kinds of day.
 

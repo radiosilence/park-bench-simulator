@@ -79,9 +79,9 @@ export const SOUP = "The sun's found the can. It's warm now, and no use against 
 export const SUNNY = "You open it in the sun, where it won't stay cold for long. It's the shade it's good for.";
 export const ANOTHER = "Another can. This one's just for drinking.";
 /** Shown until it has been done once. */
-export const HURRY = { finger: "Hold a finger on the picture to make time go quicker.", mouse: "Hold the space bar to make time go quicker." };
+export const HURRY = { finger: "A minute here is a minute out there. Hold a finger on the picture to make it go quicker.", mouse: "A minute here is a minute out there. Hold the space bar to make it go quicker." };
 export const PICK = "Pick a bench in the sun. The walk takes time.";
-export const COVER = "Three hours till sunset. Sit where it's comfortable.";
+export const FIRST_COVER = "Three hours till sunset. Sit where it's comfortable.", COVER = "A minute here is a minute out there. Sit where it's comfortable.";
 /** An afternoon broken off, as the cover tells it. */
 export const LEFT = {
   none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", coffee: "Nobody's touched your coffee.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",

@@ -11,6 +11,7 @@ import { lightAt } from "./sim/shade.js";
 import { THINGS, KINDS, RULES, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
+import { present, sameDay } from "./afternoons.js";
 import { layNames } from "./draw/lettering.js";
 import { createNames } from "./draw/names.js";
 import { ICONS } from "./icons.js";
@@ -25,7 +26,7 @@ import * as B from "./birdwords.js";
 import * as L from "./speakerwords.js";
 import * as E from "./emptywords.js";
 import { surroundings } from "./sim/acoustics.js";
-import { createWalker, doorBy, minutesOn, seatBy, upFrom, EYE } from "./sim/walk.js";
+import { createWalker, doorBy, seatBy, upFrom, EYE } from "./sim/walk.js";
 import { solidsOf } from "./sim/solid.js";
 import { createListener } from "./sim/taste.js";
 import { speakerSpot } from "./sim/things.js";
@@ -64,7 +65,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   solidsOf(world);
   // Whoever has shared your bench before is to be found on one of theirs.
   const met = still ? [] : Object.entries(latest("regulars", {})).filter(([, k]) => k.n).map(([id]) => id);
-  const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, known: met, ...options });
+  const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, known: met, soon: options.now !== undefined, ...options });
   const asked = number("seat", null, 0, world.seats.length - 1);
   if (asked !== null) { const i = Math.round(asked), side = twoWay(world.seats[i]) ? number("side", afternoon.sides[i]) : 0; Object.assign(plan, { seat: i, end: number("end", 1) > 0 ? 1 : 0, side: side ? 1 : 0 }); }
   const stage = await createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still, step }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
@@ -646,7 +647,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   /** Moves whoever is on foot, and lets the afternoon go on as it does on a bench. */
   function walkOn(dt) {
-    const t = thumb(), ahead = clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = movers(), was = foot.far;
+    const t = thumb(), ahead = clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = movers();
     drawStick(t);
     foot.turn += ((pushed("ArrowRight") - pushed("ArrowLeft")) * 95 - foot.turn) * Math.min(1, dt * 9);
     gaze(foot.turn * dt, (pushed("PageUp") - pushed("PageDown")) * 45 * dt);
@@ -668,7 +669,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (foot.edged > 0.7 && !foot.told) { foot.told = true; say(any(W.FOOT.edge)); } else if (!foot.held && foot.speed > 1) foot.told = false;
     if (foot.hint && ((foot.hint -= dt) <= 0 || foot.far > 5)) { if (foot.far > 1) remember("walked", 1); foot.hint = 0; $("note").hidden = true; }
     unbidden = true;
-    round.pass(minutesOn(foot.far - was, foot.stood, dt));
+    round.pass(dt * PACE.real);
     if (state.log.length > heard || state.phase === "over") react();
     const left = `${Math.floor(state.t * 2)}`;
     if (left !== counted) { counted = left; drawBag(); }
@@ -895,9 +896,6 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   const drawTin = () => { const g = flock.gifts[0]; if (g) $("tag-gift").textContent = `Pick up ${B.giftWords(g.kind)}`; };
   listen($("tag-gift"), "click", pickUp);
-  let waited = null;
-  /** Whether anybody here has been settled yet, which is when they are told what counts. */
-  const learnt = () => recall("settled") || state.log.some((e) => e.type === "settled");
   /** What the birds have been doing: the most telling of it in words, and all of it in sound. */
   function hearBirds() {
     const all = flock.events.splice(0), now = performance.now();
@@ -918,9 +916,6 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (!best || weight > B.WEIGHT[best.type]) best = e;
     }
     if (keep) keepBirds();
-    // The first thing that anybody is told is what counts, and a bird that has come by then can wait for it.
-    if (best && !learnt() && B.WEIGHT[best.type] <= 5) { waited ??= best; return; }
-    if (!best && learnt()) best = waited;
     // Small doings do not talk over anything that matters.
     if (!best || state.caller || mode !== "seat" || state.out?.kind === "doze" || (holding() && B.WEIGHT[best.type] <= 6) || now - murmured < (B.WEIGHT[best.type] > 6 ? 1500 : 4500)) return;
     waited = null;
@@ -1230,7 +1225,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const letterHints = () => { $("letters").placeholder = solving.reply.slice(0, solving.given) + "·".repeat(solving.reply.length - solving.given); };
   /** Hints come by themselves, a letter at a time, for anyone stuck. */
   function hint() {
-    if (!solving || state.t - solving.since < 5 * (solving.given + 1) || solving.given >= solving.reply.length - 1) return;
+    if (!solving || state.t - solving.since < solving.given + 1 || solving.given >= solving.reply.length - 1) return;
     solving.given++;
     letterHints();
   }
@@ -1655,7 +1650,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     letGo();
     if (box.out) { box.out = box.on = false; tunes.pause(box.loud); stage.seats.box.show(false, true); drawDeck(); }
     aiming = solving = march = null;
-    const best = state.byHand || !afternoon.minutes ? null : bestRoute(afternoon, plan.seat), sits = state.log.filter((e) => e.type === "sit").map((e) => e.seat), places = [plan.seat, ...sits, ...(best?.steps ?? []).map((s) => s.seat)].map((s) => world.seats[s]);
+    const best = state.byHand || options.now !== undefined || !afternoon.minutes ? null : bestRoute(afternoon, plan.seat), sits = state.log.filter((e) => e.type === "sit").map((e) => e.seat), places = [plan.seat, ...sits, ...(best?.steps ?? []).map((s) => s.seat)].map((s) => world.seats[s]);
     const mid = (key) => (Math.min(...places.map((p) => p[key])) + Math.max(...places.map((p) => p[key]))) / 2, from = high ? above() : foot ? footed() : seated();
     unlock();
     foot = null;
@@ -1892,7 +1887,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const lapping = () => { const { x, y } = seat(); return world.water.length ? clamp(1.3 - Math.min(...world.water[0].map(([u, v]) => Math.hypot(u - x, v - y))) / 70, 0, 1) : 0; };
 
   /** Nobody finds out by themselves that time can be hurried, so the first long sit mentions it. */
-  let sat = 0, hurried = 0, telling = 0;
+  let sat = 0, hurried = 0, telling = 0, tells = 2;
   function tellHurry(dt, rush) {
     if (rush && !recall("hurried") && (hurried += dt) > 0.7) { remember("hurried", 1); if (telling) telling = 1e-3; }
     if (telling) {
@@ -1901,8 +1896,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       return;
     }
     sat += dt;
-    if (sat < 10 || (said && sat < 60) || !(learnt() || state.out?.kind === "doze") || empty || feeding || !$("note").hidden || still || params.has("bare") || recall("hurried") || (state.out && state.out.minutes - state.out.done < 6)) return;
-    sat = -90;
+    if (!tells || sat < 10 || (said && sat < 60) || empty || feeding || !$("note").hidden || still || params.has("bare") || recall("hurried") || (state.out && state.out.minutes - state.out.done < 6)) return;
+    sat = -180;
+    tells--;
     telling = 14;
     $("note").textContent = phone ? W.HURRY.finger : W.HURRY.mouse;
     $("note").hidden = false;
@@ -1964,7 +1960,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         unbidden = true;
         const rush = !empty && (hurry || (drag && !drag.spent && drag.far < 6 && performance.now() - drag.since > 350));
         tellHurry(dt, rush);
-        round.pass(dt * (rush ? PACE.hurry : PACE[state.caller && state.out?.kind !== "doze" ? "idle" : state.out?.kind ?? (state.can?.left ? "lager" : "idle")]), { peeking: held === "peek" });
+        const quick = rush ? PACE.hurry : state.out?.kind === "doze" ? PACE.doze : PACE.real;
+        round.pass(dt * (state.caller ? Math.min(quick, PACE.asked) : quick), { peeking: held === "peek" });
         if (state.log.length > heard || state.phase === "over") react();
         else if (state.out && !hands.drinking) things.show(state.out.kind, state.out.done / state.out.minutes);
         // The margin counts by the half minute, as the rules do.
@@ -2111,6 +2108,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     get replaying() { return mode === "end" && !replay.done; },
     /** Ends the opening pause and lets the clock run. */
     start() {
+      // The page may have been open for a while by now.
+      if (options.now !== undefined && !round.resumed && !hover?.held) { const { date: on, t } = present(); if (sameDay(on, date) && t > state.t) state.t = t; }
       snap(0.5);
       dial.away();
       $("margin").hidden = false;

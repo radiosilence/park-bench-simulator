@@ -6,7 +6,7 @@ import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, sitterAt, SUN, SHADE } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
-import { KINDS, THINGS, RULES, SETTLE, CHILL, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
+import { KINDS, THINGS, RULES, SETTLE, CHILL, WARMS, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { tallyWords } from "../site/src/words.js";
 import { message } from "../site/src/cards.js";
@@ -72,7 +72,7 @@ test("every minute settled and comfortable counts, with something out or nothing
 test("the shade takes a few minutes to be felt, stops the count, and is mended by shuffling back into the sun", () => {
   const edge = find((s, e, t) => october.lasts(s, e, t, { limit: 0.1 }) > 8 && Array.from({ length: 6 }, (_, i) => t + october.lasts(s, e, t, { limit: CHILL }) + i).every((m) => october.at(s, e, m) === SHADE && october.at(s, 1 - e, m) === SUN)), still = sit(edge.seat, edge), wise = sit(edge.seat, edge);
   const until = october.lasts(edge.seat, edge.end, edge.t, { limit: CHILL });
-  for (const r of [still, wise]) { r.setClock(edge.t); r.takeOut("chapter"); wait(r, until + 1); assert.ok(r.state.cold); }
+  for (const r of [still, wise]) { r.setClock(edge.t); r.takeOut("radio"); wait(r, until + 1); assert.ok(r.state.cold); }
   const warm = still.state.warm;
   assert.ok(Math.abs(warm - (until + 1 - SETTLE)) <= 1);
   wait(still, 4);
@@ -127,9 +127,9 @@ test("anything can be done on any bench, at any time, as often as anybody likes,
     const round = sit(seat, { end }), { state } = round;
     for (let i = 0; i < 2; i++) for (const kind of KINDS.filter((k) => k !== "lager" && k !== "doze")) {
       assert.ok(round.takeOut(kind), kind);
-      wait(round, 4);
+      wait(round, 2.5);
       assert.equal(state.out.kind, kind);
-      assert.equal(state.out.done, 4 * (i + 1), `${kind} goes on from where it was`);
+      assert.equal(state.out.done, 2.5 * (i + 1), `${kind} goes on from where it was`);
     }
     round.takeOut("orange");
     wait(round, 20);
@@ -138,10 +138,10 @@ test("anything can be done on any bench, at any time, as often as anybody likes,
     assert.equal(state.out.done, 0);
     round.walkTo(31);
     assert.equal(state.bag.orange.done, 0);
-    assert.ok(round.takeOut("chapter"));
-    assert.equal(state.out.done, 8, "it comes along to the next bench");
+    assert.ok(round.takeOut("radio"));
+    assert.equal(state.out.done, 5, "it comes along to the next bench");
     assert.ok(round.packUp());
-    assert.equal(state.bag.chapter.done, 8);
+    assert.equal(state.bag.radio.done, 5);
     for (let i = 0; i < 5; i++) { assert.ok(round.open()); while (state.can.left) round.swig(); }
     assert.equal(state.cans, 5);
   }
@@ -174,7 +174,7 @@ test("an afternoon broken off goes on as if it had not been", () => {
   assert.equal(again.state.caller?.who, 1, "and asks again");
   // The half minute it took to ask again is taken out of the comparison by letting it go by for the other as well.
   through.answer(false); again.answer(false); through.pass(0.5);
-  for (const r of [through, again]) { r.shuffle(); for (let i = 0; i < 10; i++) r.pass(5); r.walkTo(31); r.takeOut("chapter"); for (let i = 0; i < 30; i++) { r.pass(5); if (r.state.caller) r.answer(true); } r.goHome(); }
+  for (const r of [through, again]) { r.shuffle(); for (let i = 0; i < 10; i++) r.pass(5); r.walkTo(31); r.takeOut("radio"); for (let i = 0; i < 30; i++) { r.pass(5); if (r.state.caller) r.answer(true); } r.goHome(); }
   const { log: a, reckoned: x, refused: p, ...one } = through.state, { log: b, reckoned: y, refused: q, ...two } = again.state, sits = (log) => log.filter((e) => e.type === "sit").map((e) => [e.seat, e.end, Math.round(e.t)]);
   assert.deepEqual(sits(b), sits(a));
   assert.equal(two.warm, one.warm);
@@ -265,7 +265,7 @@ test("a cold can keeps the shade off for so long in an afternoon, and one the su
   assert.equal(cool.state.warm, HOLD, "for drinking");
   const soup = sit(sunny.seat, sunny);
   soup.open();
-  wait(soup, CHILL + 1);
+  wait(soup, WARMS + 1);
   assert.equal(soup.fresh(), false);
   assert.equal(events(soup, "soup").length, 1);
   assert.ok(soup.open(), "nobody has to finish it first");
@@ -291,7 +291,7 @@ test("a rollup keeps strangers away", () => {
   const smoker = sit(13, { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }] });
   smoker.takeOut("chapter");
   smoker.state.smoking = true;
-  while (!smoker.state.log.some((e) => e.type === "putoff") && smoker.state.t < october.start + 30) smoker.pass(1);
+  smoker.pass(10);
   assert.equal(smoker.state.caller, null);
   assert.ok(smoker.state.log.some((e) => e.type === "putoff"));
   const lights = sit(13, { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }] });

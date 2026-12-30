@@ -199,7 +199,8 @@ test("a day begins on the same bench whatever the weather, and has a best for ea
   const begun = (a) => { const { seat, end, side, callers } = planDay(a, { name: "park", avoid: world.avoid }); return { seat, end, side, callers }; };
   for (const a of [wet, grey, broken, misty]) assert.deepEqual(begun(a), begun(createAfternoon(world, JUNE)));
   assert.equal(scoreKey("park", JUNE), "park 2026-6-21");
-  assert.equal(scoreKey("park", JUNE, 8, "wet"), "park 2026-6-21 8 wet");
+  assert.equal(scoreKey("park", JUNE, { now: 600 }), "park 2026-6-21 now", "one begun whenever it was is apart from the last three hours");
+  assert.equal(scoreKey("park", JUNE, { seat: 8 }, "wet"), "park 2026-6-21 8 wet");
 });
 
 test("there is something to say for every kind of day and everybody's story", () => {
