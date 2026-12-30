@@ -70,14 +70,16 @@ export function createStops({ world, traffic, material, casts, group, ground, ca
     settle(seat) {
       for (const one of [...people]) leave(one);
       for (const stop of stops) {
-        const { lane } = stop, near = lane.stop;
+        // A stop is at a shelter where one is near, and a bench between two of them has none in front of it.
+        const { lane } = stop, along = ([x, y]) => { let best = 12, at = null; for (let s = 60; s < lane.length - 60; s += 2) { const q = beside(lane, s, 6), d = Math.hypot(q.x - x, q.y - y); if (d < best) [best, at] = [d, s]; } return at; }, far = ([x, y]) => Math.hypot(x - seat.x, y - seat.y);
+        const halts = (world.halts ?? []).filter((h) => far(h) < 130 && along(h) !== null).sort((p, q) => far(p) - far(q)), shelter = halts.length && far(halts[0]) < 60, near = shelter ? along(halts[0]) - 2 : halts.length > 1 ? null : lane.stop, reach = shelter ? 66 : 38;
         Object.assign(stop, { on: false, waiting: [], bus: null, due: 4 + Math.random() * 10 });
         stop.post.visible = false;
         lane.kerb = 0;
-        if (near === null) continue;
+        if (near === null) { lane.stop = null; continue; }
         for (const step of [0, 3, -3, 6, -6, 9, -9, 12, -12, 16, -16, 20, -20, 25, -25]) {
           const s = near + step, at = beside(lane, s, 0);
-          if (s < 60 || s > lane.length - 60 || Math.hypot(at.x - seat.x, at.y - seat.y) > 38) continue;
+          if (s < 60 || s > lane.length - 60 || Math.hypot(at.x - seat.x, at.y - seat.y) > reach) continue;
           // The kerb is where the road stops being road.
           const edges = [FRONT + 0.5, MIDDLE, 0].map((on) => { let k = 1.2; while (k < 5 && onRoad(...Object.values(beside(lane, s + on, k)).slice(0, 2))) k += 0.1; return k; }), edge = Math.max(...edges);
           if (edge > 4.4 || edge - Math.min(...edges) > 0.8) continue;
@@ -88,7 +90,7 @@ export function createStops({ world, traffic, material, casts, group, ground, ca
           const q = beside(lane, s + FRONT + 1.5, edge + 0.45);
           stop.post.position.set(q.x, ground(q.x, q.y), -q.y);
           stop.post.rotation.y = -q.yaw + Math.PI;
-          stop.post.visible = true;
+          stop.post.visible = !shelter;
           for (let i = 0, n = Math.floor(Math.random() * 3); i < n; i++) wait(stop, null, true);
           break;
         }

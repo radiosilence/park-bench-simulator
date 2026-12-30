@@ -5,6 +5,7 @@ import path from "node:path";
 import { gunzip, unpackRows, unpackPlane, write } from "./pack.mjs";
 import { street } from "./street.mjs";
 import { shops } from "./shops.mjs";
+import { landmarks } from "./north.mjs";
 import { bins } from "./bins.mjs";
 import { greens } from "./greens.mjs";
 
@@ -69,7 +70,7 @@ const south = named("Bromley Road").filter((n) => spots.get(n)?.[1] < 60), north
 /** Every four metres along a chain of nodes, on the left where the road is shared, with the corners taken wide. */
 function lane(nodes) {
   const raw = nodes.map((n, i) => {
-    const [x, y] = spots.get(n), a = spots.get(nodes[Math.max(0, i - 1)]), b = spots.get(nodes[Math.min(nodes.length - 1, i + 1)]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, off = twoWay.has(n) ? 1.9 : 0;
+    const [x, y] = spots.get(n), a = spots.get(nodes[Math.max(0, i - 1)]), b = spots.get(nodes[Math.min(nodes.length - 1, i + 1)]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, off = twoWay.has(n) ? (y > 1055 ? 3.4 : 1.9) : 0;
     return [x - ((b[1] - a[1]) / l) * off, y + ((b[0] - a[0]) / l) * off];
   });
   const even = [];
@@ -182,7 +183,7 @@ const map = {
 };
 console.log("greens", JSON.stringify(greens({ local, scene: map, w: W, h: H, ground, above, under })));
 map.bins.push(...bins("catford", map.seats));
-console.log("looks", street(map), "shops", shops(map));
+console.log("looks", street(map), "shops", shops(map), "landmarks", JSON.stringify(landmarks({ scene: map, w: W, h: H, above, under })));
 let low = Infinity, high = 0;
 for (let i = 0; i < ground.length; i++) { low = Math.min(low, ground[i] * 0.05); high = Math.max(high, ground[i] * 0.05 + above[i] * 0.1); }
 write("catford", { ...map, minH: round(low - 0.1), maxH: round(high) }, ground, above, under);

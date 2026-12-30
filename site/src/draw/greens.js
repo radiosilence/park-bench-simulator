@@ -72,12 +72,49 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
     casts.add(show(new THREE.Mesh(course.geometry(), solidMaterial(plate, { near: true, settles: true }))));
   }
 
+  // --- where nobody has come for the leaves, they lie over everything: a sheet of them, and loose ones on top. One has five
+  // points and a stalk, and curls up at the edge.
+  const RIM = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.045 : i === 0 ? 0.03 : 0.085; return [Math.sin(a) * r, i % 2 ? 0.004 : 0.022, Math.cos(a) * r]; }), BROWNS = ["#c17a3a", "#a5612f", "#d6954c", "#8a5534"].map(c), rnd = (n) => Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1;
+  const leaf = builder();
+  RIM.forEach((q, i) => leaf.tri([0, 0.004, 0], q, RIM[(i + 1) % 10], c("#ffffff"), 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]));
+  const LEAF = leaf.geometry(), spin = new THREE.Euler(), turned = new THREE.Quaternion();
+  const strew = (at, big = 0.7) => {
+    const mesh = new THREE.InstancedMesh(LEAF, solidMaterial(plate, { settles: true }), at.length);
+    at.forEach(([x, y, s, up], i) => { const k = 0.8 + rnd(s + 0.1) * big; mesh.setMatrixAt(i, M.compose(new THREE.Vector3(x, heightAt(world, x, y) + 0.012 + up * rnd(s + 0.9), -y), turned.setFromEuler(spin.set((rnd(s + 0.4) - 0.5) * 0.7, rnd(s + 0.5) * 6.28, (rnd(s + 0.6) - 0.5) * 0.7)), new THREE.Vector3(k, k, k))); mesh.setColorAt(i, BROWNS[Math.floor(rnd(s + 0.2) * 4)]); });
+    group.add(mesh);
+    return mesh;
+  };
+  const fallen = month === 11 || month === 12 || month === 1 ? 1 : month === 10 || month === 2 ? 0.4 : 0;
+  if (fallen && world.litter?.length) {
+    const SHEET = /* glsl */ `
+      // Leaves cut from the sheet: each cell of a loose grid has one, turned its own way, over whichever lies beneath.
+      vec2 q = vWorld.xz * 6.5; float cover = 0.0; vec3 tone = vec3(0.0); float top = -1.0;
+      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+        vec2 cell = floor(q) + vec2(float(i), float(j)); float a = hash21(cell), b = hash21(cell + 17.0), e = hash21(cell + 41.0);
+        vec2 v = q - cell - vec2(b, e); float t = atan(v.y, v.x) + a * 6.283, r = length(v);
+        if (r < (0.5 + 0.22 * cos(t * 5.0)) * (0.75 + 0.5 * e) && a > top) { top = a; cover = 1.0; tone = mix(mix(vec3(0.56, 0.37, 0.24), vec3(0.76, 0.53, 0.33), b), vec3(0.84, 0.65, 0.45), step(0.76, e)) * (r < 0.07 || abs(sin(t * 2.5)) < 0.12 ? 0.86 : 1.0); }
+      }
+      float lies = vBase + (noise2(vWorld.xz * 0.55) - 0.5) * 0.7 + (noise2(vWorld.xz * 2.7) - 0.5) * 0.35;
+      if (lies < 0.42 || (cover < 0.5 && lies < 0.72)) discard;
+      paper = cover < 0.5 ? vec3(0.42, 0.29, 0.20) : mix(tone, vec3(0.68, 0.47, 0.31), smoothstep(18.0, 40.0, d));`;
+    const sheet = builder(), up = [0, 1, 0];
+    for (const [n, { p, deep }] of world.litter.entries()) {
+      const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), many = deep * fallen, at = [], bare = world.trees.filter(([x, y]) => within([x + 0.5, y + 0.5], p)), open = (x, y) => within([x, y], p) && !world.pads.some((q) => within([x, y], q));
+      const lies = (x, y) => many * Math.min(1, ...bare.map(([u, v]) => 0.15 + (Math.hypot(u + 0.5 - x, v + 0.5 - y) - 0.4) * 0.7)), S = 0.5;
+      if (many > 0.3) for (let y = Math.min(...ys); y < Math.max(...ys); y += S) for (let x = Math.min(...xs); x < Math.max(...xs); x += S) {
+        const corners = [[x, y], [x + S, y], [x + S, y + S], [x, y + S]];
+        if (open(x + S / 2, y + S / 2)) sheet.quad(...corners.map(([u, v]) => [u, heightAt(world, u, v) + 0.014, -v]), c("#ffffff"), lies(x + S / 2, y + S / 2), up);
+      }
+      const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)), total = area * 22 * many;
+      for (let k = 0; k < total; k++) { const s = k + n * 9973, x = Math.min(...xs) + rnd(s + 0.11) * (Math.max(...xs) - Math.min(...xs)), y = Math.min(...ys) + rnd(s + 0.57) * (Math.max(...ys) - Math.min(...ys)); if (open(x, y) && rnd(s + 0.33) < lies(x, y) + 0.1) at.push([x, y, s, 0.05 * many]); }
+      if (at.length) strew(at);
+    }
+    show(new THREE.Mesh(sheet.geometry(), solidMaterial(plate, { marks: SHEET })));
+  }
+
   // --- the leaves of the planes, drifted against the railings from the autumn until somebody comes for them.
   if (world.drifts?.length && (month > 9 || month < 3)) {
-    const leaf = builder(), at = [], rnd = (n) => Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1, BROWNS = ["#c17a3a", "#a5612f", "#d6954c", "#8a5534"].map(c);
-    // Five points and a stalk, curling up at the edge.
-    const rim = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.045 : i === 0 ? 0.03 : 0.085; return [Math.sin(a) * r, i % 2 ? 0.004 : 0.022, Math.cos(a) * r]; });
-    rim.forEach((q, i) => leaf.tri([0, 0.004, 0], q, rim[(i + 1) % 10], c("#ffffff"), 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]));
+    const at = [];
     const many = month > 10 || month < 2 ? 30 : 9; // to a metre of railing
     for (const p of world.drifts) for (let i = 0; i + 1 < p.length; i++) {
       const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay);
@@ -88,9 +125,7 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
         if (!world.pads.some((q) => within([x, y], q))) at.push([x, y, s, heap * Math.max(0, 0.1 - off * 0.06)]);
       }
     }
-    const mesh = new THREE.InstancedMesh(leaf.geometry(), solidMaterial(plate, { settles: true }), at.length), spin = new THREE.Euler(), q = new THREE.Quaternion();
-    at.forEach(([x, y, s, up], i) => { const k = 0.8 + rnd(s + 0.1) * 0.7; mesh.setMatrixAt(i, M.compose(new THREE.Vector3(x, heightAt(world, x, y) + 0.012 + up * rnd(s + 0.9), -y), q.setFromEuler(spin.set((rnd(s + 0.4) - 0.5) * 0.7, rnd(s + 0.5) * 6.28, (rnd(s + 0.6) - 0.5) * 0.7)), new THREE.Vector3(k, k, k))); mesh.setColorAt(i, BROWNS[Math.floor(rnd(s + 0.2) * 4)]); });
-    show(mesh);
+    show(strew(at));
   }
 
   // --- shrubs, all twig in winter, and a young tree between two stakes with a bag of water at its foot.

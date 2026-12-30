@@ -328,7 +328,7 @@ other people's memorials and are left out of the data as well as the page; a tes
 `pipeline/greens.mjs` lists the small greens on the A21 from north to south with what stands round each and how that is
 known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into the data.
 
-- Confirmed by first-hand photographs, December 2026, from about y 825 to 1025: a railing right round each green; a
+- Confirmed by first-hand photographs, December 2026, from about y 825 to 1290: a railing right round each green; a
   paved bay let into it from the footway, with one open gate, one bin with a blue liner, a short black post and two
   plank benches face to face; and the pigeons' green, which has a winding path of red brick, two benches side by side
   with a bin between them, shrubs and a young tree between stakes. They are not in the repository.
@@ -347,6 +347,10 @@ benches side by side, `walk` is a brick path, and `ways` are ways in without a b
 is moved to, because saved afternoons and links use the numbers; new benches go at the end of the list. `node
 pipeline/catford.mjs <rushey-sun>` cuts it into the railing. `sim/gates.js` finds the way on foot through them, which
 whoever comes to a bench takes, dogs included.
+
+`pipeline/north.mjs` has what stands north of y 1050 and is like nothing else: the three towers, the petrol station, the
+telephone box, the shelters, and the trees by the road, whose heights and places it corrects in the scan as well, so that
+the shade agrees. `draw/north.js` draws them. Heights are from the scan, shapes and colours from the photographs.
 
 The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
 to places and tags. The photographs were looked at and are not in the game: Geograph

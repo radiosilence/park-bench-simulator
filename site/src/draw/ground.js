@@ -51,7 +51,7 @@ function drawTown(world, canvas, x0, y0, span) {
   ctx.fillStyle = GRASS;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   for (const l of of("path")) stroke(l, "#f00", l.w);
-  for (const l of of("road")) stroke(l, PAVING, l.w + (l.main ? 15 : 6.5));
+  for (const l of of("road")) stroke(l, PAVING, l.main ? Math.max(24.5, l.w + 9) : l.w + 6.5);
   for (const l of of("service")) stroke(l, PAVING, l.w + 2);
   ctx.fillStyle = PAVING;
   for (const b of world.buildings) if (b.t !== "house" && b.t !== "shed" && near(b.p, 60)) { trace(b.p, true); ctx.strokeStyle = PAVING; ctx.lineWidth = (b.t === "shop" ? 16 : 11) * k; ctx.stroke(); ctx.fill(); }
@@ -60,6 +60,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const p of world.drifts ?? []) if (near(p, 10)) { trace(p, true); ctx.strokeStyle = SETTS; ctx.lineWidth = 0.62 * k; ctx.stroke(); }
   for (const [ax, ay, bx, by] of world.bands ?? []) if (near([[ax, ay]], 20)) { trace([[ax, ay], [bx, by]]); ctx.lineCap = "butt"; ctx.strokeStyle = SETTS; ctx.lineWidth = 0.44 * k; ctx.stroke(); ctx.lineCap = "round"; }
   for (const a of areas) if (["grass", "garden", "pitch", "meadow", "scrub"].includes(a.k)) { trace(a.p, true); ctx.fillStyle = GRASS; ctx.fill(); }
+  for (const { p } of world.courses ?? []) if (near(p, 10)) { trace(p, true); ctx.strokeStyle = SETTS; ctx.lineWidth = 0.66 * k; ctx.stroke(); }
   for (const p of world.pads) if (near(p, 10)) { trace(p, true); ctx.fillStyle = PAVING; ctx.fill(); }
   for (const { p, w } of world.bricks ?? []) if (near(p, 10)) { trace(p, !w); if (w) { ctx.strokeStyle = BRICK; ctx.lineWidth = w * k; ctx.stroke(); } else { ctx.fillStyle = BRICK; ctx.fill(); } }
   for (const a of areas) if (a.k === "parking") { trace(a.p, true); ctx.fillStyle = ROAD; ctx.fill(); }
@@ -67,7 +68,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.36);
   for (const l of of("road", "service")) stroke(l, ROAD, l.w);
   ctx.lineCap = "butt";
-  for (const l of of("road")) if (l.main || !l.one) { ctx.setLineDash(l.main ? [4 * k, 2 * k] : [2 * k, 4 * k]); trace(l.p); ctx.strokeStyle = PAINT; ctx.lineWidth = Math.max(0.6, 0.13 * k); ctx.stroke(); }
+  for (const l of of("road")) if ((l.main && l.w < 12) || (!l.main && !l.one)) { ctx.setLineDash(l.main ? [4 * k, 2 * k] : [2 * k, 4 * k]); trace(l.p); ctx.strokeStyle = PAINT; ctx.lineWidth = Math.max(0.6, 0.13 * k); ctx.stroke(); }
   ctx.setLineDash([]);
 }
 
@@ -90,7 +91,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
     uFarPlan: { value: planTexture(farPlan) }, uNearPlan: { value: planTexture(nearPlan) }, uPlanBox: { value: new THREE.Vector4(0, 0, PLAN_SPAN, PLAN_SPAN) },
     uCentre: { value: new THREE.Vector2() }, uReach: { value: 1500 },
     uLawn: { value: palette.lawn }, uLawnDark: { value: palette.lawnDark }, uRough: { value: palette.rough }, uFloor: { value: palette.floor },
-    uPath: { value: palette.path }, uRoad: { value: palette.road }, uWater: { value: palette.water },
+    uPath: { value: palette.path }, uRoad: { value: world.town ? new THREE.Color("#7d7c7a") : palette.road }, uWater: { value: palette.water },
     uLeafA: { value: palette.leaves[3] }, uLeafB: { value: palette.leaves[5] },
     uPuddle: { value: null }, uPuddleMatrix: { value: new THREE.Matrix4() }, uPuddleAt: { value: new THREE.Vector2() }, uRain: { value: 0 }, uDip: { value: new THREE.Vector3() },
     uPaving: { value: palette.paving }, uKerb: { value: palette.kerb }, uSlabs: { value: new THREE.Vector2(1, 0) }, uFallen: { value: fallen },

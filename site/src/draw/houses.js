@@ -286,6 +286,7 @@ export function createHouses(world, plate, palette) {
   }
 
   world.buildings.forEach((house, i) => {
+    if (house.own) return; // drawn by itself in north.js
     const ring = house.p.slice(), n = ring.length;
     let area = 0;
     ring.forEach(([x, y], k) => { const [u, v] = ring[(k + 1) % n]; area += (x * v - u * y) / 2; });
