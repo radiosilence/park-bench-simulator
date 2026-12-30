@@ -69,7 +69,7 @@ function painter(room) {
     fragmentShader: /* glsl */ `
       varying vec2 vAt; varying vec4 vSize; varying vec3 vHue;
       void main() {
-        float level = vSize.w > 0.5 ? 1.0 - length(vAt / vSize.xy) : min(1.0 - vAt.y / vSize.y, 0.22 + (vSize.x + vAt.y * vSize.z - abs(vAt.x)) * 0.5);
+        float level = vSize.w > 0.5 ? vSize.w * (1.0 - length(vAt / vSize.xy)) : min(1.0 - vAt.y / vSize.y, 0.22 + (vSize.x + vAt.y * vSize.z - abs(vAt.x)) * 0.5);
         if (level <= 0.0) discard;
         gl_FragColor = vec4(vHue * level, level);
       }`,
@@ -80,6 +80,7 @@ function painter(room) {
   return {
     set count(k) { n = k; },
     get count() { return n; },
+    /** `round` is 0 for a beam, and for a circle how bright its middle is, from above 0.5 to 1. */
     add({ x, y, out: [e, north], half, deep, spread = 0, hue: colour, round = 0 }) {
       if (n >= room) return;
       lies.setXYZW(n, x, y, e, north); size.setXYZW(n, half, deep, spread, round); tone.set(colour); hue.setXYZ(n, tone.r, tone.g, tone.b);

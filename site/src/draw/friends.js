@@ -137,7 +137,7 @@ export function createFriends({ there, person, plate, casts, ground, group, seen
   return {
     get out() { return out; },
     /** What the speaker throws on the pavement, for draw/night.js. */
-    get glows() { return all.visible && out === "music" ? [{ x: box.x + e * 0.2, y: box.y + n * 0.2, out: [e, n], half: 0.5, deep: 3.4, spread: 0.35, hue: stack.glow }, { x: there.middle.x, y: there.middle.y, out: [e, n], half: 4.2, deep: 3.6, hue: stack.near, round: 1 }] : []; },
+    get glows() { return all.visible && out === "music" ? [{ x: box.x + e * 0.2, y: box.y + n * 0.2, out: [e, n], half: 0.5, deep: 3.4, spread: 0.35, hue: stack.glow }, { x: there.middle.x, y: there.middle.y, out: [e, n], half: 5.2, deep: 4.4, hue: stack.near, round: 0.52 }] : []; },
     get folk() { return all.visible ? [...folk.map(({ p, sits }) => ({ x: p.at[0], y: -p.at[2], r: sits ? 0.34 : 0.25 })), { x: box.x, y: box.y, r: 0.36 }] : []; },
     /** Whoever looks has only just got here, so whoever is out is out already. */
     settle() { fresh = true; },
