@@ -670,7 +670,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
  */
 export function scout(afternoon, { seat, t, used, n, roll = Math.random }) {
   const wet = afternoon.rains(t), good = goodFrom(afternoon, seat, t).filter(([, s]) => !used.has(s)).map(([walk, s]) => [walk + roll() * 2, s]);
-  if (!wet && !afternoon.sunny) return [];
+  if (t >= afternoon.sunset || (!wet && !afternoon.sunny)) return [];
   if (!good.length) return n && !wet && afternoon.last.seat !== seat && afternoon.sees(seat, afternoon.last.seat, t) ? [afternoon.last.seat] : [];
   return good.sort((a, b) => a[0] - b[0]).slice(0, n).map(([, s]) => s);
 }

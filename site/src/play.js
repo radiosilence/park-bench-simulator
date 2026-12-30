@@ -1525,6 +1525,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const lamplit = () => afternoon.lamplit(state.seat, state.end, state.t, state.side);
   /** The sun goes down. The afternoon is settled there, however long anybody stays after it, and nothing else happens. */
   function goesDown() {
+    // Whatever was still waiting to be said of the shade is no longer true.
+    if (!later?.asks) later = null;
     cut(any(N.SUNSET[afternoon.sunny ? "seen" : "hidden"]));
     onSunset({ state }, afternoon.kind);
     keepBirds();
