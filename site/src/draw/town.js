@@ -1,11 +1,12 @@
 import * as THREE from "three";
-import { builder } from "./solids.js";
+import { builder, createBuildings } from "./solids.js";
 import { crowd } from "./cells.js";
 import { solidMaterial } from "./plate.js";
 import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops } from "./stops.js";
 import { createStreet } from "./street.js";
 import { createShopfronts } from "./shopfronts.js";
+import { createSides } from "./sides.js";
 import { createGlow } from "./takeaway.js";
 import { createPaint } from "./paint.js";
 import { createSouth } from "./south.js";
@@ -15,7 +16,7 @@ import { createTraffic, crossingsOf } from "../sim/traffic.js";
 import { kerbside } from "../sim/kerbside.js";
 
 const c = (hex) => new THREE.Color(hex);
-const POST = c("#5d6b6c"), BLACK = c("#2f373d"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff");
+const BLACK = c("#2f373d"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff");
 
 /** The big cat over the way into the shops, lying along its sign. The head is separate, because it keeps an eye out. */
 const CAT_BEAM = 5.5;
@@ -65,12 +66,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   const slim = builder();
   slim.tube([[0, -0.3, 0, 0.085], [0, 1.2, 0, 0.08], [0, 1.3, 0, 0.052], [0, 6.5, 0, 0.04], [0, 6.68, -0.16, 0.034], [0, 6.72, -0.5, 0.03]], BLACK, { sides: 7 });
   slim.box(0, 6.72, -0.82, 0.22, 0.07, 0.66, BLACK); slim.box(0, 6.678, -0.86, 0.16, 0.02, 0.46, CREAM, -1);
-  stand(slim, lamps.map((lamp) => (lamp.lean ? at(lamp).multiply(new THREE.Matrix4().makeRotationZ(lamp.lean)) : at(lamp))));
-  const post = builder();
-  post.tube([[0, -0.3, 0, 0.1], [0, 1.1, 0, 0.095], [0, 1.2, 0, 0.06], [0, 6.6, 0, 0.05], [0, 7.0, -0.25, 0.045], [0, 7.12, -0.9, 0.04]], POST, { sides: 7 });
-  post.box(0, 7.1, -1.2, 0.24, 0.09, 0.66, POST);
-  post.box(0, 7.045, -1.2, 0.18, 0.03, 0.56, CREAM, -1);
-  stand(post, posts.map(at));
+  // The same lamp all along the road, whether the map has it or not.
+  stand(slim, [...lamps.map((lamp) => (lamp.lean ? at(lamp).multiply(new THREE.Matrix4().makeRotationZ(lamp.lean)) : at(lamp))), ...posts.map(at)]);
 
   const car = builder();
   carParts(car);
@@ -78,6 +75,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground));
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
+  if (world.beyond?.length) group.add(createBuildings({ buildings: world.beyond, minH: world.minH }, plate, palette));
+  if (world.sides?.length) group.add(createSides(world, plate));
   const glow = world.shops && createGlow(world, plate, ground);
   if (glow) group.add(glow);
   if (world.paint?.length) group.add(createPaint(world, plate, ground));
