@@ -1,4 +1,4 @@
-import { SETTLE, CHILL, HOLD } from "./things.js";
+import { SETTLE, CHILL, HOLD, PEACE } from "./things.js";
 
 const EPS = 1e-6;
 
@@ -11,12 +11,12 @@ const EPS = 1e-6;
 export function bestRoute(afternoon, from) {
   const { start, minutes: span, seats } = afternoon, all = Array.from({ length: seats }, (_, s) => s);
   const kinder = (harm) => all.map((s) => Float64Array.from({ length: span }, (_, m) => afternoon.kinder(harm, s, start + m)));
-  const chill = kinder(afternoon.chill), warming = kinder(afternoon.warming), walks = all.map((s) => all.map((to) => afternoon.walk(s, to)));
+  const chill = kinder(afternoon.harm), warming = kinder(afternoon.spoils), walks = all.map((s) => all.map((to) => afternoon.walk(s, to))), mist = afternoon.kind === "mist", rains = Array.from({ length: span }, (_, m) => afternoon.rains(start + m));
   /** Sits down at a minute and calls `each` with the half minutes counted by the end of every one after it. */
   function sit(s, begin, can, each) {
-    let harmed = 0, cold = false, well = 0, left = can ? HOLD : 0, heat = 0, opened = null;
+    let harmed = 0, cold = false, well = 0, left = can ? HOLD : 0, heat = 0, opened = null, soaked = 0;
     for (let m = begin; m < span; m++) {
-      const harm = chill[s][m];
+      const harm = rains[m] && soaked >= PEACE ? 0 : chill[s][m];
       if (opened === null && left && harm && harmed + harm >= CHILL - EPS) opened = m;
       for (let half = 0; half < 2; half++) {
         const held = harm > 0 && opened !== null && left > EPS && heat < CHILL - EPS;
@@ -25,6 +25,7 @@ export function bestRoute(afternoon, from) {
           harmed = harm ? Math.min(CHILL, harmed + harm / 2) : Math.max(0, harmed - 0.5);
           cold = cold ? harmed > CHILL - 1 + EPS : harmed >= CHILL - EPS;
         }
+        if (rains[m] && chill[s][m] && (held || cold)) soaked += held ? 0.25 : 0.5;
         if (opened !== null) heat += warming[s][m] / 2;
       }
       each(m + 1, well, opened);
@@ -36,7 +37,7 @@ export function bestRoute(afternoon, from) {
   for (let m = span - 1; m >= 0; m--) for (const can of [0, 1]) {
     for (const s of all) for (const to of all) {
       const there = m + walks[s][to];
-      if (to !== s && there < span && most[can][to][there] > onward[can][s][m]) { onward[can][s][m] = most[can][to][there]; whither[can][s][m] = to; }
+      if (to !== s && there < span && (!mist || afternoon.sees(s, to, start + m)) && most[can][to][there] > onward[can][s][m]) { onward[can][s][m] = most[can][to][there]; whither[can][s][m] = to; }
     }
     for (const s of all) sit(s, m, can, (end, well, opened) => {
       const after = opened === null ? can : 0, total = well + onward[after][s][end];

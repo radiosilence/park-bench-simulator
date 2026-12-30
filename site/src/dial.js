@@ -23,7 +23,11 @@ function newDay() {
 
 export const dial = {
   get open() { return !!told; },
-  /** Puts it out for a day. `turn` is given each minute it is turned to, `day` a new date, and `hold` hears that somebody has taken hold of it. */
+  /**
+   * Puts it out for a day. `turn` is given each minute it is turned to, `day` a new date, `clear` whether the sky is to be
+   * clear, and `hold` hears that somebody has taken hold of it. `fair` says that it is clear by choice or for want of a
+   * record, and `choice` that there is one to go back to.
+   */
   show(at, { t, sunrise, sunset }, how) {
     told = how;
     date = at;
@@ -32,10 +36,12 @@ export const dial = {
     $("dawn").textContent = clockWords(sunrise);
     $("dusk").textContent = clockWords(sunset);
     if ($("day").value !== text(at)) $("day").value = text(at);
+    this.sky(how);
     $("hour").textContent = "";
     show(t);
     $("dial").hidden = false;
   },
+  sky({ fair, choice }) { $("fair").checked = fair; $("fair").disabled = !choice; },
   /** Moves the hands to a time that has come about by itself. */
   at(t) { if (told) show(t); },
   away() { clearTimeout(typing); told = null; $("dial").hidden = true; },
@@ -48,6 +54,7 @@ for (const type of ["pointerdown", "focus"]) $("sweep").addEventListener(type, (
 $("sweep").addEventListener("blur", () => told?.hold?.(false));
 $("day").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(newDay, TYPING); });
 $("day").addEventListener("blur", newDay);
+$("fair").addEventListener("change", () => told?.clear($("fair").checked));
 // The arrows turn the slider and the figures are for the date, so neither goes on to the bench.
 $("dial").addEventListener("keydown", (ev) => {
   if (ev.target.id === "day" && ev.key === "Enter") newDay();

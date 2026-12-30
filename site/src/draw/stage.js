@@ -39,7 +39,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   shade.uniforms.uLeaf.value = afternoon.leaf;
   const skylight = createSkylight(palette, holder, { calm, still });
   const plate = createPlate(shade, palette, skylight.uniforms), press = createPress(renderer);
-  const ground = createGround(world, plate, palette, { cells: phone ? 120 : 200, fallen: leavesDown(afternoon.date) });
+  const ground = createGround(world, plate, palette, { cells: phone ? 120 : 200, fallen: leavesDown(afternoon.date), upside: !!world.town && !phone });
   const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf });
   const trunks = createTrunks(world, plate, palette);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);

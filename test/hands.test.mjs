@@ -166,7 +166,7 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
 
 test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day")) { if (!b.getClientRects().length || b.closest("#benches, #list, .quiet")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
+  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day, #cloudless")) { if (!b.getClientRects().length || b.closest("#benches, #list, .quiet")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
   try {
     await chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
     await h.press("#sit");
@@ -409,18 +409,26 @@ test("an afternoon chosen after another has everything the first had, and leaves
   await chrome.go(`http://127.0.0.1:${PORT}/?title&calm`, "window.game?.frames > 3");
   await chrome.evaluate("localStorage.clear()");
   const from = async (id) => { await h.press(`#list [data-id="${id}"]`); await h.until(`game.mode === "opening" && document.querySelector('#list [data-id="${id}"]').ariaPressed === "true"`); await wait(200); await h.press("#begin"); await h.until("game.mode === 'seat'", 8000); };
-  const asked = async (button) => {
+  const asked = async () => {
     await chrome.evaluate(`(() => { const { state, plan } = game.round; state.settled = 5; plan.callers.forEach((c, i) => { c.t = i ? 1e9 : 0; }); })()`);
-    await h.until(`game.round.state.caller && !document.getElementById("yes").hidden && document.getElementById("open").hidden`, 8000);
-    await h.press(button);
-    await h.until("!game.round.state.caller && document.getElementById('yes').hidden", 2000);
+    await h.until("game.round.state.caller && document.getElementById('tag-end').textContent === 'Budge up' && !document.getElementById('tag-end').matches('.quiet, [hidden]')", 8000);
+    assert.ok(await h.read("!document.getElementById('open').hidden && !document.getElementById('up').disabled"), "nothing else has to wait for it");
   };
   await h.press("#other-one");
   const left = [];
   for (const id of ["first", "gaps", "short"]) {
     await from(id);
-    if (id === "gaps") { await asked("#yes"); assert.ok(await h.read("!!game.round.state.company"), "budging up lets them sit down"); }
-    if (id === "short") { await asked("#no"); assert.equal(await h.read("game.round.state.refused"), 1); }
+    if (id === "gaps") { await asked(); await h.press("#tag-end"); await h.until("!!game.round.state.company", 2000); }
+    if (id === "short") {
+      await asked();
+      const t = await h.read("game.round.state.t");
+      await chrome.evaluate("game.round.pass(1), 1");
+      await wait(300);
+      assert.ok(await h.read(`!!game.round.state.caller && game.round.state.t > ${t}`), "the clock goes on");
+      await chrome.evaluate("(() => { while (game.round.state.caller) game.round.pass(1); })()");
+      await h.until("document.getElementById('says').textContent.startsWith('They give it a while')", 3000);
+      assert.deepEqual(await h.read("[game.round.state.company, document.getElementById('tag-end').textContent]"), [null, "Shuffle along"]);
+    }
     if (id === "first") await h.until(`document.getElementById("near").textContent.startsWith("You are in")`, 6000);
     left.push(await h.read("game.renderer.info.memory.textures"));
     await h.press("#leave");
@@ -512,8 +520,8 @@ test("a result stays to be read, and birds say who they are", { skip, timeout: 6
   await wait(300);
   await chrome.evaluate(`(() => { const { round } = game, { pass, state } = round; round.pass = () => { round.pass = pass; state.caller = { type: "dog", who: 0 }; state.log.push({ type: "caller", who: "dog" }); return 0; }; return 1; })()`);
   await words("says", "A brown dog");
-  await h.press("#no");
-  await words("says", "The dog leaves");
+  await h.press("#tag-dog");
+  await words("says", "Gone in one");
   await h.until(`document.getElementById("says").textContent.startsWith("The shade's there already")`);
   const place = `(() => { const { stage, flock } = game, r = document.getElementById("print").getBoundingClientRect(), v = stage.camera.position.clone(); for (const b of flock.birds) { const p = !b.hidden && !b.fly && stage.flock.find(b.id, v); if (p && p.z < 1 && Math.abs(p.x) < 0.8 && Math.abs(p.y) < 0.7) return { id: b.id, x: r.x + ((p.x + 1) / 2) * r.width, y: r.y + ((1 - p.y) / 2) * r.height }; } return null; })()`;
   await h.until(`${place} !== null`, 15000);
@@ -840,7 +848,7 @@ test("the bag opens and shuts by mouse and by key, and the other end of the benc
   await chrome.evaluate("document.getElementById('tag-end').focus(), 1");
   await press("Enter", 13);
   assert.equal(await end(), 1 - was);
-  await chrome.evaluate("(() => { const { afternoon: a, round: { state: s } } = game; for (let t = s.t; ; t++) if (a.chill(a.at(s.seat, s.end, t)) !== a.chill(a.at(s.seat, 1 - s.end, t))) { s.t = t + 0.4; s.end = a.chill(a.at(s.seat, 0, t)) ? 0 : 1; game.round.pass(0.2); return; } })()");
+  await chrome.evaluate("(() => { const { afternoon: a, round: { state: s } } = game; for (let t = s.t; ; t++) if (a.harm(s.seat, s.end, t) !== a.harm(s.seat, 1 - s.end, t)) { s.t = t + 0.4; s.end = a.harm(s.seat, 0, t) ? 0 : 1; game.round.pass(0.2); return; } })()");
   const dark = await end();
   await h.until("!document.getElementById('tag-end').classList.contains('quiet')", 4000);
   await h.press("#tag-end");
@@ -1040,11 +1048,11 @@ test("a regular of Catford asks, sits down, drinks your health, and knows you an
   await chrome.evaluate("localStorage.clear(), 1");
   await perry(0);
   await words("says", "Perry asks if the bench");
-  await h.press("#no");
+  await chrome.evaluate("game.round.state.caller.until = 0, 1");
   await words("says", "Perry thanks you");
   await perry(1);
   await words("says", "Perry's brought your last answer");
-  await h.press("#yes");
+  await h.press("#tag-end");
   await words("says", "Perry takes his seat");
   await h.until(guest, 1000);
   await wait(5000);
@@ -1065,6 +1073,9 @@ test("damaged saves and nonsense in the address still open the game", { skip, ti
   const { seats } = JSON.parse(fs.readFileSync(new URL("../site/data/park/scene.json", import.meta.url))), markup = "<img src=x onerror=window.hacked=1>", at = `http://127.0.0.1:${PORT}/`;
   const card = { id: 5, place: "park", date: { y: 2026, m: 10, d: 1 }, warm: 40, strip: [], back: { lines: ["x"], to: ["y"] } };
   const cards = [card, { ...card, id: 6, warm: markup, tally: { units: markup, cans: 2 }, back: null }, { ...card, id: 7, place: markup }, { id: 8 }, { ...card, id: 9, date: "yesterday" }];
+  await chrome.go(`${at}?title`, "window.game?.frames > 3");
+  // Tests before this one have ended afternoons, and each of those leaves a card.
+  await chrome.evaluate(`localStorage.clear(), new Promise((r) => { indexedDB.deleteDatabase("park-bench-shoebox").onsuccess = () => r(1); })`);
   await chrome.go(`${at}?title`, "window.game?.frames > 3");
   await chrome.evaluate(`new Promise((done, fail) => { const r = indexedDB.open("park-bench-shoebox", 1); r.onupgradeneeded = () => r.result.createObjectStore("cards", { keyPath: "id" }); r.onerror = fail; r.onsuccess = async () => { const c = document.createElement("canvas"); c.width = c.height = 4; const front = await new Promise((b) => c.toBlob(b)), t = r.result.transaction("cards", "readwrite"); for (const card of ${JSON.stringify(cards)}) t.objectStore("cards").put({ ...card, ...(card.id === 8 ? {} : { front }) }); t.oncomplete = () => { r.result.close(); done(1); }; }; })`);
   const saves = [() => "123", () => `{"place":"nowhere","played":1}`, (ids) => JSON.stringify({ played: 1, place: "park", birds: { known: { keith: { t: 0.6, n: 3 } }, tin: [{ k: "button", by: "nobody" }] }, book: -2, clues: "many", best: { "park 2026-10-1 8": markup }, well: { "park 2026-10-1 8": markup }, notes: { park: Object.fromEntries(ids.map((id) => [id, markup])) } })];
@@ -1091,5 +1102,59 @@ test("damaged saves and nonsense in the address still open the game", { skip, ti
     await chrome.go(`${at}?${query}`, "window.game?.frames > 3");
     assert.ok(await h.read("(({ position: p, rotation: r, fov }) => [p.x, p.y, p.z, r.x, r.y, fov].every(Number.isFinite))(game.stage.camera)"), query);
   }
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("a day with no sun says so, offers one that had, and every word on the bench is true in the rain", { skip, timeout: 90000 }, async () => {
+  const at = `http://127.0.0.1:${PORT}/`, text = (id) => h.read(`document.getElementById("${id}").textContent`), chosen = () => h.until(`!document.getElementById("dial").hidden && document.getElementById("about").textContent.length > 5`), KEY = "park-bench-simulator";
+  const kept = () => h.read(`JSON.parse(localStorage["${KEY}"])`), tick = () => h.read(`(({ checked, disabled }) => [checked, disabled])(document.getElementById("fair"))`);
+  await chrome.go(`${at}?title`);
+  // The record of a wet day, as it would have been kept when it was asked for.
+  await chrome.evaluate(`(async () => {
+    const { today } = await import("./src/sim/sun.js"), { MADE, HOUR } = await import("./src/sim/weather.js"), { y, m, d } = today(), day = [y, m, d].map((n) => String(n).padStart(2, "0")).join("-");
+    const hours = Object.fromEntries(Object.keys(HOUR).map((k) => [k, MADE.rain.hours[k] ?? Array(24).fill(null)]));
+    localStorage.clear();
+    localStorage["${KEY} weather"] = JSON.stringify({ [day]: { v: 2, asked: day, sure: false, hours, before: { lying: 0, wet: 1, pools: 0.7 }, sunny: "2026-05-02" } });
+    localStorage["${KEY}"] = JSON.stringify({ played: 1, well: { ["park " + [y, m, d].join("-")]: 120, ["park " + [y, m, d].join("-") + " wet"]: 90 } });
+    return 1;
+  })()`);
+  await chrome.go(`${at}?title`);
+  await h.until(`!document.getElementById("sunny").hidden`, 5000);
+  assert.match(await h.read(`document.querySelector("#cover p").textContent`), /no sun today.*wet.*2 May/);
+  assert.equal(await text("sunny"), "Sit down on 2 May");
+
+  await h.press("#other-one");
+  await chosen();
+  assert.match(await text("about"), /^Today's rain/);
+  assert.match(await h.read(`document.querySelector("#list button").innerText`), /rain[^]*90/, "the best is the best in the rain");
+  assert.deepEqual(await tick(), [false, false]);
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'clear' && document.getElementById('fair').checked");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'wet' && !document.getElementById('dial').hidden && !document.getElementById('fair').checked");
+
+  await h.press("#begin");
+  await h.seated();
+  assert.ok(await h.read(`document.getElementById("tag-twig").hidden`), "there is no edge to reckon");
+  await h.press("#open");
+  await h.press("[data-kind=lager]");
+  await h.until(`/rain/.test(document.getElementById("says").textContent)`, 5000);
+  await h.press("#open");
+  assert.equal(await h.read(`document.querySelector("[data-kind=lager] span").textContent`), "rain-proof");
+  await h.press("#open");
+  await h.getUp();
+  assert.match(await text("says"), /^Pick a dry bench/);
+  assert.doesNotMatch(await h.read(`document.getElementById("benches").textContent`), /sun till/);
+  await h.press("#up");
+  await h.seated();
+  await h.press("#when");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'clear' && game.mode === 'seat'");
+  assert.match(await text("says"), /taken the clouds away/);
+  assert.equal((await kept()).sitting.options.sky, "clear");
+  await h.until("!document.getElementById('dial').hidden");
+  await h.press("#fair");
+  await h.until("game.afternoon.kind === 'wet' && game.mode === 'seat'");
+  await chrome.evaluate("localStorage.clear(), 1");
   assert.deepEqual(chrome.messages, []);
 });

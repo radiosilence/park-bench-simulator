@@ -6,7 +6,7 @@ import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, sitterAt, SUN, SHADE } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
-import { KINDS, THINGS, RULES, SETTLE, CHILL, HOLD, HELD, unitsIn } from "../site/src/sim/things.js";
+import { KINDS, THINGS, RULES, SETTLE, CHILL, HOLD, HELD, WAITS, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { tallyWords } from "../site/src/words.js";
 import { message } from "../site/src/cards.js";
@@ -274,6 +274,28 @@ test("a rollup keeps strangers away", () => {
   smoker.pass(10);
   assert.equal(smoker.state.caller, null);
   assert.ok(smoker.state.log.some((e) => e.type === "putoff"));
+  const lights = sit(13, { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }] });
+  lights.takeOut("chapter");
+  while (!lights.state.caller) lights.pass(1);
+  lights.state.smoking = true;
+  lights.pass(1);
+  assert.equal(lights.state.caller, null, "one who is already there goes too");
+  assert.equal(lights.state.log.at(-1).type, "putoff");
+});
+
+test("somebody who is given no answer goes after a while, and the afternoon does not stop for them", () => {
+  for (const type of ["stranger", "dog"]) {
+    const round = sit(13, { callers: [{ type, t: october.start + 2, stays: 20, who: 0 }] }), { state } = round;
+    round.takeOut("chapter");
+    while (!state.caller) round.pass(1);
+    const { t, well } = state, { done } = state.out;
+    while (state.caller) round.pass(1);
+    assert.ok(Math.abs(state.t - t - WAITS) <= 0.5 + 1e-9, `${state.t - t}`);
+    assert.ok(state.well > well && state.out.done > done, "it all goes on meanwhile");
+    assert.deepEqual([state.refused, state.company, state.dog, state.met], [1, null, false, []]);
+    assert.equal(state.log.at(-1).caller.type, type);
+    assert.ok(round.shuffle(), "and the other end is still free");
+  }
 });
 
 test("a twig is right only where the light changes in about ten minutes", () => {
@@ -295,7 +317,7 @@ test("a twig is right only where the light changes in about ten minutes", () => 
   assert.deepEqual([good, bad].map((r) => r.state.reckoned.map((e) => e.right)), [[true], [false]]);
 });
 
-test("the clock waits for an answer, a stranger takes the other end and tells the truth, a dog keeps your feet warm", () => {
+test("a stranger who is made room for takes the other end and tells the truth, a dog keeps your feet warm", () => {
   const t = october.start, callers = [{ type: "stranger", t: t + 2, stays: 20, who: 0 }, { type: "dog", t: t + 25, who: 0 }, { type: "dog", t: t + 26, who: 1 }];
   const round = sit(13, { callers });
   round.takeOut("chapter");
@@ -303,7 +325,6 @@ test("the clock waits for an answer, a stranger takes the other end and tells th
   assert.equal(round.state.caller, null, "nobody asks somebody who has only just sat down");
   wait(round, 5);
   assert.equal(round.state.caller.type, "stranger");
-  assert.equal(round.pass(5), 0);
   const { tip } = round.answer(true);
   assert.ok(tip.seat !== 13);
   assert.ok(Math.max(october.at(tip.seat, 0, tip.until - 1), october.at(tip.seat, 1, tip.until - 1)) > SHADE);
@@ -360,7 +381,7 @@ test("the best route can be played and earns what it claims, and beats sitting s
       assert.equal(state.t, step.start);
       while (state.t < step.end && state.phase === "sitting") {
         if (state.t === step.can) assert.ok(round.open());
-        if (october.chill(october.at(state.seat, state.end, state.t)) > october.chill(october.at(state.seat, 1 - state.end, state.t))) round.shuffle();
+        if (october.harm(state.seat, state.end, state.t) > october.harm(state.seat, 1 - state.end, state.t)) round.shuffle();
         wait(round, 1);
       }
     }

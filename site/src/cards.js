@@ -1,6 +1,7 @@
 import { paintWord } from "./draw/letters.js";
 import { SUN, DAPPLE } from "./sim/shade.js";
-import { HELD } from "./sim/things.js";
+import { HELD, CLOUD, RAIN } from "./sim/things.js";
+import { CARD } from "./skywords.js";
 import { PLACES } from "./afternoons.js";
 import { cardLine } from "./birdwords.js";
 import { isDate } from "./sim/sun.js";
@@ -8,7 +9,7 @@ import { clockWords, dateWords, seatWords, listed, tallyWords, MET } from "./wor
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
 export const CREDIT = "© OpenStreetMap contributors, ODbL. Contains public sector information licensed under the Open Government Licence v3.0: LIDAR © Environment Agency.";
-const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : s === HELD ? "#d98a5b" : "#3d5672");
+const LIGHT = (s) => (s === "walk" ? "#e2d8c0" : s === SUN ? "#ffd23e" : s === DAPPLE ? "#9fb06a" : s === HELD ? "#d98a5b" : s === CLOUD ? "#b7c1c4" : s === RAIN ? "#6d92b0" : "#3d5672");
 const face = (size, weight = 500) => `${weight} ${size}px Cabin, sans-serif`;
 
 /** What was drunk and smoked, for the bottom of the card. */
@@ -16,6 +17,8 @@ export const tallyOf = ({ units, cans, rollups }) => ({ units, cans, rollups });
 const HOURS = ["", "An hour", "Two hours", "Three hours"];
 const long = (n) => { const h = Math.floor(n / 60), m = n % 60, minutes = `${m} minute${m === 1 ? "" : "s"}`; return !h ? minutes : `${HOURS[h] ?? `${h} hours`}${m ? ` and ${minutes}` : ""}`; };
 const joined = (words) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0]);
+/** Whether the sun will be out again there before it sets. */
+const more = (afternoon, { seat, t }) => { for (; t < afternoon.sunset - 1; t += 3) if (afternoon.shines(seat, t)) return true; return false; };
 /** What somebody would write on the back of it: the longest sit, who came, what they did and how the light went. It can be written before the end. */
 export function message({ state, afternoon, world, made = [] }) {
   const sat = Math.floor(state.longest), at = world.seats[state.longestAt ?? state.seat], bench = seatWords(world, at), dozed = state.finished.some((f) => f.kind === "doze"), lines = [];
@@ -24,9 +27,11 @@ export function message({ state, afternoon, world, made = [] }) {
   if (state.finished.length) lines.push(`Got through: ${listed(state.finished)}.`);
   if (dozed) lines.push("Slept on a bench in broad daylight and nobody rang the council.");
   if (cardLine(made)) lines.push(cardLine(made));
+  if (state.log.some((e) => e.type === "cold" && e.wet)) lines.push(CARD.soaked);
+  else if (!afternoon.sunny) lines.push(afternoon.kind === "wet" ? CARD.rain : CARD.still);
   if (state.stayed) lines.push("Had the very last of the sun, on the last bench it left.");
-  else if (state.over === "sunset") lines.push(`Saw the sun off at ${clockWords(afternoon.sunset)}.`);
-  else lines.push(`Went home at ${clockWords(state.t)} and left the rest of the sun for you.`);
+  else if (state.over === "sunset") lines.push(afternoon.shines(state.seat, afternoon.sunset - 2) ? `Saw the sun off at ${clockWords(afternoon.sunset)}.` : CARD.sunset(clockWords(afternoon.sunset)));
+  else lines.push(more(afternoon, state) ? `Went home at ${clockWords(state.t)} and left the rest of the sun for you.` : CARD.left(clockWords(state.t), afternoon.rains(state.t)));
   lines.push("Wish you'd been here. There was room, if you'd budged up.");
   return { lines, to: ["Whoever's next", bench, PLACES[world.place]] };
 }
@@ -112,7 +117,8 @@ export function paintBack({ place, date, warm, strip, back, tally }) {
   return canvas;
 }
 
-export const linkTo = ({ place, date }) => { const u = new URL(location.pathname, location.href); u.search = new URLSearchParams({ place, d: `${date.y}-${date.m}-${date.d}` }); return u.href; };
+/** The address of an afternoon, with its sky if that was not the day's own. */
+export const linkTo = ({ place, date, sky }) => { const u = new URL(location.pathname, location.href); u.search = new URLSearchParams({ place, d: `${date.y}-${date.m}-${date.d}`, ...(sky && { sky }) }); return u.href; };
 export const fileName = ({ place, date }) => `park-bench-${place}-${date.y}-${date.m}-${date.d}.jpg`;
 const blobOf = (canvas) => new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.9));
 export async function bothSides(card) {
@@ -143,16 +149,16 @@ async function ask(kind, work) {
 // ended by a page that never comes back. Everything to do with it happens in the order it was asked for.
 let aside = null, turn = Promise.resolve();
 const inTurn = (work) => (turn = turn.then(work, work));
-const printed = async ({ place, date, t, seat, picture }) => { await document.fonts.load(face(38)); return { place, date, t, seat, front: await blobOf(paintFront({ place, date, t, picture })) }; };
+const printed = async ({ place, date, sky, t, seat, picture }) => { await document.fonts.load(face(38)); return { place, date, sky, t, seat, front: await blobOf(paintFront({ place, date, t, picture })) }; };
 /** Puts a picture aside for the card, over the last one. One that is not to be `kept` is forgotten with the page. */
 export const putAside = (moment, kept) => inTurn(async () => {
   aside = await printed(moment);
   if (kept) try { await ask("readwrite", (s) => s.put({ ...aside, id: "aside" })); } catch { /* A private window: it lasts as long as the page. */ }
 });
 /** Makes the card of an afternoon that is over out of the picture put aside for it, or out of the `spare` one. Gives nothing where there is neither. */
-export const post = ({ place, date, ...rest }, spare) => inTurn(async () => {
-  const same = (a) => a?.front instanceof Blob && a.place === place && ["y", "m", "d"].every((k) => a.date?.[k] === date[k]), found = same(aside) ? aside : await ask("readonly", (s) => s.get("aside")).catch(() => null);
-  const from = same(found) ? found : spare && (await printed({ place, date, ...spare }));
+export const post = ({ place, date, sky, ...rest }, spare) => inTurn(async () => {
+  const same = (a) => a?.front instanceof Blob && a.place === place && a.sky === sky && ["y", "m", "d"].every((k) => a.date?.[k] === date[k]), found = same(aside) ? aside : await ask("readonly", (s) => s.get("aside")).catch(() => null);
+  const from = same(found) ? found : spare && (await printed({ place, date, sky, ...spare }));
   aside = null;
   if (!from) return null;
   const card = { ...from, ...rest, id: Date.now() };

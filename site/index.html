@@ -21,6 +21,7 @@
     <div id="scrap" hidden><label id="clue" for="letters"></label><input id="letters" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
     <p class="tag" id="tag-thing" hidden></p>
     <button class="tag" id="tag-end" type="button" hidden>Shuffle along</button>
+    <button class="tag" id="tag-dog" type="button" hidden></button>
     <button class="tag" id="tag-twig" type="button" hidden>Pick up the twig</button>
     <button class="tag" id="tag-gift" type="button" hidden></button>
     <p class="tag" id="tag-bird" hidden><b></b><small></small></p>
@@ -40,6 +41,7 @@
       <time id="hour"></time>
       <div id="hours"><input id="sweep" type="range" step="1" aria-label="Time of day"><span id="dawn"></span><span id="dusk"></span></div>
       <input id="day" type="date" min="1900-01-01" max="2199-12-31" aria-label="Date">
+      <label id="cloudless"><input id="fair" type="checkbox">Clear sky</label>
       <button class="plain" id="let-go" type="button">Let it run</button>
     </div>
     <div id="panel"></div>
@@ -47,7 +49,7 @@
   <section id="cover" hidden>
     <h1 class="unseen">Park Bench Simulator</h1>
     <p></p>
-    <div class="row"><button class="plain" id="go-on" type="button" hidden>Back to your bench</button><button class="plain" id="sit" type="button">Sit down</button><button class="line" id="other-one" type="button">Choose an afternoon</button><button class="line" id="box" type="button">The shoebox</button></div>
+    <div class="row"><button class="plain" id="go-on" type="button" hidden>Back to your bench</button><button class="plain" id="sit" type="button">Sit down</button><button class="line" id="sunny" type="button" hidden></button><button class="line" id="other-one" type="button">Choose an afternoon</button><button class="line" id="box" type="button">The shoebox</button></div>
   </section>
   <section id="choose" hidden>
     <div id="list"></div>
@@ -57,7 +59,6 @@
     <div id="moment"><button id="when" type="button" title="Set the time, or the day" aria-expanded="false" aria-controls="dial"><time id="clock"></time><span id="place"></span></button><span id="units"></span><p id="tally"><b></b> <span id="mood"></span></p></div>
     <p id="says" aria-live="polite"></p>
     <div id="moves" role="group" aria-label="On the bench">
-      <button class="plain" id="yes" type="button" hidden></button><button id="no" type="button" hidden></button>
       <div id="foods" role="group" aria-label="What to throw" hidden></div><button id="done" type="button" hidden></button>
       <button id="back" type="button" title="Hold it to keep the eye open" hidden>Open one eye</button><button id="wake" type="button" hidden>Wake up</button>
       <button id="swig" type="button" hidden>Swig<kbd>W</kbd></button><button id="toke" type="button" hidden><b></b><kbd>T</kbd></button>

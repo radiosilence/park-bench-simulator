@@ -81,7 +81,7 @@ const planTexture = (canvas) => {
 const canvasOf = (size) => Object.assign(document.createElement("canvas"), { width: size, height: size });
 export const PLAN_SPAN = 140;
 
-export function createGround(world, plate, palette, { cells = 200, fallen = 1 } = {}) {
+export function createGround(world, plate, palette, { cells = 200, fallen = 1, upside = false } = {}) {
   const farPlan = canvasOf(2048), nearPlan = canvasOf(2048);
   nearPlan.getContext("2d", { willReadFrequently: true }); // it is read back at every bench, which is slow from the graphics card
   drawPlan(world, farPlan, 0, 0, Math.max(world.w, world.h));
@@ -99,7 +99,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
   // One square sheet whose cells grow with distance from the viewer, lifted to the scan on the graphics card.
   const sheet = new THREE.PlaneGeometry(2, 2, cells, cells);
   const material = new THREE.ShaderMaterial({
-    uniforms, defines: world.town ? { TOWN: 1 } : {},
+    uniforms, defines: { ...(world.town && { TOWN: 1 }), ...(upside && { UPSIDE: 1 }) }, // UPSIDE: draw/weather.js draws what the wet shows
     vertexShader: /* glsl */ `
       uniform sampler2D uField; uniform vec2 uCentre, uWorld; uniform float uReach;
       varying vec3 vWorld;
@@ -121,11 +121,12 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
       ${UNDERFOOT_GLSL}
       float cut(float v) { float w = max(fwidth(v), 0.004) * 0.8; return smoothstep(0.5 - w, 0.5 + w, v); }
 
+      #ifndef UPSIDE
       vec3 mirror(vec3 from, vec3 dir) {
-        vec3 c = skyColour(dir);
         float t = 2.0;
         for (int i = 0; i < 30; i++) {
           vec3 p = from + dir * t;
+          if (p.y > ${world.top.toFixed(1)}) break;
           vec4 f = texture(uField, vec2(p.x, -p.z) / uWorld);
           if (f.b - f.a > 0.5 && p.y < f.b) {
             float lit = step(p.y - f.r, shadeHeights(vec2(p.x, -p.z)).a);
@@ -134,8 +135,9 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
           if (p.y < max(f.g, f.r)) return plate(mix(uLawn, SNOW, uGround.z * 0.85), 0.35, hazeStep(t));
           t *= 1.17;
         }
-        return c;
+        return skyColour(dir);
       }
+      #endif
 
       void main() {
         vec2 at = vec2(vWorld.x, -vWorld.z);
@@ -268,7 +270,11 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
           vec3 drops = uRain > 0.0 && hard > 0.0 && d < 20.0 ? rings(at, uRain, px) * smoothstep(20.0, 10.0, d) : vec3(0.0);
           float shake = (noise2(at * 2.2 + uClock * 0.6 * uBlow.xy) - 0.5) * (0.010 + 0.012 * uBlow.z);
           if (pool > 0.0) {
-            vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0) : mirror(vWorld + vec3(0.0, 0.05, 0.0), normalize(reflect(v, vec3(0.0, 1.0, 0.0)) + vec3(drops.x * 0.22 + shake, abs(shake), drops.y * 0.22)));
+            #ifdef UPSIDE
+              vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0) : uLawnDark * 0.6;
+            #else
+              vec3 seen = mirror(vWorld + vec3(0.0, 0.05, 0.0), normalize(reflect(v, vec3(0.0, 1.0, 0.0)) + vec3(drops.x * 0.22 + shake, abs(shake), drops.y * 0.22)));
+            #endif
             // Without the street to show, the sky comes through the leaves overhead in pieces.
             if (uPuddleAt.y < 0.5) { float gap = noise2(at * vec2(1.7, 2.6) + drops.xy + shake * 14.0) * 0.7 + noise2(at * 6.1) * 0.3; seen = mix(seen * 0.8, mix(uHorizon, uCloud, 0.5) * mix(0.86, 1.0, sunned), 0.25 + 0.6 * smoothstep(0.45, 0.48, gap)); }
             seen = mix(seen * 0.94, vec3(1.0), 0.45 * drops.z);
@@ -290,6 +296,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
           if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);
         }
 
+        #ifndef TOWN
         if (water > 0.0) {
           vec3 v = normalize(vWorld - cameraPosition);
           // Ripples are flat cuts, level with the horizon wherever you look from.
@@ -315,6 +322,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
           w = mix(w, mix(uHorizon, vec3(1.0), 0.25), max(drops.z * 0.75, uRain * 0.3 * step(0.62, noise2(vec2(r.x * 3.0, r.y * 2.0 - uClock * 1.7))) * smoothstep(8.0, 40.0, d)));
           c = mix(c, mix(w, uFog, mistTo(vWorld)), water);
         }
+        #endif
 
         // Look back: the present edge stays behind in chalk.
         if (uChalk > 0.0) {
@@ -329,6 +337,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
   });
   const mesh = new THREE.Mesh(sheet, material);
   mesh.frustumCulled = false;
+  mesh.renderOrder = 5; // it costs the most of anything to print, so whatever stands in front of it goes first
 
   // Tufts near the seat, each one wholly in sun or in shade, so the edge of the shade is made of grass.
   const TUFTS = 15000, blade = [];
