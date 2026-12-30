@@ -46,7 +46,7 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
     const lawn = ground.material.clone();
     lawn.uniforms = ground.uniforms;
     lawn.side = THREE.DoubleSide;
-    lawn.vertexShader = "varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }";
+    lawn.vertexShader = "varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * (viewMatrix * vec4(position, 1.0)); }";
     show(new THREE.Mesh(turf, lawn));
   }
 

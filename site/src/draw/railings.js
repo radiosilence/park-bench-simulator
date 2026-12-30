@@ -44,7 +44,7 @@ export function createRailings(world, plate) {
   const pass = "vDir = along; vAt = at; vMake = make; vKind = kind;", carried = "varying vec3 vWorld; varying vec2 vDir, vAt; varying vec4 vMake; varying float vKind;", takes = `attribute vec2 along, at; attribute vec4 make; attribute float kind; ${carried}`;
   show(new THREE.Mesh(sheet(at.panel), new THREE.ShaderMaterial({
     uniforms: { ...plate, uBlack: { value: BLACK }, uSteel: { value: STEEL } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-    vertexShader: `${takes} void main() { ${pass} vWorld = position + vec3(0.0, at.y, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
+    vertexShader: `${takes} void main() { ${pass} vWorld = position + vec3(0.0, at.y, 0.0); gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); }`,
     fragmentShader: /* glsl */ `${PLATE_GLSL} ${carried} uniform vec3 uBlack, uSteel;
       void main() {
         float d = distance(vWorld, cameraPosition), ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
@@ -70,7 +70,7 @@ export function createRailings(world, plate) {
         vAt.y *= min(1.0, 16.0 / (make.x * cot));
         vWorld = position - vec3(uSunDir.x, 0.0, uSunDir.z) / max(uSunDir.y, 0.02) * vAt.y;
         vWorld.y = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r + 0.012;
-        gl_Position = distance(position, cameraPosition) > 130.0 || uSunDir.y < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = distance(position, cameraPosition) > 130.0 || uSunDir.y < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
       }`,
     fragmentShader: /* glsl */ `${PLATE_GLSL} ${carried}
       void main() {

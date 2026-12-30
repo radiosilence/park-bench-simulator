@@ -49,7 +49,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
-    vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }",
+    vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * (viewMatrix * vec4(position + cameraPosition, 1.0)); }",
     fragmentShader: `${PLATE_GLSL} varying vec3 vDir; void main() { gl_FragColor = vec4(skyColour(normalize(vDir)), 1.0); }`,
   }));
   sky.frustumCulled = false;
@@ -118,7 +118,11 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
     draw(clock = 0, dt = Math.max(0, clock - before)) {
       chores.shift()?.();
       plate.uClock.value = clock;
-      ground.centre(camera.position.x, -camera.position.z);
+      const { x, y, z } = camera.position, up = y - heightAt(world, Math.min(world.w - 2, Math.max(1, x)), Math.min(world.h - 2, Math.max(1, -z)));
+      // On the bench a hand comes up to the face. From above nothing is near, and depth is finer for not allowing for it.
+      const nearest = Math.max(0.08, (up - 14) * 0.05);
+      if (camera.near !== nearest) { camera.near = nearest; camera.updateProjectionMatrix(); }
+      ground.centre(x, -z);
       camera.updateMatrixWorld();
       if (town) { town.drive(dt, camera); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
