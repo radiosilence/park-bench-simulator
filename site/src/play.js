@@ -113,7 +113,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     bidden = !unbidden;
     show(words, bidden && words ? Math.max(hold, reading(words)) : hold, next ?? (!about() ? null : bidden ? unseen(owing()) ?? null : owing()));
   };
-  const mutter = (words) => { if (!holding() && !owing()) { bidden = false; show(words, 0, null); } else if (!later) later = { words, by: performance.now() + 12000 }; };
+  /** Whether what is there has not been up for long enough to be read, whatever it is. */
+  const unread = () => said && performance.now() - murmured < reading(said);
+  const mutter = (words) => { if (!holding() && !owing() && !unread()) { bidden = false; show(words, 0, null); } else if (!later) later = { words, by: performance.now() + 12000 }; };
   const cut = (words, asks = false) => {
     if (waits()) return queue(words, READ, asks);
     const owed = holding() && !passing ? { words: said, by: performance.now() + 25000, owed: true, next: owing() } : owing();
@@ -133,7 +135,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const busy = aiming || feeding || held || setting;
     if (state.caller && question && said !== question && !later?.asks && !busy && mode === "seat" && !holding() && performance.now() - murmured > reading(said)) { bidden = false; return show(question, 0, later); }
     // Whoever is standing there has been asking since before the line that they are waiting for was read.
-    if (!later || holding() || (state.caller && !later.asks) || !about()) return;
+    if (!later || holding() || (!later.owed && unread()) || (state.caller && !later.asks) || !about()) return;
     const { words, by, owed, asks, hold = READ, next } = later;
     later = null;
     if ((asks && !state.caller) || performance.now() >= by) later = next ?? null;
@@ -962,7 +964,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     fox.step(dt, { night: dark(t) && t > afternoon.sunset + 45 && t < afternoon.dawn - 40, food: flock.food, dog: !!state.dog || state.caller?.type === "dog", stir: Math.max(flock.alarm, music1?.loud > 2 ? 1 : 0), foot });
     const { x, y, z } = stage.camera.position;
     stage.company.fox(dt, fox.about ? fox : null, foot ? [x, -z, y] : [seat().x, seat().y, footing(world, seat()) + 1.1]);
-    for (const e of fox.events.splice(0)) if (N.FOX[e] && about() && Math.hypot(fox.x - (foot?.x ?? seat().x), fox.y - (foot?.y ?? seat().y)) < 14) { mutter(any(N.FOX[e])); if (e === "looks" && !foot) snap(38); }
+    for (const e of fox.events.splice(0)) if (N.FOX[e] && about() && !state.caller && Math.hypot(fox.x - (foot?.x ?? seat().x), fox.y - (foot?.y ?? seat().y)) < 14) { mutter(any(N.FOX[e])); if (e === "looks" && !foot) snap(38); }
   }
   // --- the friends outside the cafe, who are there whether or not anybody comes
   const there = standing(world), evening = there && eveningOut(afternoon.date, afternoon.sunset), party = { is: null, metres: Infinity, from: null, told: new Set() };
@@ -999,9 +1001,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function hangNames() {
     const tag = $("tag-bird"), id = pointed ?? (named && performance.now() < named.until ? named.id : null), p = id && mode === "seat" && !flight && !still && stage.flock.find(id, spot);
     if ((tag.hidden = !p || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1)) return;
-    const words = `${B.Name(id, birds.known)}|${birds.known[id]?.n ? B.standing(birds.known[id].t) : byId[id].seen}`;
+    const words = `${B.Name(id, birds.known)}|${birds.known[id]?.n ? B.standing(birds.known[id].t) : byId[id].seen.replace(`a ${byId[id].kind}, `, "")}`;
     if (tag.dataset.words !== words) { tag.dataset.words = words; [tag.firstChild.textContent, tag.lastChild.textContent] = words.split("|"); }
-    const wide = print.clientWidth, x = clamp(((p.x + 1) / 2) * wide, 90, wide - 90), long = tag.offsetWidth / 2, tall = tag.offsetHeight;
+    const wide = print.clientWidth, long = tag.offsetWidth / 2, x = clamp(((p.x + 1) / 2) * wide, long + 6, wide - long - 6), tall = tag.offsetHeight;
     let y = Math.max(70, ((1 - p.y) / 2) * print.clientHeight - 30);
     // It goes under or over whatever else is written on the picture.
     for (const { hidden, offsetLeft: a, offsetTop: b, offsetWidth: w, offsetHeight: h } of [$("note"), $("deck")]) if (!hidden && x + long > a && x - long < a + w && y > b && y - tall < b + h) y = b < 40 ? b + h + tall + 8 : b - 8;
@@ -2093,7 +2095,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   } else if (round.resumed) say(left.moved === "sky" ? (options.sky ? S.CLEARED : S.PUT_BACK) : left.moved === "dawn" ? N.DAWN : left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
   else {
     const opens = left && !left.moved ? (left.round.rules === RULES ? W.MOVED : W.AFRESH) : options.says ?? `${seatName(state.seat)}.`, first = dark() && !still && !recall("night");
-    say(first ? `${opens} ${N.FIRST_NIGHT[world.place]}` : opens, first ? READ : 0);
+    say(first ? `${opens} ${N.FIRST_NIGHT}` : opens, first ? READ : 0);
   }
   drawBag();
 
@@ -2121,7 +2123,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (round.resumed) resume();
       drawBag();
       settleBirds();
-      until = performance.now() + 5500;
+      until = performance.now() + Math.max(5500, reading(said));
       bidden = false; // nobody asked for what an afternoon opens with
       store();
       // Birds that have been there for a while already, for a photograph; `fed` throws them something as well.

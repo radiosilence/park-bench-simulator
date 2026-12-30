@@ -9,6 +9,7 @@ const EPS = 1e-9, MOST = 80; // things lying about, at most
 const LEAVES = { orange: "peel", coffee: "cup" }; // what is left of a thing when it is finished
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
 const APART = 12; // minutes between one caller and the next, however late the next is
+const ALONE = 2; // and that anybody has to themselves once they have settled
 
 const num = (v, most = 48 * 60, least = 0) => Number.isFinite(v) && v >= least && v <= most, whole = (v, most = 1e4) => Number.isInteger(v) && num(v, most), list = (v) => (Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined) : []);
 /**
@@ -444,7 +445,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
           if (company.told < STORY.parts - 1 || company.until >= state.t + 3) { note("story", { who: company.who, part: company.told, last: company.told === STORY.parts - 1 }); company.told++; }
           company.next = state.t + STORY.every;
         }
-        if (state.settled < SETTLE - EPS) { if ((state.settled = Math.min(SETTLE, state.settled + step)) >= SETTLE - EPS) { note("settled"); if (cat()) state.met.push({ type: "cat", who: 0 }); } }
+        if (state.settled < SETTLE - EPS) { if ((state.settled = Math.min(SETTLE, state.settled + step)) >= SETTLE - EPS) { note("settled", { gone: state.gone }); if (cat()) state.met.push({ type: "cat", who: 0 }); } }
         else if (comfortable) { state[night ? "late" : "well"] += step; if ((state.here += step) > state.longest) { state.longest = state.here; state.longestAt = state.seat; } }
         if (can) { if ((state.cool = Math.max(0, state.cool - step)) <= EPS) note("spent"); } else if (rate) state.wet = rain;
         if (!can) state.chill = rate ? Math.min(limit(), state.chill + step * rate) : Math.max(0, state.chill - step);
@@ -463,7 +464,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         state.water = Math.max(0, state.water - step / DAMP.dries);
         const { out } = state;
         if (out && !peeking && (out.done += step) >= out.minutes - EPS) complete(out);
-        else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !state.caller && !cat()) {
+        else if (state.settled >= SETTLE - EPS && out?.kind !== "doze" && callers.length && state.gone >= (state.log.findLast((e) => e.type === "settled")?.gone ?? -Infinity) + ALONE - EPS && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !state.caller && !cat()) {
           // The clock may have been moved to an hour that one of the regulars is at home by.
           const caller = callers.shift(), known = caller.type === "stranger" && regularOf(caller.who), home = known && !about(afternoon.date, state.t).includes(known);
           if (!home) state.called = state.gone;
