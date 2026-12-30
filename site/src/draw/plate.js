@@ -55,9 +55,10 @@ export const PLATE_GLSL = /* glsl */ `
 ${SHADE_GLSL}
 uniform sampler2D uField;
 uniform vec3 uInk, uSunTint, uGlow, uHaze, uZenith, uHorizon, uCloud, uSeat;
-uniform sampler2D uSmall; // the bench and whatever is on it, seen from the sun
+precision highp sampler2DShadow;
+uniform sampler2DShadow uSmall; // the bench and whatever is on it, seen from the sun
 uniform mat4 uSmallMatrix;
-uniform sampler2D uMid; // whatever moves or was never scanned, within a street's width
+uniform sampler2DShadow uMid; // whatever moves or was never scanned, within a street's width
 uniform mat4 uMidMatrix;
 uniform float uMidFar; // and how far from the eye it is still looked for
 uniform float uCoal; // how hard a rollup is being drawn on
@@ -68,25 +69,22 @@ float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
   vec3 q = s.xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
-  // A window four texels wide that slides, rather than steps, so that a shadow has a straight edge.
-  ivec2 size = textureSize(uSmall, 0);
-  vec2 p = q.xy * vec2(size) - 0.5, f = fract(p);
+  // A window four texels wide that slides, rather than steps, so that a shadow has a straight edge. The card compares four
+  // texels at a look and weighs them by where between them it is asked, so nine looks see all twenty-five.
+  vec2 size = vec2(textureSize(uSmall, 0)), p = q.xy * size - 0.5, f = fract(p);
+  vec3 w = vec3(2.0 - f.x, 1.0, 1.0 + f.x), h = vec3(2.0 - f.y, 1.0, 1.0 + f.y);
+  vec3 u = (floor(p.x) + 0.5 + vec3(-2.0 + 1.0 / w.x, 0.0, 1.0 + f.x / w.z)) / size.x, v = (floor(p.y) + 0.5 + vec3(-2.0 + 1.0 / h.x, 0.0, 1.0 + f.y / h.z)) / size.y;
   float sum = 0.0;
-  for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
-    float across = i == -2 ? 1.0 - f.x : i == 2 ? f.x : 1.0, down = j == -2 ? 1.0 - f.y : j == 2 ? f.y : 1.0;
-    sum += across * down * step(texelFetch(uSmall, clamp(ivec2(floor(p)) + ivec2(i, j), ivec2(0), size - 1), 0).r, q.z - 0.0008);
-  }
+  for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) sum += w[i] * h[j] * texture(uSmall, vec3(u[i], v[j], q.z - 0.0008));
   return smoothstep(0.25, 0.75, sum / 16.0) * mix(0.1, 1.0, lightHere(world));
 }
 
 float midInk(vec3 world) {
   vec3 q = (uMidMatrix * vec4(world, 1.0)).xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
-  ivec2 size = textureSize(uMid, 0);
-  vec2 p = q.xy * vec2(size) - 0.5, f = fract(p);
-  vec4 across = vec4(1.0 - f.x, 1.0, 1.0, f.x), down = vec4(1.0 - f.y, 1.0, 1.0, f.y);
-  float sum = 0.0;
-  for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) sum += across[i] * down[j] * step(texelFetch(uMid, clamp(ivec2(floor(p)) + ivec2(i - 1, j - 1), ivec2(0), size - 1), 0).r, q.z - 0.0011);
+  vec2 size = vec2(textureSize(uMid, 0)), p = q.xy * size - 0.5, f = fract(p), a = 2.0 - f, b = 1.0 + f;
+  vec2 lo = (floor(p) - 0.5 + 1.0 / a) / size, hi = (floor(p) + 1.5 + f / b) / size;
+  float z = q.z - 0.0011, sum = a.x * a.y * texture(uMid, vec3(lo, z)) + b.x * a.y * texture(uMid, vec3(hi.x, lo.y, z)) + a.x * b.y * texture(uMid, vec3(lo.x, hi.y, z)) + b.x * b.y * texture(uMid, vec3(hi, z));
   return smoothstep(0.25, 0.75, sum / 9.0) * mix(0.1, 1.0, lightHere(world));
 }
 

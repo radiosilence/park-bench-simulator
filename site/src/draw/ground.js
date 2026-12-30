@@ -144,7 +144,8 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
         vec2 at = vec2(vWorld.x, -vWorld.z);
         float d = distance(vWorld, cameraPosition);
         // A cutter's hand wanders a few centimetres.
-        vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35 + (vec2(noise2(at * 7.0), noise2(at * 7.0 + 9.0)) - 0.5) * 0.08;
+        vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35;
+        if (d < 60.0) wander += (vec2(noise2(at * 7.0), noise2(at * 7.0 + 9.0)) - 0.5) * 0.08;
         #ifdef TOWN
           wander *= 0.3;
         #endif
@@ -158,38 +159,53 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           float path = cut(plan.r), water = cut(plan.g), road = cut(plan.b);
         #endif
         float wood = f.b - f.a;
+        #ifdef TOWN
+          // Only the papers that show are worked out. A neighbour that shows one measures its lines against this one's.
+          float over = max(grass, max(path, road));
+          bool turf = grass > 0.0 || fwidth(grass) > 0.0, slabs = over < 1.0 || fwidth(over) > 0.0;
+        #else
+          bool turf = true;
+        #endif
         float fine = 1.0 - smoothstep(18.0, 45.0, d);
 
-        vec3 paper = mix(uLawn, uLawnDark, smoothstep(0.49, 0.51, noise2(at * 0.21) * 0.65 + noise2(at * 0.9) * 0.35));
-        float litter = noise2(at * 0.23 + 5.0) * 0.6 + noise2(at * 1.3) * 0.25 + noise2(at * 6.0) * 0.06 + min(wood, 8.0) * 0.034 - 0.05, lw = max(fwidth(litter), 0.004);
+        vec3 paper = uLawn;
+        if (turf) {
+          paper = mix(uLawn, uLawnDark, smoothstep(0.49, 0.51, noise2(at * 0.21) * 0.65 + noise2(at * 0.9) * 0.35));
+          float litter = noise2(at * 0.23 + 5.0) * 0.6 + noise2(at * 1.3) * 0.25 + noise2(at * 6.0) * 0.06 + min(wood, 8.0) * 0.034 - 0.05, lw = max(fwidth(litter), 0.004);
         #ifdef TOWN
-          // Little greens wear down to earth, in patches, wherever the crowns keep the light off.
-          litter += (noise2(at * 11.0) - 0.5) * 0.12 + (noise2(at * 27.0) - 0.5) * 0.08 - 0.03; lw = max(fwidth(litter), 0.01);
-          litter = smoothstep(0.7 - lw, 0.7 + lw, litter) * mix(0.7, 1.0, fine);
-          paper = mix(paper, mix(uFloor, vec3(0.47, 0.41, 0.33), 0.62), litter);
+            // Little greens wear down to earth, in patches, wherever the crowns keep the light off.
+            litter += (noise2(at * 11.0) - 0.5) * 0.12 + (noise2(at * 27.0) - 0.5) * 0.08 - 0.03; lw = max(fwidth(litter), 0.01);
+            litter = smoothstep(0.7 - lw, 0.7 + lw, litter) * mix(0.7, 1.0, fine);
+            paper = mix(paper, mix(uFloor, vec3(0.47, 0.41, 0.33), 0.62), litter);
         #else
-          litter = smoothstep(0.62 - lw, 0.62 + lw, litter);
-          paper = mix(paper, uFloor, litter);
+            litter = smoothstep(0.62 - lw, 0.62 + lw, litter);
+            paper = mix(paper, uFloor, litter);
         #endif
-        // Short strokes for grass, gone before they could shimmer.
-        vec2 g = at * vec2(9.0, 5.0); vec2 cell = floor(g); vec2 in1 = fract(g) - 0.5;
-        float stroke = step(abs(in1.x + (hash21(cell) - 0.5) * 0.6), 0.07) * step(abs(in1.y), 0.36) * step(0.45, hash21(cell + 3.0));
-        paper = mix(paper, paper * 0.86, stroke * fine * smoothstep(3.0, 7.0, d) * (1.0 - litter));
+          // Short strokes for grass, gone before they could shimmer.
+          vec2 g = at * vec2(9.0, 5.0); vec2 cell = floor(g); vec2 in1 = fract(g) - 0.5;
+          float stroke = step(abs(in1.x + (hash21(cell) - 0.5) * 0.6), 0.07) * step(abs(in1.y), 0.36) * step(0.45, hash21(cell + 3.0));
+          paper = mix(paper, paper * 0.86, stroke * fine * smoothstep(3.0, 7.0, d) * (1.0 - litter));
+        }
         #ifdef TOWN
-          // Slabs, laid square to the seat and none of them quite the same.
-          vec2 slab = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.6, 0.75);
-          slab.x += 0.5 * mod(floor(slab.y), 2.0);
-          vec2 joint = abs(fract(slab) - 0.5), jw = fwidth(slab) + 0.012;
-          float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
-          // A cool grey, some a little lighter than others, all of them trodden, and moss keeps to the joints.
-          float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0), nigh = 1.0 - smoothstep(10.0, 26.0, d);
-          vec3 paving = uPaving * mix(vec3(0.765, 0.81, 0.885), mix(vec3(0.74, 0.788, 0.866), vec3(0.79, 0.832, 0.90), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.05 * fine);
-          // Wear crosses the joints in wide, faint stains, and only the odd slab has a mark of its own.
-          float worn = noise2(at * 0.37 + 3.0) * 0.5 + noise2(at * 1.1) * 0.3 + noise2(at * 5.3) * 0.2;
-          paving *= 1.0 - (0.10 * smoothstep(0.38, 0.74, worn) + 0.06 * step(0.86, other) * smoothstep(0.5, 0.58, noise2(at * 3.1 + whose * 40.0))) * nigh;
-          paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
-          paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);
-          paper = mix(paving, paper, grass);
+          float nigh = 1.0 - smoothstep(10.0, 26.0, d);
+          if (slabs) {
+            // Slabs, laid square to the seat and none of them quite the same.
+            vec2 slab = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.6, 0.75);
+            slab.x += 0.5 * mod(floor(slab.y), 2.0);
+            vec2 joint = abs(fract(slab) - 0.5), jw = fwidth(slab) + 0.012;
+            float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
+            // A cool grey, some a little lighter than others, all of them trodden, and moss keeps to the joints.
+            float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0);
+            vec3 paving = uPaving * mix(vec3(0.765, 0.81, 0.885), mix(vec3(0.74, 0.788, 0.866), vec3(0.79, 0.832, 0.90), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.05 * fine);
+            // Wear crosses the joints in wide, faint stains, and only the odd slab has a mark of its own.
+            if (nigh > 0.0) {
+              float worn = noise2(at * 0.37 + 3.0) * 0.5 + noise2(at * 1.1) * 0.3 + noise2(at * 5.3) * 0.2;
+              paving *= 1.0 - (0.10 * smoothstep(0.38, 0.74, worn) + 0.06 * step(0.86, other) * smoothstep(0.5, 0.58, noise2(at * 3.1 + whose * 40.0))) * nigh;
+              paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
+              paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);
+            }
+            paper = mix(paving, paper, grass);
+          }
         #endif
         paper = mix(paper, uPath, path);
         #ifdef TOWN
@@ -216,35 +232,37 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
         paper = mix(paper, uRoad, road);
         #ifdef TOWN
           float hard = 1.0 - grass;
-          paper = mix(paper, vec3(0.97, 0.95, 0.88), paint * step(0.2, noise2(at * 6.0)));
+          paper = mix(paper, vec3(0.97, 0.95, 0.88), paint > 0.0 ? paint * step(0.2, noise2(at * 6.0)) : 0.0);
         #endif
         #ifndef TOWN
           float hard = max(path, road);
         #endif
         // Grit on the path, and fallen leaves over everything.
-        vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
-        paper = mix(paper, paper * 0.86, path * fine * step(0.955, hash21(grit)) * step(length(gf), 0.14 + 0.3 * hash21(grit + 4.0)));
-        vec2 lc = floor(at * 3.2); vec2 lf = fract(at * 3.2) - 0.5; float lr = hash21(lc + 17.0);
-        vec2 off = vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 - 0.3; float turn = lr * 6.283;
-        vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - off);
+        if (d < 45.0 && road < 1.0) {
+          vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
+          paper = mix(paper, paper * 0.86, path * fine * step(0.955, hash21(grit)) * step(length(gf), 0.14 + 0.3 * hash21(grit + 4.0)));
+          vec2 lc = floor(at * 3.2); vec2 lf = fract(at * 3.2) - 0.5; float lr = hash21(lc + 17.0);
+          vec2 off = vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 - 0.3; float turn = lr * 6.283;
+          vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - off);
         #ifdef TOWN
-          // Plane leaves, with five points to them. They lie from October until the wind or the council has them.
-          float points = 0.15 * (0.5 + 0.5 * abs(cos(atan(lp.y, lp.x) * 2.5)));
-          float drift = smoothstep(0.42, 0.7, noise2(at * 0.45 + 21.0) * 0.7 + noise2(at * 1.7) * 0.3), much = uFallen * (0.012 + grass * (0.16 + 0.3 * drift) + 0.10 * smoothstep(0.0, 3.0, wood));
-          float leaf = step(length(lp), points) * step(1.0 - 0.004 - much, hash21(lc + 5.0));
-          // Smaller ones between them, thick where they have drifted.
-          vec2 mc = floor(at * 6.1 + 0.37); vec2 mf = fract(at * 6.1 + 0.37) - 0.5; float mr = hash21(mc + 41.0), spin = mr * 6.283;
-          vec2 mp = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * (mf - vec2(hash21(mc + 7.0), hash21(mc + 9.0)) * 0.5 + 0.25);
-          float less = step(length(mp), 0.27 * (0.5 + 0.5 * abs(cos(atan(mp.y, mp.x) * 2.5)))) * step(1.0 - much * 0.9, hash21(mc + 13.0));
-          if (less > leaf) lr = mr;
-          leaf = max(leaf, less) * (1.0 - smoothstep(18.0, 40.0, d)) * (1.0 - road);
+            // Plane leaves, with five points to them. They lie from October until the wind or the council has them.
+            float points = 0.15 * (0.5 + 0.5 * abs(cos(atan(lp.y, lp.x) * 2.5)));
+            float drift = smoothstep(0.42, 0.7, noise2(at * 0.45 + 21.0) * 0.7 + noise2(at * 1.7) * 0.3), much = uFallen * (0.012 + grass * (0.16 + 0.3 * drift) + 0.10 * smoothstep(0.0, 3.0, wood));
+            float leaf = step(length(lp), points) * step(1.0 - 0.004 - much, hash21(lc + 5.0));
+            // Smaller ones between them, thick where they have drifted.
+            vec2 mc = floor(at * 6.1 + 0.37); vec2 mf = fract(at * 6.1 + 0.37) - 0.5; float mr = hash21(mc + 41.0), spin = mr * 6.283;
+            vec2 mp = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * (mf - vec2(hash21(mc + 7.0), hash21(mc + 9.0)) * 0.5 + 0.25);
+            float less = step(length(mp), 0.27 * (0.5 + 0.5 * abs(cos(atan(mp.y, mp.x) * 2.5)))) * step(1.0 - much * 0.9, hash21(mc + 13.0));
+            if (less > leaf) lr = mr;
+            leaf = max(leaf, less) * (1.0 - smoothstep(18.0, 40.0, d)) * (1.0 - road);
         #else
-          float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
+            float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
         #endif
-        paper = mix(paper, (lr > 0.5 ? uLeafA : uLeafB) * (fract(lr * 7.0) > 0.6 ? 0.78 : 1.0), leaf);
+          paper = mix(paper, (lr > 0.5 ? uLeafA : uLeafB) * (fract(lr * 7.0) > 0.6 ? 0.78 : 1.0), leaf);
+        }
 
         // A gust goes over the grass as a paler wave, combed the way it blows.
-        if (uBlow.w > 0.12 && d < 120.0) {
+        if (uBlow.w > 0.12 && d < 120.0 && hard < 1.0) {
           float comb = noise2(vec2(dot(at, vec2(uBlow.x, -uBlow.y)) * 0.55 - uTime * 2.2, dot(at, vec2(uBlow.y, uBlow.x)) * 1.7)), g = gustAt(vWorld.xz) * min(1.0, uBlow.w * 1.6);
           paper = mix(paper, uLawn * 1.12, (1.0 - hard) * 0.42 * smoothstep(0.62, 0.66, comb * 0.55 + g * 0.45) * (1.0 - smoothstep(60.0, 120.0, d)));
         }
@@ -256,7 +274,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           paper *= mix(vec3(1.0), mix(vec3(0.86, 0.88, 0.84), vec3(0.66, 0.68, 0.72), hard), damp);
         }
         pool = d < 160.0 ? poolOn(at, hard) : 0.0;
-        white = snowOn(at, hard, wood) * (1.0 - 0.72 * road * step(0.4, noise2(at * 0.8) * 0.5 + noise2(at * vec2(3.0, 5.0)) * 0.5));
+        if (uGround.z > 0.0) white = snowOn(at, hard, wood) * (1.0 - 0.72 * road * step(0.4, noise2(at * 0.8) * 0.5 + noise2(at * vec2(3.0, 5.0)) * 0.5));
         pool *= 1.0 - white;
         if (white > 0.0) {
           float fall = noise2(at * 0.55 + 7.0) * 0.65 + noise2(at * 2.4) * 0.35;

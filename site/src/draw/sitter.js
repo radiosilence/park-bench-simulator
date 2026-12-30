@@ -257,7 +257,8 @@ export function createSeats(world, plate) {
 
   // The bench and sitter are too small for the scan, so their own shadow is drawn from the sun into a small depth map.
   const target = new THREE.WebGLRenderTarget(SMALL, SMALL, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(SMALL, SMALL, THREE.UnsignedIntType) });
-  target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.NearestFilter;
+  target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.LinearFilter;
+  target.depthTexture.compareFunction = THREE.GreaterEqualCompare;
   plate.uSmall.value = target.depthTexture;
   const eye = new THREE.OrthographicCamera(-SMALL_REACH * 0.4, SMALL_REACH * 0.4, SMALL_REACH * 0.4, -SMALL_REACH * 0.4, 0.1, 40);
   const depthOnly = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });

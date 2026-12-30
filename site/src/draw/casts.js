@@ -8,7 +8,8 @@ const REACH = 42; // metres either side of the seat
  */
 export function createCasts(plate, { size = 2048 } = {}) {
   const target = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
-  target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.NearestFilter;
+  target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.LinearFilter;
+  target.depthTexture.compareFunction = THREE.GreaterEqualCompare;
   plate.uMid.value = target.depthTexture;
   const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-REACH, REACH, REACH, -REACH, 0.1, 200), plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
   let wide = REACH;

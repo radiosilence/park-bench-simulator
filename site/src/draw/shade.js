@@ -114,6 +114,7 @@ float shadeInk(vec3 world, float reach) {
   float ink = smoothstep(-w, w, a);
   float b = mix(s.g, s.b, reach / ${HEART.toFixed(1)}), v = max(fwidth(b), 0.002) * 0.75 + loose;
   float leaf = smoothstep(-v, v, b);
+  if (leaf <= 0.0 && fwidth(leaf) <= 0.0) return ink; // a neighbour's coins are measured against this one's
   // The one tree still in leaf in winter shades like a wall, a coin or two aside.
   vec3 ever = uEver.xyz - world; float on = dot(ever, uSunDir), kept = uLeaf < 0.5 && on > 0.0 && dot(ever, ever) - on * on < uEver.w * uEver.w ? 1.0 : 0.0, inLeaf = max(uLeaf, kept);
   return max(ink, leaf * (1.0 - mix(coins(world, b, inLeaf) * (1.0 - 0.8 * kept), 0.25, cloud * 0.85)) * mix(0.82, 1.0, inLeaf));
