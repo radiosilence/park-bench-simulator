@@ -78,6 +78,38 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   assert.deepEqual(chrome.messages, []);
 });
 
+test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=lager&still`, "window.game?.frames > 5 && game.mode === 'seat'");
+  const lifts = JSON.parse(await chrome.evaluate(`import("./src/draw/lager.js").then(({ LID }) => {
+    const { seats } = game.stage, { hands } = seats, out = [], v = game.stage.camera.position.clone(), at = (x, y, z) => { hands.held.updateMatrix(); return v.set(x, y, z).applyMatrix4(hands.held.matrix).toArray(); }, r = LID.lip[2];
+    for (const side of [1, -1]) for (const [left, last] of [[1], [0.5], [0.1, true]]) {
+      const tips = [];
+      let lowest = 0, tipped = 0;
+      hands.side = side;
+      hands.swig("lager", { left, last });
+      while (hands.drinking) {
+        hands.update(1 / 60);
+        if (!hands.drinking || hands.held.rotation.x < 0.16) continue;
+        tipped++;
+        let low = null;
+        for (let a = -180; a < 180; a += 3) { const y = at(Math.sin(a * Math.PI / 180) * r, LID.lip[1], Math.cos(a * Math.PI / 180) * r)[1]; if (!low || y < low[1]) low = [a, y]; }
+        lowest = Math.max(lowest, Math.abs(low[0]));
+        tips.push([hands.held.rotation.x, at(...LID.lip)]);
+      }
+      // At the mouth from when it is first tipped that far until it is tipped furthest.
+      const most = Math.max(...tips.map(([tip]) => tip)), done = tips.findIndex(([tip]) => tip === most), lips = tips.slice(0, done + 1).filter(([tip]) => tip > most - 0.12).map(([, lip]) => lip);
+      out.push({ side, left, tipped, lowest, wanders: Math.max(...[1, 2].map((k) => Math.max(...lips.map((p) => p[k])) - Math.min(...lips.map((p) => p[k])))) });
+    }
+    return JSON.stringify(out);
+  })`));
+  assert.equal(lifts.length, 6);
+  for (const lift of lifts) {
+    assert.ok(lift.tipped > 40, JSON.stringify(lift));
+    assert.ok(lift.lowest <= 3, `the hole is under the rest of the lid: ${JSON.stringify(lift)}`);
+    assert.ok(lift.wanders < 0.006, `the lip stays put: ${JSON.stringify(lift)}`);
+  }
+});
+
 test("the speaker plays, skips, turns up and stops, and the sound button silences it", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40`, "window.game?.frames > 5 && game.mode === 'seat'");
   await chrome.evaluate(`(() => { const { connect } = AudioNode.prototype; AudioNode.prototype.connect = function (to, ...rest) { if (to instanceof AudioDestinationNode) connect.call(this, window.tap = new AnalyserNode(to.context, { fftSize: 16384 })); return connect.call(this, to, ...rest); }; return 1; })()`);

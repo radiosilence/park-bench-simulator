@@ -7,6 +7,8 @@ import { CAN } from "../sim/things.js";
 const c = (hex) => new THREE.Color(hex);
 const CREAM = "#f6e9c8", PETROL = "#1d4654", SUN = "#e4572e", GOLD = "#f2b233", HOP = "#5f8a4a";
 const R = 0.033, H = 0.168;
+/** The lid, from the middle of the can's foot: the hole is on the near side, where the mouth is, and `lip` is the rim beside it. */
+export const LID = { hole: [0, H - 0.003, R * 0.4], lip: [0, H, R * 0.86] };
 
 /** The can of Półcień: Polish for half-shade, from a brewery that does not exist. The front is at the middle. */
 export function paintLabel(ctx, w, h) {
@@ -83,8 +85,8 @@ export function createCan(plate) {
     b.tri(at(lo, k), at(hi, k + 1), at(hi, k), colour, 0, n(k), n(k + 1), n(k));
   }
   b.add(new THREE.CircleGeometry(R * 0.82, 30).rotateX(-Math.PI / 2), METAL, new THREE.Matrix4().makeTranslation(0, H - 0.004, 0));
-  b.add(new THREE.CircleGeometry(R * 0.26, 14).scale(1, 1.35, 1).rotateX(-Math.PI / 2), DARK, new THREE.Matrix4().makeTranslation(0, H - 0.003, -R * 0.4));
-  b.box(0, H - 0.0015, R * 0.18, R * 0.42, 0.002, R * 0.75, c("#e3e5de"));
+  b.add(new THREE.CircleGeometry(R * 0.26, 14).scale(1, 1.35, 1).rotateX(-Math.PI / 2), DARK, new THREE.Matrix4().makeTranslation(...LID.hole));
+  b.box(0, H - 0.0015, R * -0.18, R * 0.42, 0.002, R * 0.75, c("#e3e5de"));
   const material = solidMaterial({ ...plate, uLabel: { value: label } }, {
     near: true, head: "uniform sampler2D uLabel;",
     marks: /* glsl */ `

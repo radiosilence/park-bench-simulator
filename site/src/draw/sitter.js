@@ -160,7 +160,9 @@ function createThings(material, plate) {
     /** The can stands by itself, beside whatever else is out. `level` is what is left in it, 0 when it is crushed. */
     can(level) { this.level = level; can.visible = !!level; crushed.visible = level === 0; },
     /** Where a drink stands, in the sitter's frame. */
-    anchor(kind) { return kind === "lager" ? can.position.clone().add(aside.position) : ({ tea: cup, orange: fruit }[kind]).position.clone().add(new THREE.Vector3(kind === "orange" ? 0.09 : 0, S, 0)).add(group.position); },
+    anchor(kind) { return kind === "lager" ? can.position.clone().applyEuler(aside.rotation).add(aside.position) : ({ tea: cup, orange: fruit }[kind]).position.clone().add(new THREE.Vector3(kind === "orange" ? 0.09 : 0, S, 0)).add(group.position); },
+    /** How far round the can stands. */
+    get turned() { return aside.rotation.y + can.rotation.y; },
     /** Takes a drink off the bench while a hand has it. */
     hold(kind, on) { if (kind === "lager") aside.visible = !on; if (kind === "tea") cup.visible = brew.visible = !on; },
     /** Moves the flask away from the cup, as when one is on a knee and the other on the slats. */

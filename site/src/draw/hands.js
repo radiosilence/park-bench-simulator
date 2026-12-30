@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
-import { createCan } from "./lager.js";
+import { createCan, LID } from "./lager.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
 const SKIN = c("#d0956f"), NAIL = c("#eec0a0"), WOOL = c("#3f7580"), CUFF = c("#e9dcb8"), PAPER = c("#f8f1df"), ASH = c("#a9a7a0");
@@ -43,6 +43,9 @@ function along(track, t, position, rotation) {
   position.lerpVectors(p0, p1, k);
   rotation.set(r0[0] + (r1[0] - r0[0]) * k, r0[1] + (r1[1] - r0[1]) * k, r0[2] + (r1[2] - r0[2]) * k);
 }
+
+/** Where the can's foot is when its lip is at the drinker's and it is tipped by `deep`: it turns about the mouth, so the emptier it is the higher the foot goes. */
+const LIPS = [1.1, 0.19], tipped = (x, deep) => v3(x, LIPS[0] - LID.lip[1] * Math.cos(deep) + LID.lip[2] * Math.sin(deep), LIPS[1] - LID.lip[1] * Math.sin(deep) - LID.lip[2] * Math.cos(deep));
 
 /**
  * The sitter's arms. One brings a drink up and tips it; the other keeps a rollup on the knee. Everything is in the
@@ -111,6 +114,8 @@ export function createHands(material, plate, things) {
     side: 1,
     /** How far the head is tipped back, 0 to 1. */
     nod: 0,
+    /** What is in the hand, in the sitter's frame. */
+    held,
     smoking: null,
     get drinking() { return !!drink; },
     /** Brings the drink up, tips it by how little is left, and puts it back; then calls `then`. A `loose` one comes out of the bag and goes back in. */
@@ -134,8 +139,10 @@ export function createHands(material, plate, things) {
       if (drink) {
         const swift = drink.last ? 3.6 : 2.7, rest = drink.loose ? v3(side * 0.36, 0.3, 0.2) : things.anchor(drink.kind), deep = drink.kind === "lager" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : 0.3;
         drink.t += dt / swift;
-        const { t } = drink, up = v3(side * 0.075, 0.98, -0.06), at = v3(side * 0.03, 1.07, 0.04);
-        along([[0, rest, [0, 0, 0]], [0.1, rest, [0, 0, 0]], [0.32, up, [0.15, 0, -side * 0.08]], [0.46, at, [deep, 0, -side * 0.05]], [drink.last ? 0.76 : 0.68, at, [deep + 0.12, 0, -side * 0.05]], [0.82, up, [0.1, 0, 0]], [0.97, rest, [0, 0, 0]], [1, rest, [0, 0, 0]]], t, position, rotation);
+        const { t } = drink, up = v3(side * 0.075, 0.98, -0.06), drained = deep + 0.12, can = drink.kind === "lager", at = (tip) => (can ? tipped(side * 0.03, tip) : v3(side * 0.03, 1.07, 0.04));
+        // The can is picked up and put down as it stands, and comes up square to the mouth, so that the hole is never anywhere but lowest.
+        const lean = can ? 0 : 1, stands = [0, can && !drink.loose ? things.turned : 0, 0];
+        along([[0, rest, stands], [0.1, rest, stands], [0.32, up, [0.15, 0, -side * 0.08 * lean]], [0.46, at(deep), [deep, 0, -side * 0.05 * lean]], [drink.last ? 0.76 : 0.68, at(drained), [drained, 0, -side * 0.05 * lean]], [0.82, up, [0.1, 0, 0]], [0.97, rest, stands], [1, rest, stands]], t, position, rotation);
         held.position.copy(position);
         held.rotation.copy(rotation);
         for (const [k, [thing, hand]] of Object.entries(drinks)) { thing.visible = k === drink.kind; hand.visible = thing.visible && t > 0.06 && t < 0.98; hand.scale.copy(flip); }
