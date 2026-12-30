@@ -1240,7 +1240,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if ($("dial").contains(document.activeElement)) print.focus({ preventScroll: true });
     dial.away();
     $("when").setAttribute("aria-expanded", "false");
-    if (to !== null && to !== state.t) moveTo(to);
+    if (to === null || to === state.t) return;
+    moveTo(to);
+    if (round.had) queue(W.HAD(W.clockWords(round.had)));
   }
   function moveTo(t, how) {
     const { caller } = state;
@@ -1290,7 +1292,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const { sunrise, dawn } = sunDay(world, day), t = Math.floor(clamp(shownAt(), sunrise, dawn - 1));
     letGo();
     const kept = round.keep();
-    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true }, ...besides(), moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
+    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true, ...(day !== date && { since: t, had: [] }) }, ...besides(), moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
   }
   listen($("when"), "click", () => clock());
   listen($("let-go"), "click", () => letGo());

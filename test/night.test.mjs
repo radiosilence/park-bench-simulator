@@ -119,6 +119,22 @@ test("a lit shop front close by is as good as the sun until it shuts", () => {
   assert.ok(state.strip.some((s) => s === LAMP));
 });
 
+test("a walk that it gets light on is partly yesterday's and partly today's, and nobody has settled at the end of it", () => {
+  const round = evening(park, 20), { state, afternoon } = round, far = afternoon.seats && [...Array(afternoon.seats).keys()].find((s) => afternoon.walk(state.seat, s) === 10);
+  round.setClock(afternoon.dawn - 1);
+  const { gone } = state, walked = state.strip.length;
+  assert.ok(round.walkTo(far));
+  assert.deepEqual([state.over, state.t, state.gone - gone, state.strip.length - walked], ["dawn", afternoon.dawn, 1, 1]);
+  const next = createAfternoon(park, dayAfter(date), { start: 0 }), again = createRound(next, planDay(next), checkedRound(JSON.parse(JSON.stringify(round.tomorrow(next.sunrise)))));
+  assert.deepEqual([again.state.t, again.state.gone, again.state.settled, again.state.seat], [next.sunrise + 9, 9, 0, far]);
+  assert.deepEqual(again.state.strip, Array(9).fill("walk"));
+  again.plan.callers.length = 0;
+  wait(again, 4);
+  assert.ok(!again.state.log.some((e) => e.type === "settled"));
+  wait(again, 2);
+  assert.ok(again.state.log.some((e) => e.type === "settled"), "it is a new bench like any other");
+});
+
 test("at dawn it is another day on the same bench, with whatever was there still on it", () => {
   const round = evening(park, 20), { state, afternoon } = round;
   state.litter.push({ k: "can", x: 1, y: 2, up: 0, turn: 0, on: null });

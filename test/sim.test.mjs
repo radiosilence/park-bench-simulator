@@ -498,6 +498,34 @@ test("back to now, no minute counts for the time between, and none counts twice"
   assert.equal(round.had, here, "and three minutes are only three minutes");
 });
 
+test("a stretch that is wound back to by hand is not counted again, however often", () => {
+  const round = sit(13), { state } = round;
+  round.plan.callers.length = 0;
+  while (state.settled < SETTLE) round.pass(0.5);
+  wait(round, 20);
+  const { t, well } = state;
+  for (let i = 0; i < 60; i++) {
+    assert.ok(round.setClock(t - 10));
+    wait(round, t - state.t);
+    assert.equal(state.well, well);
+  }
+  assert.ok(state.byHand);
+  assert.ok(checkedRound(JSON.parse(JSON.stringify(round.keep()))).had.some(([a, b]) => a < t - 15 && b >= t), "and the whole of it is kept");
+  round.open();
+  wait(round, 4);
+  assert.ok(state.well > well + 3, "after it, it counts");
+});
+
+test("a save from when fewer people came by has everybody who was still to come, and one from now has nobody twice", () => {
+  const catford = loadPlace("catford"), winter = createAfternoon(catford, { y: 2026, m: 12, d: 18 }), plan = planDay(winter, { name: "catford" }), due = plan.callers.map((c) => c.t - winter.start);
+  const left = (kept) => createRound(winter, plan, checkedRound(JSON.parse(JSON.stringify(kept)))).plan.callers.map((c) => c.t - winter.start), { keep } = createRound(winter, plan), at = (gone, waiting) => ({ ...keep(), t: winter.start + gone, gone, waiting });
+  assert.ok(due.length > 8 && due[0] < 12);
+  assert.deepEqual(left(at(3, 4)), due, "nobody had come yet of the four there were");
+  assert.deepEqual(left(at(90, 2)), due.filter((m) => m > 90), "and later on those are left whose time has not come");
+  assert.deepEqual(left(at(due[1] + 1, due.length - 1)), due.slice(1), "somebody who has been slept through still comes");
+  assert.deepEqual(left(at(due[2] + 1, due.length - 3)), due.slice(3));
+});
+
 test("whoever is due leaves a minute after settling, and after waking up", () => {
   const round = sit(13, { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }, { type: "stranger", t: october.start + 50, stays: 20, who: 1 }] }), { state } = round;
   const comes = (from) => { while (!state.caller && state.phase === "sitting") round.pass(0.5); return state.t - from; };
