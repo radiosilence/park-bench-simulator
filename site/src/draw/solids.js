@@ -275,6 +275,8 @@ export function createTrunks(world, plate, palette) {
   }
   return {
     group,
+    /** All of them, with no more than their greatest limbs. */
+    stand: far,
     /** The ends of the limbs round about, [east, north, height], where something could perch. */
     tips,
     /** Every trunk that is drawn, as [east, north, how thick it is at the height of a knee]. */

@@ -283,6 +283,8 @@ export function createSeats(world, plate) {
 
   return {
     group, sitter, things, hands, place, box,
+    /** The benches within `reach` metres of (x, y), each on its own. */
+    standing: (x, y, reach) => [...slots].filter(([s]) => Math.hypot(s.x - x, s.y - y) < reach).map(([s, [mesh]]) => { const m = new THREE.Mesh(mesh.geometry); m.matrixWorld.copy(place(s)); return m; }),
     /** How wet each bench is, by its number: from 0 to 1, or as much below nothing when it is frost. */
     soak(wet) {
       for (const [seat, [mesh, i]] of slots) mesh.geometry.attributes.soaked.setX(i, wet[world.seats.indexOf(seat)]);

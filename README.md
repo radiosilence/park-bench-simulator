@@ -513,6 +513,10 @@ small maps: one of the whole street, painted once from `lampsOf()`, and a finer 
 the light up for each pixel and prints it in two flat steps, so the number of lamps does not change what a picture costs. None of it is on until the sun is about to set. The lamps themselves are in
 `lightsOf()` in `sim/hours.js`, so that the rules and the picture have the same ones, and a lamp post that `sim/kerbside.js` would stand on top of something else slides along the kerb.
 
+Street lamps throw shadows on the ground close by (`draw/lamplit.js`), in a third map of 32 m round whoever is there, which the ground alone reads instead of the other two. Benches, posts, trunks, bins and
+the like are pressed flat on to it away from each lamp, one lamp a frame, and again only after a metre or so of walking. People, buses, cars and the sitter are pressed on to it in every
+frame, for the two nearest lamps. Railings throw none, since their bars are thinner than what the map can hold, and nothing but the ground is shaded, so a shadow does not climb a wall.
+
 Each front opens and shuts at its own hour, and its panes, sign and light on the pavement go with it. Nobody has looked those hours up: `pipeline/hours.mjs` has usual ones
 for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts. `isLit()` is the one question to ask of a front.
 No two within forty metres of each other shut in the same five minutes, so that a row of them can be watched going out from a bench. Those marked `roller` have a shutter,

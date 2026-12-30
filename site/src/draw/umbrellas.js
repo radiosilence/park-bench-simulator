@@ -25,6 +25,7 @@ export function createUmbrellas({ material, casts, sky }) {
       const wet = COLOURS.has(p.look) && !want.sit && !want.hands?.[0] && (sky()?.rain ?? 0) > 0.12;
       if (wet && !held.has(p)) {
         const mesh = casts.add(new THREE.Mesh(parts(COLOURS.get(p.look)), material));
+        mesh.userData.moves = true;
         mesh.matrixAutoUpdate = mesh.frustumCulled = false;
         p.mesh.add(mesh);
         held.set(p, { mesh, open: 0 });
