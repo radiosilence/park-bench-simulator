@@ -112,7 +112,7 @@ export function createHands(material, plate, things) {
   for (const p of palms) p.scale.x = p.s;
   held.add(can, cup, paperOne, slice, canHand, cupHand, paperHand, sliceHand);
   const drinks = { lager: [can, canHand], tea: [cup, cupHand], coffee: [paperOne, paperHand], orange: [slice, sliceHand], wings: [bite, sliceHand], burger: [bun, bunHand], pop: [pop, popHand] }, EATEN = ["orange", "wings", "burger"];
-  let drink = null, throwing = null, empty = null, chafing = null;
+  let drink = null, throwing = null, empty = null, chafing = null, rail = null;
 
   // --- smoking
   const smokeArm = aimed(createArm()), pinch = new THREE.Group(), fingers = shape(smokeHand), roll = new THREE.Group();
@@ -152,6 +152,8 @@ export function createHands(material, plate, things) {
     /** Rubs the hands together against the cold, if there is nothing in either. */
     chafe() { if (drink || empty || throwing || chafing || api.smoking) return false; chafing = 0; return true; },
     get chafing() { return chafing !== null; },
+    /** Puts the hand that carries nothing on something at a place in the world, `much` from 0 to 1, or takes it off again with nothing. */
+    lean(at = null, much = 0) { if (!at && rail) { const p = palms[api.side > 0 ? 1 : 0]; p.visible = warmArm.visible = false; } rail = at && { at, much }; },
     /** Holds something finished with, ready to be thrown, or puts it down. `thing` has its middle at the origin, and stands `high`. */
     take(kind, thing, high) {
       if (empty) held.remove(empty.thing);
@@ -265,6 +267,15 @@ export function createHands(material, plate, things) {
         api.nod = 0;
       } else api.nod = 0;
 
+      if (rail) {
+        // The palm comes down flat, with the fingers over the far side.
+        const p = palms[side > 0 ? 1 : 0], k = ease(rail.much);
+        p.rotation.set(0.25 * (1 - k), 0, p.s * Math.PI / 2, "YXZ");
+        p.position.copy(group.worldToLocal(tip.copy(rail.at))).add(v3(0, 0.018, -0.035)).lerp(v3(p.s * 0.36, 0.3, 0.12), 1 - k);
+        warmArm.position.set(0, 0, 0);
+        warmArm.reach(wrist.copy(p.wrist).multiply(v3(p.s, 1, 1)).applyEuler(p.rotation).add(p.position), p.s);
+        p.visible = warmArm.visible = k > 0.02;
+      }
       const s = api.afoot ? null : api.smoking, hand = -side;
       pinch.visible = smokeArm.visible = !!s;
       lighter.visible = false;

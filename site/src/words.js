@@ -275,7 +275,8 @@ export const COUNTER = {
 
 /** On foot. */
 export const FOOT = {
-  sit: "Sit down",
+  sit: "Sit down", over: { hop: "Hop over", hand: "Climb over" },
+  seen: ["“Nice one.”", "“Mind how you go.”", "“There is a way round, you know.”", "“I used to be able to do that.”"],
   up: "Walk about", high: "From above", down: "Back down",
   how: { mouse: "Walk with W A S D or the arrow keys. Click the picture to look round with the mouse.", finger: "The left thumb walks and the right thumb looks." },
   edge: ["There's nothing for you down there.", "That way it's all just more of it, with no benches.", "You've gone far enough for somebody who came to sit down."],

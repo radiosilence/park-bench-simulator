@@ -272,7 +272,9 @@ export function landmarks(cut) {
     const at = (t) => a.map((v, m) => v + (b[m] - v) * t), [p, q] = [at(k / n), at((k + 1) / n)];
     scene.lines.push({ k: "road", p: [p, q].map(([x, y]) => [round(x), round(y)]), w: round((p[2] + q[2]) / 2), main: 1, painted: 1 });
   }
-  scene.routes = scene.routes.map((way, side) => way.map(([x, y]) => { const i = NARROW.findIndex(([to]) => to > y); if (i < 1) return [x, y]; const [a, b] = [NARROW[i - 1], NARROW[i]], t = (y - a[0]) / (b[0] - a[0]); return [round(x + a[side + 1] + (b[side + 1] - a[side + 1]) * t), y]; }));
+  const narrowed = (way, side) => way.map(([x, y]) => { const i = NARROW.findIndex(([to]) => to > y); if (i < 1) return [x, y]; const [a, b] = [NARROW[i - 1], NARROW[i]], t = (y - a[0]) / (b[0] - a[0]); return [round(x + a[side + 1] + (b[side + 1] - a[side + 1]) * t), y]; });
+  scene.routes = scene.routes.map(narrowed);
+  scene.buses.lines = scene.buses.lines.map((line, k) => narrowed(line, k === 1 ? 0 : 1));
   // Trees that nobody has looked at are bare in winter here: there are few evergreens, and the photographs have them all.
   for (const t of scene.trees) if (t[1] > 1050 && t[0] > 890) { t[4] ??= 0; t[5] ??= 0; }
   return { towers: towers.length, shops: scene.shops.length - from };

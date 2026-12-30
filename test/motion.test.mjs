@@ -4,6 +4,7 @@ import { Spring, bend, length, sub, turnTo } from "../site/src/draw/motion.js";
 import { Body, BONE } from "../site/src/draw/body.js";
 import { BirdBody, BONE as WING } from "../site/src/draw/birdbody.js";
 import { createTraffic } from "../site/src/sim/traffic.js";
+import { createTimetable, pack } from "../site/src/sim/buses.js";
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} against ${b}`);
 /** Lets time go by in frames of a length, or of lengths in turn, and calls `each` after every one. */
@@ -93,15 +94,15 @@ test("a bird's feet stay put on foot, and its wings open and fold without a snap
 });
 
 test("a bus kneels before its doors open, waits within reason for whoever is getting on, and indicates out", () => {
-  const route = Array.from({ length: 120 }, (_, i) => [0, i * 4]), street = createTraffic([route], () => 0), [lane] = street.lanes;
-  lane.stop = 240; lane.kerb = 1.2;
+  const route = Array.from({ length: 120 }, (_, i) => [0, i * 4]), street = createTraffic([route], () => 0, [], { roads: 0 }), [lane] = street.lanes, stop = 240;
+  street.serve(createTimetable({ stops: [{}], routes: [{ number: "1", way: 0, lane: 0, calls: [[0, 0]], days: { mfngsu: pack(Array.from({ length: 6 }, (_, i) => 600 + i)) } }] }, { y: 2026, m: 11, d: 18 }), [{ at: { 0: { s: stop, kerb: 1.2 } } }]);
   const seen = { left: false, right: false }, stays = [];
-  let stay = null;
-  for (let i = 0; i < 60 * 200; i++) {
-    street.advance(1 / 60);
-    for (const v of lane.traffic.filter((o) => o.bus)) {
-      const at = Math.abs(v.s - lane.stop), p = street.place(lane, v);
-      if (v.opens) { assert.ok(v.kneels, "it is down before the doors open"); assert.ok(v.speed < 0.1 && at < 0.6, "and standing at the stop"); near(p.x, -1.2, 0.15, "by the kerb"); stay ??= { v, from: i, held: stays.length % 2 === 0 }; v.hold = stay.held; }
+  let stay = null, t = 599.2;
+  for (let i = 0; i < 60 * 300; i++) {
+    street.clock(t += 1 / 3600); street.advance(1 / 60);
+    for (const v of lane.traffic) {
+      const at = Math.abs(v.s - stop), p = street.place(lane, v);
+      if (v.opens) { assert.ok(v.kneels, "it is down before the doors open"); assert.ok(v.speed < 0.1 && at < 0.6, "and standing at the stop"); near(p.x, -1.2, 0.15, "by the kerb"); if (!stay && t > v.journey.at) stay = { v, from: i, held: stays.length % 2 === 0 }; v.hold = stay?.held ?? true; }
       if (stay?.v === v && !v.opens) { stays.push((i - stay.from) / 60); stay = null; }
       if (v.signal < 0 && at < 34) seen.left = true;
       if (v.signal > 0) seen.right = true;

@@ -38,6 +38,7 @@ is broken into comes back afterwards, and what only a newcomer needs is said onc
 | the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
 | U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
 | Enter | the label on the door | on foot, go in at a shop with a counter. There 1 to 3, a label or the thing itself asks for something, a drag looks round, and U, Escape or Back outside goes out again |
+| Space, Enter | the label on the fence | on foot, get over a low fence, wall, hedge or gate that you are facing |
 | H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. Sit is there while another bench is marked. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
@@ -370,13 +371,20 @@ New work should keep to that: no list of things near a seat, and nothing measure
 Before the first picture everything is drawn once, seen or not, an eighth of it at a time (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
 ready when it is first used, and that would otherwise hold up a later frame.
 
-The buses are the ones TfL runs along the whole of the drawn road, each showing where it goes in that direction. `ROUTES` in
-`sim/routes.js` has the first and last of each past The Catford Centre, from the timetables of December 2026: five routes by day, and
-the 47, N136 and N199 in the small hours. The 75 and 185 turn off along Catford Road and are left out.
+The buses are those of TfL's timetable: the 47, 54, 75, 136, 185, 199, 208, N136 and N199, each on the lane, at the stops and with the destination that it has. A minute in the game is a minute outside, and
+while it is, every bus of the timetable is on the road and at each stop in the minute the timetable gives, within what traffic allows: it drives slower or stands a little when it is early. When the clock is
+hurried, buses keep their speed, one that is due sets out if there is room, and the rest are left out; none is ever made up. When the clock jumps, each is put where the timetable has it, and what
+has gone wrong is put right only where nobody can see it (`sim/traffic.js`, `sim/buses.js`). Sunday's times stand for bank holidays, there are no buses on Christmas Day, and the weeks of the school holidays, which change some of
+the times, are the usual ones and not looked up. Ten more routes that only touch the junction at Catford Road (124, 160, 171, 181, 202, 284, 320, 336, 660, N171) are left out.
 
-`bustle()` in the same file says how much of the traffic is out at an hour, how many people walk by and how readily somebody turns
-up at a stop. A vehicle that the hour has no use for goes at the end of its lane, or out of sight and at least 60 metres off, and joins again at the start of it.
-Between one and five in the morning that leaves two buses and a car or two on each side of a road that has 19 vehicles by day.
+`sim/stops.js` places the stops as near as there is room to where TfL has them, or at a shelter that photographs show. Each has a post with its letter, name and routes. No photograph shows a display in a shelter, so there is none.
+
+To fetch the timetable again, run `node pipeline/buses.mjs` and then `node pipeline/catford.mjs <rushey-sun>`. The first asks TfL's open API and writes `pipeline/buses.json`, whose `date` is the day it was
+fetched, 30 December 2026 at present; the second puts it into the scene. It stops if there is a destination or a kind of day that it has no words for, which `BLINDS` and `DAYS` hold.
+
+`bustle()` in `sim/routes.js` says how many of the cars are out at an hour, how many people walk by and how readily somebody turns
+up at a stop. A car that the hour has no use for goes at the end of its lane, or out of sight and at least 60 metres off, and joins again at the start of it.
+Between one and five in the morning that leaves a car or two on each side.
 
 Traffic, people and birds live in real seconds, so hurrying the afternoon does not hurry them. The rules of the street
 and the birds run twelve times a second, and whatever travels is moved between them in every frame. Leaves and grass
@@ -396,6 +404,12 @@ and `sim/walk.js` slides whoever is on foot along it. The rules for a new thing 
 second, so a railing without its gap is found there. Hedges and bushes that only the scan knows are solid where they are drawn. What moves is asked for in every frame: vehicles
 and people at stops (`shapes` in `draw/town.js`), passers-by, dogs and the bicycle. Twenty-six metres from the end of the
 scan each step begins to get shorter, and at fourteen there are none, so nobody meets the end of the drawing.
+
+A fence can be got over on foot if it is low enough (`overBy` in `sim/over.js`), and its height with any railing on top decides
+how: up to 0.55 m with a hop, up to 1.16 m with a hand on it, a hedge no higher than 0.7 m, and nothing above that. The label
+appears only where there is room to stand behind the fence, off the road, and a way to walk on from there, so a new fence needs
+nothing but its height. A wall without a height, such as the one round the obelisk, is never offered. `test/over.test.mjs` goes along
+every fence from both sides and walks away from each landing.
 
 Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and lets people over at the
 studs on the road for as long as fourteen seconds. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
@@ -434,7 +448,7 @@ A body is one skinned mesh whose bones are written in the place's own coordinate
 are wanted and then kept, because their shadows are twins that cannot be taken away one at a time.
 
 The flock decides what a bird does and counts its hops and pecks; the bird's body decides how that looks. Vehicles lean on
-springs from their own braking and turning. `draw/stops.js` stands a bus stop on clear pavement near the seat, where a bus
+springs from their own braking and turning. `draw/stops.js` has people at the two stops nearest the seat, where a bus
 pulls in, kneels, opens its doors and waits up to five seconds longer for whoever is getting on.
 
 Railings are thin panels whose shader works out how much of each pixel the bars cover, so they neither shimmer far off nor
@@ -649,7 +663,7 @@ data. `draw/kerb.js` keeps only what the northern footway has and no other.
 - Benches, paths, water and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Weather: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its history rests on ERA5 from
   the Copernicus Climate Change Service.
-- Buses: the first and last times and the spacing of each route come from Transport for London's timetables, under the
+- Buses: the routes, destinations, stops and times come from Transport for London's timetables, under the
   [terms of its transport data service](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service). Powered by TfL Open Data.
   Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019.
   The terms set this wording, years included, and forbid the use of TfL's logos and any suggestion that it endorses the work.
