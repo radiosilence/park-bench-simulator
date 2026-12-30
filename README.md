@@ -155,8 +155,11 @@ it dares to come, and that edge moves in as it gets to know you, or if you keep 
 A feeder who watches where the birds stand has a first crow for a friend on about the second afternoon; one who throws
 everything at their own feet never does. What each bird thinks of you, and what the crows have brought, are kept in the browser and shown in the shoebox.
 
-Friends among the crows sit on benches that will have 45 minutes of sun at both ends, or of dry in the rain, or on the last one lit, and are
-never wrong, so that a scout is information about the shade. Five friends are an army. They walk you to a bench three or
+Whoever is on a bench knows: a crow that is a friend, a cat, one of the regulars you have sat with before, and whatever a
+neighbour says of another bench all go by one rule (`KNOWS` in `sim/plan.js`), which is 45 minutes of sun still to come at both ends,
+or of dry in the rain. Cats want an hour. When no bench has it, crows, cats and neighbours fall back on the last one lit. None of them is ever
+wrong, so that anybody on a bench is information about the shade. Cats are there from the first day, crows are earned and
+regulars are learned. Five friends are an army. They walk you to a bench three or
 more minutes away and save a minute of it. Someone who judges shade well gains nothing from this; someone who follows the
 crows does better than someone who sits anywhere, and worse than someone who judges.
 
@@ -215,6 +218,10 @@ Seven people are out in Catford on most days, each with hours, an errand and an 
 order. They stay for one errand and do not come back until everybody else who is out has had a turn, except the Phils, who
 have an armchair to move. Rain, an open can, the speaker or a crow on the ground may interrupt them, once a visit each.
 Two of them stay in when it is heavy: `dry` in `sim/regulars.js` is as much rain as they put up with.
+
+Once you have shared a bench with one of the five who sit down, they are also to be found on benches of their own, each
+with favourites that are the same every day (`haunts` in `sim/plan.js`). They are drawn there, named on the sign from above,
+and budge up if you join them, after which they have gone home for the day.
 
 Most benches there have no path in front of them, so `sim/ways.js` searches the ground round the seat for a clear place to
 stand in view and a way in and out of it that avoids walls, railings, roads, bins and other benches, and keeps to the seat's side of a railing where there is room. Where there is no such place
@@ -294,8 +301,8 @@ Postcards are kept in the browser's own storage and go nowhere unless they are s
 `checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
 
 The player comes on a bicycle, which is near whichever bench they are on: `sim/bike.js` chooses the place and
-`draw/bike.js` draws it, with its stickers and its rear guard from `draw/bikeart.js`. It is locked to a railing if there
-is one within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. It
+`draw/bike.js` draws it, with its stickers and its rear guard from `draw/bikeart.js`. It is locked to a bicycle stand or a railing if
+there is one within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. It
 is never in a gate, a flowerbed or the road, nor between a sitter and the shade. It changes no walking time and no rule,
 and nobody takes it. A crow or a robin may sit on the saddle.
 
@@ -371,8 +378,9 @@ whoever comes to a bench takes, dogs included.
 `pipeline/north.mjs` has what stands north of y 1050 and is like nothing else: the three towers, the petrol station, the
 telephone box, the shelters, and the trees by the road, whose heights and places it corrects in the scan as well, so that
 the shade agrees. `draw/north.js` draws them, with a file each for the four red brick shops (`parade.js`), the hospital
-(`hospital.js`), the war memorial (`obelisk.js`) and the small things on the footway (`kerb.js`); `kit.js` has the colours,
-brick, bars and lit windows they share. Heights are from the scan, shapes and colours from the photographs. The hospital
+(`hospital.js`), the war memorial (`obelisk.js`), the small things on the footway (`kerb.js`) and the lawns below the towers
+(`lawn.js`); `kit.js` has the colours, brick, bars and lit windows they share. It also narrows the road by the petrol station,
+and adds what is painted there to the scene's `paint`, which `draw/paint.js` lays on the road. Heights are from the scan, shapes and colours from the photographs. The hospital
 is not named, and nothing is written on the memorial.
 
 A single bench goes under `spots`. `TREES` has every tree on the photographed greens, by kind, where its trunk stands; a kind

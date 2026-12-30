@@ -184,7 +184,9 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           // A cool grey, some a little lighter than others, all of them trodden, and moss keeps to the joints.
           float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0), nigh = 1.0 - smoothstep(10.0, 26.0, d);
           vec3 paving = uPaving * mix(vec3(0.765, 0.81, 0.885), mix(vec3(0.74, 0.788, 0.866), vec3(0.79, 0.832, 0.90), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.05 * fine);
-          paving *= 1.0 - 0.09 * smoothstep(0.52, 0.56, noise2(at * 1.9 + whose * 40.0) * 0.6 + noise2(at * 7.0) * 0.4) * nigh;
+          // Wear crosses the joints in wide, faint stains, and only the odd slab has a mark of its own.
+          float worn = noise2(at * 0.37 + 3.0) * 0.5 + noise2(at * 1.1) * 0.3 + noise2(at * 5.3) * 0.2;
+          paving *= 1.0 - (0.10 * smoothstep(0.38, 0.74, worn) + 0.06 * step(0.86, other) * smoothstep(0.5, 0.58, noise2(at * 3.1 + whose * 40.0))) * nigh;
           paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
           paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);
           paper = mix(paving, paper, grass);

@@ -114,7 +114,7 @@ test("the bicycle is there to be pointed at, and comes along to the next bench",
   const at = "(({ x, y, on }) => [x, y, on])(game.stage.bike.parked)", seat = "(({ x, y }) => [x, y])(game.world.seats[game.round.state.seat])", far = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
   const [x, y, on] = await h.read(at), from = await h.read(seat);
-  assert.ok(far([x, y], from) < 9);
+  assert.ok(far([x, y], from) < 15);
   // Turned to it, as far round as a sitter can look.
   const yaw = await h.read(`(() => { const b = game.stage.bike.parked, s = game.world.seats[game.round.state.seat], a = (Math.atan2(b.x - s.x, b.y - s.y) * 180) / Math.PI - s.f; return ((((a + 180) % 360) + 360) % 360) - 180; })()`);
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&yaw=${yaw}&pitch=-20`, "window.game?.frames > 5 && game.mode === 'seat'");
@@ -126,7 +126,24 @@ test("the bicycle is there to be pointed at, and comes along to the next bench",
   await h.click(next.x, next.y);
   await h.until(`game.mode === 'seat' && game.round.state.seat === ${next.seat} && !game.stage.settling`, 20000);
   const there = await h.read(at);
-  assert.ok(on && far(there, await h.read(seat)) < 9 && far(there, [x, y]) > 10);
+  assert.ok(on && far(there, await h.read(seat)) < 15 && far(there, [x, y]) > 10);
+});
+
+test("somebody you have sat with is named on their bench from above, and is beside you when you sit there", { skip, timeout: 60000 }, async () => {
+  const url = `http://127.0.0.1:${PORT}/?place=catford&d=2026-04-02&t=16:40&sky=clear&calm`, ready = "window.game?.frames > 5 && game.mode === 'seat'", key = "park-bench-simulator", kept = `JSON.parse(localStorage.getItem("${key}")).regulars`;
+  await chrome.go(url, ready);
+  assert.deepEqual(await h.read("game.round.sitters()"), []);
+  await chrome.evaluate(`localStorage.setItem("${key}", JSON.stringify({ ...JSON.parse(localStorage.getItem("${key}") ?? "{}"), regulars: Object.fromEntries(["tony", "dennis", "colette", "doreen", "perry"].map((id) => [id, { s: 1, n: 1, no: 0 }])) }))`);
+  await chrome.go(url, ready);
+  await h.getUp();
+  const signs = await h.signs(), one = (await h.read("game.round.sitters()")).find((s) => signs.some((b) => b.clear && b.seat === s.seat)), sign = signs.find((b) => b.seat === one.seat);
+  assert.match(await h.read(`document.querySelectorAll("#benches button b")[${one.seat}].textContent`), /, with (Tony|Dennis|Colette|Doreen|Perry) on it/);
+  await h.click(sign.x, sign.y);
+  await h.until(`game.mode === "seat" && game.round.state.seat === ${one.seat}`, 20000);
+  assert.equal(await h.read("game.round.state.company.who"), one.who);
+  assert.match(await h.read("document.getElementById('says').textContent"), /was here first/);
+  assert.equal(await h.read(`Object.values(${kept}).filter((k) => k.n === 2).length`), 1, "and remembers it");
+  await chrome.evaluate(`localStorage.removeItem("${key}")`);
 });
 
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
@@ -1004,6 +1021,18 @@ test("every afternoon that ends leaves a postcard, however it ends", { skip, tim
   assert.deepEqual(chrome.messages, []);
 });
 
+test("an afternoon that is over before its first frame ends like any other", { skip, timeout: 60000 }, async () => {
+  for (const sky of ["storm", "clear"]) {
+    await chrome.go(`http://127.0.0.1:${PORT}/?t=17:00&seat=31&view=end&sky=${sky}`, "window.game?.frames > 3 && game.screen === 'ending'");
+    await h.until("!document.getElementById('card')?.disabled && !!document.querySelector('#card img')?.naturalWidth");
+    // The picture on the card is of the bench, and is not a blank.
+    const shades = await chrome.evaluate(`(() => { const c = Object.assign(document.createElement("canvas"), { width: 40, height: 30 }), g = c.getContext("2d"); g.drawImage(document.querySelector("#card img"), 0, 0, 40, 30); const d = g.getImageData(8, 6, 24, 14).data; return new Set(Array.from({ length: d.length / 4 }, (_, i) => (d[i * 4] >> 4) * 256 + (d[i * 4 + 1] >> 4) * 16 + (d[i * 4 + 2] >> 4))).size; })()`);
+    assert.ok(shades > 20, `${sky}: ${shades} colours on the card`);
+  }
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("beginning another afternoon says that it ends the one that was left", { skip, timeout: 60000 }, async () => {
   const cover = () => chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
   await cover();
@@ -1093,6 +1122,35 @@ test("no part of a bus trades places with another, near or far or from above", {
     assert.ok(n < 3, `${n.toFixed(1)} pixels in a thousand change places ${from} m off`);
   }
   await chrome.go("about:blank", "true");
+});
+
+test("whoever comes up is in the picture with what they bring, and goes on asking until they are answered", { skip, timeout: 90000 }, async () => {
+  for (const place of ["catford", "park"]) {
+    // Sat facing somebody coming, wherever that is, on a wet winter's afternoon.
+    await chrome.go(`http://127.0.0.1:${PORT}/?place=${place}&d=2026-12-30&sky=after&t=14:00`, "window.game?.frames > 5 && game.mode === 'seat'");
+    await chrome.evaluate("localStorage.clear(), game.round.plan.callers.forEach((c) => { c.t = 1e9; }), game.stage.company.regulars && (game.stage.company.regulars.move = () => {}), 1");
+    const comes = (caller) => chrome.evaluate(`(() => { const { round, stage } = game, { state } = round; state.dog = false; state.company = null; state.caller = { stays: 60, t: state.t, until: state.t + 1e4, ...${JSON.stringify(caller)} }; state.log.push({ type: "caller", who: "${caller.type}", seat: state.seat, t: state.t }); return 1; })()`);
+    const near = "(() => { const { round, stage, afternoon } = game, a = stage.company.asking, s = afternoon.world.seats[round.state.seat]; return !!a && Math.hypot(a[0] - s.x, a[2] + s.y) < 3; })()";
+    for (let who = 0; who < 3; who++) {
+      await comes({ type: "dog", who });
+      await h.until(`game.stage.company.dog === ${who} && ${near}`, 15000);
+      assert.deepEqual(await h.read("game.stage.company.dogs.filter((d) => d.id === 'caller').map((d) => d.drawn)"), [true], `${place}: dog ${who} is drawn`);
+    }
+    await chrome.evaluate("game.round.answer(false), 1");
+    if (place !== "catford") continue;
+    // Tony's lead has nobody on it, so what he says is the only way to know that it is meant.
+    await wait(1200);
+    await comes({ type: "stranger", who: 6 });
+    await words("says", "Tony wants to know if there's room for two. You can see one.");
+    await h.until(near, 15000);
+    await chrome.evaluate("game.round.state.log.push({ type: 'cold', kind: 'tea', seat: 0, t: game.round.state.t }), 1");
+    await h.until("!/Tony/.test(document.getElementById('says').textContent)");
+    await h.until("/^Tony wants to know/.test(document.getElementById('says').textContent)", 20000);
+    await h.press("#tag-end");
+    await words("says", "Tony sits down");
+  }
+  await chrome.evaluate("localStorage.clear(), 1");
+  assert.deepEqual(chrome.messages, []);
 });
 
 test("a regular of Catford asks, sits down, drinks your health, and knows you another time", { skip, timeout: 60000 }, async () => {

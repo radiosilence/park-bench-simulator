@@ -17,7 +17,7 @@ test("the bicycle is a few steps from every bench, against something, and there 
     seen.add(bike.on);
     assert.ok(BIKE[bike.on], `${name}: ${bike.on}`);
     const d = Math.hypot(bike.x - seat.x, bike.y - seat.y);
-    assert.ok(d > 0.9 && d < 9, `${name} is ${d.toFixed(1)} m off`);
+    assert.ok(d > 0.9 && d < (bike.on === "stand" ? 14.5 : 9), `${name} is ${d.toFixed(1)} m off`);
     assert.ok([bike.x, bike.y, bike.f, bike.lean].every(Number.isFinite) && bike.lean !== 0, name);
   });
   assert.ok(seen.has("rail") && seen.size > 2, [...seen].join());
@@ -38,4 +38,11 @@ test("it is not between a sitter and the shade, nor in a gate, a wall or anybody
 
 test("turning round on a bench leaves the bicycle where it is", () => {
   each((bike, { world, seat, kind, trunks, name }) => { if (twoWay(seat)) assert.deepEqual(parkBike(world, sideOf(seat, 1), { kind, trunks }), bike, name); });
+});
+
+test("a bicycle stand near a bench is used before anything else", () => {
+  const { world, kind } = PLACES[1], seat = world.seats[0], a = (seat.f + 100) * rad;
+  const spots = [4, 6, 8, 10].map((d) => ({ k: "stand", x: seat.x + Math.sin(a) * d, y: seat.y + Math.cos(a) * d, f: 20 })), bikes = spots.map((stand) => [stand, parkBike({ ...world, street: [stand] }, seat, { kind })]), used = bikes.filter(([, b]) => b.on === "stand");
+  assert.ok(used.length > 1, bikes.map(([, b]) => b.on).join());
+  for (const [stand, b] of used) { assert.ok(Math.abs(Math.hypot(b.x - stand.x, b.y - stand.y) - 0.2) < 1e-6); assert.ok(Math.abs(Math.sin((b.f - stand.f) * rad)) < 1e-6); }
 });
