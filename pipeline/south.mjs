@@ -60,11 +60,11 @@ export const LOOKS = [
   { at: [775.9, 426.4], known: "old", wall: "#d8d0c0", style: "plain", flat: 1, sign: "#eceae6" },
   { at: [773.5, 419.4], known: "old", wall: "#c9bda6", style: "plain", flat: 1, sign: "#3f8f8a" },
   { at: [771.9, 415], known: "old", wall: "#c9bda6", style: "plain", flat: 1, sign: "#a83028" },
-  { at: [769.3, 408.5], known: "old", wall: RED, roof: TILE, style: "band", gable: 1, sign: "#c22a7c", stacks: 1 },
-  { at: [766.9, 402.1], known: "old", wall: "#9c4a38", roof: TILE, style: "band", gable: 1, sign: "#2b5fa8" },
-  { at: [765.1, 397.4], known: "old", wall: RED, roof: TILE, style: "band", gable: 1, sign: "#2f8a44", stacks: 1 },
-  { at: [763.5, 392.7], known: "old", wall: "#9c4a38", roof: TILE, style: "band", gable: 1, sign: "#2b4a94" },
-  { at: [762.1, 388.8], known: "old", wall: "#7d5a48", style: "plain", flat: 1, sign: "#e6c42a" },
+  { at: [769.3, 408.5], known: "old", wall: RED, roof: "#7a7068", style: "band", gablet: 1, sign: "#c22a7c", stacks: 1 },
+  { at: [766.9, 402.1], known: "old", wall: RED, roof: "#7a7068", style: "band", gablet: 1, sign: "#2b5fa8", stacks: 1 },
+  { at: [765.1, 397.4], known: "old", wall: RED, roof: "#7a7068", style: "band", gablet: 1, sign: "#2f8a44", stacks: 1 },
+  { at: [763.5, 392.7], known: "old", wall: RED, roof: "#7a7068", style: "band", gablet: 1, sign: "#2b4a94", stacks: 1 },
+  { at: [762.1, 388.8], known: "old", wall: RED, roof: "#7a7068", style: "band", gablet: 1, sign: "#e6c42a", stacks: 1 },
   { at: [758, 376.9], known: "old", wall: "#8f7452", roof: SLATE, style: "plain", sign: "#c8302a", stacks: 1 },
   { at: [756.6, 371.3], known: "old", wall: "#8f7452", roof: SLATE, style: "plain", sign: "#33383d", stacks: 1 },
   { at: [755, 365.5], known: "old", wall: "#8f7452", roof: SLATE, style: "plain", sign: "#2f5aa8", stacks: 1 },
@@ -178,6 +178,16 @@ export const SHOPS = [
   { at: [822, 382.9], part: [0.86, 1], trade: "cakes", known: "map", sign: { on: "#d42a7c", says: [["CAKE TIN", WHITE, 1.3]], lit: 1 }, front: "#eceae6", open: "glass", panes: 4, door: 2, sill: 0.35, goods: ["#e88ab0", "#efe0c0", "#f3efe4"] },
 ];
 
+/**
+ * What else stands there. The telephone boxes, the pillar box and both sculptures are where OpenStreetMap has them, and it
+ * does not say what the one on the green by Ringstead Road is, so its shape is a guess. The loops are from photographs of
+ * 2013 and 2014 and the pump from one of 2022, which says roughly where it was taken from.
+ */
+const KIOSKS = [{ at: [764.6, 377.9, 292] }, { at: [764.2, 376.9, 292] }, { at: [827.4, 452.5, 292] }, { at: [796.3, 462, 120], dark: 1 }, { at: [795.8, 461, 120], dark: 1 }, { at: [844.1, 495.9, 292], dark: 1 }, { at: [824.8, 521.9, 118] }, { at: [794.8, 382.5, 20] }, { at: [772.3, 340.6, 292] }];
+const LOOPS = [820, 395, 180], PUMP = [812.6, 397.4, 316], SHAPE = [822, 470, 292], PILLAR = { k: "pillar", x: 761.8, y: 366.8, f: 290 };
+/** By the point in MASSES of what they are on: whether there is a railing round the roof, and aerials as [x, y, height]. */
+const ROOFS = [{ on: [805, 380], masts: [[803, 384, 3.2], [806, 376, 2.4], [812, 377.5, 6.8]] }, { on: [833.3, 389.5], masts: [[830, 390.4, 2.6], [837.4, 388.8, 3]] }];
+
 const round = (v) => Math.round(v * 100) / 100;
 const inside = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
 
@@ -196,14 +206,17 @@ export function south({ scene, w, h, above, under }) {
   const from = scene.shops.length;
   shops(scene, SHOPS.map((shop) => ({ ...shop, side: shop.at })));
   for (const shop of scene.shops.slice(from)) if (shop.part) { const [ax, ay, bx, by] = shop.wall, on = (u) => [round(ax + (bx - ax) * u), round(ay + (by - ay) * u)]; shop.wall = [...on(shop.part[0]), ...on(shop.part[1])]; delete shop.part; }
+  const top = ({ on, masts }) => { const { p, z, h: high } = scene.buildings.find((b) => inside(on, b.p)), foot = round(z + high); return { rail: { p, z: round(foot + 0.4) }, masts: masts.map(([x, y, tall]) => [x, y, foot, tall]) }; };
+  scene.south = { kiosks: KIOSKS, loops: LOOPS, pump: PUMP, shape: SHAPE, roofs: ROOFS.map(top) };
+  scene.street.push(PILLAR);
   // The scan saw balconies and signs as leaves, and the stalls, vans and shoppers of one morning as bushes on the pavement.
   const houses = scene.buildings.filter(({ p }) => p.some((q) => beside(q, ROAD, 0) < WIDE + 30)), tall = MASSES.flatMap(({ parts }) => parts.map(({ p }) => p)), lawns = scene.areas.filter(({ k }) => k === "grass");
   for (let y = 331; y < 822; y++) for (let x = 720; x < 1010; x++) {
     const q = [x + 0.5, y + 0.5], i = (h - 1 - y) * w + x;
     if (!above[i]) continue;
     if (tall.some((p) => inside(q, p))) { under[i] = 0; continue; }
+    if (tall.some((p) => beside(q, p) < 3) && !houses.some(({ p }) => inside(q, p))) { above[i] = under[i] = 0; continue; }
     if (beside(q, ROAD, 0) > WIDE) continue;
-    if ((above[i] > 110 || under[i]) && tall.some((p) => beside(q, p) < 3)) { above[i] = under[i] = 0; continue; }
     if (under[i] && !scene.trees.some(([u, v, , wide]) => Math.hypot(u + 0.5 - q[0], v + 0.5 - q[1]) < wide + 1.5)) { above[i] = under[i] = 0; continue; }
     if (!under[i] && above[i] < 60 && !houses.some(({ p }) => inside(q, p) || beside(q, p) < 0.8) && !lawns.some(({ p }) => inside(q, p))) above[i] = 0;
   }

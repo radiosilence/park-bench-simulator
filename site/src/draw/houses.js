@@ -310,6 +310,13 @@ export function createHouses(world, plate, palette) {
         for (const h of [z + 0.85, z + 3.95]) for (const m of [-0.75, 0.75]) { flat([on(s + m - 0.55, h - 0.05, out + 0.02), on(s + m + 0.55, h - 0.05, out + 0.02), on(s + m + 0.55, h + 1.3, out + 0.02), on(s + m + 0.32, h + 1.65, out + 0.02), on(s + m - 0.32, h + 1.65, out + 0.02), on(s + m - 0.55, h + 1.3, out + 0.02)], new THREE.Color("#cc6b45")); pane(s + m, h, 0.62, 1.25, out + 0.03); }
       }
     } else if (pitched) for (let n = 0; n < (own.stacks ?? 0); n++) chimney(n ? 0.35 : l - 0.35, Math.abs(roof.box[3] - roof.box[2]) / 2, top, 1.1, 4);
+    // A gable of white stone on the edge of the roof, over the middle of the front, with a window in it.
+    if (own.gablet) {
+      const s = l / 2, w = 0.95, out = 0.05, foot = eave - 0.15, up = eave + 1.05, tip = up + 0.75;
+      flat([on(s - w, foot, out), on(s + w, foot, out), on(s + w, up, out), on(s - w, up, out)], colour); flat([on(s - w - 0.2, up, out + 0.12), on(s + w + 0.2, up, out + 0.12), on(s, tip, out + 0.12)], TRIM);
+      for (const m of [-1, 1]) { const x = s + m * w, side = [on(x, foot, out), on(x, up, out), on(x, up, -2.4)]; flat(m > 0 ? side : side.reverse(), colour); const slope = [on(s, tip, out + 0.12), on(s + m * (w + 0.2), up, out + 0.12), on(s + m * (w + 0.2), up, -2.4), on(s, tip, -2.4)]; flat(m > 0 ? slope.reverse() : slope, new THREE.Color(own.roof)); }
+      pane(s, eave + 0.05, 0.95, 0.75, out); box(...on(s, 0, 0.1).filter((_, q) => q !== 1).map((v, q) => (q ? -v : v)), tip - 0.05, tip + 0.4, [dx, dy], [0.06, 0.06], TRIM);
+    }
     if (typeof own.top === "string") {
       const c = new THREE.Color(own.top), [cx, cy] = [0, 1].map((q) => ring.reduce((s, p) => s + p[q], 0) / ring.length), back = 1.6, deep = Math.min(9, 2 * Math.abs((cx - ax) * dy - (cy - ay) * dx) - 2 * back), [mx, , my] = on(l / 2, 0, -back - deep / 2);
       box(mx, -my, eave - 0.2, eave + 2.6, [dx, dy], [l / 2 - 1.4, deep / 2], c);

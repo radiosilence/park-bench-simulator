@@ -374,12 +374,19 @@ The map has the tower and the shops at its foot as one outline, and so with the 
 `MASSES` takes them apart at the heights the scan has. The same file clears what the scan mistook for leaves on those walls
 and what stood on the pavement on the morning of the scan.
 
+`site/src/draw/south.js` draws the telephone boxes, the pump, the two sculptures and the railings on the flats. They stand where
+OpenStreetMap has them. What the sculpture on the green by Ringstead Road looks like is not recorded anywhere, so a plain
+bronze on a block holds its place. The cat and its sign are in `town.js`.
+
 The photographs were looked at and are not in the game: Geograph [349168](https://www.geograph.org.uk/photo/349168) by Danny
 Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
 [1330061](https://www.geograph.org.uk/photo/1330061) by Paul Farmer,
 [1723212](https://www.geograph.org.uk/photo/1723212) by Malc McDonald,
 [3850897](https://www.geograph.org.uk/photo/3850897) and [3850906](https://www.geograph.org.uk/photo/3850906) by David Howard and
-[4209050](https://www.geograph.org.uk/photo/4209050) by Bill Boaden (CC BY-SA 2.0), and
+[4209050](https://www.geograph.org.uk/photo/4209050) by Bill Boaden (CC BY-SA 2.0),
+[The Catford Cat](https://commons.wikimedia.org/wiki/File:The_Catford_Cat.jpg) by Loz Pycock (CC BY-SA 2.0),
+[Catford pump](https://commons.wikimedia.org/wiki/File:Catford_pump.jpg) by Matt Brown (CC BY 2.0),
+[Catford Centre](https://commons.wikimedia.org/wiki/File:Catford_Centre_(9178130762).jpg) and
 [Eros House](https://commons.wikimedia.org/wiki/File:Eros_House_(9175916827).jpg) by Reading Tom (CC BY 2.0).
 
 ### Sources
