@@ -8,7 +8,12 @@ export const SUNSET = {
   seen: ["That's the sun gone. The bench is still here.", "There goes the sun. Nobody's asked you to go with it.", "And that's the sun. It did what it could."],
   hidden: ["Somewhere behind all that, the sun's gone down.", "It's got dark while you weren't looking."],
 };
-/** The cover and the list, when it is dark out already. */
+/** What goes with it the first time that anybody stays for it. */
+export const FROM_HERE = "Nothing stops. From here the minutes are counted on their own, next to the afternoon's.";
+/** The first time that anybody sits down after dark: what there is to it, by whether the place has lamps. */
+export const FIRST_NIGHT = { park: "No sun to follow now. The minutes count for as long as you're not cold, and the bag's good for that.", catford: "No sun to follow now. The minutes count for as long as you're not cold. The bag's good for that, and so's a bench by a lit shop." };
+/** The cover and the list, when it is dark out already. Whoever has never been before is sent to an afternoon first. */
+export const FIRST_COVER = "It's dark out. Not on this bench: it's three hours till sunset. Sit where it's comfortable.";
 export const COVER = "It's dark out, and the bench is free.";
 export const NO_SUN = "The sun's gone down for today. There's sitting to be had in the dark, too.";
 export const TONIGHT = { name: "Tonight", words: "Tonight, from this minute, with the weather it's got." };

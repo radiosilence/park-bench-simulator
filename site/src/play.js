@@ -1564,7 +1564,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function goesDown() {
     // Whatever was still waiting to be said of the shade is no longer true.
     if (!later?.asks) later = null;
-    cut(any(N.SUNSET[afternoon.sunny ? "seen" : "hidden"]));
+    cut(`${any(N.SUNSET[afternoon.sunny ? "seen" : "hidden"])}${recall("night") ? "" : ` ${N.FROM_HERE}`}`);
+    remember("night", 1);
     onSunset({ state }, afternoon.kind);
     // The night has a picture of its own to look for.
     taken = wanted = null;
@@ -2063,7 +2064,10 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (thing === "crossword") nextClue();
     snap(1);
   } else if (round.resumed) say(left.moved === "sky" ? (options.sky ? S.CLEARED : S.PUT_BACK) : left.moved === "dawn" ? N.DAWN : left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
-  else say(left && !left.moved ? (left.round.rules === RULES ? W.MOVED : W.AFRESH) : options.says ?? `${seatName(state.seat)}.`);
+  else {
+    const opens = left && !left.moved ? (left.round.rules === RULES ? W.MOVED : W.AFRESH) : options.says ?? `${seatName(state.seat)}.`, first = dark() && !still && !recall("night");
+    say(first ? `${opens} ${N.FIRST_NIGHT[world.place]}` : opens, first ? READ : 0);
+  }
   drawBag();
 
   return {
@@ -2078,13 +2082,14 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       dial.away();
       $("margin").hidden = false;
       mode = "seat";
+      if (dark() && !still) remember("night", 1);
       if (hover) {
         const from = above(), t = hover.held ?? Math.min(closes - 1, hover.t);
         hover = null;
         mode = "moving";
         stage.seats.enlarge(1);
         look.yaw = 0;
-        fly(from, seated(), 2.6, () => { mode = "seat"; drawBag(); print.focus({ preventScroll: true }); }, [t, state.t]);
+        fly(from, seated(), 2.6, () => { mode = "seat"; murmured = performance.now(); drawBag(); print.focus({ preventScroll: true }); }, [t, state.t]);
       }
       if (round.resumed) resume();
       drawBag();
