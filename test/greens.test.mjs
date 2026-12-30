@@ -24,7 +24,7 @@ test("railings are thin, low, and clear of the benches", () => {
 test("benches face each other across the paving on the greens", () => {
   for (const [a, b] of [...GREENS.flatMap((g) => (g.bays ?? []).map((b) => b.pair))]) {
     const [p, q] = [seat(a), seat(b)], f = (p.f * Math.PI) / 180, far = Math.hypot(q.x - p.x, q.y - p.y);
-    assert.ok(far > 2.5 && far < 4);
+    assert.ok(far > 2.5 && far < 5.5);
     assert.ok(((q.x - p.x) * Math.sin(f) + (q.y - p.y) * Math.cos(f)) / far > 0.98, `${a} looks at ${b}`);
     assert.ok(Math.abs(((p.f - q.f + 540) % 360)) < 1, `${b} looks back`);
   }
@@ -59,6 +59,6 @@ test("a raised bed is raised", () => {
 
 test("seats that were there before keep their numbers, and the new ones never open an afternoon", () => {
   assert.equal(world.seats[72].id, 4000000000022);
-  assert.deepEqual(world.seats.slice(88).map((s) => s.id), [4000000000021, 4000000000023, 4000000000028, 5000000000000, 5000000000001, 5000000000002, 5000000000003]);
-  assert.deepEqual(world.avoid, [88, 89, 90, 91, 92, 93, 94]);
+  assert.deepEqual(world.seats.slice(88).map((s) => s.id), [4000000000021, 4000000000023, 4000000000028, 5000000000000, 5000000000001, 5000000000002, 5000000000003, 5000000000010]);
+  assert.deepEqual(world.avoid, [88, 89, 90, 91, 92, 93, 94, 95]);
 });

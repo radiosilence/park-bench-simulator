@@ -3,11 +3,14 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops } from "./stops.js";
+import { createStreet } from "./street.js";
+import { createShopfronts } from "./shopfronts.js";
+import { createNorth } from "./north.js";
 import { heightAt } from "../sim/world.js";
 import { createTraffic } from "../sim/traffic.js";
 
 const c = (hex) => new THREE.Color(hex);
-const POST = c("#5d6b6c"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff");
+const POST = c("#5d6b6c"), BLACK = c("#2f373d"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff");
 
 /** The big cat over the way into the shops, lying along its sign. The head is separate, because it keeps an eye out. */
 function catParts(body, head) {
@@ -61,7 +64,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   };
 
   // Lamp posts down both sides of the main roads, and cars wherever people have found a space.
-  const posts = [], parked = [];
+  const posts = [], lit = [], parked = [];
   world.lines.forEach((line, n) => {
     if (line.k !== "road") return;
     let carry = hash(n) * 14;
@@ -80,17 +83,24 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
       carry -= l;
     }
   });
+  for (const { k, x, y, f, paint } of world.street ?? []) if (k === "car") parked.push([place(x, y, (f * Math.PI) / 180), paint]);
   // Mapped lamps stand where they are, and lean over the nearest road.
-  for (const [x, y] of world.lamps) {
+  for (const [x, y, f] of world.lamps) {
     if (!inTown(x, y) || !clearOfSeats(x, y, 0.8)) continue;
     let best = 30, yaw = 0;
     for (const { k, p } of world.lines) if (k === "road") for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), u = ax + dx * t - x, v = ay + dy * t - y, d = Math.hypot(u, v); if (d < best) { best = d; yaw = Math.atan2(u, v); } }
-    posts.push(place(x, y, yaw));
+    lit.push(place(x, y, f === undefined ? yaw : (f * Math.PI) / 180));
   }
+  // One of them has had something back into it.
+  for (const { k, x, y, f, lean } of world.street ?? []) if (k === "lamp") lit.push(place(x, y, (f * Math.PI) / 180).multiply(new THREE.Matrix4().makeRotationZ(lean)));
+  const slim = builder();
+  slim.tube([[0, -0.3, 0, 0.085], [0, 1.2, 0, 0.08], [0, 1.3, 0, 0.052], [0, 6.5, 0, 0.04], [0, 6.68, -0.16, 0.034], [0, 6.72, -0.5, 0.03]], BLACK, { sides: 7 });
+  slim.box(0, 6.72, -0.82, 0.22, 0.07, 0.66, BLACK); slim.box(0, 6.678, -0.86, 0.16, 0.02, 0.46, CREAM, -1);
+  stand(slim, lit);
   const post = builder();
   post.tube([[0, -0.3, 0, 0.1], [0, 1.1, 0, 0.095], [0, 1.2, 0, 0.06], [0, 6.6, 0, 0.05], [0, 7.0, -0.25, 0.045], [0, 7.12, -0.9, 0.04]], POST, { sides: 7 });
   post.box(0, 7.1, -1.2, 0.24, 0.09, 0.66, POST);
-  post.box(0, 7.045, -1.2, 0.18, 0.03, 0.56, CREAM, -2);
+  post.box(0, 7.045, -1.2, 0.18, 0.03, 0.56, CREAM, -1);
   stand(post, posts);
 
   const car = builder();
@@ -99,6 +109,9 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   parked.forEach(([m, r], i) => { rank.setMatrixAt(i, m); rank.setColorAt(i, PAINTS[Math.floor(r * 7.99)]); });
   show(rank);
 
+  if (world.street?.length) group.add(createStreet(world, material, casts, ground));
+  if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
+  if (world.north) group.add(createNorth(world, plate, casts, ground));
   const traffic = createTraffic(world.routes, ground), { lanes } = traffic;
   const { drive: roll } = createVehicles(traffic, { plate, show, group, calm }), stops = createStops({ world, traffic, material, casts, group, ground, calm });
 

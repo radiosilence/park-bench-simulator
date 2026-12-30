@@ -3,7 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 
-const c = (hex) => new THREE.Color(hex), BRICKS = c("#b9694c"), COPING = c("#c4795a"), M = new THREE.Matrix4();
+const c = (hex) => new THREE.Color(hex), IRON = c("#2b3238"), BRICKS = c("#b9694c"), COPING = c("#c4795a"), M = new THREE.Matrix4();
 const SOIL = 0.42; // metres up to the top of the soil in a raised bed
 
 const within = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
@@ -15,12 +15,21 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
   // --- raised beds: a low brick wall with a coping, and grass up to the brim.
   if (world.beds.length) {
     const wall = builder(), top = [];
-    // Garden walls, straight on both sides with a pillar at each end.
-    for (const { p, h } of world.walls) for (let i = 0; i + 1 < p.length; i++) {
+    // Garden walls, straight on both sides with a pillar at each end, and fences of boards.
+    for (const { p, h, on, rail, board, hedge } of world.walls) if (!hedge) for (let i = 0; i + 1 < p.length; i++) {
       const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, za = heightAt(world, ax, ay), zb = heightAt(world, bx, by);
       const slab = (u0, u1, half, lo, hi, colour) => { const q = (u, s, up) => [ax + dx * u - dy * s, za + ((zb - za) * u) / l + up, -(ay + dy * u + dx * s)], [a, b, e, f] = [[u0, -half], [u1, -half], [u1, half], [u0, half]]; for (const [m, n] of [[a, b], [b, e], [e, f], [f, a]]) wall.quad(q(...m, lo), q(...n, lo), q(...n, hi), q(...m, hi), colour); wall.quad(q(...a, hi), q(...b, hi), q(...e, hi), q(...f, hi), colour); };
-      slab(0, l, 0.14, -0.4, h - 0.1, palette.bricks[1]); slab(-0.05, l + 0.05, 0.2, h - 0.1, h, palette.kerb);
-      for (const u of [0, l]) { slab(u - 0.24, u + 0.24, 0.24, -0.4, h + 0.3, palette.bricks[1]); slab(u - 0.3, u + 0.3, 0.3, h + 0.3, h + 0.42, palette.kerb); }
+      if (board) {
+        const many = Math.round(l / 0.15), tones = [1, 0.93, 1.06, 0.97].map((v) => c(board).multiplyScalar(v));
+        for (let k = 0; k < many; k++) slab((k / many) * l + 0.006, ((k + 1) / many) * l - 0.006, 0.018, 0, h - 0.015 * (k % 3), tones[(k * 7) % 4]);
+        for (let u = 0; u <= l + 0.1; u += l / Math.max(1, Math.round(l / 2.4))) slab(u - 0.06, u + 0.06, 0.07, -0.3, h + 0.04, tones[1]);
+        continue;
+      }
+      const brick = on ? c(on) : palette.bricks[1], cope = on ? brick.clone().lerp(palette.kerb, 0.35) : palette.kerb, tall = h + (rail ?? 0.1);
+      slab(0, l, 0.14, -0.4, h - 0.07, brick); slab(-0.05, l + 0.05, 0.18, h - 0.07, h, cope);
+      if (rail) { slab(0, l, 0.016, h + 0.08, h + 0.12, IRON); slab(0, l, 0.016, h + rail - 0.14, h + rail - 0.1, IRON); for (let u = 0.3; u < l - 0.2; u += 0.125) slab(u - 0.009, u + 0.009, 0.009, h, h + rail, IRON); }
+      const ends = i ? [l] : [0, l]; for (let u = 3; rail && u < l - 1.5; u += 3) ends.push(u);
+      for (const u of ends) { slab(u - 0.2, u + 0.2, 0.2, -0.4, tall, brick); slab(u - 0.25, u + 0.25, 0.25, tall, tall + 0.09, cope); }
     }
     for (const { p, h } of world.beds) {
       const ring = p.slice(0, -1), turn = ring.reduce((s, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return s + x * v - u * y; }, 0) > 0 ? 1 : -1;
@@ -63,13 +72,50 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
     casts.add(show(new THREE.Mesh(course.geometry(), solidMaterial(plate, { near: true, settles: true }))));
   }
 
+  // --- where nobody has come for the leaves, they lie over everything: a sheet of them, and loose ones on top. One has five
+  // points and a stalk, and curls up at the edge.
+  const RIM = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.045 : i === 0 ? 0.03 : 0.085; return [Math.sin(a) * r, i % 2 ? 0.004 : 0.022, Math.cos(a) * r]; }), BROWNS = ["#c17a3a", "#a5612f", "#d6954c", "#8a5534"].map(c), rnd = (n) => Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1;
+  const leaf = builder();
+  RIM.forEach((q, i) => leaf.tri([0, 0.004, 0], q, RIM[(i + 1) % 10], c("#ffffff"), 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]));
+  const LEAF = leaf.geometry(), spin = new THREE.Euler(), turned = new THREE.Quaternion();
+  const strew = (at, big = 0.7) => {
+    const mesh = new THREE.InstancedMesh(LEAF, solidMaterial(plate, { settles: true }), at.length);
+    at.forEach(([x, y, s, up], i) => { const k = 0.8 + rnd(s + 0.1) * big; mesh.setMatrixAt(i, M.compose(new THREE.Vector3(x, heightAt(world, x, y) + 0.012 + up * rnd(s + 0.9), -y), turned.setFromEuler(spin.set((rnd(s + 0.4) - 0.5) * 0.7, rnd(s + 0.5) * 6.28, (rnd(s + 0.6) - 0.5) * 0.7)), new THREE.Vector3(k, k, k))); mesh.setColorAt(i, BROWNS[Math.floor(rnd(s + 0.2) * 4)]); });
+    group.add(mesh);
+    return mesh;
+  };
+  const fallen = month === 11 || month === 12 || month === 1 ? 1 : month === 10 || month === 2 ? 0.4 : 0;
+  if (fallen && world.litter?.length) {
+    const SHEET = /* glsl */ `
+      // Leaves cut from the sheet: each cell of a loose grid has one, turned its own way, over whichever lies beneath.
+      vec2 q = vWorld.xz * 6.5; float cover = 0.0; vec3 tone = vec3(0.0); float top = -1.0;
+      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+        vec2 cell = floor(q) + vec2(float(i), float(j)); float a = hash21(cell), b = hash21(cell + 17.0), e = hash21(cell + 41.0);
+        vec2 v = q - cell - vec2(b, e); float t = atan(v.y, v.x) + a * 6.283, r = length(v);
+        if (r < (0.5 + 0.22 * cos(t * 5.0)) * (0.75 + 0.5 * e) && a > top) { top = a; cover = 1.0; tone = mix(mix(vec3(0.56, 0.37, 0.24), vec3(0.76, 0.53, 0.33), b), vec3(0.84, 0.65, 0.45), step(0.76, e)) * (r < 0.07 || abs(sin(t * 2.5)) < 0.12 ? 0.86 : 1.0); }
+      }
+      float lies = vBase + (noise2(vWorld.xz * 0.55) - 0.5) * 0.7 + (noise2(vWorld.xz * 2.7) - 0.5) * 0.35;
+      if (lies < 0.42 || (cover < 0.5 && lies < 0.72)) discard;
+      paper = cover < 0.5 ? vec3(0.42, 0.29, 0.20) : mix(tone, vec3(0.68, 0.47, 0.31), smoothstep(18.0, 40.0, d));`;
+    const sheet = builder(), up = [0, 1, 0];
+    for (const [n, { p, deep }] of world.litter.entries()) {
+      const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), many = deep * fallen, at = [], bare = world.trees.filter(([x, y]) => within([x + 0.5, y + 0.5], p)), open = (x, y) => within([x, y], p) && !world.pads.some((q) => within([x, y], q));
+      const lies = (x, y) => many * Math.min(1, ...bare.map(([u, v]) => 0.15 + (Math.hypot(u + 0.5 - x, v + 0.5 - y) - 0.4) * 0.7)), S = 0.5;
+      if (many > 0.3) for (let y = Math.min(...ys); y < Math.max(...ys); y += S) for (let x = Math.min(...xs); x < Math.max(...xs); x += S) {
+        const corners = [[x, y], [x + S, y], [x + S, y + S], [x, y + S]];
+        if (open(x + S / 2, y + S / 2)) sheet.quad(...corners.map(([u, v]) => [u, heightAt(world, u, v) + 0.014, -v]), c("#ffffff"), lies(x + S / 2, y + S / 2), up);
+      }
+      const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)), total = area * 22 * many;
+      for (let k = 0; k < total; k++) { const s = k + n * 9973, x = Math.min(...xs) + rnd(s + 0.11) * (Math.max(...xs) - Math.min(...xs)), y = Math.min(...ys) + rnd(s + 0.57) * (Math.max(...ys) - Math.min(...ys)); if (open(x, y) && rnd(s + 0.33) < lies(x, y) + 0.1) at.push([x, y, s, 0.05 * many]); }
+      if (at.length) strew(at);
+    }
+    show(new THREE.Mesh(sheet.geometry(), solidMaterial(plate, { marks: SHEET })));
+  }
+
   // --- the leaves of the planes, drifted against the railings from the autumn until somebody comes for them.
   if (world.drifts?.length && (month > 9 || month < 3)) {
-    const leaf = builder(), at = [], rnd = (n) => Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1, BROWNS = ["#a8743f", "#8d5c36", "#c08a4c", "#77503a"].map(c);
-    // Five points and a stalk, curling up at the edge.
-    const rim = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.045 : i === 0 ? 0.03 : 0.085; return [Math.sin(a) * r, i % 2 ? 0.004 : 0.022, Math.cos(a) * r]; });
-    rim.forEach((q, i) => leaf.tri([0, 0.004, 0], q, rim[(i + 1) % 10], c("#ffffff"), 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]));
-    const many = month > 10 || month < 2 ? 15 : 7; // to a metre of railing
+    const at = [];
+    const many = month > 10 || month < 2 ? 30 : 9; // to a metre of railing
     for (const p of world.drifts) for (let i = 0; i + 1 < p.length; i++) {
       const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay);
       for (let k = 0; k < l * many; k++) {
@@ -79,9 +125,7 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
         if (!world.pads.some((q) => within([x, y], q))) at.push([x, y, s, heap * Math.max(0, 0.1 - off * 0.06)]);
       }
     }
-    const mesh = new THREE.InstancedMesh(leaf.geometry(), solidMaterial(plate, { settles: true }), at.length), spin = new THREE.Euler(), q = new THREE.Quaternion();
-    at.forEach(([x, y, s, up], i) => { const k = 0.8 + rnd(s + 0.1) * 0.7; mesh.setMatrixAt(i, M.compose(new THREE.Vector3(x, heightAt(world, x, y) + 0.012 + up * rnd(s + 0.9), -y), q.setFromEuler(spin.set((rnd(s + 0.4) - 0.5) * 0.7, rnd(s + 0.5) * 6.28, (rnd(s + 0.6) - 0.5) * 0.7)), new THREE.Vector3(k, k, k))); mesh.setColorAt(i, BROWNS[Math.floor(rnd(s + 0.2) * 4)]); });
-    show(mesh);
+    show(strew(at));
   }
 
   // --- shrubs, all twig in winter, and a young tree between two stakes with a bag of water at its foot.
@@ -104,6 +148,25 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
       b.add(new THREE.LatheGeometry([[0.24, 0], [0.25, 0.1], [0.2, 0.34], [0.09, 0.58], [0.03, 0.62]].map(([r, h]) => new THREE.Vector2(r, h)), 12), c("#3f6b4c"), at.identity().setPosition(x, z, -y));
     }
     casts.add(show(new THREE.Mesh(b.geometry(), solidMaterial(plate, { near: true, settles: true }))));
+  }
+
+  // --- hedges, bushes clipped round, and the ones that nobody clips.
+  const hedges = (world.walls ?? []).filter((w) => w.hedge);
+  if (world.bushes?.length || hedges.length) {
+    const b = builder(), rnd = (n) => Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1, at = new THREE.Matrix4(), p = new THREE.Vector3();
+    /** A lump of leaves: a ball with its skin pushed in and out, and tufts of lighter and darker leaf all over it. */
+    const lump = (x, y, r, tall, green, rough, seed) => {
+      const z = heightAt(world, x, y), ball = new THREE.IcosahedronGeometry(1, 2), a = ball.attributes.position, tones = [0.86, 1, 1.16].map((v) => c(green).multiplyScalar(v));
+      for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i); const k = 1 + rough * (Math.sin(p.x * 5 + seed) * Math.sin(p.y * 6 + seed * 2) * Math.sin(p.z * 5.5 + seed * 3)); a.setXYZ(i, p.x * k, p.y * k, p.z * k); }
+      b.add(ball, tones[0], at.makeScale(r, tall / 2, r).setPosition(x, z + tall / 2 - 0.05, -y));
+      for (let i = 0; i < 150 * r; i++) {
+        const v = 1 - 1.75 * rnd(seed + i), t = i * 2.39996 + seed, w = Math.sqrt(1 - v * v), k = 0.045 + 0.05 * rnd(seed * 3 + i);
+        b.add(new THREE.SphereGeometry(1, 4, 2), tones[Math.floor(rnd(i + seed * 7) * 3)], at.makeScale(k, k * 0.5, k).setPosition(x + Math.cos(t) * w * r, z + tall / 2 + (v * tall) / 2 - 0.05, -y + Math.sin(t) * w * r));
+      }
+    };
+    (world.bushes ?? []).forEach(([x, y, r, wild], n) => lump(x, y, r, wild ? r * 1.9 : r * 1.95, wild ? "#6c7a3e" : ["#4f6b3c", "#5c7743"][n % 2], wild ? 0.5 : 0.08, n + 1));
+    for (const { p: [[ax, ay], [bx, by]], h, hedge } of hedges) { const l = Math.hypot(bx - ax, by - ay), many = Math.ceil(l / 0.45); for (let k = 0; k <= many; k++) lump(ax + ((bx - ax) * k) / many, ay + ((by - ay) * k) / many, 0.42, h + 0.12 * rnd(k), hedge, 0.3, k + 40); }
+    casts.add(show(new THREE.Mesh(b.geometry(), solidMaterial(plate, { settles: true }))));
   }
 
   // --- flowerbeds, planted for the season.

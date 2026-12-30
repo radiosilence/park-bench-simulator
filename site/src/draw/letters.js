@@ -38,6 +38,9 @@ const GLYPHS = {
   9: [0.56, right(0, 1, 0.475), [0.02, 1 - L, 0.345, 1 - L], [L, 0.62, L, 0.795], [0, 0.5, 0.345, 0.5], [0.02, L, 0.345, L]],
   "&": [0.66, [0.11, 0.62, 0.11, 0.9, 0.15], [0.2, 0.93, 0.4, 0.93, 0.14], [0.42, 0.62, 0.42, 0.84, 0.15], [0.17, 0.56, 0.56, 0.02, 0.15], [L, 0.1, L, 0.42, 0.15], [0.19, 0.07, 0.38, 0.07, 0.14]],
   "%": [0.68, [0.1, 0.62, 0.1, 0.98, 0.2], [0.58, 0.02, 0.58, 0.38, 0.2], [0.13, 0, 0.55, 1, 0.12]],
+  X: [0.62, [0.1, 1, 0.52, 0], [0.52, 1, 0.38, 0.667, 0.16], [0.24, 0.333, 0.1, 0, 0.16]],
+  Z: [0.56, [0, 1 - L, 0.56, 1 - L], [0.43, 0.755, 0.13, 0.245], [0, L, 0.56, L]],
+  "'": [0.17, [L, 0.7, L, 1, 0.14]],
   Y: [0.58, [L, 0.5, L, 1], [0.495, 0.5, 0.495, 1], [0.29, 0, 0.29, 0.455]],
 };
 const ACUTE = [0.24, 1.09, 0.4, 1.27, 0.12];
@@ -45,17 +48,52 @@ GLYPHS["Ó"] = [...GLYPHS.O, ACUTE];
 GLYPHS["Ń"] = [...GLYPHS.N, ACUTE];
 GLYPHS["Ł"] = [0.56, [0.145, 0, 0.145, 0.42], [0.145, 0.63, 0.145, 1], [0, 0.44, 0.34, 0.62, 0.12], low(0.56, 0.275)];
 
-/** The boards of a word as four-cornered shapes, y up from the baseline, `size` tall. */
-export function boards(text, size = 1, { space = 0.13, word = 0.42 } = {}) {
+// The letters that a signwriter would round off, as lines from point to point. They are for `solid` words, and the rest are as above.
+const lines = (width, ...paths) => [width, ...paths.flatMap((p) => p.slice(1).map((q, i) => [...p[i], ...q]))], A0 = L, A1 = 1 - L, stem = [[L, 0], [L, 1]];
+const PAINTED = {
+  A: lines(0.66, [[0.085, 0], [0.33, 0.95], [0.575, 0]], [[0.19, 0.3], [0.47, 0.3]]),
+  B: lines(0.58, stem, [[L, A1], [0.35, A1], [0.47, 0.81], [0.47, 0.62], [0.35, 0.515], [L, 0.515]], [[0.35, 0.515], [0.49, 0.4], [0.49, 0.19], [0.36, A0], [L, A0]]),
+  C: lines(0.57, [[0.49, 0.76], [0.37, A1], [0.24, A1], [L, 0.75], [L, 0.25], [0.24, A0], [0.37, A0], [0.49, 0.24]]),
+  D: lines(0.6, stem, [[L, A1], [0.32, A1], [0.515, 0.72], [0.515, 0.28], [0.32, A0], [L, A0]]),
+  G: lines(0.6, [[0.5, 0.77], [0.38, A1], [0.24, A1], [L, 0.75], [L, 0.25], [0.24, A0], [0.515, A0], [0.515, 0.46], [0.36, 0.46]]),
+  J: lines(0.5, [[0.415, 1], [0.415, 0.22], [0.3, A0], [0.16, A0], [0.05, 0.2]]),
+  K: lines(0.6, stem, [[0.14, 0.4], [0.5, 1]], [[0.26, 0.56], [0.52, 0]]),
+  M: lines(0.8, stem, [[0.715, 0], [0.715, 1]], [[0.1, 0.93], [0.4, 0.25], [0.7, 0.93]]),
+  N: lines(0.62, stem, [[0.535, 0], [0.535, 1]], [[0.1, 0.93], [0.52, 0.07]]),
+  O: lines(0.6, [[L, 0.5], [L, 0.75], [0.24, A1], [0.36, A1], [0.515, 0.75], [0.515, 0.25], [0.36, A0], [0.24, A0], [L, 0.25], [L, 0.5]]),
+  P: lines(0.57, stem, [[L, A1], [0.36, A1], [0.485, 0.8], [0.485, 0.56], [0.36, 0.44], [L, 0.44]]),
+  R: lines(0.6, stem, [[L, A1], [0.36, A1], [0.485, 0.8], [0.485, 0.58], [0.36, 0.46], [L, 0.46]], [[0.3, 0.44], [0.51, 0]]),
+  S: lines(0.58, [[0.49, 0.79], [0.38, A1], [0.2, A1], [L, 0.8], [L, 0.65], [0.2, 0.54], [0.38, 0.46], [0.495, 0.35], [0.495, 0.2], [0.38, A0], [0.19, A0], [0.08, 0.21]]),
+  U: lines(0.6, [[L, 1], [L, 0.25], [0.24, A0], [0.36, A0], [0.515, 0.25], [0.515, 1]]),
+  V: lines(0.62, [[0.085, 1], [0.31, 0.04], [0.535, 1]]),
+  W: lines(0.86, [[0.08, 1], [0.24, 0.05], [0.43, 0.82], [0.62, 0.05], [0.78, 1]]),
+  X: lines(0.62, [[0.09, 1], [0.53, 0]], [[0.53, 1], [0.09, 0]]),
+  Y: lines(0.62, [[0.08, 1], [0.31, 0.46], [0.54, 1]], [[0.31, 0.46], [0.31, 0]]),
+  Z: lines(0.56, [[0, A1], [0.48, A1], [0.09, A0], [0.56, A0]]),
+};
+
+/**
+ * The boards of a word as four-cornered shapes, y up from the baseline, `size` tall. With `solid` the boards run into each
+ * other as painted letters do, that many times as thick, and with `serif` the upright ones have feet.
+ */
+export function boards(text, size = 1, { space = 0.13, word = 0.42, solid = 0, serif = 0 } = {}) {
   const out = [];
   let x = 0;
   [...text.toUpperCase()].forEach((ch, i) => {
-    const glyph = GLYPHS[ch];
+    const glyph = (solid && PAINTED[ch]) || GLYPHS[ch];
     if (!glyph) { x += word; return; }
     glyph.slice(1).forEach(([x1, y1, x2, y2, w = T], k) => {
+      if (solid) {
+        // Further along itself at both ends, but never out of the letter.
+        const e = Math.max(0, (1 - solid) * L), l = Math.hypot(x2 - x1, y2 - y1), dx = (x2 - x1) / l, dy = (y2 - y1) / l, fit = ([x, y], s) => { let r = 0.09; if (dy) r = Math.min(r, ((dy * s > 0 ? 1 - e : e) - y) / (dy * s)); if (dx) r = Math.min(r, ((dx * s > 0 ? glyph[0] - e : e) - x) / (dx * s)); return [x + dx * s * r, y + dy * s * r]; };
+        const upright = x1 === x2, ends = [Math.min(y1, y2) < 0.01, Math.max(y1, y2) > 0.99];
+        { [x1, y1] = fit([x1, y1], -1); [x2, y2] = fit([x2, y2], 1); }
+        w *= solid;
+        if (serif && upright) ends.forEach((is, q) => { if (is) { const h = q ? [1 - e - 0.075, 1 - e] : [e, e + 0.075]; out.push([[x1 - w * 0.5 - 0.055, h[1]], [x1 + w * 0.5 + 0.055, h[1]], [x1 + w * 0.5 + 0.055, h[0]], [x1 - w * 0.5 - 0.055, h[0]]].map(([a, b]) => [(a + x) * size, b * size])); } });
+      }
       const l = Math.hypot(x2 - x1, y2 - y1), dx = (x2 - x1) / l, dy = (y2 - y1) / l, nx = -dy * w / 2, ny = dx * w / 2;
       // A saw held by hand is never quite square.
-      const skew = (n) => (((Math.sin(i * 12.9 + k * 78.2 + n * 37.7) * 43758.5) % 1) * 0.022), a = skew(1), b = skew(2);
+      const skew = (n) => solid ? 0 : (((Math.sin(i * 12.9 + k * 78.2 + n * 37.7) * 43758.5) % 1) * 0.022), a = skew(1), b = skew(2);
       out.push([[x1 + nx + dx * a, y1 + ny + dy * a], [x2 + nx + dx * b, y2 + ny + dy * b], [x2 - nx - dx * b, y2 - ny - dy * b], [x1 - nx - dx * a, y1 - ny - dy * a]].map(([u, v]) => [(u + x) * size, v * size]));
     });
     x += glyph[0] + space;
