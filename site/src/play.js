@@ -41,7 +41,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
   const asked = number("seat", null, 0, world.seats.length - 1);
   if (asked !== null) Object.assign(plan, { seat: Math.round(asked), end: number("end", 1) > 0 ? 1 : 0 });
-  const stage = createStage(renderer, afternoon, { phone, seed: plan.seed }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
+  const stage = createStage(renderer, afternoon, { phone, seed: plan.seed, calm }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
   if (startAt !== null) { state.t = clamp(startAt, afternoon.sunrise, afternoon.sunset - 1); state.gone = Math.max(0, state.t - afternoon.start); }
   if (left?.moved) round.setClock(state.t);
   stage.morning(state.t);
@@ -482,17 +482,17 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     mutter(B.TELL[best.type]({ ...best, kind: byId[best.who]?.kind, known: birds.known, any }));
   }
   /** Moves the birds on, in twelfths of a second, and draws them wherever the view is from. */
-  function moveBirds(clock, t) {
+  function moveBirds(clock, t, dt) {
     const beat = Math.floor(clock * 12), steps = stepped === null ? 0 : Math.min(3, beat - stepped);
     stepped = beat;
-    if (march) { const k = flight?.path ? flight.k : march.ends ? 1 : 0; return stage.flock.show(null, march.ends ?? escortAt(k)); }
-    if (mode === "up" || (mode === "moving" && !flight)) return stage.flock.show(null, fromAbove(clock), stage.flock.ABOVE);
+    if (march) { const k = flight?.path ? flight.k : march.ends ? 1 : 0; return stage.flock.show(null, march.ends ?? escortAt(k), 1, 1, dt); }
+    if (mode === "up" || (mode === "moving" && !flight)) return stage.flock.show(null, fromAbove(clock), stage.flock.ABOVE, 1, dt);
     if (mode === "end" || mode === "opening") return stage.flock.show(null);
     if (!still) for (let i = 0; i < steps; i++) { stage.flock.note(flock); flock.step(1 / 12, birdsKnow(t)); }
     if (steps) hearBirds();
     if (afternoon.sunset - t > 30) countOf.roost = 0;
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; mutter(B.ARMY.roost); }
-    stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat);
+    stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat, still ? 0 : dt);
   }
   const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1 });
   let music1 = null;
@@ -1232,9 +1232,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     music1 = tunes ? musicNow(clock) : null;
     if (tunes) { placeSound(dt, clock, music1); hearPark(dt, music1); drawDeck(); }
     stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode, music: music1 });
-    moveBirds(clock, t);
+    moveBirds(clock, t, dt);
     stage.fidget(still ? 0 : dt);
-    // Strides, leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere glides.
+    // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
     if (wanted && mode === "seat" && !setting && lids < 0.02 && !hands.drinking) {
       const from = renderer.domElement, wide = Math.min(1500, from.width), canvas = Object.assign(document.createElement("canvas"), { width: wide, height: Math.round((wide * from.height) / from.width) });

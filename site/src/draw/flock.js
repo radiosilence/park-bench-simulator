@@ -35,7 +35,7 @@ const SHELLS = /* glsl */ `
   if (distance(vTint, vec3(0.725, 0.537, 0.333)) < 0.01) paper *= 1.0 - 0.24 * fine * step(0.58, noise2(vLocal.zy * 330.0 + vLocal.x * 90.0));`;
 
 /** Draws what `flock` in sim/flock.js says is there, and tells it what the ground is like. */
-export function createFlockView({ world, plate, casts, ground, trunks, near, leaf, camera }) {
+export function createFlockView({ world, plate, casts, ground, trunks, near, leaf, camera, calm = false }) {
   const group = new THREE.Group(), rigs = new Map(), shapes = {}, material = solidMaterial(plate, { near: true, marks: SHELLS });
   near.add(group);
   const shape = (kind) => { if (!shapes[kind]) { const b = builder(); THINGS[kind](b); shapes[kind] = b.geometry(); } return shapes[kind]; };
@@ -46,34 +46,36 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
 
   function rig(id) {
     if (!rigs.has(id)) {
-      const who = byId[id], bird = createBird(plate, who.kind, who.look), held = [0, 1, 2].map((i) => { const m = new THREE.Mesh(shape("peanut"), material); m.position.set((i - (i ? 1.5 : 0)) * 0.012, -0.012 - (i ? 0.004 : 0), -i * 0.006); m.rotation.y = Math.PI / 2 + i * 0.3; m.visible = false; bird.bill.add(m); return m; });
+      const who = byId[id], bird = createBird(plate, who.kind, who.look, { ground: (x, z) => at(x, -z), seed: rigs.size + 1, calm }), held = [0, 1, 2].map((i) => { const m = new THREE.Mesh(shape("peanut"), material); m.position.set((i - (i ? 1.5 : 0)) * 0.012, -0.012 - (i ? 0.004 : 0), -i * 0.006); m.rotation.y = Math.PI / 2 + i * 0.3; m.visible = false; bird.bill.add(m); return m; });
       bird.root.name = id;
-      bird.root.rotation.order = "YXZ";
       group.add(bird.root);
-      for (const m of bird.meshes) casts.add(m);
+      casts.add(bird.mesh);
       rigs.set(id, Object.assign(bird, { held }));
     }
     return rigs.get(id);
   }
-  // The birds live in steps of a twelfth of a second. What moved in the last one is drawn on its way from where it was.
-  const was = new WeakMap(), mix = (a, b, k) => a + (b - a) * k;
+  // The birds live in steps of a twelfth of a second. What moved in the last two is drawn along a curve through the middle
+  // of each, so that nobody turns a corner at a tick; and what is counted, hops and pecks, goes evenly from one to the next.
+  const was = new WeakMap(), mix = (a, b, k) => a + (b - a) * k, leap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1.5;
+  const flat = (b) => ({ x: b.x, y: b.y, z: b.z - b.lift, yaw: b.yaw, lift: b.lift, hops: b.hops, pecks: b.pecks, pose: b.pose ?? {}, air: b.at === "air" });
   function between(b, k) {
-    const a = was.get(b);
-    if (!a || k >= 1 || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1.5) return b;
-    const pose = { ...b.pose }, turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
-    for (const key in pose) pose[key] = mix(a.pose[key] ?? (key === "lean" ? pose[key] : 0), pose[key], k);
-    return { ...b, x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k), yaw: a.yaw + turn * k, pose };
+    const { a, o } = was.get(b) ?? {}, c = flat(b);
+    if (!a || leap(a, c)) return c;
+    const p = o && !leap(o, a) ? o : a, curve = (key) => { const m = (p[key] + a[key]) / 2, n = (a[key] + c[key]) / 2; return mix(mix(m, a[key], k), mix(a[key], n, k), k); }, turn = (f, g) => Math.atan2(Math.sin(g - f), Math.cos(g - f)), pose = { ...c.pose };
+    for (const key in pose) if (key in a.pose) pose[key] = mix(a.pose[key], pose[key], k);
+    // A hop or a peck that was given up is finished all the same, and a new count does not run backwards.
+    const count = (key) => (c[key] >= a[key] ? mix(a[key], c[key], k) : c[key]);
+    return { ...c, pose, x: curve("x"), y: curve("y"), z: curve("z"), yaw: a.yaw + turn(a.yaw, c.yaw) * k, lift: mix(a.lift, c.lift, k), hops: count("hops"), pecks: count("pecks") };
   }
-  const spun = (f) => f.t * 3 + (f.k ?? f.fall ?? 0) * 9;
-  function put(id, { x, y, z, yaw, pose, holds = null, stack = 1 }, big = 1) {
-    const r = rig(id);
+  const spun = (f) => f.t * 3 + (f.k ?? f.fall ?? 0) * 9, HIGH = { crow: 0.1, magpie: 0.1, robin: 0.035 };
+  function put(id, { x, y, z, yaw, pose = {}, lift = 0, hops = 0, pecks = 0, air = false, holds = null, stack = 1 }, dt, big = 1) {
+    const r = rig(id), hop = hops - Math.floor(hops);
+    if (!r.root.visible) r.body.reset();
     r.root.visible = r.shown = true;
-    r.root.position.set(x, z, -y);
-    r.root.rotation.y = -yaw;
+    if (hop > 0) lift = HIGH[r.kind] * 4 * hop * (1 - hop);
     // A robin a few metres off would be a dot, so it is drawn larger there than on the arm of the bench.
-    const near = r.kind === "robin" && big === 1 ? 0.74 + 0.26 * THREE.MathUtils.smoothstep(r.root.position.distanceTo(camera.position), 1.2, 2.8) : 1;
-    r.root.scale.setScalar(r.size * big * near);
-    r.pose(pose);
+    const near = r.kind === "robin" && big === 1 ? 0.74 + 0.26 * THREE.MathUtils.smoothstep(spot.set(x, z, -y).distanceTo(camera.position), 1.2, 2.8) : 1;
+    r.move(dt, [x, z + lift, -y], yaw, r.size * big * near, { air, lift, hops, pecks, pose });
     r.held.forEach((m, i) => { m.visible = !!holds && i < (stack || 1); if (m.visible) { m.geometry = shape(holds); m.position.y = GIFT_KINDS.includes(holds) ? -0.004 : -0.014; } });
   }
 
@@ -101,11 +103,11 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
         },
       };
     },
-    /** Puts everybody where they are. `k` is how much of the last step has been taken. `extra` are birds somewhere else: { id, x, y, z, yaw, pose }, drawn large from above. */
-    show(flock, extra = [], big = 1, k = 1) {
+    /** Puts everybody where they are, `dt` seconds on. `k` is how much of the last step has been taken. `extra` are birds somewhere else: { id, x, y, z, yaw, pose }, drawn large from above. */
+    show(flock, extra = [], big = 1, k = 1, dt = 0) {
       for (const r of rigs.values()) r.shown = false;
-      if (flock) for (const b of flock.birds) if (!b.hidden && !extra.some((e) => e.id === b.id)) put(b.id, between(b, k));
-      for (const e of extra) put(e.id, e, big);
+      if (flock) for (const b of flock.birds) if (!b.hidden && !extra.some((e) => e.id === b.id)) put(b.id, { ...between(b, k), holds: b.holds, stack: b.stack }, dt);
+      for (const e of extra) put(e.id, e, dt, big);
       for (const r of rigs.values()) if (!r.shown) r.root.visible = false;
       const counts = { peanut: 0, walnut: 0, crumb: 0 };
       for (const f of flock?.food ?? []) { const m = plenty[f.kind], a = f.state === "ground" ? f : was.get(f) ?? f; if (counts[f.kind] < 44) m.setMatrixAt(counts[f.kind]++, M.compose(spot.set(mix(a.x, f.x, k), mix(a.z, f.z, k), -mix(a.y, f.y, k)), Q.setFromEuler(f.state === "ground" ? E.set(0, (f.spin ??= f.x * 9), 0) : E.set(mix(a.spun ?? spun(f), spun(f), k), f.spin ?? 0, 0)), v3(1.15, 1.15, 1.15))); }
@@ -113,10 +115,10 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
       presents.forEach((m, i) => { const g = flock?.gifts[i]; m.visible = !!g; if (g) { m.geometry = shape(g.kind); m.position.set(g.x, g.z + 0.002, -g.y); m.rotation.y = g.x * 7; } });
     },
     /** Notes where everybody is, before the birds take a step. */
-    note(flock) { for (const b of flock.birds) was.set(b, { x: b.x, y: b.y, z: b.z, yaw: b.yaw, pose: b.pose ?? {} }); for (const f of flock.food) was.set(f, { x: f.x, y: f.y, z: f.z, spun: spun(f) }); },
+    note(flock) { for (const b of flock.birds) was.set(b, { a: flat(b), o: was.get(b)?.a }); for (const f of flock.food) was.set(f, { x: f.x, y: f.y, z: f.z, spun: spun(f) }); },
     ABOVE,
     /** Where a bird's body is in the picture, from -1 to 1 each way. */
-    find(id, out) { const r = rigs.get(id); if (!r?.root.visible) return null; return r.head.getWorldPosition(out).project(camera); },
+    find(id, out) { const r = rigs.get(id); if (!r?.root.visible) return null; return out.set(...r.head).project(camera); },
     dispose() { for (const g of Object.values(shapes)) g.dispose(); },
   };
 }

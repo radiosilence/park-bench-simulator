@@ -32,3 +32,7 @@ run = "node tools/check.mjs"
 [tasks.frames]
 description = "Time real frames in a visible Chrome window"
 run = "node tools/frames.mjs"
+
+[tasks.strips]
+description = "Lay successive frames of whatever moves side by side, into shots/strips/"
+run = "node tools/strips.mjs"

@@ -16,8 +16,9 @@ export function createCasts(plate, { size = 2048 } = {}) {
   return {
     /** Gives a mesh a shadow; a card brings a material of its own, to turn it towards the sun and cut it out. */
     add(mesh, material = plain) {
-      const twin = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, material, mesh.count) : new THREE.Mesh(mesh.geometry, material);
+      const twin = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, material, mesh.count) : new (mesh.isSkinnedMesh ? THREE.SkinnedMesh : THREE.Mesh)(mesh.geometry, material);
       if (mesh.isInstancedMesh) twin.instanceMatrix = mesh.instanceMatrix;
+      if (mesh.isSkinnedMesh) { twin.bindMode = mesh.bindMode; twin.bind(mesh.skeleton, mesh.bindMatrix); }
       twin.frustumCulled = twin.matrixAutoUpdate = twin.matrixWorldAutoUpdate = false;
       twins.push([mesh, twin]);
       scene.add(twin);
