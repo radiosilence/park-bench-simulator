@@ -354,7 +354,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** Whether there is room for a remark about something going on. */
   const room = () => mode === "seat" && !flight && !state.caller && state.out?.kind !== "doze" && !holding() && performance.now() - murmured > 3800;
   /** The regulars, who are only in Catford. A photograph is not remembered. */
-  const posed = still ? {} : null, talk = createTalk(() => posed ?? latest("regulars", {}), (saved) => { if (!posed) remember("regulars", saved); });
+  const posed = still ? {} : null, talk = createTalk(() => posed ?? latest("regulars", {}), (saved) => { if (!posed) remember("regulars", saved); }, afternoon.date.m === 12 && afternoon.date.d === 25);
   function hearRegulars(dt) {
     const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground"), rain: (stage.skylight.now?.rain ?? 0) > WET, sun: edges() }, room);
     if (words) mutter(words);
