@@ -86,3 +86,26 @@ test("a crow on a bench is telling the truth", () => {
     }
   }
 });
+
+test("birds face a wind, fly slower into it, and keep in out of the wet", () => {
+  const air = { wind: 7, gust: 0.8, to: 0, rain: 0, cold: 0 };
+  /** How long a crow takes from one place to another, and where its nose is on the way. */
+  const trip = (from, to, about) => { const f = sitting({}, 3), b = f.bid("keith", "fly", { ...to, z: 0 }); Object.assign(b, { ...from, z: 0, at: "ground" }); let s = 0, nose = 0, off = 0; do { f.step(R, { minute: 900, air: about }); s += R; if (gapTo(b, from) > 8 && gapTo(b, to) > 8) nose = b.yaw; off = Math.max(off, b.y); } while (gapTo(b, to) > 0.05 && s < 30); return { s, nose, off }; };
+  const gapTo = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), south = { x: 0, y: 4 }, north = { x: 0, y: 30 };
+  const behind = trip(south, north, air), into = trip(north, south, air), still = trip(south, north);
+  assert.ok(behind.s < still.s && into.s > still.s * 1.3, `${behind.s}, ${still.s} and ${into.s} seconds`);
+  const over = trip({ x: -14, y: 6 }, { x: 14, y: 6 }, air);
+  assert.ok(over.off > 7, "a wind from the side takes it wide");
+  assert.ok(Math.cos(over.nose - Math.PI / 2) < 0.9 && Math.cos(over.nose) < 0, "with its nose turned into the wind");
+  const f = sitting({ known: crows(3) }, 5), wet = sitting({ known: crows(3) }, 5);
+  let faced = 0, stood = 0, shaken = 0;
+  for (let i = 0; i < 90 / R; i++) {
+    f.step(R, { minute: 900, air });
+    wet.step(R, { minute: 900, air: { ...air, wind: 1, rain: 3 } });
+    for (const b of f.birds) { assert.ok(Object.values(b.pose).every(Number.isFinite)); if (b.at === "ground") { stood++; if (Math.cos(b.yaw) < 0) faced++; } }
+    if (wet.birds.some((b) => b.pose.shake)) shaken++;
+    for (const b of wet.birds) if (b.at === "ground") assert.ok(b.pose.fluff > 0.5);
+  }
+  assert.ok(faced > stood * 0.6, `${faced} of ${stood}`);
+  assert.ok(shaken > 5);
+});

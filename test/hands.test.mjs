@@ -317,6 +317,7 @@ test("a result stays to be read, and birds say who they are", { skip, timeout: 6
   const place = `(() => { const { stage, flock } = game, r = document.getElementById("print").getBoundingClientRect(), v = stage.camera.position.clone(); for (const b of flock.birds) { const p = !b.hidden && !b.fly && stage.flock.find(b.id, v); if (p && p.z < 1 && Math.abs(p.x) < 0.8 && Math.abs(p.y) < 0.7) return { id: b.id, x: r.x + ((p.x + 1) / 2) * r.width, y: r.y + ((1 - p.y) / 2) * r.height }; } return null; })()`;
   await h.until(`${place} !== null`, 15000);
   const bird = await h.read(place);
+  await wait(200); // and it may have moved on by the time the finger comes down
   await h.click(bird.x, bird.y);
   await h.until(`/ Likes .+\\./.test(document.getElementById("says").textContent)`, 3000);
 });

@@ -24,6 +24,7 @@ import { sunDay } from "./sim/sun.js";
 import { numberIn, clockIn, companyIn, oneOf } from "./address.js";
 import { createTalk } from "./regulartalk.js";
 import { lineOf } from "./regularwords.js";
+import { WET } from "./sim/regulars.js";
 
 const $ = (id) => document.getElementById(id);
 const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
@@ -256,7 +257,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   /** The regulars, who are only in Catford. A photograph is not remembered. */
   const posed = still ? {} : null, talk = createTalk(() => posed ?? latest("regulars", {}), (saved) => { if (!posed) remember("regulars", saved); });
   function hearRegulars(dt) {
-    const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground") }, room);
+    const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground"), rain: (stage.skylight.now?.rain ?? 0) > WET }, room);
     if (words) mutter(words);
   }
   /** Who has something to say about it, one at a time and none of them twice. */
@@ -499,7 +500,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; mutter(B.ARMY.roost); }
     stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat, still ? 0 : dt);
   }
-  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1 });
+  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, air: airNow() });
+  /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
+  function airNow() {
+    const { now, gust: most } = stage.skylight, gust = calm ? 0 : most;
+    return now ? { wind: (now.wind + (now.gust - now.wind) * gust) * 0.42, gust, to: Math.atan2(now.east, now.north), rain: now.rain, cold: clamp((4 - now.temp) / 6, 0, 1) } : undefined;
+  }
   let music1 = null;
   /** The name of a bird that is being looked at, or has just been given one. */
   function hangNames() {
@@ -513,13 +519,20 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     for (const { hidden, offsetLeft: a, offsetTop: b, offsetWidth: w, offsetHeight: h } of [$("note"), $("deck")]) if (!hidden && x + long > a && x - long < a + w && y > b && y - tall < b + h) y = b < 40 ? b + h + tall + 8 : b - 8;
     tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
-  let pointed = null;
-  function birdAt(ev) {
-    if (mode !== "seat") return null;
-    const [u, v] = inPrint(ev);
-    let best = null, near = 46;
-    stage.camera.updateMatrixWorld();
-    for (const b of flock.birds) { const p = !b.hidden && stage.flock.find(b.id, spot); if (!p || p.z > 1) continue; const d = Math.hypot((p.x - u) * print.clientWidth, (p.y - v) * print.clientHeight) / 2; if (d < near) { near = d; best = b.id; } }
+  // A bird does not wait to be clicked on, so a click counts where one was drawn a moment ago as well as where it is.
+  const MOMENT = 800, REACH = 64; // milliseconds, and how near in pixels is near enough
+  let pointed = null, lately = [];
+  function noteBirds() {
+    const now = performance.now();
+    lately = mode === "seat" && !flight ? lately.filter((l) => now - l.at < MOMENT) : [];
+    if (mode === "seat" && !flight) for (const b of flock.birds) { const p = !b.hidden && stage.flock.find(b.id, spot); if (p && p.z < 1) lately.push({ id: b.id, x: p.x, y: p.y, at: now }); }
+  }
+  /** The bird at a place in the picture. `back` also looks where they have just been, though not as readily as where they are. */
+  function birdAt(ev, back = false) {
+    if (mode !== "seat" || !lately.length) return null;
+    const [u, v] = inPrint(ev), last = lately.at(-1).at;
+    let best = null, near = REACH;
+    for (const { id, x, y, at } of lately) { if (at < last && !back) continue; const d = Math.hypot((x - u) * print.clientWidth, (y - v) * print.clientHeight) / 2 + (last - at) * 0.03; if (d < near) { near = d; best = id; } }
     birdAt.far = near;
     return best;
   }
@@ -1016,7 +1029,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   /** What a hand could pick up under the pointer: taking hold of the thing itself is as good as its button. */
   function under(ev) {
     if (!handsFree() || state.caller || hands.drinking) return null;
-    const [u, v] = inPrint(ev), id = birdAt(ev), within = id ? birdAt.far : 55;
+    const [u, v] = inPrint(ev), id = birdAt(ev, true), within = id ? Math.min(55, birdAt.far) : 55;
     // A bird that is nearer to the pointer than a thing is has the better claim to it.
     const near = (p) => { p.project(stage.camera); return p.z < 1 && Math.hypot((p.x - u) * print.clientWidth, (p.y - v) * print.clientHeight) / 2 < within; };
     const stands = (kind) => near(stage.seats.sitter.localToWorld(things.anchor(kind).add(new THREE.Vector3(0, 0.08, 0))));
@@ -1250,6 +1263,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       wanted = null;
     }
     if (mode === "up") placeBenches();
+    noteBirds();
     hangTags();
     hangNames();
     if (mode === "end" && !flight) drawRoutes();

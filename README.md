@@ -104,7 +104,7 @@ do with a rougher mirror. With reduced motion rain and snow thin out, gusts carr
 told apart, and lightning is only heard. Otherwise lightning is a slow glow.
 
 Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. The wind
-takes smoke and leaves, and the birds do not feel it.
+takes smoke, leaves and birds.
 
 ## The birds
 
@@ -118,6 +118,13 @@ Friends among the crows sit on benches that will have 45 minutes of sun at both 
 never wrong, so that a scout is information about the shade. Five friends are an army. They walk you to a bench three or
 more minutes away and save a minute of it. Someone who judges shade well gains nothing from this; someone who follows the
 crows does better than someone who sits anywhere, and worse than someone who judges.
+
+The birds are told the wind near the ground, the rain and the cold as `air` (`airNow` in `play.js`). They stand facing a
+wind, put their wings out for a gust, fly slower into it and go wide with their noses turned into one from the side, and
+pick lower perches in a gale. In the wet they fluff up and shake, and in foul weather fewer come. What they think of you
+is the same in any weather.
+
+A click counts for a bird within 64 pixels, and also where one was drawn in the last 0.8 s, because they do not wait.
 
 ## The speaker
 
@@ -146,7 +153,8 @@ on the bench with peaks near half of full scale; the setting it comes with is ab
 Seven people are out in Catford on most days, each with hours, an errand and an opinion of whatever you are doing.
 `sim/regulars.js` says who is about at a given minute of a given date, the same for everybody, and what each does in what
 order. They stay for one errand and do not come back until everybody else who is out has had a turn, except the Phils, who
-have an armchair to move. An open can, the speaker or a crow on the ground may interrupt them, once a visit.
+have an armchair to move. Rain, an open can, the speaker or a crow on the ground may interrupt them, once a visit each.
+Two of them stay in when it is heavy: `dry` in `sim/regulars.js` is as much rain as they put up with.
 
 Most benches there have no path in front of them, so `sim/ways.js` searches the ground round the seat for a clear place to
 stand in view and a way in and out of it that avoids walls, railings, roads and other benches. Where there is no such place

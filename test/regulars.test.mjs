@@ -30,6 +30,12 @@ test("everybody who is out has a turn before anybody but the Phils has another",
   assert.ok(out.length > 1 && !createRota(date).next(15 * 60, { road: true, busy: out }));
 });
 
+test("a downpour keeps some of them in, and not all", () => {
+  const met = (rain) => { const out = new Set(); for (const date of days) { const rota = createRota(date); for (let i = 0; i < 12; i++) out.add(rota.next(15 * 60, { road: true, rain })); } out.delete(null); return out; };
+  assert.equal(met(1).size, REGULARS.length);
+  assert.ok(met(8).size > 3 && !met(8).has("doreen"), "the book would get wet");
+});
+
 /** Runs somebody's visit in twelfths of a second, and gives what began and when. */
 function visit(id, sees = () => ({})) {
   const v = createVisit(id), began = [];
@@ -40,13 +46,14 @@ function visit(id, sees = () => ({})) {
 test("each does what they came to do, notices what you do once, and goes", () => {
   for (const { id, errand, sees } of REGULARS) {
     assert.deepEqual(visit(id).began.map(([e]) => e), [...new Set(errand.map(([d]) => d))]);
-    const busy = visit(id, (t) => ({ can: true, crow: "len", music: { loud: 2 } })).began, all = busy.map(([e]) => e);
+    const busy = visit(id, (t) => ({ rain: 2, can: true, crow: "len", music: { loud: 2 } })).began, all = busy.map(([e]) => e);
     assert.equal(all[0], errand[0][0], `${id} is introduced first`);
     for (const what of Object.keys(sees)) assert.equal(all.filter((e) => e === what).length, 1, `${id} and the ${what}`);
     assert.ok(busy.every(([e, t]) => !sees[e] || t > 3.9));
   }
   assert.ok(!visit("doreen", () => ({ crow: "maureen" })).began.some(([e]) => e === "crow"), "it is Len who owes her money");
   assert.ok(visit("mags", (t) => ({ music: t < 10 ? { loud: 2 } : null })).t < 60, "a tune that stops is not conducted");
+  assert.ok(!visit("perry", () => ({ rain: 0.05 })).began.some(([e]) => e === "rain"), "a spot of rain is not weather");
   const far = createVisit("tony");
   for (let i = 0; i < 100; i++) assert.equal(far.step(1, { there: false, can: true }).doing, "comes");
 });
@@ -58,7 +65,7 @@ test("there are words for everything they do, short enough to be read", () => {
     const all = WORDS[id];
     assert.ok(all.first.includes(regular[id].name.replace("The Phils", "Phil")) && all.again.length > 3);
     for (const what of Object.keys(sees)) assert.ok(all[what], `${id} says nothing of the ${what}`);
-    if (sits) { for (const how of ["new", "again", "refused"]) assert.ok(all.asks[how]); assert.ok(all.sits && all.no && all.leaves && all.beside.chat.length === 3 && all.beside.can && all.beside.crow && all.beside.nods); }
+    if (sits) { for (const how of ["new", "again", "refused"]) assert.ok(all.asks[how]); assert.ok(all.sits && all.no && all.leaves && all.beside.chat.length === 3 && all.beside.rain && all.beside.can && all.beside.crow && all.beside.nods); }
     say(all);
   }
   for (const line of lines) { assert.ok(typeof line === "string" && line.length > 8 && line.length < 150, line); assert.ok(!/undefined|NaN|['"]\w+['"]\s/.test(line), line); }
@@ -110,7 +117,7 @@ test("what they do is told when there is room, once, and forgotten when it is ov
   assert.deepEqual(run(3), [], "a toast is not news a while after");
   const { beside } = WORDS.doreen, who = OTHERS + SITTERS.indexOf("doreen");
   assert.deepEqual(run(70, [], { who }), beside.chat);
-  assert.deepEqual(run(10, [], { who, can: true, crow: true }), [beside.can, beside.crow]);
+  assert.deepEqual(run(10, [], { who, can: true, crow: true, rain: true }), [beside.can, beside.rain, beside.crow]);
 });
 
 test("there is a way to nearly every bench on foot, clear of walls, railings and other benches", () => {

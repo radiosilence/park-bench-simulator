@@ -15,9 +15,9 @@ export function createTalk(read, keep) {
     answered(who, yes) { const id = regularOf(who); if (!id) return null; change((saved) => answeredRegular(saved, id, yes)); return lineOf(who, yes ? "sits" : "no"); },
     /**
      * Moves on by `dt` and gives a line, if there is one and `room()` for it. `events` are what they have begun, `who` is
-     * the neighbour's number or null, `can` whether one is open, and `crow` whether one is about.
+     * the neighbour's number or null, `can` whether one is open, `crow` whether one is about, and `rain` whether it is wet.
      */
-    step(dt, events, { who = null, can = false, crow = false } = {}, room = () => true) {
+    step(dt, events, { who = null, can = false, crow = false, rain = false } = {}, room = () => true) {
       for (const e of events) waiting.push({ ...e, left: e.first ? 12 : 5 });
       waiting = waiting.filter((e) => (e.left -= dt) > 0);
       const id = regularOf(who);
@@ -34,6 +34,7 @@ export function createTalk(read, keep) {
       const all = lineOf(who, "beside"), once = (what, now) => now && !beside.told.has(what) && beside.told.add(what);
       if (once("can", can && !beside.can)) return all.can;
       beside.can = can;
+      if (once("rain", rain)) return all.rain;
       if (once("crow", crow)) return all.crow;
       if (beside.time > CHAT[beside.chat]) return all.chat[beside.chat++];
       return null;

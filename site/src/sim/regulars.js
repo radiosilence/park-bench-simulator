@@ -5,21 +5,24 @@ const AT = 60, hash = (text) => { let h = 2166136261; for (const c of text) h = 
 
 /**
  * `hours` are when each is about, in minutes of the day, and `days` the share of days. `road` keeps to benches with a road
- * in view. `errand` is what they came to do, as [doing, seconds], and `sees` what they do about an open can, the speaker
- * and a crow: the first of these that turns up interrupts the errand, once a visit and not before you have seen what the errand is. `sits` may ask to share the bench.
+ * in view. `errand` is what they came to do, as [doing, seconds], and `sees` what they do about the rain, an open can, the
+ * speaker and a crow: the first of these that turns up interrupts the errand, once a visit and not before you have seen
+ * what the errand is. `sits` may ask to share the bench, and `dry` is the most rain, in millimetres an hour, they come out in.
  */
 export const REGULARS = [
-  { id: "mags", name: "Mags", hours: [[7 * AT, 10.5 * AT], [14.5 * AT, 20 * AT]], days: 0.8, road: true, errand: [["conducts", 34]], sees: { music: ["leads", 22] } },
-  { id: "tony", name: "Tony", hours: [[5 * AT, 21.5 * AT]], days: 0.8, sits: true, errand: [["waits", 9], ["tidies", 5], ["waits", 3]], sees: { crow: ["waits", 6], music: ["dances", 12] } },
-  { id: "phils", name: "The Phils", hours: [[9 * AT, 21 * AT]], days: 0.85, comesBack: true, errand: [["rests", 13]], sees: { music: ["rests", 24] } },
-  { id: "dennis", name: "Dennis", hours: [[10 * AT, 21 * AT]], days: 0.8, sits: true, errand: [["squares", 3], ["stares", 9], ["loses", 5]], sees: { can: ["warns", 4], music: ["dances", 11] } },
-  { id: "colette", name: "Colette", hours: [[4 * AT, 13 * AT], [15 * AT, 22 * AT]], days: 0.75, sits: true, errand: [["checks", 11]], sees: { crow: ["hides", 8], music: ["dances", 12] } },
-  { id: "doreen", name: "Doreen", hours: [[8 * AT, 19 * AT]], days: 0.8, sits: true, errand: [["looks", 8], ["writes", 6]], sees: { crow: ["asks", 9], can: ["advises", 6], music: ["asks", 7] } },
-  { id: "perry", name: "Perry", hours: [[11 * AT, 21.5 * AT]], days: 0.8, sits: true, errand: [["speaks", 7], ["snips", 3], ["bows", 3]], sees: { can: ["toasts", 7], music: ["attends", 10] } },
+  { id: "mags", name: "Mags", hours: [[7 * AT, 10.5 * AT], [14.5 * AT, 20 * AT]], days: 0.8, road: true, errand: [["conducts", 34]], sees: { rain: ["hushes", 8], music: ["leads", 22] } },
+  { id: "tony", name: "Tony", hours: [[5 * AT, 21.5 * AT]], days: 0.8, sits: true, errand: [["waits", 9], ["tidies", 5], ["waits", 3]], sees: { rain: ["covers", 8], crow: ["waits", 6], music: ["dances", 12] } },
+  { id: "phils", name: "The Phils", hours: [[9 * AT, 21 * AT]], days: 0.85, comesBack: true, errand: [["rests", 13]], sees: { rain: ["rests", 9], music: ["rests", 24] } },
+  { id: "dennis", name: "Dennis", hours: [[10 * AT, 21 * AT]], days: 0.8, sits: true, errand: [["squares", 3], ["stares", 9], ["loses", 5]], dry: 5, sees: { rain: ["towels", 6], can: ["warns", 4], music: ["dances", 11] } },
+  { id: "colette", name: "Colette", hours: [[4 * AT, 13 * AT], [15 * AT, 22 * AT]], days: 0.75, sits: true, errand: [["checks", 11]], sees: { rain: ["wipes", 7], crow: ["hides", 8], music: ["dances", 12] } },
+  { id: "doreen", name: "Doreen", hours: [[8 * AT, 19 * AT]], days: 0.8, sits: true, errand: [["looks", 8], ["writes", 6]], dry: 3, sees: { rain: ["minds", 8], crow: ["asks", 9], can: ["advises", 6], music: ["asks", 7] } },
+  { id: "perry", name: "Perry", hours: [[11 * AT, 21.5 * AT]], days: 0.8, sits: true, errand: [["speaks", 7], ["snips", 3], ["bows", 3]], sees: { rain: ["opens", 7], can: ["toasts", 7], music: ["attends", 10] } },
 ];
 export const regular = Object.fromEntries(REGULARS.map((r) => [r.id, r]));
 /** Those who may sit down beside you, in the order they follow the other strangers in: see `who` in plan.js. */
 export const SITTERS = REGULARS.filter((r) => r.sits).map((r) => r.id);
+/** As much rain as anybody takes notice of. */
+export const WET = 0.12;
 /** The crow that Doreen is after. */
 export const DEBTOR = "len";
 /** How many other strangers there are, who are numbered first. */
@@ -34,8 +37,8 @@ export const about = ({ y, m, d }, t, { road = true } = {}) => REGULARS.filter((
 export function createRota(date, rnd = Math.random) {
   let last = null, turns = [];
   return {
-    next(t, { road, busy = [] } = {}) {
-      const out = about(date, t, { road }).filter((id) => !busy.includes(id));
+    next(t, { road, busy = [], rain = 0 } = {}) {
+      const out = about(date, t, { road }).filter((id) => !busy.includes(id) && !(rain > regular[id].dry));
       // Everybody has a turn before anybody has another, but for the ones who are still at it.
       let fresh = out.filter((id) => !turns.includes(id));
       if (!fresh.length) { turns = []; fresh = out.filter((id) => id !== last || out.length === 1); }
@@ -49,7 +52,7 @@ export function createRota(date, rnd = Math.random) {
 
 /**
  * One visit: what somebody is doing from when they come until they go. `step` is told whether they have got to where they
- * are going (`there`) and what they see: `can`, whether one is open; `music`, { loud } or null; and `crow`, the id of the
+ * are going (`there`) and what they see: `rain`, in millimetres an hour; `can`, whether one is open; `music`, { loud } or null; and `crow`, the id of the
  * nearest one on the ground. It gives { doing, event }, the event being what has just begun, if anything has.
  */
 export function createVisit(id) {
@@ -57,13 +60,13 @@ export function createVisit(id) {
   let at = -1, left = 0, age = 0, reacts = null;
   const visit = {
     doing: "comes",
-    step(dt, { there = true, can = false, music = null, crow = null } = {}) {
+    step(dt, { there = true, rain = 0, can = false, music = null, crow = null } = {}) {
       if (visit.doing === "goes" || !there) return { doing: visit.doing, event: null };
-      const now = { crow: id !== "doreen" || crow === DEBTOR ? crow : null, can, music: music?.loud > 0 ? music : null };
+      const now = { rain: rain > WET, crow: id !== "doreen" || crow === DEBTOR ? crow : null, can, music: music?.loud > 0 ? music : null };
       left -= dt;
       if (at >= 0) age += dt;
       if (reacts === "music" && !now.music) left = Math.min(left, 0.8);
-      if (age > 4 && (!reacts || reacts === "music")) for (const what of ["crow", "can", "music"]) {
+      if (age > 4 && (!reacts || reacts === "music")) for (const what of ["crow", "rain", "can", "music"]) {
         if (!sees[what] || done.has(what) || !now[what]) continue;
         // An errand that has been broken off is gone back to from the beginning of what they were at.
         if (!reacts) at--;

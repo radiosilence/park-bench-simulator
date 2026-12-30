@@ -8,7 +8,7 @@ import { createPerson, FIGURES, PASSERS, CALLERS } from "./people.js";
 import { createCarriers, HAULIERS } from "./carriers.js";
 import { createDog, DOGS } from "./dogs.js";
 import { createRegulars, PHILS, REGULARS } from "./regulars.js";
-import { regularOf } from "../sim/regulars.js";
+import { regularOf, WET } from "../sim/regulars.js";
 import { createUmbrellas } from "./umbrellas.js";
 import { clamp } from "./motion.js";
 
@@ -178,8 +178,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     get lane() { return lane; },
     /** Points along that line, from one end to the other. */
     get path() { return lane && Array.from({ length: 41 }, (_, i) => onLane(lane.left + ((lane.right - lane.left) * i) / 40)); },
-    /** Whoever is about on foot, or on paws. */
-    get walkers() { return [...walks, call].flatMap((w) => (w?.p?.body ? [{ who: w.p }, ...(w.p.things?.dog ? [{ who: w.p.things.dog, paws: true }] : [])] : [])).concat(hound ? [{ who: hound.d, paws: true }] : []); },
+    /** Whoever is about on foot, or on paws. Duke is one of them as far as the snow is concerned. */
+    get walkers() { return [...walks, ...(regulars?.here ?? []), call].flatMap((w) => (w?.p?.body ? [{ who: w.p }, ...[w.p.things?.dog, w.p.things?.duke].filter((d) => d?.at).map((who) => ({ who, paws: true }))] : [])).concat(hound ? [{ who: hound.d, paws: true }] : []); },
     /** Sends somebody by from one side or the other, now. */
     send(kind, dir = 1) { if (lane && ![...walks, call, guest].some((o) => o?.kind === kind)) sets(kind, dir, dir > 0 ? lane.left : lane.right); },
     settle(to) {
@@ -227,7 +227,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       regulars?.show(about);
       if (!about || dt <= 0) return;
 
-      const { state } = round, you = face(slide), side0 = -Math.sign(slide) || 1;
+      const { state } = round, rain = sky()?.rain ?? 0, you = face(slide), side0 = -Math.sign(slide) || 1;
       // Passers-by.
       due -= dt;
       if (lane && due <= 0) {
@@ -290,10 +290,10 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
           guest.can = can;
           guest.cheer = Math.max(0, (guest.cheer ?? 0) - dt);
           const chat = guest.cheer > 0 || ((guest.time = (guest.time ?? 0) + dt) % 19) < 2.4;
-          go(p, dt, { doing: guest.cheer > 0 ? CHEERS[guest.kind] ?? "beside" : "beside", since: 6.5 - guest.cheer, sit: p.body.seat, to: p.body.seat.stand, look: cross ? [...flat(local(slide * END, -0.3)).toSpliced(1, 0, you[1] - 0.6)] : chat ? you : null, nod: 0.2 * guest.nod * (music?.nod ?? 0), beat: likes && music.loud > 1 && !music.calm ? { steps: music.steps, much: 0.3 * guest.nod } : null, list: cross ? -0.05 * side : 0 });
+          go(p, dt, { doing: guest.cheer > 0 ? CHEERS[guest.kind] ?? "beside" : "beside", wet: rain > WET, since: 6.5 - guest.cheer, sit: p.body.seat, to: p.body.seat.stand, look: cross ? [...flat(local(slide * END, -0.3)).toSpliced(1, 0, you[1] - 0.6)] : chat ? you : null, nod: 0.2 * guest.nod * (music?.nod ?? 0), beat: likes && music.loud > 1 && !music.calm ? { steps: music.steps, much: 0.3 * guest.nod } : null, list: cross ? -0.05 * side : 0 });
         }
       }
-      regulars?.move(dt, { t, you, music, can, crows, busy: [call?.kind, guest?.kind].filter(Boolean), quiet: !!call });
+      regulars?.move(dt, { t, you, music, can, crows, rain, busy: [call?.kind, guest?.kind].filter(Boolean), quiet: !!call });
       if (hound) {
         const { d } = hound, a = seat.f * rad, front = local(0.12 + slide * END * 0.8, -1.62), lap = local(slide * END, -1.05), beatOf = music && hound.who !== 2 ? music : null;
         hound.sings = Math.max(0, hound.sings - dt);
