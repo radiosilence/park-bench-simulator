@@ -275,7 +275,7 @@ test("a rollup keeps strangers away", () => {
   assert.ok(smoker.state.log.some((e) => e.type === "putoff"));
 });
 
-test("a twig earns a look ahead only where the light changes in about ten minutes", () => {
+test("a twig is right only where the light changes in about ten minutes", () => {
   const spot = (want) => {
     for (let r = 2; r < 9; r += 0.25) for (let a = 0; a < 360; a += 10) {
       const x = world.seats[8].x + Math.sin(a) * r, y = world.seats[8].y + Math.cos(a) * r, lit = (m) => lightAt(world, x, y, october.day.at(october.start + m), 0.05) === SUN;
@@ -291,10 +291,7 @@ test("a twig earns a look ahead only where the light changes in about ten minute
   assert.equal(bad.plant(world.seats[8].x, world.seats[8].y), "own");
   assert.equal(bad.plant(...spot((m) => m > 0 && m < 6)), null);
   for (const r of [good, bad]) while (r.state.twig) r.pass(1);
-  assert.equal(good.state.ahead, 1);
-  assert.equal(bad.state.ahead, 0);
-  assert.ok(good.lookAhead());
-  assert.equal(good.lookAhead(), false);
+  assert.deepEqual([good, bad].map((r) => r.state.reckoned.map((e) => e.right)), [[true], [false]]);
 });
 
 test("the clock waits for an answer, a stranger takes the other end and tells the truth, a dog keeps your feet warm", () => {

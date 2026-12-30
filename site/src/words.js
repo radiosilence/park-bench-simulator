@@ -49,7 +49,7 @@ export const GO_ON = { orange: "The other half. It's held up.", tea: "Still hot.
 /** What the bag says of the can: that it is good against the shade, or that the sun has been at it. */
 export const BAG = { shade: "shade-proof", soup: "gone warm", left: (name, n) => `${name}, ${n} minutes left` };
 /** What the rest of the bag is for. */
-export const ERRANDS = { roll: "Roll one", speaker: "Speaker", feed: "Feed birds", twig: "Plant a twig" };
+export const ERRANDS = { roll: "Roll one", speaker: "Speaker", feed: "Feed birds" };
 /** How it is to sit there, beside the minutes that have counted. */
 export const MOOD = { settling: () => "settling in", chilly: (n) => `cold in ${n} min`, cold: () => "too cold", held: (n) => `can's good for ${n} min`, fine: () => "comfortable" };
 /** Said the first time each of these happens, because it is how the afternoon works. After that they go by quicker. */
@@ -121,7 +121,6 @@ export const TWIGS = {
   right: ["Ten minutes on the nose. You've got your eye in.", "Bang on. Somebody should have been watching.", "The shade touches the twig as if you'd arranged it."],
   early: (m) => `The shade's there already, in ${m} minute${m === 1 ? "" : "s"}. It's quicker than it looks.`,
   late: "Ten minutes, and the shade's not there yet. It's slower than it looks.",
-  earned: "That's earned you one look ahead.",
 };
 
 export const STRANGERS = [

@@ -758,12 +758,38 @@ test("the first word about the cold is said once, though the tea is finished mea
 test("the light is told as the rules have it, and an edge to reckon is only offered where there is one", { skip, timeout: 60000 }, async () => {
   const near = [], offered = new Set();
   for (const query of ["seat=8&t=15:40", "seat=26&t=16:30", "seat=20&t=16:34", "place=catford&seat=91&t=15:40"]) {
-    await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&${query}&still`, "window.game?.frames > 5 && game.mode === 'seat' && document.getElementById('near').textContent");
+    await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&${query}&calm`, "window.game?.frames > 5 && game.mode === 'seat' && document.getElementById('near').textContent");
     near.push(await h.read("document.getElementById('near').textContent"));
-    offered.add(await h.read("document.querySelector('[data-errand=twig]').disabled"));
+    offered.add(await h.read("document.getElementById('tag-twig').hidden"));
   }
   for (const words of near) assert.ok(!/^You are in the sun\. (Sun|No sun)|^You are in (the|dappled) shade\. (Shade|No shade)/.test(words), words);
   assert.deepEqual([...offered].sort(), [false, true], JSON.stringify(near));
+});
+
+test("the twig is picked up where it lies, planted with a second press, and one that is right shows the half hour to come", { skip, timeout: 60000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  await h.until("!document.getElementById('tag-twig').hidden");
+  const planted = () => h.read("!!game.round.state.twig"), asked = () => h.read("document.getElementById('says').textContent.startsWith('Point at the ground')");
+  await h.press("#tag-twig");
+  assert.deepEqual([await asked(), await planted()], [true, false], "in the hand");
+  // Somewhere in the picture where the light changes in ten minutes.
+  const spot = await chrome.evaluate(`Promise.all(["shade", "world"].map((m) => import("./src/sim/" + m + ".js"))).then(([{ lightAt, SUN }, { heightAt }]) => {
+    const { world, stage, afternoon, round } = game, s = world.seats[8], b = document.getElementById("print").getBoundingClientRect(), found = [];
+    for (let r = 2; r < 9; r += 0.1) for (let a = -30; a <= 30; a += 2) {
+      const g = ((s.f + a) * Math.PI) / 180, x = s.x + Math.sin(g) * r, y = s.y + Math.cos(g) * r, lit = (m) => lightAt(world, x, y, afternoon.day.at(round.state.t + m), 0.05) === SUN;
+      const v = stage.camera.position.clone().set(x, heightAt(world, x, y), -y).project(stage.camera);
+      if (Math.abs(v.x) < 0.9 && v.y > -0.6 && lit(0) === lit(9) && lit(0) !== lit(10.5) && lit(0) !== lit(11)) found.push([b.x + ((v.x + 1) / 2) * b.width, b.y + ((1 - v.y) / 2) * b.height]);
+    }
+    return JSON.stringify(found[Math.floor(found.length / 2)] ?? null);
+  })`);
+  assert.ok(JSON.parse(spot), "an edge comes by");
+  await h.click(...JSON.parse(spot));
+  assert.ok(await planted(), "in the ground");
+  assert.ok(await h.read("document.getElementById('tag-twig').hidden"), "there is only the one");
+  for (let i = 0; i < 26 && await planted(); i++) { await chrome.evaluate("game.round.pass(0.5), 1"); await wait(30); }
+  assert.deepEqual(await h.read("game.round.state.reckoned.map((e) => e.right)"), [true]);
+  await h.until("game.stage.plate.uChalk.value === 1", 4000);
+  await h.until("game.stage.plate.uChalk.value < 1", 8000);
 });
 
 test("a tap of B shows the shade as it was for a while, and holding it for as long as it is held, as does the button of a dozer's eye", { skip, timeout: 60000 }, async () => {
