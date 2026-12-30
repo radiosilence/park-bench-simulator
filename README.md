@@ -91,8 +91,10 @@ fifth of the time is dropped from the data (`DOUBTED` in `pipeline/catford.mjs`)
 
 ## Publishing
 
-A push to `main` that touches `site` publishes that folder to GitHub Pages as it stands. Every address in the page is
-relative except the preview picture in `index.html`, which link previews need in full.
+A push to `main` that touches `site` publishes it to GitHub Pages. Pages lets a browser keep each file for ten minutes, so
+`tools/publish.mjs` puts every version's files in a folder named after its commit, `v/<commit>/`, and the page starts all
+its relative addresses there. A page that was kept goes on using its own version, since the last five stay up. Every
+address in the page is therefore relative, except the preview picture in `index.html`, which link previews need in full.
 
 ## Data
 
