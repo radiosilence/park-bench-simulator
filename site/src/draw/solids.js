@@ -256,7 +256,7 @@ export function createTrunks(world, plate, palette) {
     return whole();
   }
 
-  const group = new THREE.Group(), tips = [], standing = new Map();
+  const group = new THREE.Group(), tips = [], standing = new Map(), perched = { x: Infinity, y: Infinity };
   group.add(close, far);
   /** Grows up to `work` of the trees near (x, y), and forgets those left behind. */
   function plant(x, y, work = Infinity) {
@@ -271,10 +271,12 @@ export function createTrunks(world, plate, palette) {
       changed = true;
     }
     for (const [i, { mesh }] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) > GONE) { mesh.removeFromParent(); mesh.geometry.dispose(); standing.delete(i); changed = true; }
-    if (changed) { tips.length = 0; for (const [i, tree] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) < FULL) tips.push(...tree.tips); }
+    if (changed || x !== perched.x || y !== perched.y) { Object.assign(perched, { x, y }); tips.length = 0; for (const [i, tree] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) < FULL) tips.push(...tree.tips); }
   }
   return {
     group,
+    /** All of them, with no more than their greatest limbs. */
+    stand: far,
     /** The ends of the limbs round about, [east, north, height], where something could perch. */
     tips,
     /** Every trunk that is drawn, as [east, north, how thick it is at the height of a knee]. */

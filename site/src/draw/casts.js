@@ -27,6 +27,8 @@ export function createCasts(plate, { size = 2048 } = {}) {
       scene.add(twin);
       return mesh;
     },
+    /** Whatever has a shadow in its own shape. */
+    meshes: () => twins.filter(([, twin]) => twin.material === plain).map(([mesh]) => mesh),
     /** `parts` are drawn from now on in the place of a mesh that never moves, and only those within the window have a shadow in it. */
     cut(mesh, parts) {
       const at = twins.findIndex(([m]) => m === mesh);
@@ -34,6 +36,15 @@ export function createCasts(plate, { size = 2048 } = {}) {
       const [[, whole]] = twins.splice(at, 1);
       scene.remove(whole);
       for (const part of parts) { this.add(part, whole.material); twins.at(-1)[1].frustumCulled = true; }
+    },
+    /** Draws people as plainly as they can be from `eye`, and none who are out of the picture or the window. */
+    look(eye) {
+      for (const [mesh, twin] of twins) {
+        if (!mesh.userData.look || !mesh.visible) continue;
+        mesh.geometry = twin.geometry = mesh.userData.look(eye);
+        twin.boundingSphere = mesh.boundingSphere;
+        mesh.frustumCulled = twin.frustumCulled = true;
+      }
     },
     /** Has whatever the shadows are drawn with made ready, without waiting for it. */
     ready(renderer) { renderer.setRenderTarget(target); renderer.compile(scene, eye); renderer.setRenderTarget(null); },

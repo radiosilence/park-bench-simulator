@@ -63,6 +63,16 @@ function noiseTexture() {
   return texture;
 }
 
+export const NOISE_GLSL = /* glsl */ `
+uniform sampler2D uNoise; // the four corners of every cell, so that a patch of noise takes one look
+float noise2(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 n = texelFetch(uNoise, ivec2(i) & ${CELLS - 1}, 0);
+  n.xy = mix(n.xz, n.yw, f.x);
+  return mix(n.x, n.y, f.y);
+}`;
+
 /** Reading the texture. `reach` is metres above the ground at `at` (grid east, north). */
 export const SHADE_GLSL = /* glsl */ `
 uniform sampler2D uNearA, uNearB, uFarA, uFarB;
@@ -86,14 +96,7 @@ vec4 shadeHeights(vec2 at) {
 }
 
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-uniform sampler2D uNoise; // the four corners of every cell, so that a patch of noise takes one look
-float noise2(vec2 p) {
-  vec2 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  vec4 n = texelFetch(uNoise, ivec2(i) & ${CELLS - 1}, 0);
-  n.xy = mix(n.xz, n.yw, f.x);
-  return mix(n.x, n.y, f.y);
-}
+${NOISE_GLSL}
 
 // Coins of light between the leaves. The pattern lives on a plane square to the sun and turns about a point in the
 // canopy, so it stretches along the ground at a low sun and slides as the sun moves.

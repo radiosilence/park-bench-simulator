@@ -136,10 +136,10 @@ test("at dawn it is another day on the same bench, with whatever was there still
 
 test("tonight belongs to the day it began on, and is gone into at the time that it is", () => {
   const day = { y: 2026, m: 10, d: 2 };
-  assert.deepEqual(present({ ...day, minutes: 900 }), { date: day, t: null });
-  assert.deepEqual(present({ ...day, minutes: 1300 }), { date: day, t: 1300 });
-  assert.deepEqual(present({ ...day, minutes: 65 }), { date, t: 1505 });
-  assert.deepEqual(present({ y: 2026, m: 10, d: 25, minutes: 300 }), { date: { y: 2026, m: 10, d: 24 }, t: 1440 + 360 });
+  assert.deepEqual(present({ ...day, minutes: 900 }), { date: day, t: 900, night: false });
+  assert.deepEqual(present({ ...day, minutes: 1300, seconds: 30 }), { date: day, t: 1300.5, night: true });
+  assert.deepEqual(present({ ...day, minutes: 65 }), { date, t: 1505, night: true });
+  assert.deepEqual(present({ y: 2026, m: 10, d: 25, minutes: 300 }), { date: { y: 2026, m: 10, d: 24 }, t: 1440 + 360, night: true });
 });
 
 test("the back of a card tells the afternoon and what came after it", () => {

@@ -54,7 +54,7 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const l of of("road")) stroke(l, PAVING, l.main ? Math.max(24.5, l.w + 9) : l.w + 6.5);
   for (const l of of("service")) stroke(l, PAVING, l.w + 2);
   ctx.fillStyle = PAVING;
-  for (const b of world.buildings) if (b.t !== "house" && b.t !== "shed" && near(b.p, 60)) { trace(b.p, true); ctx.strokeStyle = PAVING; ctx.lineWidth = (b.t === "shop" ? 16 : 11) * k; ctx.stroke(); ctx.fill(); }
+  for (const b of world.buildings) if (b.t !== "house" && b.t !== "shed" && near(b.p, 60)) { trace(b.p, true); ctx.strokeStyle = PAVING; ctx.lineWidth = (b.t === "shop" ? 20 : 11) * k; ctx.stroke(); ctx.fill(); }
   for (const l of of("plaza")) { stroke(l, PAVING, l.w + 6); if (l.area) { trace(l.p, true); ctx.fill(); } }
   // Rows of small bricks run along the outside of the railings and across the pavement.
   for (const p of world.drifts ?? []) if (near(p, 10)) { trace(p, true); ctx.strokeStyle = SETTS; ctx.lineWidth = 0.62 * k; ctx.stroke(); }
@@ -250,20 +250,27 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
           paper = mix(paper, paper * 0.86, path * fine * step(0.955, hash21(grit)) * step(length(gf), 0.14 + 0.3 * hash21(grit + 4.0)));
           vec2 lc = floor(at * 3.2); vec2 lf = fract(at * 3.2) - 0.5; float lr = hash21(lc + 17.0);
+        #ifdef TOWN
+            // Plane leaves, with five points to them. They lie from October until the wind or the council has them. Most squares have none.
+            float much = uFallen * (0.012 + 0.10 * smoothstep(0.0, 3.0, wood)), leaf = 0.0;
+            if (grass > 0.0) much += uFallen * grass * (0.16 + 0.3 * smoothstep(0.42, 0.7, noise2(at * 0.45 + 21.0) * 0.7 + noise2(at * 1.7) * 0.3));
+            if (hash21(lc + 5.0) >= 1.0 - 0.004 - much) {
+              float turn = lr * 6.283;
+              vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 + 0.3);
+              leaf = step(length(lp), 0.15 * (0.5 + 0.5 * abs(cos(atan(lp.y, lp.x) * 2.5))));
+            }
+            // Smaller ones between them, thick where they have drifted.
+            vec2 mc = floor(at * 6.1 + 0.37);
+            if (hash21(mc + 13.0) >= 1.0 - much * 0.9) {
+              vec2 mf = fract(at * 6.1 + 0.37) - 0.5; float mr = hash21(mc + 41.0), spin = mr * 6.283;
+              vec2 mp = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * (mf - vec2(hash21(mc + 7.0), hash21(mc + 9.0)) * 0.5 + 0.25);
+              float less = step(length(mp), 0.27 * (0.5 + 0.5 * abs(cos(atan(mp.y, mp.x) * 2.5))));
+              if (less > leaf) { lr = mr; leaf = less; }
+            }
+            leaf *= (1.0 - smoothstep(18.0, 40.0, d)) * (1.0 - road);
+        #else
           vec2 off = vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 - 0.3; float turn = lr * 6.283;
           vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - off);
-        #ifdef TOWN
-            // Plane leaves, with five points to them. They lie from October until the wind or the council has them.
-            float points = 0.15 * (0.5 + 0.5 * abs(cos(atan(lp.y, lp.x) * 2.5)));
-            float drift = smoothstep(0.42, 0.7, noise2(at * 0.45 + 21.0) * 0.7 + noise2(at * 1.7) * 0.3), much = uFallen * (0.012 + grass * (0.16 + 0.3 * drift) + 0.10 * smoothstep(0.0, 3.0, wood));
-            float leaf = step(length(lp), points) * step(1.0 - 0.004 - much, hash21(lc + 5.0));
-            // Smaller ones between them, thick where they have drifted.
-            vec2 mc = floor(at * 6.1 + 0.37); vec2 mf = fract(at * 6.1 + 0.37) - 0.5; float mr = hash21(mc + 41.0), spin = mr * 6.283;
-            vec2 mp = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * (mf - vec2(hash21(mc + 7.0), hash21(mc + 9.0)) * 0.5 + 0.25);
-            float less = step(length(mp), 0.27 * (0.5 + 0.5 * abs(cos(atan(mp.y, mp.x) * 2.5)))) * step(1.0 - much * 0.9, hash21(mc + 13.0));
-            if (less > leaf) lr = mr;
-            leaf = max(leaf, less) * (1.0 - smoothstep(18.0, 40.0, d)) * (1.0 - road);
-        #else
             float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
         #endif
           paper = mix(paper, (lr > 0.5 ? uLeafA : uLeafB) * (fract(lr * 7.0) > 0.6 ? 0.78 : 1.0), leaf);
@@ -289,15 +296,17 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           paper = mix(paper, SNOW * (1.0 - 0.045 * smoothstep(0.52, 0.54, fall)), white);
         }
 
-        float ink = max(shadeInk(vWorld, 0.0), d < 25.0 ? smallInk(vWorld) : 0.0);
-        if (d < uMidFar) ink = max(ink, midInk(vWorld));
+        float ink = shadeInk(vWorld, 0.0);
+        if (ink < 1.0 && d < 25.0) ink = max(ink, smallInk(vWorld));
+        if (ink < 1.0 && d < uMidFar) ink = max(ink, midInk(vWorld));
         vec3 c = plate(paper, ink, hazeSmooth(d)), printed = c;
 
         if (d < 160.0 && (pool > 0.0 || damp * hard > 0.0) && water < 1.0) {
           vec3 v = normalize(vWorld - cameraPosition);
           float px = max(length(fwidth(at)) * 0.6, 1e-4), graze = pow(1.0 + v.y, 3.0), far = 1.0 - smoothstep(60.0, 160.0, d);
           vec3 drops = uRain > 0.0 && hard > 0.0 && d < 20.0 ? rings(at, uRain, px) * smoothstep(20.0, 10.0, d) : vec3(0.0);
-          float shake = (noise2(at * 2.2 + uClock * 0.6 * uBlow.xy) - 0.5) * (0.010 + 0.012 * uBlow.z);
+          float shows = uPuddleAt.y > 0.5 ? damp * hard * (1.0 - pool) * (1.0 - white) * max(0.0, 0.72 * graze - 0.03) * far : 0.0;
+          float shake = pool > 0.0 || shows > 0.0 ? (noise2(at * 2.2 + uClock * 0.6 * uBlow.xy) - 0.5) * (0.010 + 0.012 * uBlow.z) : 0.0;
           if (pool > 0.0) {
             #ifdef UPSIDE
               vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0) : uLawnDark * 0.6;
@@ -314,7 +323,6 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           }
           if (uPuddleAt.y > 0.5) {
             // Wet tarmac shows the street too, drawn out into strokes.
-            float shows = damp * hard * (1.0 - pool) * (1.0 - white) * max(0.0, 0.72 * graze - 0.03) * far;
             if (shows > 0.0) {
               float grain = noise2(at * 13.0) - 0.5;
               vec3 smear = vec3(0.0), best = vec3(0.0);

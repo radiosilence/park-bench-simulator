@@ -11,7 +11,7 @@ export const BEST_IN = { clear: "", broken: " with cloud about", grey: " without
 
 /** Today, by the day it is turning out to be, and as it might have been. */
 const TODAYS = { clear: "Today's sun, minute for minute.", broken: "Today's sun and today's cloud, minute for minute.", grey: "Today's cloud, minute for minute. Nobody has the sun, so nobody loses it.", mist: "Today's mist, minute for minute, and what sun gets through it.", snow: "Today's snow, minute for minute.", wet: "Today's rain, minute for minute. It's the dry benches you're after." };
-export const TODAY = (kind, cleared) => `${cleared ? "Today, if somebody had moved the clouds." : TODAYS[kind]} Everybody gets the same seat and the same cats.`;
+export const TODAY = (kind, cleared) => (cleared ? "Today, if somebody had moved the clouds." : TODAYS[kind]);
 /** Any other date. `how` is `past` or `coming` for its own weather, `cleared` for a clear sky by choice, and `unknown` for one for want of anything better. */
 export const ANY_DAY = (date, how) => `${dateWords(date)} ${date.y}, ${{ past: "with the weather it had", coming: "as the forecast has it", cleared: "with the clouds taken away", unknown: "under a clear sky, since nobody knows any better" }[how]}.`;
 
@@ -41,7 +41,7 @@ export const SHADED_WET = { first: (n) => `It's raining, and it's landing on you
 /** The sun comes back out, and has gone round behind the cloud in the meantime. */
 export const SHADED_BACK = (n) => `The sun's back, but it's moved on without you. ${some(n, "minute")} before you feel it.`;
 /** What there is to be done about the rain. */
-export const OTHER_END = "The other end's drier.", FIND_DRY = "Open a can, or get up and find somewhere drier.";
+export const OTHER_END = "The other end's drier.", FIND_DRY = "Open a can, or get up and find somewhere drier.", FIND_DRIER = "Get up and find somewhere drier.";
 export const WET = {
   orange: "You're soaked. The orange is having the time of its life.",
   tea: "You're soaked. There's more tea than there was, and less of it is tea.",

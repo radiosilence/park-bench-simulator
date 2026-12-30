@@ -83,6 +83,7 @@ export function drawFace(b, glad) {
   b.put(1, at(0, mix(0.1045, 0.088, glad), mix(0.09, 0.0965, glad)), b.skull);
 }
 
+const PLAIN = 15, ROUND = 4; // metres off, beyond which nobody could count the sides of a sleeve, and how far anything of theirs is from them
 const shapes = new WeakMap(); // by material, since that is made and thrown away with each afternoon
 
 /**
@@ -92,8 +93,11 @@ const shapes = new WeakMap(); // by material, since that is made and thrown away
 export function createPerson(look, { material, casts, ground, seed = 1, calm = false }) {
   const body = new Body(look.manner, { ground, extra: look.extra ?? 0, seed, calm }), known = shapes.get(material) ?? new Map();
   shapes.set(material, known);
-  if (!known.has(look)) { const s = skinner(), p = proportions(body.manner); clothe(s, look, p); look.dress?.(s, p, restOf(p)); known.set(look, s.geometry()); }
-  const mesh = casts.add(skinned(known.get(look), material, body.bones)), things = look.things?.(body) ?? {};
+  if (!known.has(look)) known.set(look, [false, true].map((plain) => { const s = skinner({ plain }), p = proportions(body.manner); clothe(s, look, p); look.dress?.(s, p, restOf(p)); return s.geometry(); }));
+  const forms = known.get(look), mesh = casts.add(skinned(forms[0], material, body.bones)), things = look.things?.(body) ?? {};
+  // The bones say where the mesh is, so nothing else could tell whether it can be seen. `casts.look` keeps this up for everybody it has.
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ROUND);
+  Object.assign(mesh.userData, { forms, look(eye) { const [x, y, z] = body.at; mesh.boundingSphere.center.set(x, y + 1, z); return forms[mesh.boundingSphere.center.distanceTo(eye) > PLAIN ? 1 : 0]; } });
   mesh.visible = false;
   /** What they have with them comes along when they turn up somewhere. */
   const comes = () => { things.place?.(body); for (const one of Object.values(things)) for (const thing of [one].flat()) if (thing instanceof Lead || thing instanceof Bag || thing instanceof Tail) thing.place(); };

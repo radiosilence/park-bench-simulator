@@ -5,28 +5,28 @@ import { BODY, FOLDED, HEAD, BILL, LEG, TAIL, WING, PRIMARY, THIGH, EYE, COMMON,
 import { createPigeons, findHaunt } from "../sim/pigeons.js";
 import { heightAt } from "../sim/world.js";
 
-const S = SHAPES.pigeon, FAR = 480; // metres off, beyond which nobody could tell there was a bird
+const S = SHAPES.pigeon, FAR = 480, PLAIN = 13; // metres off, beyond which nobody could tell there was a bird, or count its toes
 const TRUNK = 0, NECK = 1, SHUT = 2, ARM = 3, HAND = 4, RUMP = 5, HIP = 6;
 
-/** One pigeon in a few hundred triangles, each corner about the joint that moves it. `joint` says which, on which side, and how far along the hand. */
-function shape() {
+/** One pigeon in a few hundred triangles, each corner about the joint that moves it. `joint` says which, on which side, and how far along the hand. A `plain` one, for further off, has fewer and wider feathers. */
+function shape(plain = false) {
   const b = builder(), joints = [], on = (joint, side, build, along = () => 0) => { const from = b.corners; build(b); joints.push([from, b.corners, joint, side, along]); };
-  on(TRUNK, 0, (q) => skin(q, S.body, BODY, { sides: 10, smooth: 1 }));
-  on(NECK, 0, (q) => { skin(q, S.head, HEAD, { sides: 9, smooth: 1 }); skin(q, [S.bill[0], S.bill[2], S.bill[3]], BILL, { sides: 5, smooth: 1 }); });
+  on(TRUNK, 0, (q) => skin(q, S.body, BODY, { sides: plain ? 6 : 10, smooth: 1 }));
+  on(NECK, 0, (q) => { skin(q, S.head, HEAD, { sides: plain ? 5 : 9, smooth: 1 }); skin(q, [S.bill[0], S.bill[2], S.bill[3]], BILL, { sides: plain ? 3 : 5, smooth: 1 }); });
   const [ex, ey, ez, er] = S.eye;
-  on(NECK, 0, (q) => { for (const side of [-1, 1]) q.add(new THREE.OctahedronGeometry(1), new THREE.Color(0, 0, 0), new THREE.Matrix4().makeScale(er * 0.5, er, er).setPosition(side * ex, ey, ez), EYE); });
-  const { long, wide, feathers, fan, round } = S.tail, mid = (feathers - 1) / 2;
-  for (let i = 0; i < feathers; i++) { const k = (i - mid) / mid; on(RUMP, 0, (q) => feather(q, TAIL, { x: k * wide * 0.5, y: -0.0011 * Math.abs(i - mid), z: 0, turn: k * fan * 2.4, long: long * (round + (1 - round) * (1 - k * k)), wide, which: i, point: 0.7, steps: [0, 0.78, 1] })); }
-  const { inner, hand, chord, primary, fingers, wide: quill, point } = S.open;
+  if (!plain) on(NECK, 0, (q) => { for (const side of [-1, 1]) q.add(new THREE.OctahedronGeometry(1), new THREE.Color(0, 0, 0), new THREE.Matrix4().makeScale(er * 0.5, er, er).setPosition(side * ex, ey, ez), EYE); });
+  const { long, fan, round } = S.tail, feathers = plain ? 3 : S.tail.feathers, wide = (S.tail.wide * S.tail.feathers) / feathers, mid = (feathers - 1) / 2;
+  for (let i = 0; i < feathers; i++) { const k = (i - mid) / mid; on(RUMP, 0, (q) => feather(q, TAIL, { x: k * wide * 0.5, y: -0.0011 * Math.abs(i - mid), z: 0, turn: k * fan * 2.4, long: long * (round + (1 - round) * (1 - k * k)), wide, which: i, point: 0.7, steps: plain ? [0, 0.85, 1] : [0, 0.78, 1] })); }
+  const { inner, hand, chord, primary, point } = S.open, fingers = plain ? 5 : S.open.fingers, quill = (S.open.wide * S.open.fingers) / fingers, arms = plain ? 2 : 4;
   for (const side of [-1, 1]) {
-    on(SHUT, side, (q) => skin(q, S.wing.map(([x, ...r]) => [x * side, ...r]), FOLDED, { sides: 7, smooth: 1 }));
-    for (let k = 0; k <= 4; k++) on(ARM, side, (q) => feather(q, WING, { x: side * inner * k / 4, y: -0.0008 * k, z: -0.012, turn: 0.05 + 0.055 * k, long: chord * 1.05, wide: quill * 1.7, which: k, point: 0.7, side, steps: [0, 0.8, 1] }));
+    on(SHUT, side, (q) => skin(q, S.wing.map(([x, ...r]) => [x * side, ...r]), FOLDED, { sides: plain ? 5 : 7, smooth: 1 }));
+    for (let i = 0; i <= arms; i++) { const k = (i * 4) / arms; on(ARM, side, (q) => feather(q, WING, { x: side * inner * k / 4, y: -0.0008 * k, z: -0.012, turn: 0.05 + 0.055 * k, long: chord * 1.05, wide: (S.open.wide * 1.7 * 4) / arms, which: k, point: 0.7, side, steps: [0, 0.8, 1] })); }
     for (let j = 0; j < fingers; j++) { const k = j / (fingers - 1); on(HAND, side, (q) => feather(q, PRIMARY, { x: side * hand * k, y: 0.0008 * j, z: 0.004 - 0.01 * k, turn: 0.3 + 1.18 * k ** 0.9, long: primary * (0.82 + 0.18 * Math.sin(k * 2.6)), wide: quill, which: j, point, side, steps: [0, 0.75, 1] }), () => k); }
     const { hip, thigh, tarsus, toe, shank } = S.foot, high = hip - shank;
-    on(HIP, side, (q) => skin(q, [[0, 0.012, 0.002, thigh, thigh * 1.15], [0, -high * 0.5, 0.002, thigh * 0.8, thigh * 0.85], [0, -high, 0, tarsus * 1.4, tarsus * 1.4]], THIGH, { sides: 6, smooth: 1 }));
+    on(HIP, side, (q) => skin(q, [[0, 0.012, 0.002, thigh, thigh * 1.15], [0, -high * 0.5, 0.002, thigh * 0.8, thigh * 0.85], [0, -high, 0, tarsus * 1.4, tarsus * 1.4]], THIGH, { sides: plain ? 4 : 6, smooth: 1 }));
     on(HIP, side, (q) => {
-      q.tube([[0, -high, 0, tarsus * 1.2], [0, -hip + tarsus, 0, tarsus * 1.2]], new THREE.Color(0, 0, 0), { sides: 4, ground: LEG });
-      for (const a of [-0.45, 0, 0.45]) q.tube([[0, -hip + tarsus, 0, tarsus], [Math.sin(a) * toe, -hip + tarsus * 0.4, -Math.cos(a) * toe, tarsus * 0.4]], new THREE.Color(0, 0, 0), { sides: 3, ground: LEG });
+      q.tube([[0, -high, 0, tarsus * 1.2], [0, -hip + tarsus, 0, tarsus * 1.2]], new THREE.Color(0, 0, 0), { sides: plain ? 3 : 4, ground: LEG });
+      for (const a of plain ? [] : [-0.45, 0, 0.45]) q.tube([[0, -hip + tarsus, 0, tarsus], [Math.sin(a) * toe, -hip + tarsus * 0.4, -Math.cos(a) * toe, tarsus * 0.4]], new THREE.Color(0, 0, 0), { sides: 3, ground: LEG });
     });
   }
   const g = b.geometry(), list = new Float32Array(b.corners * 3);
@@ -104,8 +104,7 @@ function scattering({ feed: [x, y], height }, plate) {
 export function createPigeonsView({ world, plate, casts, camera, seed = 1, calm = false }) {
   const haunt = findHaunt(world);
   if (!haunt) return null;
-  const crowd = createPigeons(haunt, { seed, calm }), n = crowd.birds.length, geometry = shape();
-  const more = Object.fromEntries(["wings", "gait", "mood"].map((name) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute(name, a); return [name, a]; }));
+  const crowd = createPigeons(haunt, { seed, calm }), n = crowd.birds.length, flocks = [];
   const posed = (shader) => shader.replace("void main() {", `${POSE}\nvoid main() {`).replace("vec3 n = normal;", "vec3 n = normal; pigeon(p.xyz, n); vCoat = mood.zw;");
   const material = solidMaterial(plate, { marks: `${COMMON}${PAINT.pigeon}${COATS}` });
   material.vertexShader = posed(material.vertexShader);
@@ -115,34 +114,52 @@ export function createPigeonsView({ world, plate, casts, camera, seed = 1, calm 
     side: THREE.DoubleSide, colorWrite: false, fragmentShader: "void main() { gl_FragColor = vec4(1.0); }",
     vertexShader: posed("void main() { vec4 p = vec4(position, 1.0); vec3 n = normal; gl_Position = projectionMatrix * (viewMatrix * (modelMatrix * (instanceMatrix * p))); }"),
   });
-  const mesh = new THREE.InstancedMesh(geometry, material, n);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.frustumCulled = false;
+  const mesh = new THREE.Group();
   mesh.add(scattering(haunt, plate));
-  casts.add(mesh, dark);
+  for (const plain of [false, true]) {
+    const geometry = shape(plain), flock = new THREE.InstancedMesh(geometry, material, n), more = Object.fromEntries(["wings", "gait", "mood"].map((name) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute(name, a); return [name, a]; }));
+    flock.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    flock.frustumCulled = false;
+    casts.add(flock, dark);
+    mesh.add(flock);
+    flocks.push({ flock, more, shown: [], unseen: [] });
+  }
   const coats = crowd.birds.map(({ late, keen, i }) => { const k = (late * 7919 + i * 0.137) % 1; return [k < 0.5 ? 0 : k < 0.74 ? 1 : k < 0.83 ? 2 : k < 0.9 ? 3 : 4, 0.9 + 0.13 * ((keen * 97) % 1)]; });
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YXZ"), P = new THREE.Vector3(), K = new THREE.Vector3(), [mx, my] = crowd.middle, ground = haunt.height(mx, my);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YXZ"), P = new THREE.Vector3(), K = new THREE.Vector3(), ahead = new THREE.Vector3(), [mx, my] = crowd.middle, ground = haunt.height(mx, my);
 
   return {
     mesh, crowd,
     /** The middle of where they come and go, and how far round it their shadows fall. */
     around: { x: (mx + haunt.perches[0].x) / 2, y: ground, z: -(my + haunt.perches[0].y) / 2, reach: 80 },
     /** Lets `dt` seconds go by. `street` is what else is about: see `step` in sim/pigeons.js. */
-    move(dt, street) {
+    move(dt, street) { crowd.step(dt, street); },
+    /** Puts each where it is, as finely as the camera could tell. */
+    watch() {
       mesh.visible = Math.hypot(camera.position.x - mx, camera.position.z + my) < FAR;
-      crowd.step(dt, street);
       if (!mesh.visible) return;
       // From high up they would be specks, so they are drawn larger there, as every bird is.
       const up = camera.position.y - heightAt(world, Math.min(world.w - 2, Math.max(1, camera.position.x)), Math.min(world.h - 2, Math.max(1, -camera.position.z))), big = 1 + 1.7 * THREE.MathUtils.smoothstep(up, 22, 120);
+      camera.getWorldDirection(ahead);
+      const level = Math.abs(ahead.y) < 0.6, zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.62;
+      for (const f of flocks) f.shown.length = f.unseen.length = 0;
       crowd.birds.forEach((b, i) => {
-        const k = S.size * b.size * big, o = i * 4;
-        mesh.setMatrixAt(i, M.compose(P.set(b.x, b.z + S.at * k, -b.y), Q.setFromEuler(E.set(b.pitch, -b.yaw, -b.roll)), K.setScalar(k)));
-        more.wings.array.set([b.beat % (Math.PI * 2), b.open, b.power, b.nod], o);
-        more.gait.array.set([b.turn, b.step % (Math.PI * 2), b.pace, b.fan], o);
-        more.mood.array.set([b.down, b.brake, ...coats[i]], o);
+        // One behind the eye is only drawn for its shadow, unless the eye looks up or down.
+        const dx = b.x - camera.position.x, dz = -b.y - camera.position.z, f = flocks[+(Math.hypot(dx, dz, b.z - camera.position.y) * zoom > PLAIN)];
+        (level && dx * ahead.x + dz * ahead.z < -1 ? f.unseen : f.shown).push(i);
       });
-      mesh.instanceMatrix.needsUpdate = true;
-      for (const a of Object.values(more)) a.needsUpdate = true;
+      for (const { flock, more, shown, unseen } of flocks) {
+        const all = shown.length + unseen.length;
+        for (let slot = 0; slot < all; slot++) {
+          const i = slot < shown.length ? shown[slot] : unseen[slot - shown.length], b = crowd.birds[i], k = S.size * b.size * big, o = slot * 4;
+          flock.setMatrixAt(slot, M.compose(P.set(b.x, b.z + S.at * k, -b.y), Q.setFromEuler(E.set(b.pitch, -b.yaw, -b.roll)), K.setScalar(k)));
+          more.wings.array.set([b.beat % (Math.PI * 2), b.open, b.power, b.nod], o);
+          more.gait.array.set([b.turn, b.step % (Math.PI * 2), b.pace, b.fan], o);
+          more.mood.array.set([b.down, b.brake, ...coats[i]], o);
+        }
+        flock.count = shown.length;
+        flock.userData.casts = all;
+        for (const a of [flock.instanceMatrix, ...Object.values(more)]) { a.clearUpdateRanges(); a.addUpdateRange(0, all * a.itemSize); a.needsUpdate = true; }
+      }
     },
   };
 }
