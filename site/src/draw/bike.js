@@ -146,10 +146,10 @@ function fittings(b) {
 }
 
 /** The U-lock, lying along z with its bar at the origin and its bow at +y. */
-function lock(b) {
+export function lock(b) {
   b.tube([[0, 0, -0.088, 0.012], [0, 0, -0.084, 0.0165], [0, 0, 0.084, 0.0165], [0, 0, 0.088, 0.012]], c("#20262a"), { sides: 14 });
   b.tube([[0, 0, -0.012, 0.0172], [0, 0, 0.012, 0.0172]], STEEL, { sides: 14 });
-  b.tube([...[[0, 0], [0.13, 0]].map(([y]) => [0, y, -0.054, 0.0078]), ...Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [0, 0.15 + Math.sin(a) * 0.054, -Math.cos(a) * 0.054, 0.0078]; }), ...[[0.13, 0], [0, 0]].map(([y]) => [0, y, 0.054, 0.0078])], c("#2a3136"), { sides: 10 });
+  b.tube([...[0, 0.198].map((y) => [0, y, -0.054, 0.0078]), ...Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [0, 0.21 + Math.sin(a) * 0.054, -Math.cos(a) * 0.054, 0.0078]; }), ...[0.198, 0].map((y) => [0, y, 0.054, 0.0078])], c("#2a3136"), { sides: 10 });
 }
 
 /** All of it that could knock against something, into one builder. */
@@ -241,10 +241,17 @@ export function createBike(world, plate, casts, ground, near) {
       const { x, y, lean, on } = parked, { position, rotation } = poseOf(world, parked);
       body.position.copy(position);
       body.rotation.copy(rotation);
-      const s = Math.sign(lean), locked = on === "rail" || on === "stand";
+      const s = Math.sign(lean);
       // Round the seat tube and whatever is beyond it, with the bar on the far side; or hung in its bracket.
-      if (locked) { shackle.position.set(s * 0.18, 0.42, -LOCK); shackle.rotation.set(0, 0, s * (Math.PI / 2)); } else { shackle.position.set(0, 0.868, 0.386); shackle.rotation.set(Math.PI - 0.2, 0, 0); }
-      const close = Math.hypot(x - seat.x, y - seat.y) < NEAR;
+      if (on === "rail") { const a = (parked.turn * Math.PI) / 180; shackle.position.set(s * 0.238 * Math.cos(a), LOCK.up, -LOCK.along - s * 0.238 * Math.sin(a)); shackle.rotation.set(0, a, s * (Math.PI / 2), "YXZ"); }
+      // Over and under the top tube and the bar of the hoop.
+      else if (on === "stand") { shackle.position.set(s * 0.233, 0.788, 0); shackle.rotation.set(0, Math.PI / 2, s * (Math.PI / 2), "ZYX"); } else { shackle.position.set(0, 0.868, 0.386); shackle.rotation.set(Math.PI + 0.5, 0, 0); }
+      this.by(seat);
+    },
+    /** Has it in the sharp shadow map if that is drawn round a bench beside it. */
+    by(seat) {
+      if (!parked) return;
+      const close = Math.hypot(parked.x - seat.x, parked.y - seat.y) < NEAR;
       (close ? near : group).add(body);
       stout.visible = !close;
       body.updateWorldMatrix(true, true);

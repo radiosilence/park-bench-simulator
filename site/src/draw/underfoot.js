@@ -1,12 +1,24 @@
-// What the weather does to the ground: damp, puddles, the rings of rain, and snow. draw/ground.js takes these in.
+// What the ground is and what the weather does to it: the plan, damp, puddles, the rings of rain, and snow. draw/ground.js takes these in.
+
+export const PLAN_SPAN = 140; // metres round whoever is there that the fine plan covers
 
 export const UNDERFOOT_GLSL = /* glsl */ `
+uniform sampler2D uFarPlan, uNearPlan; // the fine one goes round and round, and is right for a square about whoever is there
+uniform vec3 uPlanSpot; // them, and how far off its edge is
 uniform sampler2D uPuddle; // the street upside down, as draw/weather.js draws it
 uniform mat4 uPuddleMatrix;
 uniform vec2 uPuddleAt; // the height it is drawn for, and whether there is one
 uniform float uRain;
 uniform vec3 uDip; // where paving has sunk, and how far across
 
+/** What a point of the ground is made of, as draw/ground.js paints it. */
+vec3 planOf(vec2 at) {
+  vec2 off = abs(at - uPlanSpot.xy);
+  float fine = (uPlanSpot.z - max(off.x, off.y)) / 3.0;
+  vec3 plan = vec3(0.0);
+  if (fine < 1.0) plan = texture(uFarPlan, at / max(uWorld.x, uWorld.y)).rgb;
+  return fine > 0.0 ? mix(plan, texture(uNearPlan, at / ${PLAN_SPAN.toFixed(1)}).rgb, min(fine, 1.0)) : plan;
+}
 /** The rings of drops on water: how the surface leans, and a line round each. \`px\` is the size of a pixel. */
 vec3 rings(vec2 at, float much, float px) {
   vec3 sum = vec3(0.0);

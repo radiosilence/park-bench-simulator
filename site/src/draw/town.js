@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { builder, createBuildings } from "./solids.js";
+import { crowd } from "./cells.js";
 import { solidMaterial } from "./plate.js";
 import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops } from "./stops.js";
@@ -59,11 +60,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   const group = new THREE.Group(), material = solidMaterial(plate, { marks: LAMPS }), ground = (x, y) => heightAt(world, Math.max(1, Math.min(world.w - 2, x)), Math.max(1, Math.min(world.h - 2, y)));
   const place = (x, y, yaw) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), new THREE.Vector3(1, 1, 1));
   const show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return casts.add(mesh); };
-  const stand = (parts, spots) => {
-    const mesh = new THREE.InstancedMesh(parts.geometry(), material, spots.length);
-    spots.forEach((m, i) => mesh.setMatrixAt(i, m));
-    return show(mesh);
-  };
+  const stand = (parts, spots, colours) => { if (spots.length) group.add(crowd(parts.geometry(), material, spots, { colours, casts })); };
 
   const { posts, parked, lamps } = kerbside(world), at = ({ x, y, yaw }) => place(x, y, yaw);
   const slim = builder();
@@ -74,9 +71,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
 
   const car = builder();
   carParts(car);
-  const carShape = car.geometry(), rank = new THREE.InstancedMesh(carShape, material, parked.length);
-  parked.forEach((one, i) => { rank.setMatrixAt(i, at(one)); rank.setColorAt(i, PAINTS[Math.floor(one.paint * 7.99)]); });
-  show(rank);
+  stand(car, parked.map(at), parked.map(({ paint }) => PAINTS[Math.floor(paint * 7.99)]));
 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground));
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));

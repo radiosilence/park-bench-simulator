@@ -303,10 +303,10 @@ const FRONTS = /* glsl */ `
 
 /** The town's buildings from their footprints: walls with a front printed on them, pitched roofs, parapets and pots. */
 export function createHouses(world, plate, palette) {
-  const position = [], normal = [], tint = [], base = [], wall = [], looks = [], NONE = [0, 0, 0, 0];
+  const position = [], normal = [], tint = [], base = [], wall = [], looks = [], pieces = [], NONE = [0, 0, 0, 0];
   const put = (p, n, colour, ground, w = NONE) => { position.push(...p); normal.push(...n); tint.push(colour.r, colour.g, colour.b); base.push(ground); wall.push(...w); looks.push(...look); };
   let look = NONE;
-  const face = (points, n, colour, ground, walls) => { for (let i = 1; i + 1 < points.length; i++) for (const k of [0, i, i + 1]) put(points[k], n, colour, ground, walls?.[k]); };
+  const face = (points, n, colour, ground, walls) => { pieces.push(base.length); for (let i = 1; i + 1 < points.length; i++) for (const k of [0, i, i + 1]) put(points[k], n, colour, ground, walls?.[k]); };
   const flat = (points, colour, ground = 0, walls) => {
     const [a, b, c] = points, u = b.map((v, i) => v - a[i]), v = c.map((q, i) => q - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
     face(points, n.map((k) => k / l), colour, ground, walls);
@@ -548,6 +548,7 @@ export function createHouses(world, plate, palette) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("look", new THREE.BufferAttribute(new Uint8Array(looks), 4, true));
   for (const [name, list, size] of [["position", position, 3], ["normal", normal, 3], ["tint", tint, 3], ["base", base, 1], ["wall", wall, 4]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.userData.pieces = pieces;
   const material = solidMaterial(plate, { marks: FRONTS, head: HEAD, wall: true });
   material.uniforms = { ...plate, uSigns: { value: palette.signs } };
   const mesh = new THREE.Mesh(g, material);

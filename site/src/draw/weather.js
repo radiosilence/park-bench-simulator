@@ -87,7 +87,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       gl_Position = kept(p, seed.w) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;
     }`, `${wash} void main() { float l = length(vAt), w = max(fwidth(l), 0.02); gl_FragColor = vec4(vTone, vA * (1.0 - smoothstep(0.95 - w, 0.95, l))); }`), 30);
   // --- drops off the trees, for a while after the rain
-  const from = new Float32Array(DRIPS * 4), drip = show(copies(DRIPS * 2, [["seed", 4, from], ["part", 1, Float32Array.from({ length: DRIPS * 2 }, (_, i) => +(i >= DRIPS))]]), thin(/* glsl */ `
+  const from = new Float32Array(DRIPS * 8), drip = show(copies(DRIPS * 2, [["seed", 4, from], ["part", 1, Float32Array.from({ length: DRIPS * 2 }, (_, i) => +(i >= DRIPS))]]), thin(/* glsl */ `
     ${PLATE_GLSL.replaceAll("fwidth", "abs")} ${wash} varying float vPart;
     attribute vec4 seed; attribute float part; uniform float uPixel, uDrip;
     void main() {
@@ -111,12 +111,12 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   // --- footprints in the snow
   const prints = copies(PRINTS, [["foot", 4, new Float32Array(PRINTS * 4)], ["fresh", 2, new Float32Array(PRINTS * 2)]]), tracks = show(prints, new THREE.ShaderMaterial({
     uniforms: plate, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40,
-    vertexShader: "attribute vec4 foot; attribute vec2 fresh; varying vec2 vAt, vFresh; varying vec3 vWorld; void main() { vAt = position.xy; vFresh = fresh; float c = cos(foot.w), s = sin(foot.w); vec2 q = position.xy * (fresh.y > 0.5 ? vec2(0.034, 0.04) : vec2(0.062, 0.15)); vWorld = foot.xyz + vec3(c * q.x + s * q.y, 0.012, s * q.x - c * q.y); gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); }",
+    vertexShader: "attribute vec4 foot; attribute vec2 fresh; varying vec2 vAt, vFresh; varying vec3 vWorld; void main() { vAt = position.xy; vFresh = fresh; float c = cos(foot.w), s = sin(foot.w); vec2 q = position.xy * (fresh.y > 1.5 ? vec2(0.045, 0.1) : fresh.y > 0.5 ? vec2(0.034, 0.04) : vec2(0.062, 0.15)); vWorld = foot.xyz + vec3(c * q.x + s * q.y, 0.012, s * q.x - c * q.y); gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); }",
     fragmentShader: /* glsl */ `${PLATE_GLSL} varying vec2 vAt, vFresh; varying vec3 vWorld;
       void main() {
         vec2 p = vAt;
         float sole = min(length((p - vec2(0.0, 0.32)) * vec2(1.05, 1.62)) , length((p + vec2(0.0, 0.62)) * vec2(1.35, 2.7))), paw = min(length((p + vec2(0.0, 0.3)) * vec2(1.6, 1.9)), min(length((p - vec2(0.42, 0.45)) * vec2(3.2, 2.6)), min(length((p - vec2(-0.42, 0.45)) * vec2(3.2, 2.6)), length((p - vec2(0.0, 0.68)) * vec2(3.2, 2.8)))));
-        float l = vFresh.y > 0.5 ? paw : sole, w = max(fwidth(l), 0.03), a = (1.0 - smoothstep(0.98 - w, 0.98, l)) * vFresh.x * uGround.z;
+        float drag = max(abs(p.x) * 1.1, abs(p.y) * 1.02), l = vFresh.y > 1.5 ? drag : vFresh.y > 0.5 ? paw : sole, w = max(fwidth(l), 0.03), a = (1.0 - smoothstep(0.98 - w, 0.98, l)) * vFresh.x * uGround.z;
         if (a < 0.02) discard;
         // The wall of a print nearest the sun is dark, and the far one catches the light.
         float ink = shadeInk(vWorld, 0.0), d = distance(vWorld, cameraPosition);
@@ -127,7 +127,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   tracks.geometry.instanceCount = PRINTS;
   let next = 0, seen = new Map();
   const foot = prints.attributes.foot, fresh = prints.attributes.fresh, at = (x, y) => heightAt(world, clamp(x, 1, world.w - 2), clamp(y, 1, world.h - 2));
-  /** `yaw` is clockwise from north. */
+  /** `yaw` is clockwise from north. `paw` is 1 for a paw, and 2 for the furrow of what is dragged. */
   function press(x, y, yaw, side, paw = 0, how = 1) {
     foot.setXYZW(next, x + Math.cos(yaw) * side * 0.085, at(x, y), -(y - Math.sin(yaw) * side * 0.085), yaw);
     fresh.setXY(next, how, paw);
@@ -188,6 +188,10 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     if (drawnAt >= 0 && far < 0.1 && (++since < 2 || (drawnAt === clock && far < 0.004))) return;
     drawnAt = clock;
     since = 0;
+    turnOver(camera, hidden);
+  }
+  function turnOver(camera, hidden) {
+    const u = ground.uniforms;
     looked.copy(camera.matrixWorld);
     under.projectionMatrix.copy(camera.projectionMatrix);
     under.position.set(camera.position.x, 2 * level.y - camera.position.y, camera.position.z);
@@ -208,26 +212,43 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     hidden.forEach((o, i) => { o.visible = was[i]; });
   }
 
+  /** Finds where trees would drip round a place. Drops within `keep` metres of it go on falling where they were. */
+  function gather(x0, y0, keep = 0) {
+    Object.assign(shed, { x: x0, y: y0 });
+    const spots = [];
+    for (let y = Math.floor(y0) - 13; y <= y0 + 13; y++) for (let x = Math.floor(x0) - 13; x <= x0 + 13; x++) { const lowest = heightAt(world, x, y, UNDER); if (heightAt(world, x, y, CROWN) - lowest > 0.8 && lowest - at(x, y) > 1.6) spots.push([x, y, lowest]); }
+    const { seed } = drip.geometry.attributes;
+    for (let i = 0; i < DRIPS; i++) {
+      if (keep && seed.array[i * 4 + 1] && Math.hypot(seed.array[i * 4] - x0, seed.array[i * 4 + 2] + y0) < keep) continue;
+      const [x, y, high] = spots.length ? spots[Math.floor(Math.random() * spots.length)] : [0, 0, 0], one = [x + Math.random(), high + 0.3, -(y + Math.random()), Math.random()];
+      seed.array.set(one, i * 4);
+      seed.array.set(one, (i + DRIPS) * 4);
+    }
+    drip.userData.any = spots.length > 0 || !!keep;
+    seed.needsUpdate = true;
+  }
+
+  const afoot = { x: 0, y: 0, f: 0 }, shed = { x: 0, y: 0 };
   let seconds = 0, seat = null, flash = 0, struck = -1, told = null, trail = null;
   return {
     group,
+    /** Draws the street upside down whether or not anything shows it. */
+    warm(camera) { if (upside) turnOver(camera, []); },
+    /** The height of the water that shows the street upside down, or null while nothing does. */
+    get water() { return upside && plate.uGround.value.x > 0.12 ? level.y : null; },
     /** Hears of a stroke of lightning as it is seen: { far }, in kilometres. */
     strike() { const s = told; told = null; return s; },
-    /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along, and an empty one leaves the snow as it has been trodden. */
-    settle(to, lane) {
+    /** Somewhere to sit, whose trees may drip and whose path may be walked on. `lane` is a list of points people go along, and an empty one leaves the snow as it has been trodden. Somebody who came on foot finds the drips and the puddles as they were. */
+    settle(to, lane, onFoot = to.kind === "foot") {
       seat = to;
       const f = (to.f * Math.PI) / 180, z = at(to.x, to.y), table = to.kind === "table";
       uniforms.uHere.value.set(to.x, z, -to.y);
-      uniforms.uBench.value.set(Math.cos(f), Math.sin(f), table ? 0.765 : 0.472, table ? 0 : 1);
-      level.y = at(to.x + Math.sin(f) * 6, to.y + Math.cos(f) * 6);
-      const spots = [];
-      for (let y = Math.floor(to.y) - 13; y <= to.y + 13; y++) for (let x = Math.floor(to.x) - 13; x <= to.x + 13; x++) { const lowest = heightAt(world, x, y, UNDER); if (heightAt(world, x, y, CROWN) - lowest > 0.8 && lowest - at(x, y) > 1.6) spots.push([x, y, lowest]); }
-      const list = drip.geometry.attributes.seed;
-      drip.userData.any = spots.length > 0;
-      const both = new Float32Array(DRIPS * 8);
-      for (let i = 0; i < DRIPS && spots.length; i++) { const [x, y, high] = spots[Math.floor(Math.random() * spots.length)], one = [x + Math.random(), high + 0.3, -(y + Math.random()), Math.random()]; both.set(one, i * 4); both.set(one, (i + DRIPS) * 4); }
-      if (list.array.length === both.length) list.array.set(both), (list.needsUpdate = true); else drip.geometry.setAttribute("seed", new THREE.InstancedBufferAttribute(both, 4));
+      uniforms.uBench.value.set(Math.cos(f), Math.sin(f), table ? 0.765 : 0.472, table || to.kind === "foot" ? 0 : 1);
       trail = lane;
+      if (!onFoot) {
+        level.y = at(to.x + Math.sin(f) * 6, to.y + Math.cos(f) * 6);
+        gather(to.x, to.y);
+      }
       if (lane?.length === 0) return;
       for (const b of bits) b.p = null;
       seen.clear();
@@ -241,6 +262,16 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
           carry -= l;
         }
       }
+    },
+    /** Takes what falls near by along with somebody on foot: `f` is the way they face, and `bench` what they are sitting on, if they are. */
+    follow(x, y, f, bench) {
+      const a = (f * Math.PI) / 180, to = at(x + Math.sin(a) * 6, y + Math.cos(a) * 6);
+      seat = bench ?? Object.assign(afoot, { x, y, f });
+      uniforms.uHere.value.set(x, at(x, y), -y);
+      if (!bench) uniforms.uBench.value.w = 0;
+      // The street upside down is drawn for one height, which follows the ground ahead without a jump.
+      level.y += Math.max(-0.01, Math.min(0.01, to - level.y));
+      if (Math.hypot(x - shed.x, y - shed.y) > 4) gather(x, y, 14);
     },
     /** Draws the weather `dt` seconds on. `walkers` tells of whoever is going by. */
     draw(camera, clock, dt, { walkers = () => [], hidden = [] } = {}) {
@@ -267,10 +298,11 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       tracks.visible = !!seat && plate.uGround.value.z > 0.25;
       if (tracks.visible) {
         const feet = new Map();
-        for (const { who, paws } of walkers()) {
+        for (const { who, paws, drags } of walkers()) {
           const [x, , z] = who.at, y = -z, last = seen.get(who), dx = x - (last?.x ?? x), dy = y - (last?.y ?? y), l = Math.hypot(dx, dy);
-          if (!last || l > 3 || l >= (paws ? 0.19 : STRIDE)) feet.set(who, { x, y, side: -(last?.side ?? 1) }); else feet.set(who, last);
-          if (last && l <= 3 && l >= (paws ? 0.19 : STRIDE)) press(x, y, Math.atan2(dx, dy), last.side * (paws ? 0.6 : 1), paws ? 1 : 0);
+          const gap = drags ? 0.17 : paws ? 0.19 : STRIDE;
+          if (!last || l > 3 || l >= gap) feet.set(who, { x, y, side: -(last?.side ?? 1) }); else feet.set(who, last);
+          if (last && l <= 3 && l >= gap) press(drags ? x - dx / 2 : x, drags ? y - dy / 2 : y, Math.atan2(dx, dy), drags ? 0 : last.side * (paws ? 0.6 : 1), drags ? 2 : paws ? 1 : 0);
         }
         seen = feet;
         const fills = now.snow * sky.rush * dt / 60 / 1.4;

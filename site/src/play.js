@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { heightAt, fenced, SOLID } from "./sim/world.js";
-import { EMPTIES, binFor, createLob, handAt, powerOf, thrown, HAND, HOLD, SHELTER } from "./sim/lob.js";
+import { heightAt, fenced } from "./sim/world.js";
+import { EMPTIES, binFor, createLob, handAt, powerOf, thrown, HAND, HOLD, SHELTER, stirred } from "./sim/lob.js";
+import { blocksOf } from "./sim/hang.js";
 import { armed, sideOf, twoWay, footing } from "./sim/sides.js";
 import { createAfternoon, sitterAt, SUN, DAPPLE, SHADE } from "./sim/afternoon.js";
 import { createRound } from "./sim/round.js";
@@ -38,7 +39,7 @@ import { lineOf } from "./regularwords.js";
 import { WET, regular, regularOf } from "./sim/regulars.js";
 
 const $ = (id) => document.getElementById(id);
-const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
+const rad = Math.PI / 180, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
 const REACH = 9; // metres a twig can be thrown
 const GLIMPSE = 4.5; // seconds that a tap shows another time for
 
@@ -47,20 +48,25 @@ const GLIMPSE = 4.5; // seconds that a tap shows another time for
  * the day, and with `params` one exact moment. `left` is an afternoon broken off, to go on with, and `keep` is given what it
  * takes to go on with this one: now and then as it goes along, and nothing once it is over. `onDay` is given another date
  * and the same, when the date is changed on the bench. `onScore` hears of the end as soon as it comes, and `onOver` once it
- * is to be shown. `onPicture` is given the best picture of it so far, whenever there is a better one.
+ * is to be shown. `onPicture` is given the best picture of it so far, whenever there is a better one. `step` is told of each
+ * part of the place before it is made, as in draw/stage.js.
  */
-export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), sky, calm, phone, sound, hear = () => {}, left = null, keep, onDay, onPicture = () => {}, onScore = () => {}, onOver = () => {}, onLeave = () => {} }) {
+export async function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), sky, calm, phone, sound, hear = () => {}, left = null, keep, onDay, onPicture = () => {}, onScore = () => {}, onOver = () => {}, onLeave = () => {}, step = () => {} }) {
   const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
+  await step("sun");
   const afternoon = createAfternoon(world, date, { start: options.start, sky }), print = $("print");
+  await step("ways");
+  solidsOf(world);
   // Whoever has shared your bench before is to be found on one of theirs.
   const met = still ? [] : Object.entries(latest("regulars", {})).filter(([, k]) => k.n).map(([id]) => id);
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, known: met, ...options });
   const asked = number("seat", null, 0, world.seats.length - 1);
   if (asked !== null) { const i = Math.round(asked), side = twoWay(world.seats[i]) ? number("side", afternoon.sides[i]) : 0; Object.assign(plan, { seat: i, end: number("end", 1) > 0 ? 1 : 0, side: side ? 1 : 0 }); }
-  const stage = createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
+  const stage = await createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still, step }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
   if (startAt !== null) { state.t = clamp(startAt, afternoon.sunrise, afternoon.sunset - 1); state.gone = Math.max(0, state.t - afternoon.start); }
   if (left?.moved) round.setClock(state.t);
   stage.morning(state.t);
+  await stage.warmUp(step, sideOf(world.seats[state.seat], state.side));
   const stop = new AbortController(), listen = (el, type, fn, more = {}) => el.addEventListener(type, fn, { signal: stop.signal, ...more });
   const chance = dice(`words ${plan.seed}`), any = (list) => list[Math.floor(chance() * list.length)];
 
@@ -74,7 +80,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   let feeding = null, empty = null, sent = [], stepped = null, murmured = 0, named = null, march = null;
   const countOf = {};
   let setting = null, going = 0, touching = null; // the clock's hands while they are held, and what the mouse is on that a hand could use
-  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
+  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, settled = null, meant = null, shownTip = null, heard = state.log.length, line = -1, solving = null, quiet = 0, showing = 0;
   let wayWanted = null; // the side asked for of a bench that is not sat on yet
   let foot = null; // whoever is up and about, as sim/walk.js has them, with the way they look
   let spin = 0, heading = null; // from above: the way the picture is being turned, 1 for clockwise, and the bearing it is on its way to
@@ -499,12 +505,15 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!foot) flock.startle(1.2);
     send();
     // A bench that somebody has spoken of, or that a crow or somebody you know is on, is straight ahead and in the picture.
-    const { x, y } = foot ?? seat(), told = world.seats[state.tips.findLast((t) => t.until > state.t && t.seat !== state.seat)?.seat ?? sent[0]?.seat ?? round.sitters()[0]?.seat];
+    const { x, y } = foot ?? seat(), tip = state.tips.findLast((t) => t.until > state.t && t.seat !== state.seat && !!t.dry === afternoon.rains(state.t)), told = world.seats[tip?.seat ?? sent[0]?.seat ?? round.sitters()[0]?.seat];
     over = { x, y, yaw: told ? Math.atan2(told.x - x, told.y - y) / rad : from.yaw, high: 95 };
-    if (told) rise([{ x, y }, told], 300);
+    if (told) rise([{ x, y }, told], 420);
+    meant = tip?.seat ?? null;
+    const news = meant !== null && tip !== shownTip && W.MEANT(walkTo(meant));
+    if (news) shownTip = tip;
     look.pitch = clamp(look.pitch, -40, 10);
     stage.seats.enlarge(3);
-    fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(lie()); choose(near(state.seat) ? state.seat : null); goneAhead(); });
+    fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say(news || lie()); choose(near(state.seat) ? state.seat : null); goneAhead(); });
     drawBag();
   }
   /** Back to where the view from above was called up from. */
@@ -591,7 +600,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
 
   // --- on foot
-  const solids = solidsOf(world), STRIDE = 0.72, AWAY = 14; // metres to a step, and how far somebody goes before the place is made ready round them afresh
+  const solids = solidsOf(world), STRIDE = 0.72, AWAY = 14; // metres to a step, and how far somebody goes before those about them hear of it
   /** What there is to do at a door, by the name it has in the scene's list `doors`: { words, act }. */
   const DOINGS = {};
   const pushed = (...keys) => (keys.some((k) => pressed.has(k)) ? 1 : 0), WALKS = ["w", "a", "s", "d", "q", "e", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Shift"];
@@ -612,8 +621,13 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     $("stick").style.transform = `translate(${t.at.x0}px, ${t.at.y0}px)`;
     $("stick").firstChild.style.transform = `translate(${(t.at.x - t.at.x0) * k}px, ${(t.at.y - t.at.y0) * k}px)`;
   }
-  /** Has the place drawn closely round whoever is on foot. */
-  function comesTo(bit) { foot.near = { x: foot.x, y: foot.y, f: foot.yaw, kind: "foot", of: world.seats[state.seat] }; stage.settle(foot.near, bit); }
+  /** Tells passers-by, the buses and the weather where whoever is on foot has got to. What is drawn closely follows them in every frame. */
+  function comesTo() {
+    const { x, y, yaw: f } = foot, here = (foot.near = { x, y, f, kind: "foot", of: world.seats[state.seat] });
+    stage.company.settle(here);
+    stage.town?.settle(here);
+    stage.weather.settle(here, []);
+  }
   /** Moves whoever is on foot, and lets the afternoon go on as it does on a bench. */
   function walkOn(dt) {
     const t = thumb(), ahead = clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = movers(), was = foot.far;
@@ -627,7 +641,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     foot.sway += (pace - foot.sway) * Math.min(1, dt * 7);
     foot.bob = calm ? 0 : 0.026 * foot.sway * (Math.abs(Math.sin(steps * Math.PI)) - 0.5);
     if (Math.floor(steps) !== foot.trod) { foot.trod = Math.floor(steps); const on = stage.ground.kind(foot.x, foot.y); sound?.play("step", { soft: on === "grass" || on === "bed" ? 1 : on === "path" ? 0.5 : 0, brisk: pace > 1.1 }); }
-    if (Math.hypot(foot.x - foot.near.x, foot.y - foot.near.y) > AWAY) comesTo(!calm);
+    if (Math.hypot(foot.x - foot.near.x, foot.y - foot.near.y) > AWAY) comesTo();
     // A bench that can be sat on, or a door with something to be had at it.
     const door = doorBy(world, foot, foot.yaw), doing = door && DOINGS[door.does], by = doing ? null : seatBy(world, foot, foot.yaw, { sideOf, twoWay });
     if (doing) foot.does = { words: doing.words, at: () => spot.set(door.x, heightAt(world, door.x, door.y) + 1.5, -door.y), act: () => doing.act(door) };
@@ -744,6 +758,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     remember("fed", 1);
   }
   // --- empties, and a bin that is near enough to be thrown at
+  const ADRIFT = 30; // metres round whoever is there that the wind is let at what lies about
+  const lies = { floor: (u, w) => heightAt(world, u, w), kind: stage.ground.kind, blocks: blocksOf(world) };
   const flying = [], reachable = new Map(); // what is in the air, and the bin there is from each end of each bench
   const binFrom = (k, s = seat(), end = handOf()) => { const key = `${world.seats.indexOf(s.of ?? s)} ${s.f} ${end} ${k}`; if (!reachable.has(key)) reachable.set(key, binFor(world, s, end, k)); return reachable.get(key); };
   /** What there is to throw from here, if there is anything to throw it at. */
@@ -791,7 +807,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     hands.fling(() => {
       things.hold("lager", false);
       if (!round.letFly(which)) return;
-      const lob = createLob({ k, at: [...hand, from.y], v, wind, bins: world.bins.filter((b) => Math.hypot(b.x - hand[0], b.y - hand[1]) < 12), floor: (u, w) => heightAt(world, u, w), solid: (u, w) => heightAt(world, u, w, SOLID), kind: stage.ground.kind, tops: benchTops() });
+      const lob = createLob({ k, at: [...hand, from.y], v, wind, bins: world.bins.filter((b) => Math.hypot(b.x - hand[0], b.y - hand[1]) < 12), ...lies });
       flying.push(Object.assign(lob, { way: -yaw * rad, spin: 3 + power * 9, meant: power > 0.08 }));
       sound?.play("toss");
       drawBag();
@@ -800,17 +816,28 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     say("");
     drawBag();
   }
-  /** The slats and tables near enough for something to come down on. */
-  const benchTops = () => world.seats.filter((s) => Math.hypot(s.x - seat().x, s.y - seat().y) < 9).map((s) => { const f = s.f * rad, table = s.kind === "table", [long, deep] = table ? [0.9, 0.38] : [0.8, 0.2]; return { z: footing(world, s) + (table ? 0.76 : 0.47), over: (x, y) => { const u = x - s.x, w = y - s.y; return Math.abs(u * Math.cos(f) - w * Math.sin(f)) < long && Math.abs(u * Math.sin(f) + w * Math.cos(f)) < deep; } }; });
+  /** Sets going what the wind is strong enough to shift, of all that lies about near whoever is there. */
+  function drift() {
+    const air = calm || still ? null : airNow(), { x, y } = foot ?? seat();
+    if (!air || air.wind < 2) return;
+    const wind = [Math.sin(air.to) * air.wind, Math.cos(air.to) * air.wind];
+    for (const lob of flying) if (lob.adrift) lob.wind = wind;
+    for (const l of state.litter.filter((l) => l.on === null && l !== empty?.from && Math.hypot(l.x - x, l.y - y) < ADRIFT && !(Math.abs(l.lodged - air.to) < 0.4) && stirred(l.k, wind, stage.ground.kind(l.x, l.y)))) {
+      state.litter.splice(state.litter.indexOf(l), 1);
+      flying.push(Object.assign(createLob({ k: l.k, at: [l.x, l.y, heightAt(world, l.x, l.y) + l.up + EMPTIES[l.k].r], v: [0, 0, 0], wind, ...lies }), { adrift: true, way: l.turn, turn: l.roll ?? 0 }));
+    }
+  }
   function fall(dt) {
+    drift();
     for (const lob of [...flying]) {
       lob.move(dt);
       const [x, y, z] = lob.at, far = Math.hypot(x - seat().x, y - seat().y), a = Math.atan2(x - seat().x, y - seat().y) - (seat().f + look.yaw) * rad;
-      if (lob.touched) stage.empties.lay(lob, Math.min(1, dt * 9));
+      if (lob.touched && !lob.rolls) stage.empties.lay(lob, Math.min(1, dt * 9));
       for (const { type, hard } of lob.events.splice(0)) if (type !== "rest") sound?.play("lob", { k: lob.k, what: type, hard, far, side: clamp(Math.sin(a), -0.9, 0.9) });
       if (!lob.still) continue;
       flying.splice(flying.indexOf(lob), 1);
-      if (!lob.in && !lob.gone) { round.lies({ k: lob.k, x, y, up: Math.max(0, z - EMPTIES[lob.k].r - heightAt(world, x, y)), turn: lob.way }); flock.curious({ x, y }, E.NAMES[lob.k]); }
+      if (!lob.in && !lob.gone) { round.lies({ k: lob.k, x, y, up: Math.max(0, z - EMPTIES[lob.k].r - heightAt(world, x, y)), turn: lob.way, ...(lob.rolls && { roll: ((lob.turn % TAU) + TAU) % TAU }), ...(lob.lodged && { lodged: Math.atan2(...lob.wind) }) }); if (!lob.adrift) flock.curious({ x, y }, E.NAMES[lob.k]); }
+      if (lob.adrift) continue;
       $("near").textContent = told = lob.in ? E.WENT.in : lob.gone ? E.WENT.gone : E.WENT.out;
       // Whoever is beside you says something about the first that goes in, and the first that does not.
       const which = lob.in ? "in" : "out", { company } = state;
@@ -1006,7 +1033,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const { sunrise, sunset } = sunDay(world, day), t = Math.floor(clamp(shownAt(), sunrise, sunset - 1));
     letGo();
     const kept = round.keep();
-    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true }, made, speaker: box.out, moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
+    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true }, ...besides(), moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
   }
   listen($("when"), "click", () => clock());
   listen($("let-go"), "click", () => letGo());
@@ -1101,24 +1128,26 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
 
   // --- the crossword
+  let clue = left?.clue && left.clue.n < CLUES.length ? { ...left.clue, since: Math.min(left.clue.since, state.t) } : null; // the one being puzzled over, which waits while the paper is in the bag
   function nextClue() {
     if (state.out?.kind !== "crossword" || state.out.solved >= CLUE_COUNT) { solving = null; return drawBag(); }
-    const [words, reply] = CLUES[(plan.seed + recall("clues", 0)) % CLUES.length];
-    remember("clues", recall("clues", 0) + 1);
-    solving = { reply, given: 0, since: state.t };
+    if (!clue) { const done = latest("clues", 0); clue = { n: (plan.seed + done) % CLUES.length, typed: "", given: 0, since: state.t }; remember("clues", done + 1); }
+    const [words, reply] = CLUES[clue.n];
+    solving = Object.assign(clue, { reply });
     $("clue").textContent = `${words} (${reply.length})`;
-    $("letters").value = "";
+    $("letters").value = clue.typed = clue.typed.slice(0, reply.length);
     $("letters").maxLength = reply.length;
     $("letters").style.width = `calc(${reply.length} * 1.002em - 2px)`;
-    $("letters").placeholder = "·".repeat(reply.length);
+    letterHints();
     $("letters").setAttribute("aria-label", `${words}, ${reply.length} letters`);
     drawBag();
   }
   listen($("letters"), "input", () => {
     if (!solving) return;
     const typed = $("letters").value.toUpperCase().replace(/[^A-Z]/g, "");
-    $("letters").value = typed;
+    $("letters").value = solving.typed = typed;
     if (typed !== solving.reply) return;
+    clue = null;
     round.solve();
     heard = state.log.length;
     sound?.play("pencil");
@@ -1126,11 +1155,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     nextClue();
   });
   listen($("letters"), "keydown", (ev) => { ev.stopPropagation(); if (ev.key === "Escape" || ev.key === "Enter") print.focus({ preventScroll: true }); });
+  const letterHints = () => { $("letters").placeholder = solving.reply.slice(0, solving.given) + "·".repeat(solving.reply.length - solving.given); };
   /** Hints come by themselves, a letter at a time, for anyone stuck. */
   function hint() {
     if (!solving || state.t - solving.since < 5 * (solving.given + 1) || solving.given >= solving.reply.length - 1) return;
     solving.given++;
-    $("letters").placeholder = solving.reply.slice(0, solving.given) + "·".repeat(solving.reply.length - solving.given);
+    letterHints();
   }
 
   // --- the margin
@@ -1321,7 +1351,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function choose(i, passing = false) {
     chosen = i;
     if (!passing) { settled = i; $("up").disabled = i === null; }
-    benchButtons.forEach((b, k) => b.classList.toggle("chosen", k === i));
+    // The one that somebody spoke of keeps its name and its walk in sight until another is pointed at, since several may be called the same.
+    benchButtons.forEach((b, k) => { b.classList.toggle("chosen", k === i); b.classList.toggle("meant", k === meant && (i === null || i === state.seat)); });
     if (document.activeElement?.closest("#benches") && i !== null) benchButtons[i].focus({ preventScroll: true });
   }
   const wayButtons = [...$("ways").children];
@@ -1456,7 +1487,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const { camera } = stage, at = (u, v) => project(u, v), sky = edges(), sun = afternoon.day.at(Math.min(shownAt(), afternoon.sunset - 1)), page = print.getBoundingClientRect();
     // The benches come first, with their signs and the lines back to them, and so does whatever else is on the picture.
     const taken = projected.filter((p) => p.shown).map((p) => [Math.min(p.at[0] - 14, p.x), Math.min(p.at[1] - 14, p.y), Math.max(p.at[0] + 14, p.x), Math.max(p.at[1] + 14, p.y)]);
-    for (const el of [chosen !== null && projected[chosen].shown && benchButtons[chosen].querySelector("b"), $("ways"), $("compass"), $("up")]) { const r = el && el.getClientRects()[0]; if (r) taken.push([r.left - page.left, r.top - page.top, r.right - page.left, r.bottom - page.top]); }
+    for (const el of [...[chosen, meant].map((i) => i !== null && projected[i].shown && benchButtons[i].querySelector("b")), $("ways"), $("compass"), $("up")]) { const r = el && el.getClientRects()[0]; if (r) taken.push([r.left - page.left, r.top - page.top, r.right - page.left, r.bottom - page.top]); }
     const laid = layNames(world, { at, yaw, eye: [camera.position.x, -camera.position.z, camera.position.y], wide, tall }, { taken, shaded: (u, v) => sky && lightAt(world, u, v, sun, 0.05) !== SUN, before: was?.laid ?? [], most: Math.min(24, Math.round((wide * tall) / 24000)) });
     stage.names.write(laid);
     lettered = { x, y, yaw, high, chosen, wide, tall, t: state.t, laid, seen: `${x} ${y} ${yaw} ${high}` };
@@ -1550,7 +1581,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     }
     // A bench's sign may be the start of a drag, but the pointer is only taken from it once it has moved, or it would never be clicked.
     const sign = !!ev.target.closest("#benches button");
-    if (!sign && ev.target.closest("button, #panel > *, #scrap, #dial, #bag")) return;
+    if (!sign && ev.target.closest("button, #making, #scrap, #dial, #bag")) return;
     if (ev.pointerType === "mouse" ? ev.button && !(ev.button === 2 && mode === "up") : drag && !ev.isPrimary && mode !== "up") return;
     if (ev.pointerType === "touch") {
       if (ev.isPrimary) fingers.clear();
@@ -1738,12 +1769,16 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
 
   // --- an afternoon that is broken off can be gone on with
   let storedAt = 0, stored = "";
+  /** What the round does not know of: the birds of the day, the speaker and what is on it, the clue in hand and its letters, and what is left of a rollup. */
+  function besides() {
+    const { smoking: s } = hands;
+    return { made, speaker: box.out, tune: tunes?.title, ...(clue && { clue: { n: clue.n, typed: clue.typed, given: clue.given, since: clue.since } }), ...(s && { rollup: { burnt: s.burnt, lit: s.lit } }) };
+  }
   function store() {
-    const now = `${state.t} ${state.log.length} ${box.out}`;
-    // Nothing is written that has not changed, so that a tab left open does not put an old afternoon over a newer one.
+    const now = `${state.t} ${state.log.length} ${box.out} ${tunes?.title} ${clue?.n} ${clue?.typed} ${hands.smoking?.lit}`;
     if (!keep || now === stored || mode === "opening" || mode === "end" || state.phase !== "sitting") return;
     stored = now;
-    keep({ round: round.keep(), made, speaker: box.out, back: written(), worth: taken ?? undefined });
+    keep({ round: round.keep(), ...besides(), back: written(), worth: taken ?? undefined });
     keepBirds();
   }
   /** The page may never come back, so a time that is being set counts as set. */
@@ -1759,6 +1794,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function resume() {
     rejoin();
     if (left.speaker) { box.out = true; stage.seats.box.show(true, true); }
+    if (left.tune) tunes?.cue(left.tune); // it says nothing until it is asked to
+    if (left.rollup) hands.smoking = { ...left.rollup, t: 0, act: null };
     made.push(...left.made);
     if (state.out?.kind === "crossword") nextClue();
   }
@@ -1873,6 +1910,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     shiver(dt, clock);
     fall(still ? 0 : dt);
     stage.fidget(still ? 0 : dt, steaming());
+    if (foot && mode !== "up") stage.follow(foot.x, foot.y);
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
     if (wanted !== null && mode === "seat" && !flight && !setting && lids < 0.02 && !hands.drinking) {
@@ -1952,7 +1990,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (has("speaker")) { box.out = box.on = true; showDeck(); box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
       if (has("back")) { look1("back", true); back = 1; }
       if (params.get("view") === "up") goUp();
-      if (params.get("view") === "foot") { getUp(); if (has("x") && has("y")) foot.place(number("x", foot.x, 1, world.w - 1), number("y", foot.y, 1, world.h - 1)); Object.assign(foot, { yaw: number("yaw", foot.yaw, -360, 360), pitch: number("pitch", -6, -75, 60), hint: 0 }); $("note").hidden = true; flight.seconds = 0.01; flight.to = footed(); comesTo(false); }
+      if (params.get("view") === "foot") { getUp(); if (has("x") && has("y")) foot.place(number("x", foot.x, 1, world.w - 1), number("y", foot.y, 1, world.h - 1)); Object.assign(foot, { yaw: number("yaw", foot.yaw, -360, 360), pitch: number("pitch", -6, -75, 60), hint: 0 }); $("note").hidden = true; flight.seconds = 0.01; flight.to = footed(); comesTo(); }
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },
     resize: (w, h, dpr) => stage.resize(w, h, dpr),

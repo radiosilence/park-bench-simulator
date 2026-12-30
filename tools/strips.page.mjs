@@ -100,7 +100,7 @@ async function sitter({ stage, look, game }, kind, { turn = 0.6, far = 4, warm =
   return (dt) => { step(dt); look([(p.at[0] + stand[0]) / 2, p.at[1] + 0.8, (p.at[2] + stand[1]) / 2], { far, from: f + turn, up: 0.35, fov: 36 }); };
 }
 /** One of the regulars of Catford, in front of the seat: brought in from out of sight, or already `there`. */
-async function regular({ stage, look, wait, game }, id, { there = true, rain = 0, music = false, can = false, crow = false, warm = 0, turn = 0.5, far = 3.6, high = 0.95, eyes = false, fov = 36 } = {}) {
+async function regular({ stage, look, wait, game }, id, { there = true, rain = 0, music = false, can = false, crow = false, warm = 0, turn = 0.5, far = 3.6, high = 0.95, eyes = false, fov = 36, errand, open = false } = {}) {
   const all = stage.company.regulars, move = all.move, s = game.world.seats[game.round.state.seat], f = (s.f * Math.PI) / 180;
   let t = 0;
   all.move = (dt, sees) => {
@@ -109,13 +109,40 @@ async function regular({ stage, look, wait, game }, id, { there = true, rain = 0
     move(dt, { ...sees, quiet: true, rain, can, music: music ? { mood: "house", title: "", loud: 2, steps: t * 1.8, nod: 0.5 + 0.5 * Math.cos(t * 1.8 * Math.PI * 2) } : null, crows: crow ? [{ id: "len", x: x + Math.cos(f) * 1.9, y: y - Math.sin(f) * 1.9 }] : [] });
   };
   for (const m of all.here.splice(0)) m.p.show(false);
-  if (!all.bring(id, there)) throw new Error(`Nowhere for ${id} to stand.`);
+  if (!all.bring(id, there, errand)) throw new Error(`Nowhere for ${id} to stand.`);
   const { p } = all.here.at(-1);
   if (warm) wait(warm);
-  return () => { if (!eyes) look([p.at[0], p.at[1] + high, p.at[2]], { far, from: f + Math.PI + turn, up: 0.3, fov }); };
+  let from = f + Math.PI + turn, seen = () => true;
+  const about = () => [p.at[0], -p.at[2]];
+  if (open) {
+    // From wherever there is nothing in the way, nearest to his side and to where the sun is.
+    const { solidsOf, gap } = await import("/src/sim/solid.js"), solids = solidsOf(game.world), { x: sx, z: sz } = stage.plate.uSunDir.value, sun = Math.atan2(sx, -sz);
+    seen = (a) => { const [x, y] = about(); return Array.from({ length: 12 }, (_, i) => 0.7 + (i / 11) * far).every((d) => { const u = x + Math.sin(a) * d, v = y + Math.cos(a) * d; return solids.near(u, v).every((one) => gap(one, u, v)[0] > 0.35); }); };
+    from = NaN;
+    open = () => { const off = (a) => Math.abs(Math.abs(turned(a - p.body.yaw.x)) - 1.1) + 0.5 * Math.abs(turned(a - sun)); return Array.from({ length: 24 }, (_, i) => f + (i * Math.PI) / 12).filter(seen).sort((a, b) => off(a) - off(b))[0] ?? f + Math.PI + turn; };
+  }
+  const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  return () => { if (open && (Number.isNaN(from) || !seen(from))) from = open(); if (!eyes) look([p.at[0], p.at[1] + high, p.at[2]], { far, from, up: 0.3, fov }); };
 }
 const KINDS = ["coat", "stick", "jogger", "pram", "plank", "scooter", "dogwalker", "trolley", "plant", "bags", "post"];
-const regulars = (id, { gap = 1 / 3, ...more } = {}) => ({ at: TOWN, cell: [240, 280], cols: 10, frames: 20, gap, run: regular, args: [id, more] });
+/** The bicycle against each kind of thing that a bench has near it, along it and from its side. */
+async function leaning({ game, stage, look }) {
+  const { world } = game, { bike, trunks } = stage, seen = new Set(), spots = [], { x, y } = game.seat ?? world.seats[74];
+  for (const seat of world.seats.filter((s) => !s.of).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))) {
+    bike.settle(seat, trunks.stems.filter((t) => Math.hypot(t[0] - seat.x, t[1] - seat.y) < 24));
+    const { on } = bike.parked;
+    if (!seen.has(on)) spots.push([seat, 0.35], [seat, 1.9]);
+    seen.add(on);
+  }
+  return (dt, i) => {
+    const [seat, turn] = spots[i % spots.length];
+    bike.settle(seat, trunks.stems.filter((t) => Math.hypot(t[0] - seat.x, t[1] - seat.y) < 24));
+    const { f, lean } = bike.parked, { position: p } = bike.body;
+    look([p.x, p.y + 0.5, p.z], { far: 2.6, from: (f * Math.PI) / 180 - Math.sign(lean) * turn, up: 0.6, fov: 42 });
+  };
+}
+const LOW = { far: 4.2, high: 0.62, open: true }; // near enough to see what is on the ground beside them
+const regulars = (id, { gap = 1 / 3, cell = [240, 280], cols = 10, frames = 20, ...more } = {}) => ({ at: TOWN, cell, cols, frames, gap, run: regular, args: [id, more] });
 const wet = (id, more) => { const s = regulars(id, { rain: 2, ...more }); return { ...s, at: `${s.at}&sky=rain` }; };
 /** The crowd of pigeons, put down `at` one of their places and perhaps sent up, seen from a `from`, or going along with one or all of them. */
 async function crowd({ stage, look, wait }, { at = "green", up = null, aloft = 0, warm = 1, from = null, to = null, fov = 50, one = null, far = 1.4, high = 0.25, turn = 0.6 } = {}) {
@@ -170,7 +197,9 @@ export const STRIPS = {
   rises: { at: PARK, cell: [260, 260], cols: 9, frames: 27, gap: 1 / 6, run: sitter, args: ["bags", { warm: 7.8, seat: 8 }] },
   "mags-rain": wet("mags", { warm: 4 }), "tony-rain": wet("tony", { warm: 3.5 }), "phils-rain": wet("phils", { warm: 4, far: 6 }), "dennis-rain": wet("dennis", { warm: 3.5 }), "colette-rain": wet("colette", { warm: 3.5 }), "doreen-rain": wet("doreen", { warm: 3 }), "doreen-hurries": wet("doreen", { warm: 16 }), "perry-rain": wet("perry", { warm: 3.5 }),
   "mags-conducts": regulars("mags"), "mags-leads": regulars("mags", { music: true, warm: 5 }),
-  "tony-walks": regulars("tony", { there: false, warm: 5 }), "tony-tidies": regulars("tony", { warm: 7 }), "tony-dances": regulars("tony", { warm: 5, music: true }),
+  "bike-leans": { at: TOWN, cell: [420, 380], cols: 4, frames: 8, gap: 0.1, run: leaning },
+  "tony-walks": regulars("tony", { there: false, warm: 5 }), "tony-tidies": regulars("tony", { warm: 7, errand: 0, ...LOW }), "tony-dances": regulars("tony", { warm: 5, music: true, ...LOW }),
+  "tony-comes": regulars("tony", { there: false, warm: 5.5, gap: 0.9, cell: [480, 420], cols: 4, frames: 8, ...LOW, far: 3.8 }), "tony-pats": regulars("tony", { warm: 4.5, gap: 1 / 2, errand: 1, ...LOW }), "tony-tells": regulars("tony", { warm: 3.5, errand: 2, ...LOW }), "tony-throws": regulars("tony", { warm: 3, errand: 3, gap: 1 / 1.7, ...LOW, far: 6.5 }), "tony-offers": regulars("tony", { warm: 3.5, errand: 4, gap: 1 / 1.7, ...LOW }),
   "phils-walk": regulars("phils", { there: false, warm: 6, far: 6 }), "phils-rest": regulars("phils", { far: 6 }),
   "dennis-stares": regulars("dennis", { there: false, warm: 9, gap: 1 / 2 }), "dennis-warns": regulars("dennis", { can: true, warm: 4 }),
   "colette-walks": regulars("colette", { there: false, warm: 5 }), "colette-checks": regulars("colette"), "colette-hides": regulars("colette", { crow: true, warm: 3 }), "colette-dances": regulars("colette", { music: true, warm: 4 }),
