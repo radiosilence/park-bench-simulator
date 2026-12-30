@@ -146,6 +146,8 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
       colour.copy(bare ? palette.bark : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), r * 255], i * 4);
     });
+    // Frees the last bench's leaves, whose number would otherwise be the most that could ever be drawn.
+    target.geometry.dispose();
     target.geometry.setAttribute("spray", new THREE.InstancedBufferAttribute(place, 4));
     target.geometry.setAttribute("paper", new THREE.InstancedBufferAttribute(paper, 4, true));
     target.geometry.instanceCount = sprays.length;

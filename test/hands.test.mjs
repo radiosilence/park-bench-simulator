@@ -10,6 +10,9 @@ let server, chrome, h;
 before(async () => { if (skip) return; server = await serve(PORT); chrome = await openChrome({ width: 1300, height: 820 }); h = hands(chrome); });
 after(async () => { await chrome?.close(); server?.close(); });
 
+// three.js draws no more copies than the first buffers held, unless it is told that they have gone.
+const cut = `(() => { const out = []; game.stage.scene.traverse(({ geometry: g }) => { if (g?.isInstancedBufferGeometry && g._maxInstanceCount < g.instanceCount) out.push([g._maxInstanceCount, g.instanceCount]); }); return out; })()`;
+
 test("the mouse reaches the picture from the bench and from above, every time round", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40`, "window.game?.frames > 5 && game.mode === 'seat'");
   assert.ok(await h.drag() > 5, "dragging looks around");
@@ -25,6 +28,7 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   await h.seated();
   assert.equal(await h.seat(), sign.seat, "clicking a sign sits there");
   assert.ok(await h.drag() > 5, "dragging still looks around after sitting down again");
+  assert.deepEqual(await h.read(cut), [], "a bench with more leaves about it than the last has them all drawn");
 
   await h.getUp();
   const bench = (await h.benches()).find((b) => b.seat !== sign.seat);
