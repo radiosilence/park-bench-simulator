@@ -8,10 +8,10 @@ const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) };
 const { askFor, readAnswer, skyOf, lastSunny } = await import("../site/src/skies.js");
 
-/** An answer in the service's shape, ten days of one weather. */
-function answer(date, values = {}) {
+/** An answer in the service's shape, ten days of one weather, and as many hours of the next as are asked for. */
+function answer(date, values = {}, after = 0) {
   const end = Date.UTC(date.y, date.m - 1, date.d), time = [], hourly = { time };
-  for (let h = -9 * 24; h < 24; h++) time.push(new Date(end + h * 36e5).toISOString().slice(0, 16));
+  for (let h = -9 * 24; h < 24 + after; h++) time.push(new Date(end + h * 36e5).toISOString().slice(0, 16));
   for (const [k, v] of Object.entries({ cloud_cover_low: 40, cloud_cover_mid: 5, cloud_cover_high: 0, direct_normal_irradiance: 300, rain: 0, snowfall: 0, wind_speed_10m: 40, wind_direction_10m: 200, wind_gusts_10m: 110, temperature_2m: 12, relative_humidity_2m: 80, ...values })) hourly[k] = time.map((_, i) => (typeof v === "function" ? v(i) : v));
   return { hourly };
 }
@@ -21,7 +21,7 @@ test("the service is told one fixed place and the dates, and nothing else", () =
   assert.equal(url.host, "archive-api.open-meteo.com");
   assert.deepEqual([...q.keys()].sort(), ["end_date", "hourly", "latitude", "longitude", "start_date", "timezone"]);
   assert.equal(+q.get("latitude"), SPOT.lat);
-  assert.equal(q.get("end_date"), "1987-10-16");
+  assert.equal(q.get("end_date"), "1987-10-17", "the night belongs to the day before it");
   assert.equal(q.get("start_date"), "1987-10-03");
   assert.equal(new URL(askFor({ y: 2027, m: 1, d: 8 }, NOW)).host, "api.open-meteo.com");
   for (const nobody of [{ y: 1939, m: 12, d: 31 }, { y: 2027, m: 1, d: 20 }, { y: 2150, m: 6, d: 1 }]) assert.equal(askFor(nobody, NOW), null);
@@ -31,9 +31,19 @@ test("the service is told one fixed place and the dates, and nothing else", () =
 test("an answer is boiled down to its day, and one that says too little is refused", () => {
   const { hours, before } = readAnswer(answer(DATE, { rain: (i) => (i < 9 * 24 ? 1 : 0), snowfall: null }), DATE);
   assert.deepEqual(Object.keys(hours).sort(), Object.keys(HOUR).sort());
-  assert.ok(hours.gust.every((g) => g === 110) && before.wet > 0.8);
+  assert.ok(hours.gust.slice(0, 24).every((g) => g === 110) && hours.gust.slice(24).every((g) => g === null) && before.wet > 0.8);
   for (const bad of [null, {}, { hourly: {} }, { error: true }, answer(DATE, { cloud_cover_low: null })]) assert.equal(readAnswer(bad, DATE), null);
   assert.equal(readAnswer(answer(DATE), { y: 1988, m: 1, d: 1 }), null);
+});
+
+test("the night goes on into the next day's hours, or grows colder where nobody has them", () => {
+  const known = readAnswer(answer(DATE, { temperature_2m: (i) => (i < 10 * 24 ? 12 : 4), rain: (i) => (i < 10 * 24 ? 0 : 1) }, 24), DATE), dry = readAnswer(answer(DATE, { rain: 0 }), DATE);
+  assert.equal(known.before.wet, dry.before.wet, "what falls tomorrow does not lie there today");
+  const night = createSky(DATE, known), guess = createSky(DATE, dry), before = createSky(DATE, { ...known, hours: Object.fromEntries(Object.entries(known.hours).map(([k, v]) => [k, v.slice(0, 24)])) });
+  assert.ok(night.at(1440 + 180).temp < 5 && night.at(1440 + 180).rain > 0 && night.at(1440 + 180).wet > 0.5);
+  assert.ok(guess.at(1440 + 300).temp < 11 && guess.at(1440 + 300).temp >= 9, `${guess.at(1440 + 300).temp} degrees`);
+  assert.ok(guess.at(1440 + 300).goneEast !== guess.at(1440).goneEast, "the clouds do not stop at midnight");
+  for (let t = 0; t < 1340; t += 7) assert.deepEqual(night.at(t), before.at(t), "and the day and the evening are as they were");
 });
 
 test("the sky is asked for once, kept, and clear when there is none to be had", async (t) => {
@@ -91,7 +101,7 @@ test("a sky is the same for everybody, runs on without a jump, and stays within 
   for (const [name, a, b] of [["a record", createSky(DATE, hours), createSky(DATE, hours)], ...Object.keys(MADE).map((k) => [k, madeSky(DATE, k), madeSky(DATE, k)])]) {
     assert.deepEqual(a.strikes, b.strikes);
     let last = null;
-    for (let t = 0; t < 1440; t += 0.5) {
+    for (let t = 0; t < 2880; t += 0.5) {
       const now = a.at(t);
       if (t % 60 === 0) assert.deepEqual(now, b.at(t));
       for (const k of ["low", "mid", "high", "cover", "sun", "mist", "dark", "thunder", "wet", "pools", "drips"]) assert.ok(now[k] >= 0 && now[k] <= 1, `${name}: ${k} is ${now[k]}`);

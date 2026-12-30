@@ -8,7 +8,7 @@ import { giftWords, standing } from "./birdwords.js";
 
 const $ = (id) => document.getElementById(id), dialog = $("shoebox"), urls = new Map();
 const picture = (card) => { if (!urls.has(card.id)) urls.set(card.id, URL.createObjectURL(card.front)); return urls.get(card.id); };
-const name = (card) => escaped(`${PLACES[card.place]}, ${shortDate(card.date)}, ${card.warm} minutes`), tally = (card) => escaped(tallyWords(card.tally));
+const name = (card) => escaped(`${PLACES[card.place]}, ${shortDate(card.date)}, ${card.warm + card.after} minutes`), tally = (card) => escaped(tallyWords(card.tally));
 const forget = (id) => { URL.revokeObjectURL(urls.get(id)); urls.delete(id); };
 dialog.addEventListener("close", () => { if (dialog.open) return; dialog.innerHTML = ""; for (const id of [...urls.keys()]) forget(id); });
 

@@ -8,6 +8,7 @@ import { createTraffic, crossingsOf } from "../site/src/sim/traffic.js";
 import { sideOf, twoWay } from "../site/src/sim/sides.js";
 import { createAfternoon } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
+import { isLit } from "../site/src/sim/hours.js";
 import { SETTLE, PACE, COUNTERS } from "../site/src/sim/things.js";
 
 const PLACES = ["catford", "park"], worlds = Object.fromEntries(PLACES.map((p) => [p, loadPlace(p)])), solids = Object.fromEntries(PLACES.map((p) => [p, createSolids(worlds[p])]));
@@ -243,13 +244,13 @@ test("a bench picked from above while on foot is as far as it is from there, and
   assert.equal(state.t - t, 5);
 });
 
-test("an afternoon on foot ends at sunset, and one broken off begins again from the bench that was left", () => {
+test("a day on foot ends at dawn, and one broken off begins again from the bench that was left", () => {
   const round = sitting(), { state } = round, { seat } = state;
   round.getUp({ x: 1, y: 2 });
   const kept = checkedRound(round.keep()), again = createRound(round.afternoon, undefined, kept);
   assert.ok(again.resumed && again.state.seat === seat && !again.state.afoot);
-  round.pass(600);
-  assert.equal(state.over, "sunset");
+  for (let i = 0; i < 4 && !state.over; i++) round.pass(1500);
+  assert.equal(state.over, "dawn");
 });
 
 test("a door is gone in by from in front of it, looking at it", () => {
@@ -265,6 +266,7 @@ test("the door of a shop is at its front, and can be walked up to", () => {
   for (const door of catford.doors) {
     const shop = catford.shops.find((s) => s.room === door.does && Math.hypot(s.door.x - door.x, s.door.y - door.y) < 1), a = (door.f * Math.PI) / 180;
     assert.ok(shop && COUNTERS[shop.room]);
+    assert.ok(shop.hours?.always || (isLit(shop, 900) && isLit(shop, 1500) && !isLit(shop, 1700) && !isLit(shop, 500)), "open late, and not all night");
     for (const far of [0.4, 0.8, 1.6, 2.2]) {
       const at = { x: door.x + Math.sin(a) * far, y: door.y + Math.cos(a) * far };
       assert.ok(roomFor(solids.catford, at.x, at.y, WIDE), `${far} m in front`);

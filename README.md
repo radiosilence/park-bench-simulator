@@ -1,6 +1,6 @@
 # Park Bench Simulator
 
-An afternoon in a London park, spent on its benches: the last three hours of sun, or any other daylight on any date. Every minute sat settled
+An afternoon in a London park, spent on its benches: the last three hours of sun, or any other hour of any date, and as much of the night as anybody likes. Every minute sat settled
 and comfortable counts, whatever is done with it. The bag holds the same eight things every afternoon, and any of them can
 come out on any bench, at any time, as often as anybody likes. The shadows are the real ones: a laser scan of the place, and
 the sun where it would be.
@@ -53,7 +53,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
-the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
+the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to the next one, fractions of a minute allowed; after midnight it goes on past 24, so that `25:05` is five past one), `seat`, `end` (0 left, 1
 right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up`, `view=end`, `view=foot` (with `x` and `y` in metres of the scan, beside the bench if left out) or `view=counter` (in the first shop that has one, with `ask` for a thing it has and `asked` for how many seconds ago), `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen`, `damp` or `gale`: made up in place of the
@@ -109,7 +109,29 @@ at 5% holds 500 × 5 / 1000 = 2.5. The running total is beside the date, and the
 cards kept before they were counted leave the line out. From one unit up the picture swims a little. The footer turns
 that off, and reduced motion never has it.
 
-What a shop has over the counter goes into the bag, stays there for the afternoon and can be had on any bench. Nobody pays, nothing runs
+### After sunset
+
+The sun goes down on whoever is there, and nothing stops. The afternoon is settled at that minute (`well` in
+`sim/round.js`), which is when its best is kept, so staying on never beats it; the minutes after it are counted apart, as `late`. The sitting is over when somebody goes home.
+
+There is no sun to be out of at night, so what makes a sitter cold is the temperature of the hour (`nip` in
+`sim/things.js`): never on a warm night, after about 40 minutes at ten degrees and after 10 at freezing. Any one of these keeps it
+off for as long as it is there (`warmth` in `sim/round.js`): somebody on the bench, a dog on the feet, a tea or a coffee
+that is out, music, or a shop front with its lights on within twelve metres. A cold can does what it does in the shade,
+for whatever is left of its 25 minutes. `sim/hours.js` says which fronts are lit.
+
+`state.t` goes on past 1440 at midnight, in the minutes of the day that the afternoon belongs to, until `afternoon.dawn`.
+`afternoon.wall` is what a clock says at such a minute, which on two nights of the year is an hour out from that, and
+`afternoon.dateAt` the date. At dawn the card is posted and the next day begins on the same bench with everything on it
+(`tomorrow`). A page opened between sunset and sunrise offers the night that is going on, at the time that it is (`present` in `afternoons.js`).
+
+Regulars keep their own hours and go home at them. Somebody else comes by now and then, until eleven at night in the park and half past two
+in the town (`planDay`), and tells a sitter which bench has the last light by it (`litTill` in `sim/afternoon.js`). The birds
+roost before dark, except for a robin where there is a lamp, and an owl can be heard in the park. A fox does a round of either
+place (`sim/fox.js`): it stops to look, eats what is thrown to it or carries it off, and runs from a dog, loud music or anybody who
+walks at it. It is never one of the friends that are made. Everything that is said after dark is in `nightwords.js`.
+
+What a shop has over the counter goes into the bag, stays there, through the night as well, and can be had on any bench. Nobody pays, nothing runs
 out, and none of it counts towards anything.
 
 An empty can, cup or box, a wrapper, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
@@ -133,7 +155,8 @@ Each date has the weather it had, from 1940 on, or is forecast to have, up to tw
 [Open-Meteo](https://open-meteo.com/), which needs no key. A browser asks once for a date and keeps up to 60 days; a
 forecast is asked for again on another day, and a refusal is left alone for ten minutes. The request names one fixed spot
 between the two places and the dates from thirteen days before, which tell what snow is lying, what is still wet and when
-there was last any sun. Without a network, or for a date that nobody has the weather of, the sky is clear.
+there was last any sun, to the day after, since a night belongs to the afternoon before it. Without a network, or for a date
+that nobody has the weather of, the sky is clear, and a night without a record grows slowly colder.
 
 The afternoons picked by hand are about the shade and have a clear sky. Any date can be given one with the box beside it,
 where the date is chosen and in the clock on the bench. When today has no sun, the cover says so and offers the last day
@@ -337,6 +360,8 @@ the label that appears to whoever walks up to the door. A shop whose table entry
 `pipeline/shops.mjs`, and with it a counter to be served at. `COUNTERS` in `sim/things.js` has what each counter sells, `FARE` how
 long that lasts on a bench, `SHOPS` in `words.js` what is said, and `draw/counter.js` the room and whoever works there. The front of
 that shop is drawn open while somebody is inside, so the street behind them is the street itself. The room is in the picture only then.
+The door is offered while the front has its lights on (`isLit` in `sim/hours.js`). After that its label says when the shop opens
+again, and does nothing. Whoever is at the counter at closing time is served until they leave.
 
 ### What moves
 
@@ -370,10 +395,10 @@ railing is lower than a sitter's heart, so the rules ignore it; it does stop any
 
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 The park's own sounds and the title's tune are made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
-noise and plain waves; there are no recordings. Every afternoon that ends leaves a postcard: at sunset, on
-the way to another bench, by going home, or by beginning another over it once there has been time to settle. The best
+noise and plain waves; there are no recordings. Every afternoon that ends leaves a postcard: by going home, at
+the next sunrise, or by beginning another over it once there has been time to settle. The best
 picture so far is put aside as the afternoon goes on, with its front already printed, and what goes on the back is kept
-with the afternoon, so that a page that goes before the end still leaves one (`putAside` and `post` in `site/src/cards.js`).
+with the afternoon, so that a page that goes before the end still leaves one (`putAside` and `post` in `site/src/cards.js`). The night has a picture of its own, and the card is of whichever half had more minutes that counted.
 Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
 `checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
 
@@ -479,6 +504,18 @@ a sign can be read from any bench for little.
 `pipeline/street.mjs` has the rest: `LOOKS` for how each building is laid out, coloured and roofed (`draw/houses.js` prints
 them), `BUILT` for what the map lacks, `THINGS` that stand on the pavement, the `YARDS`, `WALLS` and `BUSHES` before the
 buildings, and `LITTER` for where leaves lie in winter. Everybody walks round the walls. A stretch of the road may have lists of its own in another file, for `dress()` and `shops()`.
+
+`draw/night.js` turns the street down after sunset. The colours that everything shares go dark, and where lamplight falls is painted, seen from above, into two
+small maps: one of the whole street, painted once from `lampsOf()`, and a finer one round the eye, painted for each picture with the headlamps in it. `plate()` looks
+the light up for each pixel and prints it in two flat steps, so the number of lamps does not change what a picture costs. None of it is on until the sun is about to set. The lamps themselves are in
+`lightsOf()` in `sim/hours.js`, so that the rules and the picture have the same ones, and a lamp post that `sim/kerbside.js` would stand on top of something else slides along the kerb.
+
+Each front opens and shuts at its own hour, and its panes, sign and light on the pavement go with it. Nobody has looked those hours up: `pipeline/hours.mjs` has usual ones
+for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts. `isLit()` is the one question to ask of a front.
+Minutes go on past midnight, so that 1500 is one in the morning. The signals show green or red with the traffic, and the red or green figure with them.
+
+Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw
+its shadows and the same clouds cover it. How strong it is goes by its phase. It is the only light that the park has.
 
 `PAINT` in the same file is what is painted on the road from the lights to the bookshop: lines, dashes, zigzags and words,
 measured from the kerbs given in `ROAD`. It becomes `paint` in the scene, which any stretch may add to, and `draw/paint.js`

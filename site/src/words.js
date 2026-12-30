@@ -212,7 +212,7 @@ const some = (n, one) => `${plain(n)} ${one}${n === 1 ? "" : "s"}`;
 export const unitWords = (units) => some(units, "unit");
 /** What was drunk and smoked, or nothing. Cards from before it was counted have no tally. */
 export const tallyWords = (tally) => (tally ? [tally.units && unitWords(tally.units), tally.cans && some(tally.cans, "can"), tally.rollups && some(tally.rollups, "rollup")].filter(Boolean).join(", ") : "");
-export const clockWords = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
+export const clockWords = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
 const HOURS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];
 const PARTS = { 5: "five past", 10: "ten past", 15: "quarter past", 20: "twenty past", 25: "twenty-five past", 30: "half past", 35: "twenty-five to", 40: "twenty to", 45: "quarter to", 50: "ten to", 55: "five to" };
 /** The way a person says it, rounded down so that nobody's word is worth less than the sun. */
@@ -268,6 +268,7 @@ export const SHOPS = {
 export const COUNTER = {
   how: "Pick whatever you like. It goes in your bag, and any bench will do to have it on.",
   bagged: (again) => (again ? "That's in the bag with the rest." : "It's in your bag now, for whichever bench you like."),
+  shut: (time) => `Shut. Opens again at ${time}`,
   warm: (all) => ` The ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0]} from the shop ${all.length > 1 || /s$/.test(all[0]) ? "are" : "is"} in your bag.`,
 };
 

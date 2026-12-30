@@ -4,11 +4,11 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
-import { createPerson, cap } from "./people.js";
+import { createPerson, cap, dressFace, drawFace, FACE_BONES } from "./people.js";
 import { BONE } from "./body.js";
 import { bird, menu } from "./takeaway.js";
 import { burger, popCan, wing, wingsBox, wrapper } from "./fare.js";
-import { face, front } from "./shopfronts.js";
+import { face, frontsShape } from "./shopfronts.js";
 import { PRINT } from "./vehicles.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
@@ -21,7 +21,7 @@ const KEPT = { wings: { at: [3.35, 1.42, -2.72], from: [3.3, STANDS] }, burger: 
 const HANDED = [2.52, COUNTER.top + 0.002, -2.62], HOME = [2.55, STANDS], TILL = 1.72;
 
 const STAFF = {
-  manner: { speed: 1.35, cycle: 1.0, arms: 0.3, tall: 1, lean: 0.02, curious: 0.5 }, coat: "#e9e2cf", legs: "#33383d", skin: "#b9825c", hair: "#33291f", shoes: "#2b3238", skirt: 0.84, short: true, open: false, head: { bun: true, draw: cap("#c8302a") },
+  manner: { speed: 1.35, cycle: 1.0, arms: 0.3, tall: 1, lean: 0.02, curious: 0.5 }, coat: "#e9e2cf", legs: "#33383d", skin: "#b9825c", hair: "#33291f", shoes: "#2b3238", skirt: 0.84, short: true, open: false, head: { bun: true, moves: true, draw: cap("#c8302a") }, extra: FACE_BONES,
   // An apron, tied behind.
   dress(s, p) {
     const H = p.hip, RED = "#c8302a";
@@ -29,7 +29,10 @@ const STAFF = {
     s.tube(BONE.pelvis, [[0, H - 0.34, -0.012, 0.212], [0, H - 0.1, -0.012, 0.204], [0, H + 0.05, -0.012, 0.184]], RED, { sides: 20, squash: 0.74 });
     for (const k of [-1, 1]) s.tube(BONE.chest, [[k * 0.1, H + 0.28, -0.122, 0.008], [k * 0.075, H + 0.42, -0.09, 0.008], [k * 0.05, H + 0.48, 0.02, 0.008]], RED, { sides: 5 });
     s.box(BONE.chest, 0.055, H + 0.25, -0.131, 0.06, 0.024, 0.006, "#f3efe4");
+    dressFace(s, STAFF);
   },
+  things: () => ({ glad: 0 }),
+  carry(b, dt, { smiles = 0.4 }, t) { t.glad += (smiles - t.glad) * Math.min(1, dt * 5); drawFace(b, t.glad); },
 };
 
 /** What is there whoever is served, from the floor up. */
@@ -97,18 +100,18 @@ export function createCounter(shop, { plate, material, ground, shut, calm = fals
   const group = new THREE.Group(), out = v3(dy, 0, dx), way = new THREE.Matrix4().makeBasis(v3(dx, 0, -dy), v3(0, 1, 0), out).setPosition(ax, z, -ay), tubes = out.clone().multiplyScalar(0.62).addScaledVector(v3(dx, 0, -dy), 0.3).add(v3(0, 0.72, 0)).normalize();
   const indoors = solidMaterial({ ...plate, uTubes: { value: tubes } }, { marks: ROOM, settles: false, head: "uniform vec3 uTubes;" });
   group.applyMatrix4(way);
-  const add = (build, paint = indoors) => { const b = builder(); build(b); const m = new THREE.Mesh(b.geometry(), paint); m.frustumCulled = false; group.add(m); return m; };
+  const put = (shape, paint = indoors) => { const m = new THREE.Mesh(shape, paint); m.frustumCulled = false; group.add(m); return m; }, add = (build) => { const b = builder(); build(b); return put(b.geometry()); };
   add((b) => furnish(b, shop, l));
-  add((b) => front(b, { ...shop, wall: [0, 0, l, 0], open: "through" }, () => 0), material);
+  put(frontsShape([{ ...shop, wall: [0, 0, l, 0], open: "through" }], () => 0), material);
   const goods = { wings: add((b) => { wingsBox({ into: b }); }), burger: add((b) => { wrapper(b); burger(b, new THREE.Matrix4().makeTranslation(0, 0.002, 0)); }), pop: add((b) => popCan(b)) };
   goods.wings.rotation.y = Math.PI;
   const staff = createPerson(STAFF, { material: indoors, casts: { add: (m) => { m.frustumCulled = false; group.add(m); return m; } }, ground: () => FLOOR, seed: 23, calm });
   staff.show();
   group.visible = false;
   const asked = [], home = { to: HOME, face: Math.PI };
-  let job = null;
+  let job = null, greets = 0; // seconds left of a wider smile
   const back = way.clone().invert(), world = ([x, y, d]) => v3(x, y, d).applyMatrix4(way);
-  function reset() { asked.length = 0; job = null; for (const m of Object.values(goods)) m.visible = false; staff.place(...HOME, Math.PI); staff.move(1 / 30, home); }
+  function reset() { asked.length = 0; job = null; for (const m of Object.values(goods)) m.visible = false; greets = 6; staff.place(...HOME, Math.PI); staff.move(1 / 30, home); }
   reset();
   return {
     group, shop,
@@ -125,6 +128,8 @@ export function createCounter(shop, { plate, material, ground, shut, calm = fals
       if (!group.visible) return;
       job ??= asked.shift() ?? null;
       const look = v3().copy(eye).applyMatrix4(back).toArray();
+      greets = Math.max(0, greets - dt);
+      home.smiles = greets > 0 || job?.stage === "give" ? 1 : 0.4;
       if (!job) return staff.move(dt, { ...home, look });
       const { kind, stage } = job, kept = KEPT[kind], thing = goods[kind], { hands } = staff.body.joints, close = ([x, d], by) => Math.hypot(staff.at[0] - x, staff.at[2] - d) < by;
       job.t += dt;

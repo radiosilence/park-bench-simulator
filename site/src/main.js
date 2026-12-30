@@ -6,7 +6,7 @@ import { createPlay } from "./play.js";
 import { createSound } from "./sound.js";
 import { createTape } from "./music/tape.js";
 import { showEnding } from "./ending.js";
-import { afternoons, PLACES, PICKED, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
+import { afternoons, present, PLACES, PICKED, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
 import { putAside, post, shoebox, tallyOf } from "./cards.js";
 import { openShoebox } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
@@ -17,6 +17,7 @@ import { KIND, TODAY, ANY_DAY, NO_SUN, LAST_SUN } from "./skywords.js";
 import { createPace } from "./pace.js";
 import { createMaking } from "./making.js";
 import { shortDate, dateWords, clockWords, escaped, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ELSEWHERE, MAKING } from "./words.js";
+import * as N from "./nightwords.js";
 import { RULES, SETTLE } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
@@ -118,7 +119,7 @@ function cover() {
   if (($("box").hidden = !played && !latest("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : played ? "Sit down" : "Sit down for the first time";
-  const how = !left ? (news || sunless ? "" : COVER) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
+  const how = !left ? (news || sunless ? "" : played && present().t !== null ? N.COVER : COVER) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
   $("cover").querySelector("p").textContent = [news, how, sunless].filter(Boolean).join(" ");
 }
 async function title() {
@@ -134,11 +135,11 @@ async function title() {
 
 /** Says so on the cover when today has no sun, and offers the last day that had. The first afternoon is always a sunny one, so nobody is told before that. */
 async function withoutSun() {
-  const mine = turn, sky = skyFor({ date: today() });
+  const mine = turn, { date, t } = present(), sky = skyFor({ date });
   await sky.come;
-  const kind = kindOf(sky.sky), sun = SUNNY.includes(kind) ? null : await lastSunny();
-  if (mine !== turn || SUNNY.includes(kind)) return;
-  sunless = `${NO_SUN[kind]}${sun ? ` ${LAST_SUN(sun)}` : ""}`;
+  const kind = kindOf(sky.sky), light = t === null && SUNNY.includes(kind), sun = light ? null : await lastSunny();
+  if (mine !== turn || light) return;
+  sunless = `${t === null ? NO_SUN[kind] : N.NO_SUN}${sun ? ` ${LAST_SUN(sun)}` : ""}`;
   cover();
   if (!sun) return;
   $("sunny").textContent = `Sit down on ${shortDate(sun)}`;
@@ -153,9 +154,9 @@ async function send(card, spare) {
   if (latest("unsent")?.at === card.at) remember("unsent", null);
   return sent;
 }
-const cardOf = ({ place, date, sky }, { warm, strip, units, cans, rollups }, back) => ({ place, date, sky, at: Date.now(), warm, strip: [...strip], back, tally: tallyOf({ units, cans, rollups }) });
+const cardOf = ({ place, date, sky }, { warm, after, strip, units, cans, rollups }, back) => ({ place, date, sky, at: Date.now(), warm, after, strip: [...strip], back, tally: tallyOf({ units, cans, rollups }) });
 /** Another afternoon has been begun over this one, which ends it. One in which nobody could have settled yet leaves nothing. */
-function giveUp({ place, date, options, round, back }) { if (back && round.gone >= SETTLE) send(cardOf({ place, date, sky: options?.sky }, { ...round, warm: Math.floor(round.well + 1e-6) }, back)); }
+function giveUp({ place, date, options, round, back }) { if (back && round.gone >= SETTLE) send(cardOf({ place, date, sky: options?.sky }, { ...round, warm: Math.floor(round.well + 1e-6), after: Math.floor((round.late ?? 0) + 1e-6) }, back)); }
 
 /** Back at the title, because the afternoon in the picture has gone on in another tab, or was ended there. */
 function elsewhere() {
@@ -187,14 +188,22 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
   await making.step("sky");
   if (!come) await Promise.race([sky.come, new Promise((r) => setTimeout(r, 3000))]);
   if (mine !== turn) return null;
-  let last = 0, card = null;
+  let last = 0, card = null, settled = false;
+  /** The best of an afternoon is settled as its sun goes down, however long anybody stays after it. */
+  function settle({ warm, byHand }, kind) {
+    if (settled || !plain) return;
+    settled = true;
+    const key = scoreKey(place, date, options.seat, kind), scores = latest("well", {});
+    last = byHand ? 0 : (scores[key] ?? 0);
+    if (!byHand && warm) remember("well", { ...scores, [key]: Math.max(last, warm) });
+  }
   const away = () => setTimeout(() => { if (hold === own) elsewhere(); });
   return use((step) => createPlay({
     step, renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
     keep: plain ? (sitting) => {
       if (!sitting) own.end();
-      else if (!own.keep({ place, date, options: { seat: options.seat, end: options.end, side: options.side, start: options.start, sky: options.sky }, ...sitting })) away();
+      else if (!own.keep({ place, date, options: { seat: options.seat, end: options.end, side: options.side, start: options.start, now: options.now, sky: options.sky }, ...sitting })) away();
     } : undefined,
     onPicture: (moment) => putAside({ place, date, sky: options.sky, ...moment }, plain),
     onDay: async (day, kept, { sky, ...seated }) => {
@@ -205,15 +214,22 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       next.clock(true);
       $("day").focus({ preventScroll: true });
     },
+    // The night has run into the next day. It is laid once the frame that it was light in is over.
+    onDawn: (day, next, seated) => setTimeout(async () => {
+      if (mine !== turn) return;
+      const air = carried(place, date, options.sky), laid = await lay({ place, date: day, options: { ...seated, ...air }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain, left: next, held: plain ? sittings.take() : null });
+      if (!laid) return;
+      show("margin");
+      laid.start();
+    }),
     // Nor does it count: only what was sat through from its beginning is a score.
-    onScore({ state: { warm, byHand, ...state }, back, spare }, kind) {
+    onSunset({ state }, kind) { if (!own?.lost) settle(state, kind); },
+    onScore({ state, back, spare }, kind) {
       // One that another tab has taken up is counted there.
       if (own?.lost) return away();
-      card = send(cardOf({ place, date, sky: options.sky }, { warm, ...state }, back), spare);
+      card = send(cardOf({ place, date, sky: options.sky }, state, back), spare);
       if (!plain) return;
-      const key = scoreKey(place, date, options.seat, kind), scores = latest("well", {});
-      last = byHand ? 0 : (scores[key] ?? 0);
-      if (!byHand) remember("well", { ...scores, [key]: Math.max(last, warm) });
+      settle(state, kind);
       remember("played", latest("played", 0) + 1);
     },
     onOver(result) {
@@ -251,7 +267,7 @@ async function choose(place = recall("place", "park"), sent = null) {
     sky.come.then(() => {
       const kind = kindOf(sky.sky), best = scores[scoreKey(a.place, a.date, a.options.seat, kind)];
       if (kind !== "clear") b.querySelector("span").textContent += `, ${KIND[kind]}`;
-      if (best) b.insertAdjacentHTML("beforeend", `<em>${escaped(best)}</em>`);
+      if (best && a.options.now === undefined) b.insertAdjacentHTML("beforeend", `<em>${escaped(best)}</em>`);
     });
   }
   pick(list.find((a) => a.id === picked?.id && a.place === place) ?? list.find((a) => a.place === place));
@@ -274,9 +290,9 @@ async function pick(afternoon) {
     setStart(picked.options.start);
     dial.sky(air());
   };
-  const { sunrise, sunset, start: usual } = laid.afternoon;
+  const { sunrise, sunset, dawn, wall, start: usual } = laid.afternoon;
   // The hands go round by themselves until somebody takes hold of them, and stay where they are put.
-  dial.show(afternoon.date, { t: usual, sunrise, sunset }, {
+  dial.show(afternoon.date, { t: usual, sunrise, sunset, dawn, wall }, {
     ...air(),
     hold: (on) => { if (picked.options.start === undefined) laid.hold(on ? $("sweep").valueAsNumber : null); },
     turn: (t) => { laid.hold(t); setStart(t === usual ? undefined : t); },
@@ -287,7 +303,7 @@ async function pick(afternoon) {
     },
   });
   sky.come.then(about);
-  if (picked.options.start !== undefined) { setStart(Math.min(sunset - 1, Math.max(sunrise, picked.options.start))); laid.hold(picked.options.start); dial.at(picked.options.start); }
+  if (picked.options.start !== undefined) { setStart(Math.min(dawn - 1, Math.max(sunrise, picked.options.start))); laid.hold(picked.options.start); dial.at(picked.options.start); }
   $(typed ?? "begin").focus({ preventScroll: true });
 }
 /** The time an afternoon is to begin at, if somebody has set one, and three hours before sunset if not. */

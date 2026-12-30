@@ -5,6 +5,7 @@ import path from "node:path";
 import { gunzip, unpackRows, unpackPlane, write } from "./pack.mjs";
 import { street } from "./street.mjs";
 import { shops } from "./shops.mjs";
+import { hours } from "./hours.mjs";
 import { south as southern } from "./south.mjs";
 import { landmarks } from "./north.mjs";
 import { between } from "./between.mjs";
@@ -189,7 +190,7 @@ console.log("greens", JSON.stringify(greens({ local, scene: map, w: W, h: H, gro
 map.bins.push(...bins("catford", map.seats));
 // What shows between the towers and at the ends of the side roads, beyond the eastern edge of the crop: walls and roofs, to be looked at and no more.
 map.beyond = scene.buildings.map((b) => ({ p: shift(b.p).map((q) => q.map(Math.round)), h: b.h, z: b.z })).filter(({ p, h }) => h > 5 && p.every(([x]) => x > W) && p.some(([x, y]) => x < W + 180 && y > 250 && y < H));
-console.log("looks", street(map), "shops", shops(map), "landmarks", JSON.stringify(landmarks({ scene: map, w: W, h: H, above, under })), "south", southern({ scene: map, w: W, h: H, ground, above, under }), "between", JSON.stringify(between({ scene: map, w: W, h: H, ground, above, under })));
+console.log("looks", street(map), "shops", shops(map), "landmarks", JSON.stringify(landmarks({ scene: map, w: W, h: H, above, under })), "south", southern({ scene: map, w: W, h: H, ground, above, under }), "between", JSON.stringify(between({ scene: map, w: W, h: H, ground, above, under })), "hours", hours(map));
 let low = Infinity, high = 0;
 for (let i = 0; i < ground.length; i++) { low = Math.min(low, ground[i] * 0.05); high = Math.max(high, ground[i] * 0.05 + above[i] * 0.1); }
 const whole = { ...map, minH: round(low - 0.1), maxH: round(high) };

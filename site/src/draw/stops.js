@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
-import { letter } from "./vehicles.js";
+import { letter, SHOWN } from "./vehicles.js";
 import { createPerson } from "./people.js";
 import { shade } from "./skin.js";
 import { BONE } from "./body.js";
@@ -38,9 +38,9 @@ export function createStops({ world, traffic, material, casts, group, ground, lo
   const { lanes } = traffic, eye = new THREE.Vector3(), free = [], people = [], solids = solidsOf(world);
   const sign = builder(), POST = shade("#5d6b6c", 1), RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1);
   sign.tube([[0, -0.2, 0, 0.045], [0, 2.75, 0, 0.04]], POST, { sides: 8 });
-  sign.box(0.3, 2.42, 0, 0.52, 0.52, 0.04, RED);
-  for (const s of [-1, 1]) { sign.box(0.3, 2.42, s * 0.022, 0.46, 0.17, 0.005, PALE); letter(sign, "BUS", 0.11, (u, v) => [0.3 + s * u, 2.37 + v, s * 0.028], shade("#33424e", 1)); }
-  sign.box(0, 1.5, 0.05, 0.24, 0.4, 0.03, PALE); sign.box(0, 1.52, 0.067, 0.18, 0.24, 0.004, shade("#8f9a94", 1));
+  sign.box(0.3, 2.42, 0, 0.52, 0.52, 0.04, RED, SHOWN);
+  for (const s of [-1, 1]) { sign.box(0.3, 2.42, s * 0.022, 0.46, 0.17, 0.005, PALE, SHOWN); letter(sign, "BUS", 0.11, (u, v) => [0.3 + s * u, 2.37 + v, s * 0.028], shade("#33424e", 1)); }
+  sign.box(0, 1.5, 0.05, 0.24, 0.4, 0.03, PALE, SHOWN); sign.box(0, 1.52, 0.067, 0.18, 0.24, 0.004, shade("#8f9a94", 1));
   const shape = sign.geometry(), stops = lanes.map((lane) => { const post = casts.add(new THREE.Mesh(shape, material)); post.frustumCulled = post.visible = false; group.add(post); return { lane, post, on: false, waiting: [], due: 0, bus: null }; });
   const seen = (camera, x, y) => { eye.set(x, ground(x, y) + 1, -y).project(camera); return eye.z < 1 && Math.abs(eye.x) < 1.15 && Math.abs(eye.y) < 1.4; };
   const roads = world.lines.filter((l) => l.k === "road" || l.k === "service").flatMap(({ p, w }) => p.slice(1).map((q, i) => [...p[i], q[0] - p[i][0], q[1] - p[i][1], w / 2]));
@@ -81,6 +81,7 @@ export function createStops({ world, traffic, material, casts, group, ground, lo
   return {
     /** Whoever is at a stop and the posts of the stops, as shapes for sim/walk.js. */
     get shapes() { return [...people.filter((one) => one.p.mesh.visible).map(({ p }) => ({ x: p.at[0], y: -p.at[2], r: 0.24 })), ...stops.filter(({ post }) => post.visible).map(({ post: { position: at } }) => ({ x: at.x, y: -at.z, r: 0.08 }))]; },
+    get flags() { return stops.filter(({ post }) => post.visible).map(({ post: { position: p } }) => ({ x: p.x, y: -p.z })); },
     settle(seat) {
       for (const one of [...people]) leave(one);
       for (const stop of stops) {

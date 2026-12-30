@@ -107,9 +107,9 @@ export function createGlow(world, plate, ground) {
   const g = new THREE.BufferGeometry();
   for (const [name, list, size] of [["position", position, 3], ["hue", hue, 3], ["strong", strong, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { uDusk: plate.uDusk }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60,
+    uniforms: { uDusk: plate.uDusk, uLamps: plate.uLamps }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60,
     vertexShader: "attribute vec3 hue; attribute float strong; varying vec4 vLight; void main() { vLight = vec4(hue, strong); gl_Position = projectionMatrix * (viewMatrix * vec4(position, 1.0)); }",
-    fragmentShader: "uniform float uDusk; varying vec4 vLight; void main() { gl_FragColor = vec4(vLight.rgb, vLight.a * uDusk * 0.46); }",
+    fragmentShader: "uniform float uDusk, uLamps; varying vec4 vLight; void main() { gl_FragColor = vec4(vLight.rgb, vLight.a * uDusk * (1.0 - uLamps) * 0.46); }",
   }));
   mesh.renderOrder = 1;
   return mesh;

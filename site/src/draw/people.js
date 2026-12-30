@@ -51,8 +51,8 @@ function clothe(s, look, p) {
   b(0, 0.155, 0, 0.083, 0.106, 0.092, skin, { fine: 20 });
   b(0, 0.1, -0.03, 0.056, 0.05, 0.056, skin);
   b(0, 0.146, -0.094, 0.0155, 0.026, 0.024, skin, { fine: 10 });
-  for (const k of SIDES) { b(k * 0.033, 0.172, -0.085, 0.0072, 0.0095, 0.005, DARK, { fine: 8 }); b(k * 0.034, 0.194, -0.084, 0.017, 0.0038, 0.005, shade(hair, 0.85), { fine: 8, turn: [0, 0, -k * 0.12] }); b(k * 0.084, 0.148, 0.004, 0.013, 0.026, 0.019, shade(skin, 0.94), { fine: 10 }); }
-  b(0, 0.107, -0.0845, 0.018, 0.0032, 0.005, shade(skin, 0.68), { fine: 8 });
+  for (const k of SIDES) { b(k * 0.033, 0.172, -0.085, 0.0072, 0.0095, 0.005, DARK, { fine: 8 }); if (!head.moves) b(k * 0.034, 0.194, -0.084, 0.017, 0.0038, 0.005, shade(hair, 0.85), { fine: 8, turn: [0, 0, -k * 0.12] }); b(k * 0.084, 0.148, 0.004, 0.013, 0.026, 0.019, shade(skin, 0.94), { fine: 10 }); }
+  if (!head.moves) b(0, 0.107, -0.0845, 0.018, 0.0032, 0.005, shade(skin, 0.68), { fine: 8 });
   if (head.beard) { b(0, 0.094, -0.036, 0.066, 0.058, 0.058, head.beard); b(0, 0.121, -0.083, 0.03, 0.009, 0.016, head.beard); }
   if (hair) {
     b(0, 0.192, 0.022, 0.091, 0.092, 0.09, hair, { fine: 20 });
@@ -69,6 +69,19 @@ export const cap = (colour) => ({ b }) => { b(0, 0.222, 0.008, 0.094, 0.066, 0.0
 export const bobble = (colour, pom) => ({ b, s, N, u, B }) => { s.tube(B, [[0, N + u(0.185), u(0.006), u(0.098)], [0, N + u(0.215), u(0.006), u(0.099)]], shade(colour, 0.84), { sides: 18 }); b(0, 0.222, 0.008, 0.094, 0.085, 0.096, colour); b(0, 0.315, 0.012, 0.034, 0.034, 0.034, pom); };
 const band = (colour) => ({ s, N, u, B }) => s.tube(B, [[0, N + u(0.198), u(0.004), u(0.0935)], [0, N + u(0.224), u(0.006), u(0.0915)]], colour, { sides: 18 });
 const felt = (colour, ribbon) => ({ b, s, N, u, B }) => { b(0, 0.225, 0.004, 0.142, 0.012, 0.15, colour); s.tube(B, [[0, N + u(0.226), u(0.006), u(0.099)], [0, N + u(0.3), u(0.012), u(0.082)], [0, N + u(0.318), u(0.012), u(0.05)]], colour, { sides: 18 }); s.tube(B, [[0, N + u(0.232), u(0.006), u(0.1)], [0, N + u(0.256), u(0.007), u(0.0965)]], ribbon, { sides: 18 }); };
+
+/** A mouth that can smile and brows that go up with it, on five bones, for a look whose head `moves`. */
+export const FACE_BONES = 5;
+export function dressFace(s, { skin, hair }) {
+  s.cord([X, X + 1, X + 2], 0.0042, shade(skin, 0.55), { sides: 6 });
+  for (const [i, k] of SIDES.entries()) s.ball(X + 3 + i, 0, 0, 0, 0.017, 0.0038, 0.005, shade(hair, 0.85), { fine: 8, turn: [0, 0, -k * 0.12] });
+}
+/** Puts the face on: `glad` is from 0, at rest, to 1. */
+export function drawFace(b, glad) {
+  const at = (x, y, f) => from(b.neck, b.skull, x, y, f);
+  for (const [i, k] of SIDES.entries()) { b.put(i * 2, at(k * mix(0.021, 0.029, glad), mix(0.1085, 0.115, glad), mix(0.0855, 0.0835, glad)), b.skull); b.put(3 + i, at(k * 0.034, mix(0.195, 0.2, glad), 0.084), b.skull); }
+  b.put(1, at(0, mix(0.1045, 0.088, glad), mix(0.09, 0.0965, glad)), b.skull);
+}
 
 const shapes = new WeakMap(); // by material, since that is made and thrown away with each afternoon
 

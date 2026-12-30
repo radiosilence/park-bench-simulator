@@ -289,6 +289,17 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       if (call?.p) { if (lane) walks.push({ kind: call.kind, home: here, p: call.p, dir: call.side, leaving: true, heard: true, u: 0, back: 0 }); else call.p.show(false); }
       call = { state: "comes", home: here, kind: callerOf(caller.who), who: caller.who, new: true, since: 0 };
     },
+    /** Whether there is room for an animal at a place, off the road. */
+    open: (x, y) => free(x, y) && !["water", "road"].includes(ground.kind(x, y)),
+    /** Has the fox where sim/fox.js says that it is, or nowhere. */
+    fox(dt, fox, eyes) {
+      const d = fox || kennel.has("fox") ? dogOf("fox") : null;
+      if (!d) return;
+      if (!fox) return void d.show(false);
+      if (!d.mesh.visible) { d.place(fox.x, -fox.y, fox.to ? Math.atan2(fox.to.x - fox.x, fox.to.y - fox.y) : 0); d.show(); }
+      const [x, y, z] = eyes;
+      d.move(dt, { to: [fox.x, -fox.y], through: true, speed: Math.min(4, Math.hypot(fox.x - d.at[0], fox.y + d.at[2]) * 5), look: fox.doing === "goes" || fox.sniffs ? null : [x, z, -y], sniff: fox.sniffs, keen: 0 });
+    },
     /** The dog here puts its head back, if it is the kind that does. */
     sing() { if (hound) hound.sings = 2.2; },
     /** Where everybody on their feet is, and how much room they take up to either side. */

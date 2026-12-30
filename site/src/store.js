@@ -33,9 +33,9 @@ const CHECKS = {
   over: (v) => list(v).filter(name),
   /** An afternoon broken off: where and when it was, how it was dealt, how far it had got, and whose it is. */
   sitting: (v) => {
-    const { place, date, options, round, made, speaker, back, worth, id, n, clue, rollup, tune } = object(v), checked = checkedRound(round), { seat, end, side, start, sky } = object(options);
+    const { place, date, options, round, made, speaker, back, worth, id, n, clue, rollup, tune } = object(v), checked = checkedRound(round), { seat, end, side, start, now, sky } = object(options);
     if (!oneOf(PLACES)(place) || !isDate(date) || !checked) return undefined;
-    const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1, ...(side === 0 || side === 1 ? { side } : {}) } : {}), ...(count(start) < 24 * 60 ? { start } : {}), ...(oneOf(MADE)(sky) ? { sky } : {}) };
+    const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1, ...(side === 0 || side === 1 ? { side } : {}) } : {}), ...(count(start) < 48 * 60 ? { start } : {}), ...(count(now) < 48 * 60 ? { now } : {}), ...(oneOf(MADE)(sky) ? { sky } : {}) };
     return { place, date: { y: date.y, m: date.m, d: date.d }, options: dealt, round: checked, made: list(made).filter(oneOf(byId)), speaker: !!speaker,
       ...(back ? { back: { lines: texts(back.lines), to: texts(back.to) } } : {}), ...(Number.isFinite(worth) ? { worth } : {}),
       ...(name(id) ? { id, n: count(n) ?? 0 } : {}), ...(count(object(clue).n) !== undefined ? { clue: { n: clue.n, typed: /^[A-Z]{1,30}$/.test(clue.typed) ? clue.typed : "", given: count(clue.given) ?? 0, since: Number.isFinite(clue.since) ? clue.since : 0 } } : {}),

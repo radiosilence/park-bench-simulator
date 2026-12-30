@@ -1,4 +1,6 @@
-import { today } from "./sim/sun.js";
+import { today, sunDay, dayAfter } from "./sim/sun.js";
+import { SPOT } from "./sim/weather.js";
+import { TONIGHT } from "./nightwords.js";
 
 export const PLACES = { park: "Beckenham Place Park", catford: "Catford" };
 const FIRST = { seat: 8, end: 1, out: "tea", says: "Tea poured, sun on your face. It won't stay there." };
@@ -13,8 +15,15 @@ export const PICKED = [
   { id: "clocks", place: "catford", date: { y: 2026, m: 10, d: 31 }, name: "After the clocks", words: "Sunset at half past four. The shade crosses the road quicker than the people do.", options: { seat: 77, end: 1 } },
 ].map((a) => ({ ...a, options: { ...a.options, sky: "clear" } }));
 
+/** Today, or from sunset until it is light again the night that is going on, which belongs to the day before it. `t` is then what the time is. */
+export function present({ y, m, d, minutes } = today()) {
+  const date = { y, m, d }, { sunrise, sunset } = sunDay(SPOT, date);
+  if (minutes >= sunrise) return { date, t: minutes < sunset ? null : minutes };
+  const before = dayAfter(date, -1), t = 1440 + minutes;
+  return { date: before, t: t + minutes - sunDay(SPOT, before).wall(t) };
+}
 export function afternoons() {
-  const { y, m, d } = today(), daily = (place) => ({ id: `today-${place}`, place, date: { y, m, d }, name: "Today", daily: true, options: {} });
+  const { date, t } = present(), daily = (place) => ({ id: `today-${place}`, place, date, name: "Today", daily: true, options: {}, ...(t !== null && { ...TONIGHT, options: { now: t } }) });
   return Object.keys(PLACES).flatMap((place) => [daily(place), ...PICKED.filter((a) => a.place === place)]);
 }
 export const FIRST_AFTERNOON = PICKED[0];

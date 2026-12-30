@@ -526,10 +526,12 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   const here = (kind) => flock.birds.filter((b) => b.kind === kind).length, due = (name, wait) => { next[name] ??= t + wait * (1 + 1.5 * foul); if (t < next[name]) return false; next[name] = undefined; return true; };
   function arrivals() {
     const nuts = flock.food.some((f) => loose(f) && f.kind !== "crumb"), crumbs = flock.food.some((f) => loose(f) && f.kind === "crumb"), home = (kind) => CAST.filter((c) => c.kind === kind && c.place === place), hour = mood.minute % 60;
-    if (mood.roosting) return;
+    // At night there is only a robin, where there is a lamp for it to sing by.
+    if (mood.roosting && !mood.lamp) return;
     const [r] = home("robin");
     if (!here("robin") && !mood.dog && due("robin", crumbs || trust(r.id) >= FRIEND ? between(1.5, 3.5) : between(14, 26))) arrive(r.id);
     if (crumbs && !here("robin")) next.robin = Math.min(next.robin ?? 1e9, t + 3);
+    if (mood.roosting) return;
     if (flock.gifts.length && next.magpie > t + 9 && !robbed) next.magpie = t + 9;
     if (!here("magpie") && (nuts || flock.gifts.length) && !mood.dog && due("magpie", between(16, 34))) for (const c of home("magpie")) { if (day(c.id).meals < KIND.magpie.meals) arrive(c.id); }
     // Friends come of their own accord; the rest are drawn by nuts, and only so many new ones in an afternoon.
@@ -613,7 +615,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     stareAt(p) { for (const b of flock.birds) if (b.kind === "crow" && isFriend(b) && b.at !== "air" && !b.holds) push(b, stare(b, p)); },
     /**
      * Lets `seconds` go by. `now` says what else is going on: the minute of the day, whether a hand is busy with the can,
-     * whether there is a can or a cup on the arm, a dog about, whether it is time to go home, whether the `speaker` is on the
+     * whether there is a can or a cup on the arm, a dog about, whether it is time to go home and there is a `lamp` lit over the bench, whether the `speaker` is on the
      * bench, and if it is playing the `music`: { title, mood, loud, nod }, with `nod` from 0 to 1 and back on every beat. The
      * `air` is { wind, gust, to, rain, cold }: metres a second near the ground, how much of a gust there is from 0 to 1, where
      * the wind blows to clockwise from north, millimetres an hour, and from 0 to 1 how much of a coat it calls for.
@@ -670,7 +672,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
  */
 export function scout(afternoon, { seat, t, used, n, roll = Math.random }) {
   const wet = afternoon.rains(t), good = goodFrom(afternoon, seat, t).filter(([, s]) => !used.has(s)).map(([walk, s]) => [walk + roll() * 2, s]);
-  if (!wet && !afternoon.sunny) return [];
+  if (t >= afternoon.sunset || (!wet && !afternoon.sunny)) return [];
   if (!good.length) return n && !wet && afternoon.last.seat !== seat && afternoon.sees(seat, afternoon.last.seat, t) ? [afternoon.last.seat] : [];
   return good.sort((a, b) => a[0] - b[0]).slice(0, n).map(([, s]) => s);
 }

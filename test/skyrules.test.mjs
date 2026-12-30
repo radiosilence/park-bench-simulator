@@ -14,6 +14,7 @@ import * as W from "../site/src/words.js";
 import { ICONS } from "../site/src/icons.js";
 import { seenDoing } from "../site/src/regularwords.js";
 import * as S from "../site/src/skywords.js";
+import * as N from "../site/src/nightwords.js";
 
 const { STRANGERS, MET, COLD } = W;
 const world = loadPlace("park"), JUNE = { y: 2026, m: 6, d: 21 }, DECEMBER = { y: 2026, m: 12, d: 21 };
@@ -45,7 +46,7 @@ test("on a grey day nothing makes you leave", () => {
   for (const seat of [8, 26, 40]) {
     const round = sit(grey, seat);
     round.open();
-    wait(round, 300);
+    wait(round, grey.minutes);
     assert.equal(round.state.warm, Math.round(grey.minutes) - SETTLE);
     assert.ok(round.fresh() && round.state.strip.every((s) => s === CLOUD));
     assert.ok(!round.state.stayed, "there was no last of the sun to stay for");
@@ -218,7 +219,7 @@ test("there is something to say for every kind of day and everybody's story", ()
 });
 
 test("whatever a counter has can be asked for, had on a bench and left there in so many words", () => {
-  for (const kind of FARES) for (const said of [W.NAMES, W.OUT, W.DONE, W.DONE_COLD, W.COLD, W.PACKED, W.GO_ON, W.LEFT, W.HANDS, W.EATS, S.WET, S.DAMP_COLD, S.DONE_WET, ICONS]) assert.ok(said[kind]?.length, kind);
+  for (const kind of FARES) for (const said of [W.NAMES, W.OUT, W.DONE, W.DONE_COLD, W.COLD, W.PACKED, W.GO_ON, W.LEFT, W.HANDS, W.EATS, S.WET, S.DAMP_COLD, S.DONE_WET, N.COLD, ICONS]) assert.ok(said[kind]?.length, kind);
   for (const [room, kinds] of Object.entries(COUNTERS)) {
     const { go, sells, hello, soon, here, more, bye } = W.SHOPS[room];
     assert.ok(go && hello.length && soon.length && bye.length, room);

@@ -22,6 +22,9 @@ import { createFlockView } from "./flock.js";
 import { createSmoke, createWind } from "./smoke.js";
 import { createSkylight, createWeather, windBelow } from "./weather.js";
 import { madeSky } from "../sim/weather.js";
+import { createNight } from "./night.js";
+import { awake } from "../sim/hours.js";
+import { moonDay, MOONLIT } from "../sim/moon.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
@@ -59,6 +62,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);
+  const night = createNight(renderer, world, plate, palette, town);
+  press.uniforms.uNight = plate.uNight;
   await step("people");
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
   scene.add(life.group);
@@ -95,6 +100,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const cells = createCells();
   await cells.sort(scene, casts, (n, of) => step("blocks", n, of));
   let from = afternoon.start;
+  /** What throws the shadows: the sun, or the moon once the sun is well down. */
+  const moon = moonDay(world, afternoon.date), aloft = { at(t) { const sun = day.at(t); return sun.altitude < MOONLIT ? moon.at(t) : sun; } };
 
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
   function sunBeams(seat) {
@@ -168,7 +175,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   }
 
   return {
-    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, twig, names, bike, empties,
+    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, night, twig, names, bike, empties,
     get settling() { return chores.length > 0; },
     /** Has it ready to be looked at, a part at a time, with what is round `seat` drawn closely if there is to be somebody on it. If the rest is to be left undone, what there is of it is let go. */
     async warmUp(step = () => {}, seat = null) { try { await warmUp(step); if (seat) this.settle(seat, true); while (chores.length) { await step("bench"); chores.shift()(); } } catch (error) { this.dispose(); throw error; } },
@@ -226,7 +233,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     },
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {
-      const drawn = shade.show(day, from, to, blend, next), now = from + (to - from) * blend, altitude = day.at(now).altitude;
+      const drawn = shade.show(aloft, from, to, blend, next), now = from + (to - from) * blend, sun = day.at(now), { altitude } = sun;
       plate.uSunTint.value.copy(palette.sun).lerp(amber, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
       skylight.show(now, altitude);
       // Benches are looked at every other minute, and again when there is another sky. The title has none that can be wet.
@@ -238,6 +245,9 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       }
       // Lamps are lit as the light goes, whether the sun is setting or the sky has shut.
       plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * THREE.MathUtils.smoothstep(skylight.now.dark, 0.3, 0.9));
+      plate.uAwake.value = plate.uDusk.value * awake(now);
+      plate.uHour.value = now;
+      night.light(sun, now, altitude < MOONLIT ? moon.at(now) : null);
       return drawn;
     },
     resize(width, height, dpr) {
@@ -280,6 +290,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
       skylight.pass(dt);
+      night.draw(near ? plate.uSeat.value : camera.position);
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
     },
@@ -290,6 +301,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
         o.skeleton?.dispose();
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }
       });
+      night.dispose();
       weather.dispose();
       skylight.dispose();
       flock.dispose();

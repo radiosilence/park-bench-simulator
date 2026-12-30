@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CEILING, SPAN } from "../sim/weather.js";
+import { NIGHT_GLSL } from "./night.js";
 
 // The light of a sky, as the plates print it. draw/shade.js and draw/plate.js take in the two pieces of shader below, so
 // that everything on the sheet is under the same clouds; draw/weather.js has what falls, blows and lies about.
@@ -71,12 +72,15 @@ float mistTo(vec3 world) {
   return min(0.965, mix(m, (floor(s) + smoothstep(0.3, 0.7, f)) / 7.0, 0.5));
 }
 
+${NIGHT_GLSL}
+
 /** One flat piece of paper printed with the light on it, \`ink\` where the sun is kept off. */
 vec3 plate(vec3 paper, float ink, float haze) {
   float lit = sunned < 0.0 ? uStrong : sunned;
   // Under cloud there is no yellow light to share, so colours keep to themselves; under a storm they go out.
   paper = max(vec3(0.0), mix(paper, vec3(dot(paper, vec3(0.3, 0.55, 0.15))), (0.24 * uGloom - 0.08) * (1.0 - lit)));
   vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.26, 1.0, lit)) * (1.0 + uFlash * 0.5);
+  if (uNight > 0.0) c = afterDark(paper, c, stands);
   c = mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink * lit), haze);
   return mix(c, uFog, mistTo(stands));
 }
@@ -102,11 +106,19 @@ vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles) { return weathered
 vec3 skyColour(vec3 dir) {
   vec3 d = normalize(dir);
   float up = max(dir.y, 0.0), toward = dot(d, uSunDir), beside = dot(normalize(dir.xz + 1e-5), normalize(uSunDir.xz + 1e-5)) * 0.5 + 0.5;
-  float near = smoothstep(0.88, 1.0, toward), open = uStrong * (1.0 - 0.75 * uGloom);
+  float near = smoothstep(0.88, 1.0, toward), open = uStrong * (1.0 - 0.75 * uGloom) * (1.0 - uNight);
   vec3 c = mix(uHorizon, uZenith, smoothstep(0.02, 0.62, up));
   c = mix(c, uEmber, uLow * (1.0 - smoothstep(0.0, 0.16 + 0.34 * beside, up)) * (0.2 + 0.8 * beside * beside));
   c = mix(c, mix(uGlow, vec3(1.0), 0.45), 0.55 * open * smoothstep(0.93, 0.999, toward));
   c = mix(c, mix(uGlow, vec3(1.0), 0.6), open * smoothstep(0.99955, 0.99965, toward));
+  if (uMoon > 0.0 && toward > 0.999) {
+    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uSunDir)), head = cross(uSunDir, side);
+    vec2 q = vec2(dot(d, side), dot(d, head)) / 0.024;
+    float r = length(q), w = fwidth(r);
+    vec3 n = q.x * side + q.y * head - sqrt(max(0.0, 1.0 - r * r)) * uSunDir;
+    float lit = smoothstep(-0.04, 0.04, dot(n, uAway)), sea = smoothstep(0.5, 0.54, noise2(q * 2.1 + 5.3));
+    c = mix(c, mix(c * 1.22 + 0.015, vec3(0.97, 0.95, 0.84) * (1.0 - 0.13 * sea), lit), uMoon * (1.0 - smoothstep(1.0 - w, 1.0, r)));
+  }
   vec2 over = aloft(d), p = dir.xz / (up + 0.22);
   vec3 lit = mix(uCloud, mix(uEmber, uCloud, 0.35), uLow * (0.25 + 0.6 * beside)), dark = mix(uCloudShade, uCloudShade * mix(vec3(1.0), uEmber, 0.4), uLow);
   // The highest are strokes of a dry brush, combed one way.
@@ -142,7 +154,7 @@ vec3 skyColour(vec3 dir) {
     sheet = mix(sheet, dark * 0.72, uGloom * smoothstep(0.66 - ww, 0.66 + ww + 0.04, wash));
     cloud = mix(cloud, sheet, full * smoothstep(0.1, 0.5, deep));
     // Thin edges in front of the sun take fire.
-    cloud = mix(cloud, mix(uGlow, vec3(1.0), 0.55), near * uStrong * (1.0 - smoothstep(0.02, 0.3, deep)) * 0.8);
+    cloud = mix(cloud, mix(uGlow, vec3(1.0), 0.55), near * uStrong * (1.0 - uNight) * (1.0 - smoothstep(0.02, 0.3, deep)) * 0.8);
     c = mix(c, cloud, body * smoothstep(0.015, 0.10, up) * 0.97);
     // A strip of light stays along the foot of a dark sky.
     c = mix(c, uHorizon, full * (1.0 - smoothstep(0.0, 0.15, up)) * 0.75);

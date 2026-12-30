@@ -58,7 +58,7 @@ const FRONTS = /* glsl */ `
         paper = mix(paper, mix(rail * 0.8, vec3(0.42, 0.52, 0.32), green), guard * max(green * step(0.3, noise2(vec2(along, up) * 7.0)), max(step(1.05, v), mix(0.4, step(0.6, fract(along / 0.12)), near))));
         glass *= 1.0 - guard * mix(0.55, 0.3 + 0.7 * green, near);
         if (y < 0.0) { paper = vec3(0.90, 0.86, 0.78) * (1.0 - 0.06 * near * step(0.96, max(fract(along / 1.2), fract(up / 0.6)))); vec2 q = vec2(mod(along, 7.0), up); float shopfront = slot(q, vec2(0.5, 0.35), vec2(6.4, 3.05)) * step(6.0, len); paper = mix(paper, dark, shopfront); float g = shopfront * slot(vec2(mod(along, 1.18), up), vec2(0.06, 0.45), vec2(1.12, 2.95)); paper = mix(paper, vec3(0.70, 0.83, 0.77), g); }
-        lit = step(hash21(vec2(floor(along / unit * 3.0), floor(st)) + own * 57.0), uDusk * 0.7);
+        lit = step(hash21(vec2(floor(along / unit * 3.0), floor(st)) + own * 57.0), uAwake * 0.7);
       } else if (style == 5.0) {
         // White at one end with long dark windows, then towers of brown brick with balconies in between.
         float y = up - 4.0, st = y / 3.0, v = fract(st) * 3.0, level = floor(st), in0 = step(0.0, y) * step(level, 3.5) * step(14.0, len), white = step(along, 6.2) + step(len, 14.0);
@@ -73,7 +73,7 @@ const FRONTS = /* glsl */ `
         glass = max(glass, max(win * slot(vec2(u, v), vec2(5.08, 0.45), vec2(6.92, 2.42)) * (1.0 - near * step(abs(u - 6.0), 0.05)), gap * slot(vec2(u, v), vec2(0.4, 1.25), vec2(2.2, 2.4))));
         paper = mix(paper, vec3(0.63, 0.54, 0.66), slot(vec2(u, v), vec2(4.9, 0.1), vec2(7.1, 0.36)) * step(0.0, x) * in0);
         if (y < 0.0) { paper = mix(before, vLook.rgb, slot(vec2(along, up), vec2(0.2, 3.0), vec2(len - 0.2, 3.65))); vec2 q = vec2(mod(along, 4.2), up); float g = slot(q, vec2(0.3, 0.3), vec2(3.9, 2.85)) * step(14.0, len); paper = mix(paper, dark, g); glass = g * (1.0 - near * step(abs(fract(along / 1.05) - 0.5), 0.04)); }
-        lit = y < 0.0 ? 0.8 : step(hash21(vec2(floor(along / 2.3), level) + own * 57.0), uDusk * 0.7);
+        lit = y < 0.0 ? 0.8 : step(hash21(vec2(floor(along / 2.3), level) + own * 57.0), uAwake * 0.7);
       } else if (style == 12.0) {
         // White render with windows of two sizes where they are wanted, over a foot of coloured glass.
         float y = up - 4.1, st = y / 2.95, v = fract(st) * 2.95, level = floor(st), unit = len / max(1.0, floor(len / 3.4 + 0.5)), h = hash21(vec2(floor(along / unit), level) + 5.0 + floor(len)), u = mod(along, unit) - unit * 0.5, in0 = step(0.0, y) * step(level + 1.0, (eave - 4.0) / 2.95) * step(3.0, len), small = step(h, 0.34);
@@ -86,7 +86,7 @@ const FRONTS = /* glsl */ `
           sheet = mix(sheet, vec3(0.9), 0.22 * smoothstep(0.52, 0.6, noise2(vec2(along * 0.5 + up * 0.5, up * 0.4))));
           paper = mix(vec3(0.34, 0.33, 0.33), sheet, step(0.25, up) * step(up, 3.9) * (1.0 - step(abs(fract(at) - 0.5), 0.5) * step(0.49, abs(fract(at) - 0.5))));
         }
-        lit = step(hash21(vec2(floor(along / unit), level) + own * 57.0), uDusk * 0.7);
+        lit = step(hash21(vec2(floor(along / unit), level) + own * 57.0), uAwake * 0.7);
       } else if (style == 16.0) {
         // Flats of the sixties: white boxes two storeys high that step in and out, a dark floor under them, and rough concrete at the ends.
         float y = up - 5.6, st = y / 2.7, v = fract(st) * 2.7, level = floor(st), unit = len / max(1.0, floor(len / 3.6 + 0.5)), col = floor(along / unit), u = mod(along, unit) - unit * 0.5, wide = step(16.0, len), in0 = step(0.0, y) * step(level + 1.0, (eave - 5.4) / 2.7);
@@ -101,7 +101,7 @@ const FRONTS = /* glsl */ `
         float slit = slot(vec2(along - len * 0.5, v), vec2(-0.7, 0.55), vec2(0.7, 2.5)) * step(1.0, y) * step(up, eave - 2.5) * step(7.0, len);
         paper = mix(rough * (1.0 - 0.13 * step(v, 0.07) - 0.05 * near * step(0.88, fract(along / 0.62))), paper, wide); paper = mix(paper, vec3(0.24), slit * (1.0 - wide));
         glass = mix(slit * step(0.62, v), glass, wide);
-        lit = step(hash21(vec2(floor(along / unit * 2.0), level) + own * 57.0), uDusk * 0.62);
+        lit = step(hash21(vec2(floor(along / unit * 2.0), level) + own * 57.0), uAwake * 0.62);
       } else if (style == 17.0) {
         // A tower in two browns: windows in a dark wall on the long sides, and pale brick with two thin rows of them on the short.
         float st = (up - 11.4) / 2.72, v = fract(st) * 2.72, level = floor(st), wide = step(20.0, len), in0 = step(0.0, st) * step(level + 1.0, (eave - 11.6) / 2.72), unit = len / 6.0, u = mod(along, unit) - unit * 0.5, odd = mod(floor(along / unit), 2.0);
@@ -110,13 +110,13 @@ const FRONTS = /* glsl */ `
         float win = wide > 0.5 ? slot(vec2(abs(u), v), vec2(0.0, 0.75), vec2(mix(1.35, 0.95, odd), 2.3)) : max(slot(vec2(along - len * 0.30, v), vec2(-0.6, 1.0), vec2(0.6, 2.25)), slot(vec2(along - len * 0.52, v), vec2(-0.45, 1.0), vec2(0.45, 2.25)));
         paper = mix(paper, vec3(0.90, 0.89, 0.86), win * in0);
         glass = win * in0 * (wide > 0.5 ? slot(vec2(mod(abs(u), 0.92), v), vec2(0.07, 0.83), vec2(0.87, 2.22)) : slot(vec2(0.0, v), vec2(-1.0, 1.08), vec2(1.0, 2.17)));
-        lit = step(hash21(vec2(floor(along / unit), level) + own * 57.0), uDusk * 0.62);
+        lit = step(hash21(vec2(floor(along / unit), level) + own * 57.0), uAwake * 0.62);
       } else if (style == 18.0) {
         // Offices behind thin white uprights, with grey panels under the windows.
         float st = up / 3.5, v = fract(st) * 3.5, u = mod(along, 1.6), in0 = step(3.0, len) * step(up, eave - 0.5), rib = step(u, 0.2);
         paper = mix(paper, vec3(0.50, 0.53, 0.54), in0 * (1.0 - rib) * step(v, 1.05) * step(0.3, v));
         glass = in0 * slot(vec2(u, v), vec2(0.24, 1.1), vec2(1.56, 3.1)) * step(0.5, st + 0.5);
-        lit = step(hash21(vec2(floor(along / 4.8), floor(st)) + own * 57.0), uDusk * 0.7);
+        lit = step(hash21(vec2(floor(along / 4.8), floor(st)) + own * 57.0), uAwake * 0.7);
       } else if (style == 19.0) {
         // A shed with a front to it: brick piers, grey boards between them and a band of its colour along the top.
         float unit = len / max(1.0, floor(len / 6.0 + 0.5)), u = abs(mod(along, unit) - unit * 0.5);
@@ -145,7 +145,7 @@ const FRONTS = /* glsl */ `
         pane = mix(vec3(0.76, 0.83, 0.81), vec3(0.86, 0.88, 0.85), step(0.5, hash21(vec2(floor(along / 1.05), floor(up / 2.7)))));
         pane = mix(pane, vec3(0.30, 0.31, 0.32), door);
         paper = mix(paper, vec3(0.66, 0.36, 0.27) * (1.0 - 0.15 * near * step(0.8, hash21(floor(vec2(along / 0.24, up / 0.085))))), step(len - 0.45 - 0.2 * step(0.5, fract(up / 0.6)), along) * step(4.0, len));
-        lit = step(hash21(vec2(floor(along / 5.0), floor(up / 2.8)) + own * 57.0), uDusk * 0.8);
+        lit = step(hash21(vec2(floor(along / 5.0), floor(up / 2.8)) + own * 57.0), uAwake * 0.8);
       } else if (style == 7.0) {
         // A car showroom clad in black boards, lit from inside whatever the hour.
         paper *= 1.0 - 0.25 * near * step(0.88, fract(up / 0.22));
@@ -194,7 +194,7 @@ const FRONTS = /* glsl */ `
         // Net curtains, and a dark room over them.
         // From across the road the bars are a paleness over the glass.
         pane = mix(mix(vec3(0.42, 0.45, 0.46), vec3(0.80, 0.80, 0.76), step(hash21(vec2(floor(along / 1.5), upper) + 4.0), 0.72) * step(up, hi - 0.35)), vec3(0.93), 0.45 * (1.0 - near));
-        lit = step(hash21(vec2(floor(along / 1.5), upper) + own * 57.0), uDusk * 0.6);
+        lit = step(hash21(vec2(floor(along / 1.5), upper) + own * 57.0), uAwake * 0.6);
       } else if (style == 20.0) {
         // A painted terrace over shops: a pair of windows and one by itself, round-headed in white mouldings on the first floor and plain over them.
         float x = along / len, pair = step(x, 0.6), u = pair > 0.5 ? abs(along - len * 0.38) - 0.56 : along - len * 0.8, upper = step(8.3, up);
@@ -204,14 +204,14 @@ const FRONTS = /* glsl */ `
         paper = mix(paper, vec3(0.94, 0.94, 0.92), max(mould, upper * max(slot(q, vec2(-0.4, 8.86), vec2(0.4, 10.4)), slot(q, vec2(-0.52, 10.0), vec2(0.52, 10.52)))));
         glass = mix(arched(q, 0.33, 6.16, 7.45), slot(q, vec2(-0.33, 8.94), vec2(0.33, 10.3)), upper) * (1.0 - step(abs(up - mix(6.95, 9.62, upper)), 0.035));
         pane = mix(vec3(0.27, 0.30, 0.32), vec3(0.72, 0.73, 0.71), step(hash21(vec2(floor(x * 5.0), upper) + own * 31.0), 0.45));
-        lit = step(hash21(vec2(pair, upper) + own * 57.0), uDusk * 0.6);
+        lit = step(hash21(vec2(pair, upper) + own * 57.0), uAwake * 0.6);
       } else if (style == 10.0) {
         // Council towers: red panels, white ribs and a stack of balconies.
         float u = mod(along, 6.4), v = fract(up / 2.75) * 2.75, rib = slot(vec2(u, 1.0), vec2(0.0, 0.0), vec2(0.8, 2.0)), stack = slot(vec2(u, 1.0), vec2(2.4, 0.0), vec2(4.8, 2.0));
         paper = mix(paper, vec3(0.91, 0.89, 0.85), max(rib, stack * step(v, 1.0)) * step(up, eave - 4.0));
         paper = mix(paper, vec3(0.91, 0.89, 0.85), step(eave - 4.0, up));
         glass = max(stack * step(1.1, v), slot(vec2(u, v), vec2(1.2, 1.0), vec2(2.1, 2.3))) * step(up, eave - 4.0);
-        lit = step(hash21(vec2(floor(along / 2.1), floor(up / 2.75)) + own * 57.0), uDusk * 0.5);
+        lit = step(hash21(vec2(floor(along / 2.1), floor(up / 2.75)) + own * 57.0), uAwake * 0.5);
       } else {
         // Almshouses: pairs of windows with round heads of orange brick, over and under.
         float bay = len / max(1.0, floor(len / 3.35 + 0.5)), u = abs(mod(along, bay) - bay * 0.5) - 0.62, v = up > 3.1 ? up - 3.1 : up, wide = step(9.0, len), spring = up > 3.1 ? 1.75 : 1.95;
@@ -220,7 +220,7 @@ const FRONTS = /* glsl */ `
         paper = mix(paper, trim, arched(vec2(u, v), 0.42, 0.75, spring) * wide * step(up, 6.2));
         glass = arched(vec2(u, v), 0.35, 0.85, spring) * wide * step(up, 6.2) * (1.0 - near * max(step(abs(u), 0.025), step(abs(v - 1.5), 0.03)));
         paper = mix(paper, vec3(0.80, 0.42, 0.27), 0.8 * wide * slot(vec2(1.0, up), vec2(0.0, 3.0), vec2(2.0, 3.16)));
-        lit = step(hash21(vec2(floor(along / bay), step(3.1, up)) + own * 57.0), uDusk * 0.7);
+        lit = step(hash21(vec2(floor(along / bay), step(3.1, up)) + own * 57.0), uAwake * 0.7);
       }
     } else if (kind == 3.0) {
       // Long bands of window, and the slab edge between them.
@@ -230,14 +230,14 @@ const FRONTS = /* glsl */ `
       glass = slot(q, vec2(0.07, 0.95), vec2(1.38, 2.5)) * in0;
       paper = mix(paper, trim, slot(q, vec2(-1.0, 0.8), vec2(9.0, 2.65)) * in0 * 0.55);
       paper = mix(paper, before * 0.86, slot(q, vec2(-1.0, -0.1), vec2(9.0, 0.22)) * step(0.5, level) * 0.7);
-      lit = step(hash21(vec2(floor(bay / 3.0), level) + own * 70.0), uDusk * 0.62);
+      lit = step(hash21(vec2(floor(bay / 3.0), level) + own * 70.0), uAwake * 0.62);
     } else if (kind == 4.0) {
       float bays = max(1.0, floor(len / 3.6)), bw = len / bays, x = (fract(along / bw) - 0.5) * bw, tall = min(eave - 1.2, 6.0);
       float arch = tall - x * x * 2.2;
       glass = slot(vec2(x, up), vec2(-0.55, 1.7), vec2(0.55, arch)) * step(3.5, len);
       paper = mix(paper, trim, slot(vec2(x, up), vec2(-0.75, 1.5), vec2(0.75, arch + 0.28)) * step(3.5, len) * 0.7);
       pane = mix(vec3(0.35, 0.45, 0.6), vec3(0.72, 0.36, 0.3), step(0.5, hash21(floor(vec2(x, up) * 4.0) + own)));
-      lit = step(own, uDusk * 0.5);
+      lit = step(own, uAwake * 0.5);
     } else {
       float bays = style == 13.0 ? 1.0 : max(1.0, floor(len / (style > 0.5 ? 1.95 : shop > 0.0 ? 2.4 : 2.7))), bw = len / bays, bay = floor(along / bw), x = (along / bw - bay - 0.5) * bw;
       float storey = (up - floor0) / 2.95, level = floor(storey), y = fract(storey) * 2.95;
@@ -270,7 +270,7 @@ const FRONTS = /* glsl */ `
         float r = hash21(vec2(bay, level) + own * 31.0);
         if (r > 0.6) { float blind = slot(q, vec2(style == 2.0 ? -0.43 : -0.5, 2.38 - r * 0.9), vec2(style == 2.0 ? 0.43 : 0.5, head - (style == 2.0 ? 0.06 : 0.0))) * in0; paper = mix(paper, vec3(0.93, 0.87, 0.74), blind); glass *= 1.0 - blind; }
       }
-      lit = step(hash21(vec2(bay, level) + own * 57.0), uDusk * 0.7);
+      lit = step(hash21(vec2(bay, level) + own * 57.0), uAwake * 0.7);
       if (shop > 0.0 && up < 3.75) {
         float units = max(1.0, floor(len / ${UNIT.toFixed(1)} + 0.5)), uw = len / units, unit = floor(along / uw), u = along - unit * uw, r = hash21(vec2(unit, 3.0) + own * 43.0), s = hash21(vec2(unit, 9.0) + own * 17.0);
         vec3 sign = style > 0.5 ? vLook.rgb : uSigns[int(r * 6.99)], ink2 = dot(sign, vec3(0.333)) > 0.68 ? vec3(0.2, 0.3, 0.4) : vec3(0.98, 0.94, 0.84);
@@ -288,7 +288,7 @@ const FRONTS = /* glsl */ `
         pane = mix(vec3(0.38, 0.46, 0.52), uSigns[int(hash21(vec2(floor(u / 0.34), unit + 7.0)) * 6.99)] * 0.75, step(up, shelf) * near);
         wares = step(up, shelf) * (1.0 - smoothstep(30.0, 60.0, d));
         warm = mix(vec3(1.0, 0.86, 0.55), vec3(0.93, 0.97, 0.9), step(0.6, s));
-        lit = step(r * 0.8, uDusk * 1.5 + 0.05);
+        lit = step(r * 0.8, uAwake * 1.5 + 0.05);
       }
     }
     paper = mix(before, paper, far);

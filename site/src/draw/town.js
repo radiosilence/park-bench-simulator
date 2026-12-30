@@ -6,7 +6,7 @@ import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops, MOST, RIDERS } from "./stops.js";
 import { createPassers } from "./passers.js";
 import { createStreet } from "./street.js";
-import { createShopfronts, front } from "./shopfronts.js";
+import { createShopfronts, frontsShape } from "./shopfronts.js";
 import { createCounter } from "./counter.js";
 import { createSides } from "./sides.js";
 import { createGlow } from "./takeaway.js";
@@ -79,9 +79,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
   // The shops that can be gone into, each with its front as it is from the road.
   const counters = (world.shops ?? []).filter((shop) => shop.room).map((shop) => {
-    const b = builder();
-    front(b, shop, ground);
-    const counter = createCounter(shop, { plate, material, ground, shut: show(new THREE.Mesh(b.geometry(), material)), calm });
+    const counter = createCounter(shop, { plate, material, ground, shut: show(new THREE.Mesh(frontsShape([shop], ground), material)), calm });
     group.add(counter.group);
     return counter;
   });
@@ -113,6 +111,10 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
 
   return {
     group, lanes, traffic, counters,
+    /** Whatever drives within `reach` metres of a place, and which way. */
+    driving: (x, y, reach) => lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus })).filter((v) => Math.hypot(v.x - x, v.y - y) < reach)),
+    /** The stops that have a post of their own, which has a light over it. */
+    get flags() { return stops.flags; },
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
     shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes, ...passers.shapes],
     /** Where every bus is. */
@@ -131,7 +133,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
       stops.settle(seat);
     },
     /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere, `others` gives everybody else on foot, and `air` is how dark and how wet it is. */
-    drive(dt, camera, others, air) { roll(dt); stops.move(dt, camera); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], air); },
+    drive(dt, camera, others, air) { roll(dt); plate.uHeld.value = traffic.clear ? 1 : 0; stops.move(dt, camera); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], air); },
     /** The cat turns to the bench that will have the last of the sun, though nobody ever sees it move. */
     watch(camera, seat) {
       if (watched === seat) return;
