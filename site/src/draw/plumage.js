@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
+import { skinned, skinner } from "./skin.js";
+import { BONE, BirdBody } from "./birdbody.js";
 
 const v3 = (...p) => new THREE.Vector3(...p), data = (r = 0, g = 0, b = 0) => new THREE.Color(r, g, b);
 // What a triangle belongs to, kept in place of the ground's height. The colours are painted by the shader, part by part.
 const BODY = 1, FOLDED = 2, HEAD = 3, BILL = 4, EYE = 5, LEG = 6, TAIL = 7, WING = 8, PRIMARY = 9, COVERT = 10, RING = 11, THIGH = 12, GLINT = 13;
 
-// Birds are built facing -z, with their feet on the origin, in metres at life size.
+// Birds are built facing -z, in metres at life size, each part about the joint that moves it.
 
 /** A closed skin over rings [x, y, z, half width, half height], smoothed between them, each ring square to the way it runs. */
 function skin(b, rings, code, { sides = 18, smooth = 3, tint = data() } = {}) {
@@ -48,23 +50,29 @@ function feather(b, code, { x, y = 0, z, turn, long, wide, which = 0, point = 0.
   }
 }
 
-/** An open wing in two parts that hinge at the wrist, made of the feathers it has: the inner part trails back, the outer spreads into fingers. */
-function openWing(s, { inner, hand, chord, primary, fingers, wide, point }) {
-  const near = builder(), far = builder(), n = Math.round(inner / (wide * 0.62));
-  for (let i = 0; i <= n; i++) feather(near, WING, { x: s * (inner * i) / n, y: -0.0008 * i, z: 0, turn: 0.05 + (0.22 * i) / n, long: chord * (0.94 + 0.06 * Math.sin((i / n) * 3)), wide: wide * 1.25, which: i, point: 0.7, side: s });
-  for (let i = 0; i < fingers; i++) { const k = i / (fingers - 1), turn = 0.3 + 1.18 * k ** 0.9; feather(far, PRIMARY, { x: s * hand * k, y: 0.0008 * i, z: 0.004 - 0.01 * k, turn, long: primary * (0.82 + 0.33 * Math.sin(k * 2.3)), wide: wide * (1.25 - 0.35 * k), which: i, point, side: s }); }
+/** An open wing that hinges at the wrist, made of the feathers it has: the inner part trails back, the outer spreads into fingers. */
+function openWing(b, i, { inner, hand, chord, primary, fingers, wide, point }) {
+  const s = i ? 1 : -1, n = Math.round(inner / (wide * 0.62)), [near, far, tip] = [BONE.shoulder[i], BONE.wrist[i], BONE.tip[i]];
+  for (let k = 0; k <= n; k++) b.on(near, (q) => feather(q, WING, { x: s * (inner * k) / n, y: -0.0008 * k, z: 0, turn: 0.05 + (0.22 * k) / n, long: chord * (0.94 + 0.06 * Math.sin((k / n) * 3)), wide: wide * 1.25, which: k, point: 0.7, side: s }));
+  // The fingers close like a fan: the first follows one bone, the last another, and the rest go between.
+  for (let j = 0; j < fingers; j++) { const k = j / (fingers - 1), turn = 0.3 + 1.18 * k ** 0.9; b.on(() => [far, 1 - k, tip, k], (q) => feather(q, PRIMARY, { x: s * hand * k, y: 0.0008 * j, z: 0.004 - 0.01 * k, turn, long: primary * (0.82 + 0.33 * Math.sin(k * 2.3)), wide: wide * (1.25 - 0.35 * k), which: j, point, side: s })); }
   // The arm and the small feathers over it, thicker at the front edge.
-  skin(near, [[-s * 0.01, 0, 0.012, chord * 0.2, 0.012].map((q) => q), [s * inner * 0.5, 0.003, 0.004, chord * 0.2, 0.009], [s * inner, 0.002, 0, chord * 0.17, 0.007]].map(([x, y, z, w, h]) => [x, y, z + w * 0.55, w, h]), COVERT, { sides: 12, smooth: 2 });
-  skin(far, [[0, 0.002, 0, chord * 0.17, 0.007], [s * hand * 0.6, 0.002, -0.004, chord * 0.12, 0.005], [s * hand * 1.25, 0.002, 0.006, chord * 0.05, 0.003]].map(([x, y, z, w, h]) => [x, y, z + w * 0.55, w, h]), COVERT, { sides: 12, smooth: 2 });
-  return { near, far };
+  b.on(near, (q) => skin(q, [[-s * 0.01, 0, 0.012, chord * 0.2, 0.012], [s * inner * 0.5, 0.003, 0.004, chord * 0.2, 0.009], [s * inner, 0.002, 0, chord * 0.17, 0.007]].map(([x, y, z, w, h]) => [x, y, z + w * 0.55, w, h]), COVERT, { sides: 12, smooth: 2 }));
+  b.on(() => [far, 0.5, tip, 0.5], (q) => skin(q, [[0, 0.002, 0, chord * 0.17, 0.007], [s * hand * 0.6, 0.002, -0.004, chord * 0.12, 0.005], [s * hand * 1.25, 0.002, 0.006, chord * 0.05, 0.003]].map(([x, y, z, w, h]) => [x, y, z + w * 0.55, w, h]), COVERT, { sides: 12, smooth: 2 }));
 }
 
-function foot(b, s, { hip, thigh, tarsus, toe, shank }) {
-  skin(b, [[0, 0.012, 0.004, thigh, thigh * 1.15], [0, -hip * 0.2, 0.006, thigh * 0.86, thigh * 0.95], [0, -hip * 0.42, 0.012, thigh * 0.42, thigh * 0.45], [0, -hip + shank, 0.014, tarsus * 1.3, tarsus * 1.3]], THIGH, { sides: 10, smooth: 2 });
-  b.tube([[0, -hip + shank * 1.02, 0.014, tarsus * 1.15], [0, -hip + shank * 0.4, 0.004, tarsus], [0, -hip + tarsus, 0, tarsus * 1.1]], data(), { sides: 7, ground: LEG });
-  for (const a of [-0.42, 0, 0.42]) { const l = toe * (a ? 0.85 : 1), [x, z] = [Math.sin(a) * l, -Math.cos(a) * l]; b.tube([[0, -hip + tarsus, 0, tarsus], [x * 0.55, -hip + tarsus * 1.3, z * 0.55, tarsus * 0.85], [x, -hip + tarsus * 0.4, z, tarsus * 0.3]], data(), { sides: 6, ground: LEG }); }
-  b.tube([[0, -hip + tarsus, 0, tarsus], [0, -hip + tarsus * 0.6, toe * 0.62, tarsus * 0.35]], data(), { sides: 6, ground: LEG });
-  b.tube([[0, -hip + shank * 0.72, 0.0095, tarsus * 1.75], [0, -hip + shank * 0.42, 0.0045, tarsus * 1.75]], data(), { sides: 9, ground: RING });
+/** A leg in three: feathered down to the heel, bare from there, and the toes. Only the right one has a ring. */
+function leg(b, i, { hip, thigh, tarsus, toe, shank }) {
+  const high = hip - shank;
+  b.on(BONE.thigh[i], (q) => skin(q, [[0, 0.012, 0.002, thigh, thigh * 1.15], [0, -high * 0.35, 0.002, thigh * 0.9, thigh * 0.98], [0, -high * 0.75, 0, thigh * 0.46, thigh * 0.5], [0, -high * 1.04, 0, tarsus * 1.4, tarsus * 1.4]], THIGH, { sides: 10, smooth: 2 }));
+  b.on(BONE.tarsus[i], (q) => {
+    q.tube([[0, 0.002, 0, tarsus * 1.3], [0, -shank * 0.12, 0, tarsus * 1.1], [0, -shank * 0.6, 0, tarsus], [0, -shank + tarsus, 0, tarsus * 1.1]], data(), { sides: 7, ground: LEG });
+    if (i) q.tube([[0, -shank * 0.3, 0, tarsus * 1.75], [0, -shank * 0.6, 0, tarsus * 1.75]], data(), { sides: 9, ground: RING });
+  });
+  b.on(BONE.toes[i], (q) => {
+    for (const a of [-0.42, 0, 0.42]) { const l = toe * (a ? 0.85 : 1), [x, z] = [Math.sin(a) * l, -Math.cos(a) * l]; q.tube([[0, tarsus, 0, tarsus], [x * 0.55, tarsus * 1.3, z * 0.55, tarsus * 0.85], [x, tarsus * 0.4, z, tarsus * 0.3]], data(), { sides: 6, ground: LEG }); }
+    q.tube([[0, tarsus, 0, tarsus], [0, tarsus * 0.6, toe * 0.62, tarsus * 0.35]], data(), { sides: 6, ground: LEG });
+  });
 }
 function eyes(b, x, y, z, r) {
   for (const s of [-1, 1]) {
@@ -73,7 +81,7 @@ function eyes(b, x, y, z, r) {
   }
 }
 
-const SHAPES = {
+export const SHAPES = {
   crow: {
     body: [[0, 0.034, -0.128, 0.022, 0.022], [0, 0.022, -0.105, 0.043, 0.044], [0, 0.002, -0.066, 0.056, 0.06], [0, -0.006, -0.01, 0.06, 0.063], [0, 0, 0.05, 0.051, 0.05], [0, 0.01, 0.1, 0.033, 0.03], [0, 0.017, 0.14, 0.018, 0.013]],
     wing: [[0.036, 0.022, -0.1, 0.006, 0.014], [0.053, 0.016, -0.074, 0.011, 0.036], [0.06, 0.011, -0.02, 0.012, 0.047], [0.056, 0.012, 0.045, 0.011, 0.041], [0.038, 0.02, 0.11, 0.009, 0.026], [0.02, 0.026, 0.168, 0.005, 0.013], [0.012, 0.027, 0.206, 0.002, 0.004]],
@@ -200,76 +208,41 @@ const FINISH = /* glsl */ `
   if (part(13.0)) lamp = vec4(1.0, 0.99, 0.95, 1.0 - 0.45 * ink);`;
 
 const shapes = new Map();
-function shapesOf(kind) {
-  if (shapes.has(kind)) return shapes.get(kind);
-  const S = SHAPES[kind], make = (fill) => { const b = builder(); fill(b); return b.geometry(); }, out = {};
-  out.body = make((b) => skin(b, S.body, BODY, { sides: 24 }));
-  out.folded = make((b) => { for (const s of [-1, 1]) skin(b, S.wing.map(([x, ...r]) => [x * s, ...r]), FOLDED, { sides: 14 }); });
-  out.head = make((b) => { skin(b, S.head, HEAD, { sides: 24 }); skin(b, S.bill, BILL, { sides: 12 }); eyes(b, ...S.eye); });
-  out.jaw = make((b) => skin(b, S.jaw.map(([x, y, z, ...r]) => [x - S.gape[0], y - S.gape[1], z - S.gape[2], ...r]), BILL, { sides: 10 }));
-  out.tail = make((b) => {
-    const { long, wide, feathers, fan, round } = S.tail, mid = (feathers - 1) / 2;
-    for (let i = 0; i < feathers; i++) { const k = (i - mid) / mid; feather(b, TAIL, { x: k * wide * 0.5, y: -0.0011 * Math.abs(i - mid), z: 0, turn: k * fan * 2.4, long: long * (1 - (1 - round) * Math.abs(k) ** 1.2), wide, which: i, point: 0.7 }); }
-  });
-  out.foot = make((b) => foot(b, 1, S.foot));
-  // Leg rings are on one leg only, so the other leg's is folded away into it.
-  out.bare = out.foot.clone();
-  const base = out.bare.attributes.base.array, at = out.bare.attributes.position.array;
-  for (let i = 0; i < base.length; i++) if (base[i] === RING) at[i * 3 + 1] = at[i * 3] = at[i * 3 + 2] = 0;
-  for (const s of [-1, 1]) { const { near, far } = openWing(s, S.open); out[`near${s}`] = near.geometry(); out[`far${s}`] = far.geometry(); }
-  out.tuft = make((b) => { const [x, y, z] = S.head[3]; for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; b.tube([[x + Math.cos(a) * 0.009, y + 0.03, z + Math.sin(a) * 0.012, 0.0035], [x + Math.cos(a) * 0.017, y + 0.045 + 0.004 * (i % 3), z + 0.012 + Math.sin(a) * 0.017, 0.0009]], data(), { sides: 5, ground: BODY }); } });
-  shapes.set(kind, out);
-  return out;
+function shapeOf(kind, scruff) {
+  const key = kind + scruff;
+  if (shapes.has(key)) return shapes.get(key);
+  const S = SHAPES[kind], b = skinner();
+  b.on(BONE.body, (q) => skin(q, S.body, BODY, { sides: 24 }));
+  for (const [i, s] of [-1, 1].entries()) b.on(BONE.folded[i], (q) => skin(q, S.wing.map(([x, ...r]) => [x * s, ...r]), FOLDED, { sides: 14 }));
+  b.on(BONE.head, (q) => { skin(q, S.head, HEAD, { sides: 24 }); skin(q, S.bill, BILL, { sides: 12 }); eyes(q, ...S.eye); });
+  b.on(BONE.jaw, (q) => skin(q, S.jaw.map(([x, y, z, ...r]) => [x - S.gape[0], y - S.gape[1], z - S.gape[2], ...r]), BILL, { sides: 10 }));
+  const { long, wide, feathers, fan, round } = S.tail, mid = (feathers - 1) / 2;
+  for (let i = 0; i < feathers; i++) { const k = (i - mid) / mid; b.on(() => [BONE.tail[0], (1 - k) / 2, BONE.tail[1], (1 + k) / 2], (q) => feather(q, TAIL, { x: k * wide * 0.5, y: -0.0011 * Math.abs(i - mid), z: 0, turn: k * fan * 2.4, long: long * (1 - (1 - round) * Math.abs(k) ** 1.2), wide, which: i, point: 0.7 })); }
+  for (const i of [0, 1]) { leg(b, i, S.foot); openWing(b, i, S.open); }
+  if (scruff) b.on(BONE.head, (q) => { const [x, y, z] = S.head[3]; for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; q.tube([[x + Math.cos(a) * 0.009, y + 0.03, z + Math.sin(a) * 0.012, 0.0035], [x + Math.cos(a) * 0.017, y + 0.045 + 0.004 * (i % 3), z + 0.012 + Math.sin(a) * 0.017, 0.0009]], data(), { sides: 5, ground: BODY }); } });
+  const g = b.geometry();
+  shapes.set(key, g);
+  return g;
 }
 
-/** A bird that can be posed. `mark` is the oddity it is known by: see the shader above. */
-export function createBird(plate, kind, { mark = 0, young = false, ring = null, scruff = false, size = 1, train = 1 } = {}) {
-  const S = SHAPES[kind], G = shapesOf(kind), tone = new THREE.Color(ring ?? 0);
+/** A bird that can be moved. `mark` is the oddity it is known by: see the shader above. */
+export function createBird(plate, kind, { mark = 0, young = false, ring = null, scruff = false, size = 1, train = 1 } = {}, { ground, seed, calm } = {}) {
+  const S = SHAPES[kind], tone = new THREE.Color(ring ?? 0), body = new BirdBody(S, kind, { ground, train, seed, calm });
   const material = solidMaterial({ ...plate, uMark: { value: new THREE.Vector4(mark, young ? 1 : 0, 0, 0) }, uRing: { value: new THREE.Vector4(tone.r, tone.g, tone.b, ring ? 1 : 0) } }, { near: true, head: "", marks: `${COMMON}${PAINT[kind]}${FINISH}` });
   // The painter's helpers want the varyings, so they follow them.
   material.fragmentShader = material.fragmentShader.replace("void main() {", `${HEADER}\nvoid main() {`);
-  const root = new THREE.Group(), trunk = new THREE.Group(), neck = new THREE.Group(), jaw = new THREE.Group(), tail = new THREE.Group(), meshes = [];
-  const mesh = (g, parent) => { const m = new THREE.Mesh(g, material); parent.add(m); meshes.push(m); return m; };
-  const hip = S.hipAt, body = mesh(G.body, trunk), folded = mesh(G.folded, trunk), rump = v3(...S.tail.root);
-  mesh(G.head, neck);
-  if (scruff) mesh(G.tuft, neck);
-  mesh(G.jaw, jaw);
-  jaw.position.set(...S.gape);
-  neck.add(jaw);
-  neck.position.set(...S.neck);
-  mesh(G.tail, tail);
-  tail.position.copy(rump);
-  trunk.add(neck, tail);
-  const legs = [-1, 1].map((s) => { const g = new THREE.Group(); mesh(s > 0 ? G.foot : G.bare, g); g.position.set(s * hip[0], hip[1], hip[2]); root.add(g); return g; });
-  const wings = [-1, 1].map((s) => { const near = new THREE.Group(), far = new THREE.Group(); mesh(G[`near${s}`], near); mesh(G[`far${s}`], far); far.position.x = s * S.open.inner; near.add(far); near.position.set(s * S.shoulder[0], S.shoulder[1], S.shoulder[2]); trunk.add(near); return { near, far, s }; });
-  const bill = new THREE.Group();
-  bill.position.set(...S.tip);
-  neck.add(bill);
-  root.add(trunk);
-  root.scale.setScalar(S.size * size);
-  // The body leans about the hips, so its middle swings round them.
-  const arm = v3(0, S.at - hip[1], -hip[2]), X = v3(1, 0, 0);
+  const root = new THREE.Group(), mesh = skinned(shapeOf(kind, scruff), material, body.bones), bill = new THREE.Group();
+  root.add(mesh, bill);
+  bill.matrixAutoUpdate = false;
   return {
-    kind, root, bill, meshes, head: neck, size: S.size * size,
-    /**
-     * `lean` tips the body back from level, `air` is 1 with the wings open, `flap` their lift from -1 to 1, `reach` how far
-     * they are spread, `step` swings the legs, `down` lowers the body, `nod`, `turn` and `tilt` move the head.
-     */
-    pose({ lean = S.pitch, roll = 0, turn = 0, nod = 0, tilt = 0, step = 0, down = 0, air = 0, flap = 0, reach = 1, fan = 0, cock = 0, gape = 0, tuck = 0 } = {}) {
-      const open = air > 0.5;
-      trunk.rotation.set(lean, 0, roll);
-      trunk.position.copy(arm).applyAxisAngle(X, lean).add(v3(0, hip[1] - down, hip[2]));
-      neck.rotation.set(nod - lean, turn, tilt, "YXZ");
-      jaw.rotation.x = -gape * 0.42;
-      tail.rotation.x = -cock;
-      tail.scale.set(1 + fan * 1.9, 1, train);
-      folded.visible = !open;
-      legs.forEach((g, i) => { g.rotation.x = tuck ? -1.4 * tuck : (i ? 1 : -1) * step * 0.62; g.position.y = hip[1] - down; g.scale.y = tuck ? 1 : Math.max(0.3, 1 - down / hip[1]); });
-      for (const { near, far, s } of wings) {
-        near.visible = open;
-        near.rotation.set(0.05, s * (1 - reach) * 1.0, s * (0.12 + flap * 0.72));
-        far.rotation.set(0, -s * (1 - reach) * 1.5, s * (flap > 0 ? -flap * 0.2 : flap * 0.42));
-      }
+    kind, root, bill, mesh, body, size: S.size * size,
+    /** Where the head is. */
+    get head() { return body.skull; },
+    move(dt, at, yaw, scale, doing) {
+      body.move(dt, at, yaw, scale, doing);
+      const { at: p, axes: { x, y, z } } = body.bill, k = scale;
+      bill.matrix.set(x[0] * k, y[0] * k, z[0] * k, p[0], x[1] * k, y[1] * k, z[1] * k, p[1], x[2] * k, y[2] * k, z[2] * k, p[2], 0, 0, 0, 1);
+      bill.matrixWorldNeedsUpdate = true;
     },
   };
 }

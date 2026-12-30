@@ -7,7 +7,7 @@ export const ARMY = 5; // friends among the crows that make an army
 export const FOODS = ["peanut", "walnut", "crumb"];
 export const SCOUTED = 45; // minutes of sun at both ends that a crow wants of a bench before it will sit on it
 export const OVER_TABLE = 3.1; // how far off the ground comes back into view from behind a picnic table
-const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), ease = (k) => k * k * (3 - 2 * k);
+const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
  * How near each kind comes to a stranger and to a friend, in metres; what one meal is worth in trust, and the most that
@@ -89,6 +89,13 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   const towards = (b, p) => Math.atan2(p.x - b.x, p.y - b.y), turnTo = (a, b) => ((((b - a) % TAU) + TAU * 1.5) % TAU) - Math.PI;
 
   // --- the body
+  // `pose` is what a bird is about, and how one of its kind does that is for the drawing. `hops` and `pecks` count what has
+  // been done, with the part of the next one that is under way, and `lift` is how far off the ground a hop has taken it.
+  /** One jab with the bill, `long` seconds from start to end. `each` is told how far through it is. */
+  function* jab(b, long, each = () => {}, pose = {}) {
+    b.pecks = Math.ceil(b.pecks);
+    for (let k = 0, n = b.pecks; k < 1;) { k = Math.min(1, k + dt / long); b.pecks = n + k; b.pose = pose; each(k); yield; }
+  }
   /** Birds look about in jumps, and look at you with one eye. */
   function gaze(b, at) {
     if ((b.glance -= dt) <= 0) {
@@ -104,8 +111,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   function* rest(b, seconds, { watch = sitter, face = null, ...pose } = {}) {
     for (const end = t + seconds; t < end;) {
       if (face !== null) b.yaw += clamp(turnTo(b.yaw, face), -dt * 7, dt * 7);
-      const dip = b.kind === "robin" && b.glance > 0.5 && b.glance < 0.6 ? 0.008 : 0;
-      b.pose = { ...gaze(b, drill > t ? sitter : watch), down: dip, cock: dip ? 0.5 : b.kind === "magpie" ? 0.18 + 0.12 * Math.sin(t * 5) * (b.glance < 0.5) : 0, ...pose };
+      const dip = b.kind === "robin" && b.glance > 0.5 && b.glance < 0.68 ? 0.013 : 0;
+      b.pose = { ...gaze(b, drill > t ? sitter : watch), down: dip, cock: dip ? 0.7 : b.kind === "magpie" ? 0.18 + 0.12 * Math.sin(t * 5) * (b.glance < 0.5) : 0, ...pose };
       yield;
     }
   }
@@ -114,23 +121,25 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     b.at = "ground";
     b.spot = null;
     const k = KIND[b.kind];
-    let phase = 0;
+    let pace = 0.3;
     for (let guard = t + 14; gap(b, to) > near && t < guard;) {
       const way = towards(b, to), left = gap(b, to) - near;
       b.yaw += clamp(turnTo(b.yaw, way), -dt * 9, dt * 9);
       if (Math.abs(turnTo(b.yaw, way)) > 0.7) { b.pose = { turn: clamp(turnTo(b.yaw, way), -1, 1) }; yield; continue; }
-      const stride = b.kind === "crow" ? k.foot * run * dt : b.kind === "magpie" ? 0.3 : 0.11;
+      // It gets into its stride, and slows down before it is there.
+      pace = Math.min(1, pace + dt * 3, 0.35 + left * 5);
+      const stride = b.kind === "crow" ? k.foot * run * dt * pace : b.kind === "magpie" ? 0.3 : 0.11;
       if (b.kind === "crow" || (b.kind === "magpie" && left < 0.3)) {
-        const step = Math.min(left, b.kind === "crow" ? stride : 0.5 * dt), p = { x: b.x + Math.sin(way) * step, y: b.y + Math.cos(way) * step };
+        const step = Math.min(left, b.kind === "crow" ? stride : 0.5 * dt * pace), p = { x: b.x + Math.sin(way) * step, y: b.y + Math.cos(way) * step };
         if (!ok(p)) return false;
-        phase += (step / (b.kind === "crow" ? 0.13 : 0.08)) * Math.PI;
         Object.assign(b, onGround(p));
-        b.pose = { step: Math.sin(phase), roll: 0.13 * Math.sin(phase), nod: 0.1 * Math.cos(phase * 2), turn: 0.2 * Math.sin(phase * 0.5) };
+        b.pose = { turn: 0.2 * Math.sin(t * 1.3), nod: -0.05 };
         yield;
       } else {
         const l = Math.min(left, stride), from = { x: b.x, y: b.y }, p = { x: b.x + Math.sin(way) * l, y: b.y + Math.cos(way) * l }, long = b.kind === "magpie" ? 0.25 : 0.17, high = b.kind === "magpie" ? 0.1 : 0.035;
         if (!ok(p)) return false;
-        for (let h = 0; h < 1;) { h = Math.min(1, h + dt / long); Object.assign(b, onGround({ x: from.x + (p.x - from.x) * h, y: from.y + (p.y - from.y) * h })); b.z += high * 4 * h * (1 - h); b.pose = { lean: 0.2, step: 0.2, cock: 0.35 * (1 - h), down: h < 0.3 || h > 0.9 ? 0.015 * k.wide : 0 }; yield; }
+        b.hops = Math.ceil(b.hops);
+        for (let h = 0, n = b.hops; h < 1;) { h = Math.min(1, h + dt / long); Object.assign(b, onGround({ x: from.x + (p.x - from.x) * h, y: from.y + (p.y - from.y) * h })); b.hops = n + h; b.lift = high * 4 * h * (1 - h); b.z += b.lift; b.pose = { lean: 0.2, cock: b.kind === "magpie" ? 0.95 - 0.45 * h : 0.3 * (1 - h) }; yield; }
         if (b.kind === "robin" && rnd() < 0.3) yield* rest(b, between(0.3, 1));
         else if (b.kind === "magpie" && rnd() < 0.2) yield* rest(b, 0.25);
       }
@@ -139,28 +148,29 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   }
   /** Through the air to a place, in a shallow arc, ending with the brakes on. */
   function* fly(b, to, { spot = null, high = 1, hush = false } = {}) {
-    const from = { x: b.x, y: b.y, z: b.z }, far = Math.hypot(gap(from, to), to.z - from.z), long = Math.max(0.55, far / KIND[b.kind].air + 0.35), up = clamp(far * 0.1, 0.15, 2.2) * high, veer = clamp(far * 0.12, 0, 2.5) * (rnd() < 0.5 ? -1 : 1), way = Math.atan2(to.x - from.x, to.y - from.y);
+    const from = { x: b.x, y: b.y, z: b.z }, far = Math.hypot(gap(from, to), to.z - from.z), long = Math.max(0.6, far / KIND[b.kind].air + 0.45), start = Math.min(0.4, long * 0.35), stop = Math.min(0.55, long * 0.4), full = 1 / (long - (start + stop) / 2), up = clamp(far * 0.1, 0.15, 2.2) * high, veer = clamp(far * 0.12, 0, 2.5) * (rnd() < 0.5 ? -1 : 1), way = Math.atan2(to.x - from.x, to.y - from.y);
     b.spot = spot;
+    // Down on its legs first, turning to where it is going.
+    if (b.at !== "air") for (const end = t + (b.kind === "robin" ? 0.09 : 0.2); t < end;) { b.yaw += clamp(turnTo(b.yaw, way), -dt * 9, dt * 9); b.pose = { down: 0.1 * KIND[b.kind].wide, lean: 0.12, nod: 0.1 }; yield; }
     b.at = "air";
+    b.lift = 0;
     if (!hush && far > 1) tell("flap", { kind: b.kind, far: gap(b, sitter) });
-    let beat = 0;
     for (let k = 0; k < 1;) {
       k = Math.min(1, k + dt / long);
-      const e = 0.35 * ease(k) + 0.65 * k, side = Math.sin(e * Math.PI) * veer, before = { x: b.x, y: b.y };
+      const s = k * long, e = s < start ? (full * s * s) / (2 * start) : s < long - stop ? full * (s - start / 2) : 1 - (full * (long - s) ** 2) / (2 * stop), side = Math.sin(e * Math.PI) * veer, before = { x: b.x, y: b.y };
       b.x = from.x + (to.x - from.x) * e + Math.cos(way) * side;
       b.y = from.y + (to.y - from.y) * e - Math.sin(way) * side;
       b.z = Math.max(from.z + (to.z - from.z) * e + 4 * up * e * (1 - e), ground.height(b.x, b.y) * (k < 0.9 ? 1 : 0) + (k < 0.9 ? 0.05 : -1e9));
-      const head = Math.hypot(b.x - before.x, b.y - before.y) > 0.005 ? Math.atan2(b.x - before.x, b.y - before.y) : b.yaw, bank = turnTo(b.yaw, head), land = clamp((k * long - long + 0.42) / 0.42, 0, 1), rise = clamp(1 - (k * long) / 0.3, 0, 1);
+      const head = Math.hypot(b.x - before.x, b.y - before.y) > 0.005 ? Math.atan2(b.x - before.x, b.y - before.y) : b.yaw, bank = turnTo(b.yaw, head), land = clamp((s - long + 0.5) / 0.5, 0, 1), rise = clamp(1 - s / 0.4, 0, 1);
       b.yaw += clamp(bank, -dt * 8, dt * 8);
-      beat += dt * (b.kind === "crow" ? 4.2 : b.kind === "magpie" ? 5.2 : 6);
-      // A magpie flaps in bursts with a glide between; a robin only flaps.
-      const glide = (b.kind === "magpie" && (k * long) % 1.1 > 0.65 && !land) || (b.kind === "crow" && land > 0 && land < 0.6), flap = b.kind === "robin" ? (Math.floor(t * 12) % 2 ? 0.8 : -0.6) : Math.sin(beat * TAU);
-      b.pose = { air: 1, tuck: land > 0.35 || rise > 0.5 ? 0 : 1, lean: 0.04 + 0.75 * land + 0.35 * rise, roll: clamp(-bank * 1.6, -0.6, 0.6), flap: glide ? 0.18 : flap * (0.75 + 0.25 * Math.max(land, rise)), reach: glide ? 1 : 0.86 + 0.14 * flap, fan: 0.15 + 0.85 * land, nod: -0.1 };
+      // A crow rows, and rests on its wings now and then; a magpie flaps in bursts with a glide between; a robin shuts its wings between bursts.
+      const rests = !land && !rise && (b.kind === "crow" ? s % 2.6 > 1.9 : b.kind === "magpie" ? s % 1.1 > 0.65 : s % 0.5 > 0.34), glide = rests || (b.kind !== "robin" && land > 0 && land < 0.4);
+      b.pose = { air: 1, land, tuck: land > 0.25 || rise > 0.5 ? 0 : 1, lean: 0.04 + 0.8 * land + 0.4 * rise, roll: clamp(bank * 1.6, -0.6, 0.6), power: glide ? 0 : 0.72 + 0.35 * Math.max(land, rise), reach: rests && b.kind === "robin" ? 0.2 : 1, fan: 0.15 + 0.85 * land, nod: -0.1 };
       yield;
     }
     Object.assign(b, { x: to.x, y: to.y, z: to.z, at: spot || to.perch ? "perch" : "ground" });
     if (to.yaw !== undefined) b.yaw = to.yaw;
-    b.pose = { down: 0.02 * KIND[b.kind].wide, lean: 0.2 };
+    b.pose = { down: 0.03 * KIND[b.kind].wide, lean: 0.3, fan: 0.4 };
     yield;
   }
   function* caw(b, times = 3) {
@@ -190,7 +200,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   }
   function* pick(b, f) {
     b.yaw += turnTo(b.yaw, towards(b, f));
-    for (let k = 0; k < 1; k += dt / 0.34) { b.pose = { lean: -0.38 * Math.sin(k * Math.PI), nod: -1.15 * Math.sin(k * Math.PI), down: 0.05 * KIND[b.kind].wide * Math.sin(k * Math.PI) }; if (k > 0.45 && f.state === "ground") { f.state = "held"; flock.food.splice(flock.food.indexOf(f), 1); b.holds = f.kind; b.stack = (b.stack ?? 0) + 1; meal(b, f); } yield; }
+    yield* jab(b, 0.42, (k) => { if (k > 0.45 && f.state === "ground") { f.state = "held"; flock.food.splice(flock.food.indexOf(f), 1); b.holds = f.kind; b.stack = (b.stack ?? 0) + 1; meal(b, f); } });
     b.claim = null;
   }
   /** Holds it down with a foot and takes it to bits. */
@@ -200,7 +210,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     flock.food.push(f);
     b.claim = f;
     for (let i = 0; i < pecks; i++) {
-      for (let k = 0; k < 1; k += dt / 0.3) { b.pose = { lean: -0.3 * Math.sin(k * Math.PI), nod: -1.1 * Math.sin(k * Math.PI), down: 0.012 }; yield; }
+      yield* jab(b, 0.34, undefined, { down: 0.012 });
       if (b.kind !== "robin") tell("peck", { far: gap(b, sitter) });
       yield* rest(b, between(0.15, 0.6));
     }
@@ -236,7 +246,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   }
   function* bury(b) {
     yield* retire(b, 0.8);
-    for (let i = 0; i < 4; i++) { for (let k = 0; k < 1; k += dt / 0.26) { b.pose = { lean: -0.4 * Math.sin(k * Math.PI), nod: -1.2 * Math.sin(k * Math.PI) }; yield; } if (i === 1) { b.holds = null; b.stack = 0; } }
+    for (let i = 0; i < 4; i++) { yield* jab(b, 0.34); if (i === 1) { b.holds = null; b.stack = 0; } }
     tell("buried", { who: b.id });
     yield* rest(b, 1.2);
   }
@@ -253,7 +263,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
       yield* rest(b, isFriend(b) ? 0.3 : 0.9);
     }
     if (way === "round" && gap(b, f) > 0.2) { const a0 = towards(f, b); for (let i = 1; i <= 5; i++) { const p = { x: f.x + Math.sin(a0 + i * 1.05) * 0.42, y: f.y + Math.cos(a0 + i * 1.05) * 0.42 }; if (ok(p)) yield* go(b, p, { near: 0.08 }); } tell("round", { who: b.id }); }
-    if (way === "beg") { const mum = flock.birds.find((o) => o !== b && o.kind === "crow" && o.at === "ground" && gap(o, b) < 5); if (mum) { yield* go(b, mum, { near: 0.5, run: 1.6 }); tell("beg", { who: b.id, of: mum.id }); for (const end = t + 2.2; t < end;) { b.yaw += clamp(turnTo(b.yaw, towards(b, mum)), -dt * 6, dt * 6); b.pose = { lean: -0.05, down: 0.03, gape: 1, nod: 0.35, air: 1, reach: 0.12, flap: Math.floor(t * 12) % 2 ? -0.15 : 0.1 }; yield; } } }
+    if (way === "beg") { const mum = flock.birds.find((o) => o !== b && o.kind === "crow" && o.at === "ground" && gap(o, b) < 5); if (mum) { yield* go(b, mum, { near: 0.5, run: 1.6 }); tell("beg", { who: b.id, of: mum.id }); for (const end = t + 2.2; t < end;) { b.yaw += clamp(turnTo(b.yaw, towards(b, mum)), -dt * 6, dt * 6); b.pose = { lean: -0.05, down: 0.03, gape: 1, nod: 0.35, droop: 1 }; yield; } } }
     if (f.state !== "ground" || !(yield* go(b, f, { near: KIND[b.kind].wide * 0.32, run: isFriend(b) ? 1.2 : 1 }))) { if (f.by === b) f.by = null; if (f.state === "ground" && gap(b, f) < 0.8) f.state = "lost"; b.claim = null; return; }
     // The last look before the grab.
     if (!isFriend(b) && b.kind !== "robin") yield* rest(b, 0.5);
@@ -296,7 +306,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     const to = giftAt(), a = towards(sitter, to), step = clearing(1.7, { wide: 0.7 }) ?? onGround(local(seat.end * 0.42, -2.2));
     if (to.on === "arm") yield* fly(b, to, { spot: "arm" });
     else { yield* fly(b, step); yield* go(b, to, { near: 0.12 }); }
-    for (let k = 0; k < 1; k += dt / 0.6) { b.pose = { lean: -0.3 * Math.sin(k * Math.PI), nod: -1.1 * Math.sin(k * Math.PI) }; if (k > 0.5 && b.holds) { b.holds = null; b.stack = 0; flock.gifts.push({ kind, by: b.gift, ...to, x: to.x + (to.on === "arm" ? 0 : Math.sin(a) * 0.02), t }); me.g++; day(b.id).gave = true; tell(back ? "fetched" : "gift", { who: b.id, gift: kind }); } yield; }
+    yield* jab(b, 0.7, (k) => { if (k > 0.45 && b.holds) { b.holds = null; b.stack = 0; flock.gifts.push({ kind, by: b.gift, ...to, x: to.x + (to.on === "arm" ? 0 : Math.sin(a) * 0.02), t }); me.g++; day(b.id).gave = true; tell(back ? "fetched" : "gift", { who: b.id, gift: kind }); } });
     if (to.on === "arm") yield* fly(b, step);
     else yield* go(b, step, { near: 0.1 });
     yield* rest(b, 5, { face: towards(b, sitter) });
@@ -349,11 +359,12 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
     for (const end = t + between(1.6, 2.8); t < end;) {
       b.yaw += clamp(turnTo(b.yaw, towards(b, o)), -dt * 9, dt * 9);
       const hop = Math.max(0, Math.sin(t * 9 + (b.id < o.id ? 0 : Math.PI)));
-      Object.assign(b, onGround(b)); b.z += hop * 0.13;
-      b.pose = hop > 0.3 ? { air: 1, lean: 0.55, flap: hop * 0.6, reach: 0.8, fan: 0.8, gape: b.holds ? 0 : 1, step: 0.8 } : { lean: 0.1, gape: b.holds ? 0 : 1, cock: 0.6 };
+      Object.assign(b, onGround(b)); b.lift = hop * 0.13; b.z += b.lift;
+      b.pose = hop > 0.3 ? { air: 1, lean: 0.55, power: 1, reach: 0.85, fan: 0.8, gape: b.holds ? 0 : 1 } : { lean: 0.1, gape: b.holds ? 0 : 1, cock: 0.6 };
       yield;
     }
     Object.assign(b, onGround(b));
+    b.lift = 0;
   }
   function* carryOff(b) {
     const o = partner(b), a = towards(sitter, b) + between(-0.8, 0.8), p = { x: b.x + Math.sin(a) * 1.8, y: b.y + Math.cos(a) * 1.8 };
@@ -464,11 +475,11 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
   function* roost(b, wait) { yield* rest(b, wait); const over = { ...sitter, z: seat.z + 2.6 + rnd() }; yield* fly(b, { ...over, perch: true }, { high: 0.3 }); yield* away(b); }
 
   // --- coming and going
-  const push = (b, script) => { letGo(b); b.script = script; };
+  const push = (b, script) => { letGo(b); b.z -= b.lift; b.lift = 0; b.hops = Math.ceil(b.hops); b.pecks = Math.ceil(b.pecks); b.script = script; };
   function arrive(id, { with: how = null } = {}) {
     if (flock.birds.some((b) => b.id === id)) return null;
     const who = byId[id], far = who.kind === "robin" ? 16 : 45, a = seat.yaw + between(-0.9, 0.9), at = { x: sitter.x + Math.sin(a) * far, y: sitter.y + Math.cos(a) * far };
-    const b = { id, kind: who.kind, ...at, z: ground.height(at.x, at.y) + (who.kind === "robin" ? 2 : 9), yaw: a + Math.PI, at: "air", spot: null, pose: {}, holds: null, stack: 0, claim: null, glance: 0, turn: 0, nod: 0, tilt: 0, bored: 0, away: who.place !== place };
+    const b = { id, kind: who.kind, ...at, z: ground.height(at.x, at.y) + (who.kind === "robin" ? 2 : 9), yaw: a + Math.PI, at: "air", spot: null, pose: {}, lift: 0, hops: 0, pecks: 0, holds: null, stack: 0, claim: null, glance: 0, turn: 0, nod: 0, tilt: 0, bored: 0, away: who.place !== place };
     flock.birds.push(b);
     if (!(id in today)) { day(id); if (known[id]?.n) tell("again", { who: id, away: b.away }); else tell("seen", { who: id }); }
     b.script = how ?? (function* () {
@@ -528,6 +539,8 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
         b.script = rank(b, i);
       });
     },
+    /** Has one bird do one thing, whatever it was about: for watching it do that. */
+    bid(id, what, ...how) { const b = flock.birds.find((o) => o.id === id) ?? arrive(id); push(b, { go, fly, rest, caw, preen, jab, up, away }[what](b, ...how)); return b; },
     /** Along the bench to the other end. */
     slide(end) { if (seat.end === end) return; seat = { ...seat, end }; sitter = { ...local(end * 0.42, -0.35), z: seat.z }; flock.startle(0.5); },
     /** Something moved. Whoever is nearer than they like goes up into the trees; friends only flinch. */
