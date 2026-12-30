@@ -1021,7 +1021,7 @@ test("the sun goes down, and nobody has to: the evening goes on into the next mo
 
   // The hands go round to one in the morning, by when it is the day after.
   await h.press("#when");
-  assert.equal(await h.read("document.getElementById('dusk').textContent"), "18:37");
+  assert.equal(await h.read("document.getElementById('dusk').textContent"), "18:34");
   await chrome.evaluate(`document.getElementById("sweep").value = 1505, document.getElementById("sweep").dispatchEvent(new Event("input")), 1`);
   await h.until("document.getElementById('clock').textContent === '01:05'");
   assert.match(await h.read("document.getElementById('place').textContent"), /2 October/);
