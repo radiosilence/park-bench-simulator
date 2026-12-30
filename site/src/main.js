@@ -11,6 +11,7 @@ import { keep, message, tallyOf } from "./cards.js";
 import { openShoebox, showCard } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
 import { skyOf } from "./skies.js";
+import { createPace } from "./pace.js";
 import { shortDate, dateWords, clockWords, escaped, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ANY_DAY } from "./words.js";
 import { RULES } from "./sim/things.js";
 import { dial } from "./dial.js";
@@ -73,7 +74,6 @@ function use(make) {
   scene?.dispose();
   scene = null;
   scene = make();
-  slow = counted = 0;
   resize();
 }
 
@@ -194,19 +194,12 @@ $("sound").addEventListener("click", () => hear());
 addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "m" && !ev.metaKey && !ev.ctrlKey && !ev.repeat && ev.target.tagName !== "INPUT") hear(); });
 
 const LYING = "(max-height: 480px) and (orientation: landscape)"; // a phone on its side has the picture beside the margin
-let fine = 1, slow = 0, counted = 0;
-/** Draws fewer pixels on a machine that cannot keep up, judged over two seconds at a time. */
-function pace(dt) {
-  slow += dt > 0.024 ? 1 : 0;
-  if (++counted < 110) return;
-  if (slow > 45 && fine > 0.35 && document.visibilityState === "visible") { fine *= 0.72; resize(); }
-  slow = counted = 0;
-}
+const pace = createPace();
 function resize() {
   const sheet = $("sheet"), box = print.getBoundingClientRect(), { paddingLeft, paddingRight } = getComputedStyle(sheet);
   const wide = document.body.classList.contains("bare") ? box.width : Math.min(sheet.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - (matchMedia(LYING).matches ? 344 : 0), box.height * 1.62);
   sheet.style.setProperty("--wide", `${Math.round(wide)}px`);
-  const w = Math.max(200, Math.round(wide)), h = Math.max(200, Math.round(print.clientHeight)), limit = (phone ? 1.0e6 : 4.2e6) * fine;
+  const w = Math.max(200, Math.round(wide)), h = Math.max(200, Math.round(print.clientHeight)), limit = phone ? 1.0e6 : 4.2e6;
   scene?.resize(w, h, Math.min(devicePixelRatio, 2, Math.sqrt(limit / (w * h))));
 }
 for (const el of [document.body, $("margin"), $("ending"), $("choose"), $("cover")]) new ResizeObserver(resize).observe(el);
@@ -217,7 +210,7 @@ renderer.setAnimationLoop((now) => {
   // Nothing passes unseen while the browser has taken the graphics away; it gives them back by itself.
   if (!scene || renderer.getContext().isContextLost()) return;
   scene.frame(now, dt);
-  pace(dt);
+  if (document.visibilityState === "visible") scene.stage.press.refine(pace(dt));
   if (screen === "cover") sound.scene({});
   game.frames = ++frames;
 });

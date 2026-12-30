@@ -155,21 +155,24 @@ export function createPress(renderer) {
   const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uSway: { value: 0 } },
+    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector4(1, 1, 1, 1) }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uSway: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: /* glsl */ `
-      uniform sampler2D uSheet; uniform vec2 uSize; uniform float uDpr, uLids, uLidLight, uTime, uSway; varying vec2 vUv;
+      uniform sampler2D uSheet; uniform vec2 uSize;
+      uniform vec4 uFine; // the share of the sheet that is printed on, and the last of it that can be read
+      uniform float uDpr, uLids, uLidLight, uTime, uSway; varying vec2 vUv;
       float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      vec3 sheet(vec2 at) { return texture2D(uSheet, min(clamp(at, 0.0, 1.0) * uFine.xy, uFine.zw)).rgb; }
       void main() {
         vec2 px = vUv * uSize / uDpr;
-        vec3 c = texture2D(uSheet, vUv).rgb;
+        vec3 c = sheet(vUv);
         if (uSway > 0.0) {
           // After a few cans the sheet swims a little, and the second pull of the press comes down out of register.
           vec2 at = vUv + uSway * 0.004 * vec2(sin(vUv.y * 5.0 + uTime * 0.7), cos(vUv.x * 4.0 + uTime * 0.55));
           vec2 slip = uSway * 0.007 * vec2(sin(uTime * 0.31), 0.6 * cos(uTime * 0.23));
-          c = mix(texture2D(uSheet, at).rgb, texture2D(uSheet, at + slip).rgb, 0.4 * uSway);
+          c = mix(sheet(at), sheet(at + slip), 0.4 * uSway);
         }
         if (uLids > 0.0) {
           // Eyelids: red with the sun through them, cold without it, and never quite still.
@@ -189,13 +192,23 @@ export function createPress(renderer) {
       }`,
   });
   const scene = new THREE.Scene(), camera = new THREE.Camera();
+  let fine = 1;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
   scene.add(quad);
   return {
     uniforms: material.uniforms,
     dispose() { target.dispose(); material.dispose(); quad.geometry.dispose(); },
-    resize(width, height, dpr) { target.setSize(width, height); material.uniforms.uSize.value.set(width, height); material.uniforms.uDpr.value = dpr; },
+    resize(width, height, dpr) { target.setSize(width, height); material.uniforms.uSize.value.set(width, height); material.uniforms.uDpr.value = dpr; this.refine(fine); },
+    /** Prints the world on a share of the sheet's width and height, which is then spread over all of it. The grain of the paper stays as fine as ever. */
+    refine(share) {
+      fine = share;
+      const w = Math.max(1, Math.round(target.width * share)), h = Math.max(1, Math.round(target.height * share));
+      target.viewport.set(0, 0, w, h);
+      target.scissor.set(0, 0, w, h);
+      target.scissorTest = share < 1;
+      material.uniforms.uFine.value.set(w / target.width, h / target.height, (w - 0.5) / target.width, (h - 0.5) / target.height);
+    },
     print(world, view) {
       renderer.setRenderTarget(target);
       renderer.render(world, view);
