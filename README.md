@@ -599,4 +599,8 @@ data. `draw/kerb.js` keeps only what the northern footway has and no other.
 - Benches, paths, water and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Weather: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its history rests on ERA5 from
   the Copernicus Climate Change Service.
+- Buses: the first and last times and the spacing of each route come from Transport for London's timetables, under the
+  [terms of its transport data service](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service). Powered by TfL Open Data.
+  Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019.
+  The terms set this wording, years included, and forbid the use of TfL's logos and any suggestion that it endorses the work.
 - three.js: MIT, `site/vendor/THREE-LICENSE`. Cabin: SIL Open Font License, `site/fonts/CABIN-LICENSE`.
