@@ -10,7 +10,7 @@ const GLASS = c("#56697a"), RED = c("#d2402f"), DARK = c("#33424e"), CREAM = c("
 const LIT = -1; // in place of the ground's height: a pane that glows as the light goes
 
 export const LAMPS = /* glsl */ `
-  if (vBase < -0.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, ink));`;
+  if (vBase < -0.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim));`;
 
 // The buses that run the whole of the drawn road by day, with where each goes northbound and southbound, from TfL in
 // December 2026. The 75 and the 185 also stop here, but turn off along Catford Road, which carries no buses in the game.

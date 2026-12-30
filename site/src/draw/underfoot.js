@@ -1,0 +1,40 @@
+// What the weather does to the ground: damp, puddles, the rings of rain, and snow. draw/ground.js takes these in.
+
+export const UNDERFOOT_GLSL = /* glsl */ `
+uniform sampler2D uPuddle; // the street upside down, as draw/weather.js draws it
+uniform mat4 uPuddleMatrix;
+uniform vec2 uPuddleAt; // the height it is drawn for, and whether there is one
+uniform float uRain;
+
+/** The rings of drops on water: how the surface leans, and a line round each. \`px\` is the size of a pixel. */
+vec3 rings(vec2 at, float much, float px) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    float j = float(i), scale = 4.6 - j * 1.1;
+    vec2 q = at * scale + j * 17.3, cell = floor(q);
+    float t = uTime * (1.5 - 0.2 * j) + hash21(cell + j * 31.0) * 7.0, turn = floor(t), k = fract(t);
+    if (hash21(cell + turn * 3.1 + 9.0) > much) continue;
+    vec2 r = fract(q) - 0.5 - (vec2(hash21(cell + turn * 1.7), hash21(cell + turn * 2.3 + 5.0)) - 0.5) * 0.4;
+    float l = length(r), w = max(0.035, px * scale), line = (1.0 - smoothstep(0.0, w, abs(l - k * 0.3))) * (1.0 - k) * min(1.0, 0.05 / w);
+    sum += vec3(r / max(l, 0.01) * line, line);
+  }
+  return sum;
+}
+/** The colour of the street seen in the wet at a point. \`up\` looks that much further up it. */
+vec3 upsideDown(vec3 world, vec2 lean, float up) {
+  vec4 q = uPuddleMatrix * vec4(world.x, uPuddleAt.x, world.z, 1.0);
+  return texture(uPuddle, clamp(q.xy / q.w + lean + vec2(0.0, -up), 0.002, 0.998)).rgb;
+}
+/** Where snow lies on the ground, from 0 to 1. */
+float snowOn(vec2 at, float trodden, float wood) {
+  if (uGround.z <= 0.0) return 0.0;
+  float n = noise2(at * 0.33) * 0.42 + noise2(at * 1.9) * 0.33 + noise2(at * 9.0) * 0.25, w = max(fwidth(n), 0.012);
+  float line = mix(0.98, -0.12, uGround.z) + trodden * 0.2 * (1.0 - 0.7 * uGround.w) + 0.14 * smoothstep(1.0, 5.0, wood) * (1.0 - uGround.w);
+  return smoothstep(line - w, line + w, n);
+}
+/** Water stands where the ground dips, more on what is hard. */
+float poolOn(vec2 at, float hard) {
+  if (uGround.y <= 0.0) return 0.0;
+  float n = noise2(at * 0.42 + 3.0) * 0.6 + noise2(at * 1.5) * 0.28 + noise2(at * 4.6) * 0.12, w = max(fwidth(n), 0.004), line = mix(0.12, mix(0.25, 0.44, hard), sqrt(uGround.y)) - 0.08 * (1.0 - hard);
+  return 1.0 - smoothstep(line - w, line + w, n);
+}`;

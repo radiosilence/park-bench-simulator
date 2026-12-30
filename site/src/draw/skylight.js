@@ -1,0 +1,226 @@
+import * as THREE from "three";
+import { CEILING, SPAN } from "../sim/weather.js";
+
+// The light of a sky, as the plates print it. draw/shade.js and draw/plate.js take in the two pieces of shader below, so
+// that everything on the sheet is under the same clouds; draw/weather.js has what falls, blows and lies about.
+
+const c = (hex) => new THREE.Color(hex), { lerp, clamp } = THREE.MathUtils;
+/** From 0 at `a` to 1 at `b`, whichever is the greater. */
+const smoothstep = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+
+/** Sun and cloud over a point, and the wind there. It goes in ahead of the shade, which clouds soften and fade. */
+export const LIGHT_GLSL = /* glsl */ `
+uniform sampler2D uClouds; // how soon each patch of sky clouds over, as a rank from 0 to 1
+uniform vec2 uGone; // metres the clouds have gone: east, south
+uniform vec4 uCover; // share of the sky under cloud: low, middle, high; and how clearly the low ones are told apart
+uniform float uStrong; // the sun between the clouds
+uniform vec4 uBlow; // the wind: where to (east, south), how hard it leans on a tree, and how much harder in a gust
+uniform float uTime; // seconds
+float sunned = -1.0; // the sun on this spot, worked out once
+vec3 stands = vec3(0.0);
+
+vec2 aloft(vec3 dir) { float up = max(dir.y, 0.0); return dir.xz / (up + 0.05 / (1.0 + 20.0 * up)); }
+/** How much of the sun gets through the clouds to a point. sim/weather.js has the same sum. */
+float lightHere(vec3 world) {
+  if (sunned >= 0.0) return sunned;
+  stands = world;
+  float line = mix(-0.09, 1.09, uCover.x), n = texture(uClouds, (world.xz + aloft(uSunDir) * ${CEILING.toFixed(1)} - uGone) / ${SPAN.toFixed(1)}).r;
+  float under = 1.0 - smoothstep(line - 0.09, line + 0.09, n);
+  sunned = uStrong * (1.0 - 0.92 * mix(uCover.x, under, uCover.w));
+  return sunned;
+}
+/** A gust goes over the ground as a wave, from 0 to 1. draw/weather.js has the same sum. */
+float gustAt(vec2 at) {
+  float s = uTime - dot(at, uBlow.xy) / 13.0, g = 0.5 + 0.3 * sin(s * 0.62) + 0.2 * sin(s * 1.37 + 1.3 * sin(s * 0.23));
+  return smoothstep(0.42, 0.95, g);
+}
+/** How far something \`tall\` metres up is pushed over, and trembles. */
+vec3 bent(vec3 world, float tall, float own) {
+  float k = min(tall / 12.0, 1.4), g = gustAt(world.xz), lean = uBlow.z + uBlow.w * g;
+  float shiver = sin(uClock * (5.0 + 4.0 * own) + own * 40.0) * 0.35 + sin(uClock * 2.3 + own * 17.0) * 0.4;
+  vec2 over = uBlow.xy * lean * k * (0.55 + 0.45 * shiver) + vec2(-uBlow.y, uBlow.x) * lean * 0.22 * k * shiver;
+  return vec3(over.x, -0.18 * length(over), over.y);
+}`;
+
+/** The sky itself, the air between here and there, and what the weather leaves on things. It goes in after the shade. */
+export const AIR_GLSL = /* glsl */ `
+uniform vec3 uGrey, uGreyInk, uCloudShade, uEmber, uFog;
+uniform float uMist, uLow, uGloom, uFlash; // uLow: how far the sun has sunk
+uniform vec4 uGround; // how wet it is, how full the puddles are, how much of the ground is under snow, and how deep
+
+const vec3 SNOW = vec3(0.985, 0.985, 0.99);
+
+/** Mist lies along the ground, thicker further off, in banks that drift. */
+float mistTo(vec3 world) {
+  if (uMist < 0.004) return 0.0;
+  float d = distance(world, cameraPosition), up = max(0.0, world.y - texture(uField, vec2(world.x, -world.z) / uWorld).r);
+  float bank = noise2(world.xz * 0.021 + uBlow.xy * uTime * 0.02) * 0.62 + noise2(world.xz * 0.06 - uTime * 0.009) * 0.38;
+  float thick = uMist * (0.35 + 1.1 * bank) * mix(exp(-up / 5.0), 1.0, 0.35 + 0.4 * uMist) * uAir;
+  float m = 1.0 - exp(-max(0.0, d - 5.0) * 0.026 * thick);
+  // Laid on in washes: the steps show, and their edges are soft.
+  float s = m * 7.0, f = fract(s);
+  return min(0.965, mix(m, (floor(s) + smoothstep(0.3, 0.7, f)) / 7.0, 0.5));
+}
+
+/** One flat piece of paper printed with the light on it, \`ink\` where the sun is kept off. */
+vec3 plate(vec3 paper, float ink, float haze) {
+  float lit = sunned < 0.0 ? uStrong : sunned;
+  vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.8, 1.0, lit)) * (1.0 + uFlash * 0.5);
+  c = mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink * lit), haze);
+  return mix(c, uFog, mistTo(stands));
+}
+
+/** What rain and snow do to the top of a thing. \`settles\` is 0 for whatever shakes it off. */
+vec3 weathered(vec3 paper, vec3 n, vec3 world, float settles) {
+  if (uGround.x > 0.0) {
+    float soaked = uGround.x * smoothstep(-0.2, 0.7, n.y);
+    paper *= 1.0 - 0.26 * soaked;
+    // The sky lies along wet slates and slats in strokes.
+    vec3 v = normalize(world - cameraPosition);
+    float shine = pow(1.0 - abs(dot(v, n)), 2.5) * soaked, stroke = noise2(vec2(dot(world.xz, vec2(0.8, 0.6)) * 3.0, dot(world.xz, vec2(-0.6, 0.8)) * 11.0));
+    paper = mix(paper, uHorizon * 0.92, shine * smoothstep(0.42, 0.5, stroke) * 0.7);
+  }
+  if (uGround.z > 0.0 && settles > 0.0) {
+    float ragged = noise2(world.xz * 5.0 + world.y * 3.0) * 0.6 + noise2(world.xz * 21.0 + world.y * 9.0) * 0.4, line = mix(1.32, 0.42, uGround.z), w = 0.05;
+    paper = mix(paper, SNOW, smoothstep(line - w, line + w, n.y + (ragged - 0.5) * 0.55));
+  }
+  return paper;
+}
+
+vec3 skyColour(vec3 dir) {
+  vec3 d = normalize(dir);
+  float up = max(dir.y, 0.0), toward = dot(d, uSunDir), beside = dot(normalize(dir.xz + 1e-5), normalize(uSunDir.xz + 1e-5)) * 0.5 + 0.5;
+  float near = smoothstep(0.88, 1.0, toward), open = uStrong * (1.0 - 0.75 * uGloom);
+  vec3 c = mix(uHorizon, uZenith, smoothstep(0.02, 0.62, up));
+  c = mix(c, uEmber, uLow * (1.0 - smoothstep(0.0, 0.16 + 0.34 * beside, up)) * (0.2 + 0.8 * beside * beside));
+  c = mix(c, mix(uGlow, vec3(1.0), 0.45), 0.55 * open * smoothstep(0.93, 0.999, toward));
+  c = mix(c, mix(uGlow, vec3(1.0), 0.6), open * smoothstep(0.99955, 0.99965, toward));
+  vec2 over = aloft(d), p = dir.xz / (up + 0.22);
+  vec3 lit = mix(uCloud, mix(uEmber, uCloud, 0.35), uLow * (0.25 + 0.6 * beside)), dark = mix(uCloudShade, uCloudShade * mix(vec3(1.0), uEmber, 0.4), uLow);
+  // The highest are strokes of a dry brush, combed one way.
+  if (uCover.z > 0.02) {
+    vec2 q = vec2(dot(over, vec2(0.83, 0.56)) * 0.42, dot(over, vec2(-0.56, 0.83)) * 2.1) + uGone * 0.00006;
+    float n = noise2(q + 1.6 * noise2(q * 0.6)) * 0.6 + noise2(q * vec2(2.2, 4.3) + 7.0) * 0.28 + noise2(q * vec2(5.0, 15.0)) * 0.12, w = max(fwidth(n), 0.004), line = mix(0.74, 0.3, uCover.z);
+    float veil = smoothstep(line - w, line + w, n) * 0.5 + smoothstep(line + 0.1 - w, line + 0.1 + w, n) * 0.5;
+    c = mix(c, lit, veil * smoothstep(0.02, 0.16, up) * (0.34 + 0.3 * uCover.z));
+  }
+  // Long flat clouds with one cut edge.
+  {
+    vec2 q = p + uGone * 0.00008;
+    float n = noise2(q * vec2(1.1, 2.6) + 3.0) * 0.6 + noise2(q * vec2(2.7, 6.0) + 11.0) * 0.3 + noise2(q * 13.0) * 0.1, w = max(fwidth(n), 0.003), line = mix(0.6, 0.34, uCover.y);
+    c = mix(c, mix(lit, dark, 0.55 * smoothstep(line + 0.08, line + 0.09 + w, n) * uCover.y), smoothstep(line - w, line + w, n) * smoothstep(0.03, 0.12, up) * 0.85);
+  }
+  // The low ones are the same that lie on the grass as shadows. Each is cut three times: its rim, its body, its base.
+  if (uCover.x > 0.01) {
+    vec2 at = (cameraPosition.xz + over * ${CEILING.toFixed(1)} - uGone) / ${SPAN.toFixed(1)};
+    float curl = (noise2(at * 46.0) - 0.5) * 0.10 + (noise2(at * 118.0) - 0.5) * 0.045, line = mix(-0.1, 1.12, uCover.x), n = textureLod(uClouds, at, up < 0.12 ? 1.0 : 0.0).r + curl;
+    float w = clamp(fwidth(n), 0.004, 0.05), body = 1.0 - smoothstep(line - w, line + w, n), deep = line - n;
+    // Lit from the side the sun is on.
+    float facing = textureLod(uClouds, at + normalize(uSunDir.xz + 1e-5) * 0.022, 0.0).r + curl - n, thick = deep - facing * 1.6;
+    float base = smoothstep(0.10 - w, 0.10 + w, thick), core = smoothstep(0.30 - w, 0.30 + w, thick);
+    vec3 cloud = mix(lit, mix(lit, dark, 0.55), base);
+    cloud = mix(cloud, dark, core);
+    // Where it is all cloud, wide strokes of one grey over another.
+    float wash = noise2(at * vec2(9.0, 5.0) + 2.0 * noise2(at * 4.0)) * 0.65 + noise2(at * vec2(31.0, 17.0)) * 0.35, ww = max(fwidth(wash), 0.004);
+    float full = smoothstep(0.8, 1.0, uCover.x);
+    vec3 sheet = mix(mix(lit, dark, 0.5), dark, smoothstep(0.44 - ww, 0.44 + ww, wash));
+    sheet = mix(sheet, dark * mix(0.93, 0.74, uGloom), smoothstep(0.58 - ww, 0.58 + ww, wash));
+    cloud = mix(cloud, sheet, full * smoothstep(0.1, 0.5, deep));
+    // Thin edges in front of the sun take fire.
+    cloud = mix(cloud, mix(uGlow, vec3(1.0), 0.55), near * uStrong * (1.0 - smoothstep(0.02, 0.3, deep)) * 0.8);
+    c = mix(c, cloud, body * smoothstep(0.015, 0.10, up) * 0.97);
+    // A strip of light stays along the foot of a dark sky.
+    c = mix(c, uHorizon, full * (1.0 - smoothstep(0.0, 0.15, up)) * 0.75);
+  }
+  c += uFlash * (0.25 + 0.75 * noise2(over * 0.8 + 5.0)) * vec3(0.55, 0.56, 0.5);
+  return mix(c, uFog, min(0.96, uMist * 1.25) * (1.0 - smoothstep(0.02, 0.2 + 0.55 * uMist, up)));
+}`;
+
+// What the colours of a clear day are mixed towards.
+const GREY = { zenith: c("#a3b0b6"), horizon: c("#dedfd6"), cloud: c("#d3d7d4"), shade: c("#a4aeb4"), haze: c("#bcc6c5"), light: c("#bfc6c6"), ink: c("#6d7f8b") };
+const STORM = { zenith: c("#47535f"), horizon: c("#c9c3a4"), cloud: c("#8a959c"), shade: c("#4c5965"), haze: c("#7f8e94"), light: c("#7f8f9b"), ink: c("#42525f") };
+const SNOWY = { horizon: c("#e9ebee"), light: c("#cfd8e2"), ink: c("#8094ab"), shade: c("#b9c3cc"), cloud: c("#dfe4e6") };
+const FAIR = { shade: c("#c3c4bf"), ember: c("#f59a5b"), pink: c("#ee8f82"), dusk: c("#6f7ba0"), fog: c("#e8e6da"), fogGrey: c("#cdd3d1") };
+
+/** The share of a gust there is at a moment; the shader above has the same sum. */
+export const gustNow = (seconds, along = 0) => { const s = seconds - along / 13, g = 0.5 + 0.3 * Math.sin(s * 0.62) + 0.2 * Math.sin(s * 1.37 + 1.3 * Math.sin(s * 0.23)); return smoothstep(g, 0.42, 0.95); };
+
+/**
+ * Keeps the uniforms of the sky, which every printed thing shares. `holder` is what skies.js gives: a sky that may be
+ * replaced once by a better one when the record arrives.
+ */
+export function createSkylight(palette, holder, { calm = false, still = false } = {}) {
+  let sky = null, before = null, now = null, turned = null, rush = 0, settled = false;
+  const texture = new THREE.DataTexture(new Uint16Array(1), 1, 1, THREE.RedFormat, THREE.HalfFloatType);
+  Object.assign(texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+  const colour = (from) => ({ value: from.clone() }), uniforms = {
+    uClouds: { value: texture }, uGone: { value: new THREE.Vector2() }, uCover: { value: new THREE.Vector4(0, 0, 0, 1) }, uStrong: { value: 1 }, uBlow: { value: new THREE.Vector4(1, 0, 0, 0) }, uTime: { value: 0 },
+    uGrey: colour(GREY.light), uGreyInk: colour(GREY.ink), uCloudShade: colour(FAIR.shade), uEmber: colour(FAIR.ember), uFog: colour(FAIR.fog), uMist: { value: 0 }, uLow: { value: 0 }, uGloom: { value: 0 }, uFlash: { value: 0 }, uGround: { value: new THREE.Vector4() },
+    uZenith: colour(palette.zenith), uHorizon: colour(palette.horizon), uCloud: colour(palette.cloud), uHaze: colour(palette.haze),
+  };
+  const u = uniforms, put = (to, from, ...steps) => { to.value.copy(from); for (const [towards, k] of steps) to.value.lerp(towards, k); };
+
+  /** Takes a sky's clouds, which are its own. */
+  function take(next) {
+    sky = next;
+    const { size, ranks } = sky.field, half = new Uint16Array(ranks.length);
+    for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(ranks[i]);
+    texture.dispose();
+    texture.image = { data: half, width: size, height: size };
+    texture.needsUpdate = true;
+  }
+
+  return {
+    uniforms,
+    get now() { return now; },
+    get sky() { return sky; },
+    /** The London minute that is on show. */
+    get t() { return before?.t; },
+    /** Minutes that pass in a second, as the picture has them just now. */
+    get rush() { return rush; },
+    /** Lights everything for a London minute, with the sun at `altitude`. */
+    show(t, altitude) {
+      if (holder.sky !== sky) { turned = settled && sky && now ? { from: now, k: 0 } : null; take(holder.sky); }
+      now = sky.at(t);
+      // A record that comes late takes over by degrees.
+      if (turned) { if (turned.k >= 1) turned = null; else for (const k of Object.keys(now)) if (!k.startsWith("gone")) now[k] = lerp(turned.from[k], now[k], turned.k); }
+      before = { was: before?.t ?? t, t };
+      const { low, mid, high, cover, sun, dark, mist, rain, snow, lying } = now, sinks = smoothstep(altitude, 0.3, 0.02), closed = clamp(smoothstep(cover, 0.55, 1) * (1 - 0.6 * sun * (1 - cover)) + 0.35 * mid * (1 - sun), 0, 1), white = smoothstep(Math.max(snow * 6, lying * 0.5), 0.1, 2) * (1 - dark * 0.5) * closed;
+      u.uCover.value.set(cover, clamp(mid + 0.05 * (1 - cover), 0, 1), high, u.uCover.value.w);
+      u.uStrong.value = sun;
+      u.uGone.value.set(now.goneEast, -now.goneNorth);
+      u.uMist.value = clamp(mist + 0.1 * smoothstep(rain, 0.2, 6) + 0.1 * smoothstep(snow, 0.05, 1.5), 0, 1);
+      u.uLow.value = sinks * (1 - closed * 0.8) * (0.35 + 0.65 * Math.max(sun, 0.4));
+      u.uGloom.value = dark;
+      u.uGround.value.set(smoothstep(now.wet, 0.03, 0.75), now.pools * (1 - smoothstep(lying, 0.3, 2)), smoothstep(lying, 0.05, 3.2), clamp(lying / 14, 0, 1));
+      u.uBlow.value.set(now.east, -now.north, lean(now.wind), lean(now.gust) - lean(now.wind));
+      put(u.uZenith, palette.zenith, [FAIR.dusk, sinks * 0.45], [GREY.zenith, closed], [STORM.zenith, dark]);
+      put(u.uHorizon, palette.horizon, [FAIR.pink, sinks * 0.3], [GREY.horizon, closed], [SNOWY.horizon, white], [STORM.horizon, dark * 0.8]);
+      put(u.uCloud, palette.cloud, [GREY.cloud, closed], [SNOWY.cloud, white], [STORM.cloud, dark]);
+      put(u.uCloudShade, FAIR.shade, [GREY.shade, smoothstep(low + mid * 0.5, 0.35, 0.95)], [SNOWY.shade, white], [STORM.shade, dark]);
+      put(u.uHaze, palette.haze, [GREY.haze, closed], [STORM.haze, dark]);
+      put(u.uGrey, GREY.light, [SNOWY.light, white], [STORM.light, dark]);
+      put(u.uGreyInk, GREY.ink, [SNOWY.ink, white], [STORM.ink, dark]);
+      // The last of the light goes out of a grey sky as well.
+      const dim = 1 - 0.34 * smoothstep(altitude, 0.2, 0);
+      for (const k of ["uGrey", "uGreyInk"]) u[k].value.multiplyScalar(dim);
+      for (const k of ["uZenith", "uCloudShade", "uCloud", "uHorizon"]) u[k].value.multiplyScalar(1 - (1 - dim) * 0.8 * closed);
+      put(u.uFog, FAIR.fog, [palette.sun, 0.35], [FAIR.fogGrey, Math.max(closed, 1 - sun)], [u.uHorizon.value, 0.25], [STORM.haze, dark * 0.8], [FAIR.ember, sinks * sun * 0.22]);
+      if (still) { u.uCover.value.w = 1; settled = true; }
+    },
+    /** Moves on by `dt` real seconds to `clock`. The faster the afternoon goes, the less each cloud is told from the next. */
+    pass(clock, dt) {
+      if (turned) turned.k = Math.min(1, turned.k + dt / 3);
+      settled = true;
+      u.uTime.value = clock;
+      if (!before || still) return;
+      const pace = dt > 0 ? Math.min(20, Math.abs(before.t - before.was) / dt) : 0;
+      rush += (pace - rush) * Math.min(1, dt * 3);
+      const metres = rush * 60 * now.wind * 0.22;
+      u.uCover.value.w = (calm ? 0 : 1) * (1 - smoothstep(metres, 170, 520));
+    },
+    dispose() { texture.dispose(); },
+  };
+}
+/** How far the top of a tree goes over in a wind, in metres. */
+const lean = (wind) => 0.035 * Math.min(34, wind) + 0.0009 * Math.min(34, wind) ** 2;

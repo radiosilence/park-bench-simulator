@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { PLATE_GLSL } from "./plate.js";
+import { UNDERFOOT_GLSL } from "./underfoot.js";
 import { heightAt, isLeafy } from "../sim/world.js";
 
 /** Paths in red, water in green, tarmac in blue; the shader cuts each at half strength, so edges stay sharp up close. */
@@ -86,6 +87,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
     uLawn: { value: palette.lawn }, uLawnDark: { value: palette.lawnDark }, uRough: { value: palette.rough }, uFloor: { value: palette.floor },
     uPath: { value: palette.path }, uRoad: { value: palette.road }, uWater: { value: palette.water },
     uLeafA: { value: palette.leaves[3] }, uLeafB: { value: palette.leaves[5] },
+    uPuddle: { value: null }, uPuddleMatrix: { value: new THREE.Matrix4() }, uPuddleAt: { value: new THREE.Vector2() }, uRain: { value: 0 },
     uPaving: { value: palette.paving }, uKerb: { value: palette.kerb }, uSlabs: { value: new THREE.Vector2(1, 0) },
   };
 
@@ -110,6 +112,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
       uniform vec3 uLawn, uLawnDark, uRough, uFloor, uPath, uRoad, uWater, uLeafA, uLeafB, uPaving, uKerb;
       uniform vec2 uSlabs;
       varying vec3 vWorld;
+      ${UNDERFOOT_GLSL}
       float cut(float v) { float w = max(fwidth(v), 0.004) * 0.8; return smoothstep(0.5 - w, 0.5 + w, v); }
 
       vec3 mirror(vec3 from, vec3 dir) {
@@ -171,7 +174,11 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         #endif
         paper = mix(paper, uRoad, road);
         #ifdef TOWN
+          float hard = 1.0 - grass;
           paper = mix(paper, vec3(0.97, 0.95, 0.88), paint * step(0.2, noise2(at * 6.0)));
+        #endif
+        #ifndef TOWN
+          float hard = max(path, road);
         #endif
         // Grit on the path, and fallen leaves over everything.
         vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
@@ -182,9 +189,44 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
         float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (${world.town ? "0.015" : "0.12"} + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
         paper = mix(paper, lr > 0.5 ? uLeafA : uLeafB, leaf);
 
+        // Wet, it is darker, and it dries in patches.
+        float damp = 0.0, pool = 0.0, white = 0.0;
+        if (uGround.x > 0.0) {
+          float n = noise2(at * 0.7) * 0.6 + noise2(at * 2.9) * 0.4, dw = max(fwidth(n), 0.01);
+          damp = 1.0 - smoothstep(uGround.x * 1.3 - 0.15 - dw, uGround.x * 1.3 - 0.15 + dw, n);
+          paper *= mix(vec3(1.0), mix(vec3(0.86, 0.88, 0.84), vec3(0.66, 0.68, 0.72), hard), damp);
+        }
+        pool = poolOn(at, hard);
+        white = snowOn(at, hard, wood) * (1.0 - 0.72 * road * step(0.4, noise2(at * 0.8) * 0.5 + noise2(at * vec2(3.0, 5.0)) * 0.5));
+        pool *= 1.0 - white;
+        if (white > 0.0) {
+          float fall = noise2(at * 0.55 + 7.0) * 0.65 + noise2(at * 2.4) * 0.35;
+          paper = mix(paper, SNOW * (1.0 - 0.045 * smoothstep(0.52, 0.54, fall)), white);
+        }
+
         float ink = max(shadeInk(vWorld, 0.0), d < 25.0 ? smallInk(vWorld) : 0.0);
         if (d < 90.0) ink = max(ink, midInk(vWorld));
         vec3 c = plate(paper, ink, hazeSmooth(d));
+
+        if (d < 160.0 && (pool > 0.0 || damp * hard > 0.0) && water < 1.0) {
+          vec3 v = normalize(vWorld - cameraPosition);
+          float px = max(length(fwidth(at)) * 0.6, 1e-4), graze = pow(1.0 + v.y, 3.0), far = 1.0 - smoothstep(60.0, 160.0, d);
+          vec3 drops = uRain > 0.0 && d < 24.0 ? rings(at, uRain, px) * smoothstep(24.0, 12.0, d) : vec3(0.0);
+          float shake = (noise2(at * 2.2 + uClock * 0.6 * uBlow.xy) - 0.5) * (0.010 + 0.012 * uBlow.z);
+          if (pool > 0.0) {
+            vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0) : mirror(vWorld + vec3(0.0, 0.05, 0.0), normalize(reflect(v, vec3(0.0, 1.0, 0.0)) + vec3(drops.x * 0.22 + shake, abs(shake), drops.y * 0.22)));
+            seen = mix(seen * 0.94, vec3(1.0), 0.45 * drops.z);
+            c = mix(c, mix(seen, uFog, mistTo(vWorld)), pool * (0.5 + 0.45 * graze) * far);
+          }
+          if (uPuddleAt.y > 0.5) {
+            // Wet tarmac shows the street too, drawn out into strokes.
+            float grain = noise2(at * vec2(13.0, 13.0)) - 0.5;
+            vec3 smear = vec3(0.0), best = vec3(0.0);
+            for (int i = 0; i < 6; i++) { vec3 s = upsideDown(vWorld, vec2(grain * 0.006 + shake * 0.3, grain * 0.022), (float(i) - 1.5) * 0.017 * (1.0 + grain)); smear += s / 6.0; best = max(best, s); }
+            c = mix(c, mix(smear, best, 0.45), damp * hard * (1.0 - pool) * (1.0 - white) * (0.07 + 0.62 * graze) * far);
+          } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far);
+          if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);
+        }
 
         if (water > 0.0) {
           vec3 v = normalize(vWorld - cameraPosition);
@@ -194,7 +236,9 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
           float chop = noise2(vec2(r.x * 1.9 - uClock * 0.08, r.y * 4.2)) - 0.5;
           float calm = 1.0 - smoothstep(0.0, 0.7, fwidth(r.y) * 2.0);
           vec3 m = reflect(v, vec3(0.0, 1.0, 0.0));
-          m.x += ripple * 0.10; m.y = abs(m.y + ripple * 0.10 + chop * 0.09 * calm) + 0.012;
+          float rough = 0.8 + 0.7 * uBlow.z;
+          vec3 drops = uRain > 0.0 && d < 60.0 ? rings(at * 0.62, uRain, max(length(fwidth(at)) * 0.4, 1e-4)) * smoothstep(60.0, 25.0, d) : vec3(0.0);
+          m.x += ripple * 0.10 * rough + drops.x * 0.3; m.y = abs(m.y + (ripple * 0.10 + chop * 0.09 * calm) * rough + drops.y * 0.3) + 0.012;
           m = normalize(m);
           vec3 w = mix(mirror(vWorld + vec3(0.0, 0.05, 0.0), m), uWater * uSunTint, 0.2);
           // Looked down on, water is a flat colour with the shade lying across it like anywhere else.
@@ -203,8 +247,11 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
           float dash = noise2(vec2(r.x * 2.6 + uClock * 0.1, r.y * 3.6 - uClock * 0.35)) * 0.7 + noise2(vec2(r.x * 7.0, r.y * 6.0 + uClock * 0.2)) * 0.3;
           float line = mix(0.74, 0.42, smoothstep(0.9, 0.998, s)), sw = max(fwidth(dash), 0.02);
           float sparkle = smoothstep(line - sw, line + sw, dash) * smoothstep(0.82, 0.96, s + (noise2(r * vec2(0.4, 2.0)) - 0.5) * 0.12);
+          sparkle *= sunned;
           w = mix(w, mix(uGlow, vec3(1.0), 0.6), sparkle * (1.0 - ink) * 0.95);
-          c = mix(c, w, water);
+          // Rain takes the shine off it, in flat pale strokes further out.
+          w = mix(w, mix(uHorizon, vec3(1.0), 0.25), max(drops.z * 0.75, uRain * 0.3 * step(0.62, noise2(vec2(r.x * 3.0, r.y * 2.0 - uClock * 1.7))) * smoothstep(8.0, 40.0, d)));
+          c = mix(c, mix(w, uFog, mistTo(vWorld)), water);
         }
 
         // Look back: the present edge stays behind in chalk.
@@ -234,11 +281,14 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
   const tufts = new THREE.Mesh(tuftGeometry, new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
+      ${PLATE_GLSL.replaceAll("fwidth", "abs")}
       attribute vec4 root;
       varying vec3 vRoot; varying float vTip, vKind;
       void main() {
         float a = root.w * 40.0, s = 0.55 + fract(root.w * 7.0) * 0.6;
         vec3 p = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a)) * s;
+        // Snow buries it, and the wind lays it over.
+        p.y *= 1.0 - 0.55 * uGround.w * uGround.z; p += bent(root.xyz, 1.0, fract(root.w * 13.0)) * (p.y / 0.2) * vec3(0.55, 0.3, 0.55);
         vRoot = root.xyz; vTip = position.y; vKind = root.w;
         gl_Position = projectionMatrix * viewMatrix * vec4(root.xyz + p, 1.0);
       }`,
@@ -249,6 +299,7 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
       void main() {
         float ink = max(shadeInk(vRoot, 0.05), max(smallInk(vRoot + vec3(0.0, 0.04, 0.0)), midInk(vRoot)));
         vec3 paper = vKind > 0.8 ? uRough : vKind > 0.4 ? uLawn * 1.06 : uLawnDark * 0.93;
+        paper = mix(paper * (1.0 - 0.12 * uGround.x), SNOW, uGround.z * 0.7 * smoothstep(0.05, 0.16, vTip));
         gl_FragColor = vec4(plate(paper, ink, hazeSmooth(distance(vRoot, cameraPosition))), 1.0);
       }`,
   }));

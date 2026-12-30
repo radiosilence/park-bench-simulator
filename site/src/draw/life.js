@@ -226,6 +226,10 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     events,
     /** Where people go by: metres in front of the seat, and how far to either side. */
     get lane() { return lane; },
+    /** Where whoever is going by has got to, by the place they have in the line, [east, north]. */
+    get walkers() { return walks.map((w) => (w ? onLane(w.u, w.back) : null)); },
+    /** Points along that line, from one end to the other. */
+    get path() { return lane && Array.from({ length: 41 }, (_, i) => onLane(lane.left + ((lane.right - lane.left) * i) / 40)); },
     settle(to) {
       seat = to;
       lane = findLane();

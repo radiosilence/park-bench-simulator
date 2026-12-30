@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SHADE_GLSL } from "./shade.js";
+import { AIR_GLSL } from "./skylight.js";
 
 THREE.ColorManagement.enabled = false; // Colours are mixed as inks on paper, in the numbers written here.
 const c = (hex) => new THREE.Color(hex);
@@ -40,11 +41,10 @@ export function paletteFor({ m, d }) {
 }
 
 /** Uniforms every printed thing shares, so changing one changes the whole sheet. */
-export function createPlate(shade, palette) {
+export function createPlate(shade, palette, light) {
   return {
-    ...shade.uniforms,
-    uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow }, uHaze: { value: palette.haze },
-    uZenith: { value: palette.zenith }, uHorizon: { value: palette.horizon }, uCloud: { value: palette.cloud },
+    ...shade.uniforms, ...light,
+    uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
     uAir: { value: 1 }, uDusk: { value: 0 }, uCoal: { value: 0 },
   };
@@ -60,7 +60,7 @@ uniform sampler2D uMid; // whatever moves or was never scanned, within a street'
 uniform mat4 uMidMatrix;
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk; // how many windows have a light on
-uniform float uChalk, uChalkFar, uClock, uAir; // uAir thins the haze when the view leaves the ground
+uniform float uChalk, uChalkFar, uAir; // uAir thins the haze when the view leaves the ground
 
 float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
@@ -69,7 +69,7 @@ float smallInk(vec3 world) {
   vec2 texel = 1.0 / vec2(textureSize(uSmall, 0));
   float sum = 0.0;
   for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) sum += step(texture(uSmall, q.xy + vec2(i, j) * texel * 1.3).r, q.z - 0.0008);
-  return smoothstep(0.3, 0.7, sum / 25.0);
+  return smoothstep(0.3, 0.7, sum / 25.0) * mix(0.35, 1.0, lightHere(world));
 }
 
 float midInk(vec3 world) {
@@ -81,7 +81,7 @@ float midInk(vec3 world) {
   vec4 across = vec4(1.0 - f.x, 1.0, 1.0, f.x), down = vec4(1.0 - f.y, 1.0, 1.0, f.y);
   float sum = 0.0;
   for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) sum += across[i] * down[j] * step(texelFetch(uMid, clamp(ivec2(floor(p)) + ivec2(i - 1, j - 1), ivec2(0), size - 1), 0).r, q.z - 0.0011);
-  return smoothstep(0.25, 0.75, sum / 9.0);
+  return smoothstep(0.25, 0.75, sum / 9.0) * mix(0.35, 1.0, lightHere(world));
 }
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.
@@ -90,32 +90,18 @@ float hazeStep(float d) {
 }
 float hazeSmooth(float d) { return uAir * 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
 
-vec3 plate(vec3 paper, float ink, float haze) {
-  vec3 c = paper * mix(uSunTint, uInk, ink);
-  return mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink), haze);
-}
-
-vec3 skyColour(vec3 dir) {
-  float up = max(dir.y, 0.0);
-  vec3 c = mix(uHorizon, uZenith, smoothstep(0.02, 0.62, up));
-  // Long flat clouds with one cut edge.
-  vec2 p = dir.xz / (up + 0.22);
-  float n = noise2(p * vec2(1.1, 2.6) + 3.0) * 0.6 + noise2(p * vec2(2.7, 6.0) + 11.0) * 0.3 + noise2(p * 13.0) * 0.1;
-  float w = max(fwidth(n), 0.003);
-  float cloud = smoothstep(0.6 - w, 0.6 + w, n) * smoothstep(0.03, 0.12, up);
-  c = mix(c, uCloud, cloud * 0.85);
-  float toward = dot(normalize(dir), uSunDir);
-  c = mix(c, mix(uGlow, vec3(1.0), 0.45), 0.55 * smoothstep(0.93, 0.999, toward));
-  float disc = smoothstep(0.99955, 0.99965, toward);
-  return mix(c, mix(uGlow, vec3(1.0), 0.6), disc);
-}
+${AIR_GLSL}
 `;
 
-/** A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun. */
-export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false } = {}) {
+/**
+ * A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun.
+ * Snow `settles` on what stands still, and what `bends` goes over in the wind.
+ */
+export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
+      ${bends ? PLATE_GLSL.replaceAll("fwidth", "abs") : ""}
       attribute vec3 tint;
       ${wall ? "attribute vec4 wall; varying vec4 vWall;" : ""}
       attribute float base; // height of the ground the thing stands on
@@ -132,6 +118,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
           vTint *= instanceColor;
         #endif
         p = modelMatrix * p;
+        ${bends ? "p.xyz += bent(p.xyz, max(0.0, p.y - base - 1.5), 0.3);" : ""}
         vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall;" : ""}
         gl_Position = projectionMatrix * viewMatrix * p;
       }`,
@@ -150,7 +137,9 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         ${near ? "ink = max(ink, smallInk(vWorld + n * 0.006));" : ""}
         vec3 paper = vTint;
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
+        float dim = max(ink, 1.0 - sunned); // how little sun there is to drown a lamp
         ${marks}
+        paper = weathered(paper, n, vWorld, ${settles ? "1.0" : "0.0"});
         gl_FragColor = vec4(mix(plate(paper, ink, hazeSmooth(d)), lamp.rgb, lamp.a), 1.0);
       }`,
   });

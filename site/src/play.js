@@ -30,13 +30,13 @@ const REACH = 9; // metres a twig can be thrown
  * the day, and with `params` one exact moment. `left` is an afternoon broken off, to go on with, and `keep` is given what it
  * takes to go on with this one: now and then as it goes along, and nothing once it is over.
  */
-export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, hear = () => {}, left = null, keep, onOver = () => {}, onLeave = () => {} }) {
+export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), sky, calm, phone, sound, hear = () => {}, left = null, keep, onOver = () => {}, onLeave = () => {} }) {
   const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
   const afternoon = createAfternoon(world, date, { start: options.start }), print = $("print");
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
   const asked = number("seat", null, 0, world.seats.length - 1);
   if (asked !== null) Object.assign(plan, { seat: Math.round(asked), end: number("end", 1) > 0 ? 1 : 0 });
-  const stage = createStage(renderer, afternoon, { phone, seed: plan.seed }), { hands, things } = stage.seats, round = createRound(afternoon, plan, left?.round), { state } = round;
+  const stage = createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still }), { hands, things } = stage.seats, round = createRound(afternoon, plan, left?.round), { state } = round;
   const startAt = clockIn(params, "t");
   if (startAt !== null) state.t = clamp(startAt, afternoon.start, afternoon.sunset - 1);
   const stop = new AbortController(), listen = (el, type, fn, more = {}) => el.addEventListener(type, fn, { signal: stop.signal, ...more });
@@ -1071,7 +1071,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     hangTags();
     hangNames();
     if (mode === "end" && !flight) drawRoutes();
-    sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, sunset: afternoon.sunset, place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" && !state.caller ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end" });
+    sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, sunset: afternoon.sunset, place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" && !state.caller ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end", sky: stage.skylight.now, strike: stage.weather.strike(), gust: stage.skylight.gust });
     if (now - toldAt > 4000) { toldAt = now; tellShade(); }
     $("clock").textContent = W.clockWords(t);
     $("place").textContent = W.dateWords(date);

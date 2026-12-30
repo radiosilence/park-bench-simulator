@@ -194,7 +194,7 @@ export function createSeats(world, plate) {
   for (const [kind, b] of Object.entries(parts)) {
     const seats = world.seats.filter((s) => kindOf(s) === kind);
     if (!seats.length) continue;
-    const mesh = new THREE.InstancedMesh(b.geometry(), solidMaterial(plate, { near: true, marks: GRAIN }), seats.length);
+    const mesh = new THREE.InstancedMesh(b.geometry(), solidMaterial(plate, { near: true, settles: true, marks: GRAIN }), seats.length);
     mesh.frustumCulled = false;
     seats.forEach((s, i) => { mesh.setMatrixAt(i, place(s)); slots.set(s, [mesh, i]); });
     group.add(mesh);
