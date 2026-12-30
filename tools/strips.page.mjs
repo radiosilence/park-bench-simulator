@@ -125,6 +125,22 @@ async function regular({ stage, look, wait, game }, id, { there = true, rain = 0
   return () => { if (open && (Number.isNaN(from) || !seen(from))) from = open(); if (!eyes) look([p.at[0], p.at[1] + high, p.at[2]], { far, from, up: 0.3, fov }); };
 }
 const KINDS = ["coat", "stick", "jogger", "pram", "plank", "scooter", "dogwalker", "trolley", "plant", "bags", "post"];
+/** The bicycle against each kind of thing that a bench has near it, along it and from its side. */
+async function leaning({ game, stage, look }) {
+  const { world } = game, { bike, trunks } = stage, seen = new Set(), spots = [], { x, y } = game.seat ?? world.seats[74];
+  for (const seat of world.seats.filter((s) => !s.of).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))) {
+    bike.settle(seat, trunks.stems.filter((t) => Math.hypot(t[0] - seat.x, t[1] - seat.y) < 24));
+    const { on } = bike.parked;
+    if (!seen.has(on)) spots.push([seat, 0.35], [seat, 1.9]);
+    seen.add(on);
+  }
+  return (dt, i) => {
+    const [seat, turn] = spots[i % spots.length];
+    bike.settle(seat, trunks.stems.filter((t) => Math.hypot(t[0] - seat.x, t[1] - seat.y) < 24));
+    const { f, lean } = bike.parked, { position: p } = bike.body;
+    look([p.x, p.y + 0.5, p.z], { far: 2.6, from: (f * Math.PI) / 180 - Math.sign(lean) * turn, up: 0.6, fov: 42 });
+  };
+}
 const LOW = { far: 4.2, high: 0.62, open: true }; // near enough to see what is on the ground beside them
 const regulars = (id, { gap = 1 / 3, cell = [240, 280], cols = 10, frames = 20, ...more } = {}) => ({ at: TOWN, cell, cols, frames, gap, run: regular, args: [id, more] });
 const wet = (id, more) => { const s = regulars(id, { rain: 2, ...more }); return { ...s, at: `${s.at}&sky=rain` }; };
@@ -181,6 +197,7 @@ export const STRIPS = {
   rises: { at: PARK, cell: [260, 260], cols: 9, frames: 27, gap: 1 / 6, run: sitter, args: ["bags", { warm: 7.8, seat: 8 }] },
   "mags-rain": wet("mags", { warm: 4 }), "tony-rain": wet("tony", { warm: 3.5 }), "phils-rain": wet("phils", { warm: 4, far: 6 }), "dennis-rain": wet("dennis", { warm: 3.5 }), "colette-rain": wet("colette", { warm: 3.5 }), "doreen-rain": wet("doreen", { warm: 3 }), "doreen-hurries": wet("doreen", { warm: 16 }), "perry-rain": wet("perry", { warm: 3.5 }),
   "mags-conducts": regulars("mags"), "mags-leads": regulars("mags", { music: true, warm: 5 }),
+  "bike-leans": { at: TOWN, cell: [420, 380], cols: 4, frames: 8, gap: 0.1, run: leaning },
   "tony-walks": regulars("tony", { there: false, warm: 5 }), "tony-tidies": regulars("tony", { warm: 7, errand: 0, ...LOW }), "tony-dances": regulars("tony", { warm: 5, music: true, ...LOW }),
   "tony-comes": regulars("tony", { there: false, warm: 5.5, gap: 0.9, cell: [480, 420], cols: 4, frames: 8, ...LOW, far: 3.8 }), "tony-pats": regulars("tony", { warm: 4.5, gap: 1 / 2, errand: 1, ...LOW }), "tony-tells": regulars("tony", { warm: 3.5, errand: 2, ...LOW }), "tony-throws": regulars("tony", { warm: 3, errand: 3, gap: 1 / 1.7, ...LOW, far: 6.5 }), "tony-offers": regulars("tony", { warm: 3.5, errand: 4, gap: 1 / 1.7, ...LOW }),
   "phils-walk": regulars("phils", { there: false, warm: 6, far: 6 }), "phils-rest": regulars("phils", { far: 6 }),
