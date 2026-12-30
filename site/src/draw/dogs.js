@@ -7,6 +7,8 @@ export const DOGS = [
   { coat: "#f3ead6", ear: "#e2d2b0", s: 0.74, low: 0.9, snout: 0.7, fluff: true, speed: 1.4, keen: 1.5 },
   { coat: "#8f5a3a", ear: "#5f3a26", s: 0.95, low: 0.55, snout: 1.2, long: 1.35, speed: 1.1, keen: 0.6 },
 ];
+/** The fox is built as they are: longer, lighter on its feet, with its ears up and its tail out behind. */
+export const FOX = { coat: "#b9622c", ear: "#3a2a26", sock: "#3a2a26", white: "#efe6d6", s: 0.88, low: 1.02, long: 1.14, snout: 1.22, speed: 1.5, keen: 0.3 };
 const REAR = 0, CHEST = 1, HEAD = 2, JAW = 3, LEG = (i) => 4 + i * 3, EAR = 16, TAIL = 18, BONES = 21;
 
 /** Lengths of one dog, in metres. */
@@ -15,7 +17,7 @@ function measure({ s, low, long = 1 }) {
   return { s, hip, back: 0.21 * long * s, fore: 0.19 * long * s, side: 0.066 * s, upper: hip * 0.5, lower: hip * 0.56, paw: 0.022 * s, neck: [0.135 * s, 0.15 * s] };
 }
 function shapeOf(d) {
-  const m = measure(d), { s: k, hip, back, fore } = m, b = skinner(), COAT = shade(d.coat, 1), FAR = shade(d.coat, 0.88), EARS = shade(d.ear, 1), r = (x) => x * k;
+  const m = measure(d), { s: k, hip, back, fore } = m, b = skinner(), COAT = shade(d.coat, 1), FAR = shade(d.coat, 0.88), EARS = shade(d.ear, 1), SOCK = shade(d.sock ?? d.coat, 1), WHITE = shade(d.white ?? d.coat, d.white ? 1 : 0.88), r = (x) => x * k;
   const rest = []; rest[REAR] = [0, hip, back]; rest[CHEST] = [0, hip, -fore];
   const neck = (rest[HEAD] = [0, hip + m.neck[0], -fore - m.neck[1]]);
   rest[JAW] = [0, neck[1] - r(0.022), neck[2] - r(0.045)];
@@ -25,24 +27,28 @@ function shapeOf(d) {
     const front = i < 2, side = SIDES[i % 2], x = side * m.side, z = front ? -fore : back, colour = side > 0 ? COAT : FAR, [U, L, P] = [LEG(i), LEG(i) + 1, LEG(i) + 2], knee = hip - m.upper, foot = m.paw;
     rest[U] = [x, hip, z]; rest[L] = [x, knee, z]; rest[P] = [x, foot, z];
     const on = ([, y]) => { const w = smooth(y, knee - r(0.03), knee + r(0.03)); return y > hip - r(0.02) ? [front ? CHEST : REAR, 0.5, U, 0.5] : [U, w, L, 1 - w]; };
-    b.tube(on, [[x, hip + r(0.02), z, r(front ? 0.05 : 0.062)], [x, mix(hip, knee, 0.45), z, r(front ? 0.044 : 0.056)], [x, knee + r(0.02), z, r(0.036)], [x, knee - r(0.02), z, r(0.031)], [x, foot + r(0.02), z, r(0.025)], [x, foot, z, r(0.025)]], colour, { sides: 10 });
-    b.ball(P, x, foot, z - r(0.02), r(0.03), r(0.022), r(0.042), colour, { fine: 10 });
+    if (d.sock) b.tube(on, [[x, hip + r(0.02), z, r(front ? 0.045 : 0.056)], [x, mix(hip, knee, 0.45), z, r(front ? 0.038 : 0.047)], [x, knee + r(0.005), z, r(0.028)]], colour, { sides: 10 }), b.tube(on, [[x, knee + r(0.03), z, r(0.026)], [x, knee - r(0.02), z, r(0.026)], [x, foot + r(0.02), z, r(0.02)], [x, foot, z, r(0.021)]], SOCK, { sides: 10 });
+    else b.tube(on, [[x, hip + r(0.02), z, r(front ? 0.05 : 0.062)], [x, mix(hip, knee, 0.45), z, r(front ? 0.044 : 0.056)], [x, knee + r(0.02), z, r(0.036)], [x, knee - r(0.02), z, r(0.031)], [x, foot + r(0.02), z, r(0.025)], [x, foot, z, r(0.025)]], colour, { sides: 10 });
+    b.ball(P, x, foot, z - r(0.02), r(0.03), r(0.022), r(0.042), d.sock ? SOCK : colour, { fine: 10 });
   }
   const [, y, z] = neck, ball = (bone, px, py, pz, rx, ry, rz, colour, more) => b.ball(bone, r(px), y + r(py), z + r(pz), r(rx), r(ry), r(rz), colour, more), long = d.snout;
   ball(HEAD, 0, 0.02, -0.02, 0.08, 0.077, 0.085, COAT, { fine: 18 });
   b.tube(HEAD, [[0, y + r(0.01), z - r(0.05), r(0.054)], [0, y - r(0.004), z - r(0.06 + 0.075 * long), r(0.038)], [0, y - r(0.006), z - r(0.075 + 0.1 * long), r(0.026)]], COAT, { sides: 12, squash: 0.82 });
-  b.tube(JAW, [[0, y - r(0.026), z - r(0.045), r(0.032)], [0, y - r(0.032), z - r(0.055 + 0.075 * long), r(0.022)], [0, y - r(0.03), z - r(0.065 + 0.09 * long), r(0.012)]], FAR, { sides: 10, squash: 0.6 });
+  b.tube(JAW, [[0, y - r(0.026), z - r(0.045), r(0.032)], [0, y - r(0.032), z - r(0.055 + 0.075 * long), r(0.022)], [0, y - r(0.03), z - r(0.065 + 0.09 * long), r(0.012)]], WHITE, { sides: 10, squash: 0.6 });
   b.ball(HEAD, 0, y + r(0.002), z - r(0.085 + 0.1 * long), r(0.019), r(0.016), r(0.014), INK, { fine: 8 });
   for (const [i, k2] of SIDES.entries()) {
     ball(HEAD, k2 * 0.036, 0.046, -0.086, 0.0125, 0.014, 0.008, INK, { fine: 8 }); ball(HEAD, k2 * 0.033, 0.051, -0.0935, 0.004, 0.004, 0.003, "#ffffff", { fine: 6 });
     rest[EAR + i] = [r(k2 * 0.066), y + r(d.fluff ? 0.075 : 0.062), z + r(0.005)];
+    if (d.sock) { b.tube(EAR + i, [[r(k2 * 0.044), y + r(0.058), z - r(0.004), r(0.034)], [r(k2 * 0.05), y + r(0.1), z, r(0.022)], [r(k2 * 0.055), y + r(0.142), z + r(0.004), r(0.004)]], EARS, { sides: 8, squash: 0.6 }); continue; }
     ball(EAR + i, k2 * 0.08, d.fluff ? 0.085 : 0.012, 0.004, 0.02, d.fluff ? 0.04 : 0.062, 0.038, EARS, { fine: 10 });
   }
   if (d.fluff) for (let i = 0; i < 7; i++) ball(HEAD, 0.05 * Math.cos(i * 0.9), 0.075, -0.03 + 0.03 * Math.sin(i * 0.9), 0.035, 0.035, 0.035, COAT, { fine: 10 });
   // The tail is built straight up and waved by its three bones.
-  const root = [0, hip + r(0.05), back + r(0.085)], piece = r(d.fluff ? 0.05 : 0.085);
+  const root = [0, hip + r(0.05), back + r(0.085)], piece = r(d.fluff ? 0.05 : d.sock ? 0.13 : 0.085);
   for (let i = 0; i < 3; i++) rest[TAIL + i] = [root[0], root[1] + piece * i, root[2]];
-  b.tube(([, h]) => { const at = clamp((h - root[1]) / piece, 0, 2.999), i = Math.floor(at), w = i < 2 ? smooth(at - i, 0.6, 1) * 0.5 : 0, v = i > 0 ? (1 - smooth(at - i, 0, 0.4)) * 0.5 : 0; return [TAIL + i, 1 - w - v, TAIL + Math.min(2, i + 1), w, TAIL + Math.max(0, i - 1), v]; }, Array.from({ length: 9 }, (_, i) => [root[0], root[1] + piece * 3 * (i / 8), root[2], r(mix(0.028, 0.011, i / 8) * (d.fluff ? 1.5 : 1))]), COAT, { sides: 8 });
+  const wide = (k) => (d.sock ? 0.03 + 0.04 * Math.sin(Math.PI * Math.min(1, k * 0.95 + 0.05)) ** 0.8 : mix(0.028, 0.011, k) * (d.fluff ? 1.5 : 1)), tail = ([, h]) => { const at = clamp((h - root[1]) / piece, 0, 2.999), i = Math.floor(at), w = i < 2 ? smooth(at - i, 0.6, 1) * 0.5 : 0, v = i > 0 ? (1 - smooth(at - i, 0, 0.4)) * 0.5 : 0; return [TAIL + i, 1 - w - v, TAIL + Math.min(2, i + 1), w, TAIL + Math.max(0, i - 1), v]; }, along = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => [root[0], root[1] + piece * 3 * ((from + i) / 8), root[2], r(wide((from + i) / 8))]);
+  b.tube(tail, along(0, d.sock ? 6 : 8), COAT, { sides: 8 });
+  if (d.sock) { b.tube(tail, along(6, 8), WHITE, { sides: 8 }); b.ball(CHEST, 0, hip + r(0.03), -fore - r(0.06), r(0.062), r(0.09), r(0.07), WHITE, { fine: 12 }); }
   return { geometry: b.geometry(), rest, m, piece };
 }
 
@@ -50,7 +56,7 @@ const shapes = new WeakMap(); // by material
 
 /** A dog, which walks, trots, sits, lies down, wags and sings. */
 export function createDog(who, { material, casts, ground, seed = 1, calm = false }) {
-  const d = DOGS[who], known = shapes.get(material) ?? new Map();
+  const d = who === "fox" ? FOX : DOGS[who], known = shapes.get(material) ?? new Map();
   shapes.set(material, known);
   if (!known.has(who)) known.set(who, shapeOf(d));
   const { geometry, rest, m, piece } = known.get(who), bones = new Float32Array(BONES * 16), mesh = casts.add(skinned(geometry, material, bones));
@@ -117,7 +123,7 @@ export function createDog(who, { material, casts, ground, seed = 1, calm = false
     }
     // A tail is late for its own root, more so towards the tip.
     let point = from(hips, back, 0, 0.05 * m.s, -0.085 * m.s), curl = want.beat ? 0.55 * Math.sin(want.beat.steps * Math.PI) : null;
-    for (let i = 0; i < 3; i++) { const side = (curl ?? Math.sin(beat * TAU - i * 0.75)) * wag.x * (0.7 + 0.35 * i) * quiet, a = axes(yaw.x, -pitch * 0.4 - 0.9 + 0.3 * i + 0.65 * lie, side); a.y = unit(a.y); bone(TAIL + i, point, a); point = add(point, a.y, piece); }
+    for (let i = 0; i < 3; i++) { const side = (curl ?? Math.sin(beat * TAU - i * 0.75)) * wag.x * (0.7 + 0.35 * i) * quiet, a = axes(yaw.x, d.sock ? -1.75 + 0.1 * i : -pitch * 0.4 - 0.9 + 0.3 * i + 0.65 * lie, side); a.y = unit(a.y); bone(TAIL + i, point, a); point = add(point, a.y, piece); }
   }
   return {
     mesh, at, who, look: d,

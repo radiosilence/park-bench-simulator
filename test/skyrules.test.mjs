@@ -43,7 +43,7 @@ test("on a grey day nothing makes you leave", () => {
   for (const seat of [8, 26, 40]) {
     const round = sit(grey, seat);
     round.open();
-    wait(round, 300);
+    wait(round, grey.minutes);
     assert.equal(round.state.warm, Math.round(grey.minutes) - SETTLE);
     assert.ok(round.fresh() && round.state.strip.every((s) => s === CLOUD));
     assert.ok(!round.state.stayed, "there was no last of the sun to stay for");

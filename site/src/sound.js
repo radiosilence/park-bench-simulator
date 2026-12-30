@@ -4,6 +4,7 @@ const RATE = 0.6; // seconds the tune is written ahead of the clock
 import { createSpeaker } from "./speaker.js";
 import { reply } from "./sim/acoustics.js";
 import { createWeatherSound } from "./weathersound.js";
+import { awake } from "./sim/hours.js";
 
 /** Everything the page can be heard doing. `source` is what the little speaker plays; see music/tape.js for what one has to be. */
 export function createSound(source) {
@@ -179,6 +180,8 @@ export function createSound(source) {
   }
   /** A wood pigeon says the same five notes all its life: one, two long ones, two short. */
   function woodPigeon(level = 0.09) { let at = 0; const base = rnd(430, 470); for (let r = 0; r < 3; r++) for (const [p, l, gap] of [[0.93, 0.28, 0.1], [1.06, 0.56, 0.1], [1, 0.5, 0.2], [0.97, 0.24, 0.1], [0.95, 0.26, 0.32]]) { note({ at, long: l, from: base * p, to: base * p * 0.97, attack: 0.07, level, shake: 21 }); note({ at, long: l, from: base * p * 0.5, attack: 0.08, level: level * 0.5 }); at += l + gap; } }
+  /** A tawny owl some way off: one long note, a wait, and then a shaken one. */
+  function owl(level = 0.05) { const base = rnd(690, 760); note({ long: 0.7, attack: 0.12, from: base * 0.97, to: base, level }); note({ at: 2.6, long: 0.16, attack: 0.05, from: base * 0.95, to: base * 0.96, level: level * 0.6 }); note({ at: 2.95, long: 1.3, attack: 0.1, from: base, to: base * 0.94, level, shake: 13 }); }
   /** A robin in autumn: thin, quick, falling, and never the same twice. */
   function robin(level = 0.035) { let at = 0, f = rnd(4200, 6200); for (let i = 0, n = 6 + Math.floor(rnd(0, 9)); i < n; i++) { const l = rnd(0.05, 0.24), to = f * rnd(0.72, 1.22); note({ at, long: l, from: f, to: Math.min(7600, Math.max(2500, to)), level: level * rnd(0.5, 1), attack: 0.012, shake: Math.random() < 0.35 ? rnd(24, 38) : 0 }); at += l * rnd(0.8, 1.3); f = Math.min(7200, Math.max(2700, to * rnd(0.85, 1.15))); } }
   function duck(level = 0.1) { for (let i = 0, n = 3 + Math.floor(rnd(0, 4)); i < n; i++) { const t = i * 0.23; const s = new OscillatorNode(ctx, { type: "sawtooth", frequency: 245 - i * 6 }), f = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 1150, Q: 3.2 }), g = new GainNode(ctx, { gain: 0 }), at = now() + t; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(level * (1 - i * 0.12), at + 0.015); g.gain.exponentialRampToValueAtTime(0.0004, at + 0.17); s.connect(f).connect(g).connect(dry); s.start(at); s.stop(at + 0.2); } }
@@ -248,22 +251,24 @@ export function createSound(source) {
       if (Math.abs(now() - last) < 0.2) return;
       last = now();
       mood = m;
-      const { light = 2, asleep = 0, above = false, t = 0, sunset = 1e9, place, leaf = 1, water = 0, out = null } = m, town = place === "catford", music = !place || m.waiting || m.over, late = Math.min(1, Math.max(0, (t - sunset + 70) / 60));
+      const { light = 2, asleep = 0, above = false, t = 0, sunset = 1e9, dawn = 1e9, lamp = false, place, leaf = 1, water = 0, out = null } = m, town = place === "catford", music = !place || m.waiting || m.over, late = Math.min(1, Math.max(0, (t - sunset + 70) / 60)), night = t > sunset + 15 && t < dawn - 45, few = night ? 0.45 + 0.55 * awake(t) : 1;
       const still = weather.scene(m.sky ?? {}, { gust: m.gust, loud: music ? 0.35 : 1, above, leaf, town }), dull = m.sky ? Math.min(1, (m.sky.rain ?? 0) / 2 + Math.max(0, m.sky.wind - 8) / 10) : 0;
       const gust = 0.5 + 0.35 * Math.sin(now() * 0.31) + 0.15 * Math.sin(now() * 1.07 + 2), hush = music ? 0.35 : 1;
       glide(ears.frequency, asleep > 0.3 ? 900 : 18000, 0.4);
       glide(tone.frequency, asleep > 0.3 ? 700 : light === 0 ? 8000 : 16000, 0.4);
       glide(beds.leaves.g.gain, hush * (town ? 0.012 : 0.034) * (0.25 + 0.75 * leaf) * gust * (above ? 0.5 : 1));
       glide(beds.wind.g.gain, hush * (above ? 0.5 : 0.16) * gust);
-      if (town && !(now() < beds.road.until)) glide(beds.road.g.gain, hush * still * (above ? 0.3 : 0.24), 1.5);
+      if (town && !(now() < beds.road.until)) glide(beds.road.g.gain, hush * still * few * (above ? 0.3 : 0.24), 1.5);
       if (!town) glide(beds.road.g.gain, hush * still * 0.05, 1.5);
       glide(beds.crowd.g.gain, out === "radio" ? 0.035 + 0.03 * Math.max(0, Math.sin(now() * 0.7) * Math.sin(now() * 0.23)) : 0, 0.3);
       if (!music || !place) {
         // Birds have less to say in the rain or a gale.
-        if (dull < 0.6) every("robin", 7, 22, () => robin((town ? 0.014 : 0.032) * (1 - 0.3 * late)));
-        if (dull < 0.6) every("pigeon", 16, 45, () => woodPigeon(town ? 0.03 : 0.055));
-        if (water > 0.1) every("duck", 9, 30, () => duck(0.09 * water));
-        if (town) { every("bus", 16, 34, bus); every("crossing", 22, 60, crossing); }
+        // After dark there is a robin where there is a lamp for it, and an owl where there is none.
+        if (dull < 0.6 && !lamp && night && !town) every("owl", 24, 90, () => owl(0.05));
+        if (dull < 0.6 && (!night || lamp)) every("robin", 7, 22, () => robin((town ? 0.014 : 0.032) * (1 - 0.3 * late)));
+        if (dull < 0.6 && !night) every("pigeon", 16, 45, () => woodPigeon(town ? 0.03 : 0.055));
+        if (water > 0.1) every("duck", night ? 60 : 9, night ? 200 : 30, () => duck(0.09 * water));
+        if (town) { every("bus", 16 / few, 34 / few, bus); every("crossing", 22, 60, crossing); }
       }
       if (out === "knitting") every("needles", 0.35, 1.1, () => { tick(); tick(0.13); });
       if (out === "radio") every("voice", 0.25, 0.9, () => note({ long: rnd(0.08, 0.2), from: rnd(180, 260) * 4, to: rnd(170, 240) * 4, wave: "sawtooth", level: 0.007 }));

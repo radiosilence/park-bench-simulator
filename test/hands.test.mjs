@@ -11,7 +11,16 @@ import { solidsOf, roomFor } from "../site/src/sim/solid.js";
 
 const PORT = 9100 + (process.pid % 900), skip = !fs.existsSync(BINARY) && "no Chrome here";
 let server, chrome, h;
-before(async () => { if (skip) return; server = await serve(PORT); chrome = await openChrome({ width: 1300, height: 820 }); h = hands(chrome); });
+before(async () => { if (skip) return; server = await serve(PORT); chrome = await openChrome({ width: 1300, height: 820 }); h = hands(chrome); await hour(14); });
+/** What time of day it is for the pages opened from now on, since the list offers another thing at night. */
+let shifted = null;
+const hour = async (at) => {
+  if (shifted) await chrome.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: shifted });
+  ({ identifier: shifted } = await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const Clock = Date, london = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hourCycle: "h23", hour: "numeric", minute: "numeric" }).formatToParts(Clock.now()), part = (k) => +london.find((p) => p.type === k).value, on = (${at} * 60 - part("hour") * 60 - part("minute")) * 60000;
+    window.Date = class extends Clock { constructor(...a) { if (a.length) super(...a); else super(Clock.now() + on); } static now() { return Clock.now() + on; } };
+  })()` }));
+};
 after(async () => { await chrome?.close(); server?.close(); });
 
 // three.js draws no more copies than the first buffers held, unless it is told that they have gone.
@@ -970,7 +979,7 @@ test("the clock is a button, and its hands move the sun while they are held", { 
   await h.press("#when");
   assert.equal(await h.read("document.getElementById('dial').hidden"), false);
   const before = await sun(), height = await h.read("document.getElementById('print').clientHeight");
-  let drop = await slide(0.25);
+  let drop = await slide(0.1);
   await h.until("parseInt(document.getElementById('clock').textContent) < 11");
   await wait(100);
   assert.notDeepEqual(await sun(), before, "the sun is moved before the mouse is let go");
@@ -984,7 +993,7 @@ test("the clock is a button, and its hands move the sun while they are held", { 
 
   // The arrows move it a minute, and whatever is pressed next lets go of it.
   await key("c");
-  drop = await slide(0.3); await drop();
+  drop = await slide(0.15); await drop();
   const set = await h.read("+document.getElementById('sweep').value");
   await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
   await chrome.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
@@ -1016,6 +1025,58 @@ test("the clock is a button, and its hands move the sun while they are held", { 
   assert.deepEqual(chrome.messages, []);
 });
 
+test("the sun goes down, and nobody has to: the evening goes on into the next morning on the same bench", { skip, timeout: 90000 }, async () => {
+  const cover = () => chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'"), saved = () => h.read("JSON.parse(localStorage['park-bench-simulator'])"), clock = () => h.read("document.getElementById('clock').textContent");
+  await cover();
+  await forget();
+  await cover();
+  await h.press("#sit");
+  await h.seated();
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.plan.sitters.length = 0, game.round.pass(9), game.round.state.well = 12, game.round.state.t = game.afternoon.sunset - 0.4, 1");
+  await h.until("game.round.state.t > game.afternoon.sunset + 0.5");
+  assert.match(await says(), /sun/);
+  assert.deepEqual(await h.read("[game.mode, game.screen, game.round.state.phase]"), ["seat", "margin", "sitting"]);
+  assert.deepEqual(Object.values((await saved()).well), [12], "the afternoon is counted up at once");
+  assert.ok(!(await saved()).played, "and is not over");
+
+  // The hands go round to one in the morning, by when it is the day after.
+  await h.press("#when");
+  assert.equal(await h.read("document.getElementById('dusk').textContent"), "18:34");
+  await chrome.evaluate(`document.getElementById("sweep").value = 1505, document.getElementById("sweep").dispatchEvent(new Event("input")), 1`);
+  await h.until("document.getElementById('clock').textContent === '01:05'");
+  assert.match(await h.read("document.getElementById('place').textContent"), /2 October/);
+  await h.press("#let-go");
+  await h.until("game.round.state.t > 1505.3");
+  await cover();
+  assert.match(await h.read("document.querySelector('#cover p').textContent"), /01:05/);
+  await h.press("#go-on");
+  await h.until("game.mode === 'seat' && game.round.state.t > 1505");
+
+  await chrome.evaluate("game.round.state.litter.push({ k: 'can', x: 1, y: 1, up: 0, turn: 0, on: null }), game.round.state.t = game.afternoon.dawn - 0.4, 1");
+  await h.until("game.afternoon?.date.d === 2 && game.mode === 'seat'", 20000);
+  assert.match(await says(), /got light/);
+  assert.match(await clock(), /^07:0/);
+  assert.ok(await h.read("game.round.state.litter.some((l) => l.k === 'can') && game.screen === 'margin' && !game.round.state.strip.some((s) => s > 5)"));
+  const after = await saved();
+  assert.deepEqual([after.played, after.sitting?.date.d], [1, 2]);
+  assert.equal(await chrome.evaluate(`import("./src/cards.js").then((m) => m.shoebox()).then((all) => all.some((c) => c.date.d === 1 && /got light again/.test(c.back.lines.join())))`), true, "the card is posted");
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("opened after dark, it is tonight, at the time that it is", { skip, timeout: 60000 }, async () => {
+  await hour(22.5);
+  try {
+    await chrome.go(`http://127.0.0.1:${PORT}/?choose&place=catford`, "window.game?.frames > 3 && !document.getElementById('dial').hidden");
+    assert.match(await h.read("[...document.querySelectorAll('#list b')].map((b) => b.textContent).join()"), /Tonight/);
+    await h.press("#begin");
+    await h.until("game.mode === 'seat'", 10000);
+    assert.ok(await h.read("Math.abs(game.round.state.t - 1350) < 5 && !game.round.state.byHand && game.afternoon.lamplit(game.round.state.seat, game.round.state.end, 1350)"));
+  } finally { await hour(14); }
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("an afternoon can be begun at any time of any day", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford`, "window.game?.frames > 3 && game.mode === 'opening' && !document.getElementById('dial').hidden");
   const go = await h.read("document.getElementById('sweep').value");
@@ -1023,7 +1084,7 @@ test("an afternoon can be begun at any time of any day", { skip, timeout: 60000 
   await chrome.evaluate(`(() => { const d = document.getElementById("day"); d.value = "2027-07-15"; d.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
   await h.until("game.mode === 'opening' && game.afternoon?.date.y === 2027 && !document.getElementById('dial').hidden", 8000);
   assert.equal(await h.read("document.getElementById('begin').textContent"), "Sit down");
-  await (await slide(0.2))();
+  await (await slide(0.13))();
   await h.until("document.getElementById('begin').textContent.startsWith('Sit down at 0')");
   const at = await h.read("+document.getElementById('sweep').value");
   await wait(600);
@@ -1265,14 +1326,14 @@ test("an afternoon can be ended early, on the bench or from above, and has its p
   assert.deepEqual(chrome.messages, []);
 });
 
-test("an afternoon that ends on the walk is over at once, and counts, even if the page goes before the walk does", { skip, timeout: 60000 }, async () => {
+test("a night that ends on the walk is over at once, and counts, even if the page goes before the walk does", { skip, timeout: 60000 }, async () => {
   const cover = () => chrome.go(`http://127.0.0.1:${PORT}/`, "window.game?.frames > 3 && game.screen === 'cover'"), saved = () => h.read("JSON.parse(localStorage['park-bench-simulator'])");
   await cover();
   await forget();
   await cover();
   await h.press("#sit");
   await h.seated();
-  await chrome.evaluate("game.round.state.t = game.afternoon.sunset - 3, 1");
+  await chrome.evaluate("game.round.state.t = game.afternoon.dawn - 3, 1");
   await h.goUp();
   const far = await h.read("game.world.seats.map((_, i) => i).reduce((a, b) => (game.afternoon.walk(game.round.state.seat, b) > game.afternoon.walk(game.round.state.seat, a) ? b : a))");
   await chrome.evaluate(`document.querySelector('#benches [data-seat="${far}"]').click(), 1`);
@@ -1284,12 +1345,13 @@ test("an afternoon that ends on the walk is over at once, and counts, even if th
   assert.equal((await saved()).played, 1);
   await forget();
 
-  // An address that fixes a moment is a photograph, and no score. A swig that lands after sunset is nobody's.
+  // An address that fixes a moment is a photograph, and no score. A swig that lands after the end is nobody's.
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=9&t=18:31&calm`, "window.game?.frames > 3 && game.mode === 'seat'");
   await h.take("lager");
   await h.until("!document.getElementById('swig').hidden");
-  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.state.t = game.afternoon.sunset - 0.3, 1");
+  await chrome.evaluate("game.round.plan.callers.length = 0, 1");
   await h.press("#swig");
+  await chrome.evaluate("game.round.goHome(), 1");
   await h.until("game.screen === 'ending'");
   await wait(2500);
   const { well, played: after } = await saved() ?? {};
@@ -1314,10 +1376,10 @@ test("every afternoon that ends leaves a postcard, however it ends", { skip, tim
   await h.until("document.querySelectorAll('#shoebox .sides > *').length === 2");
   await h.press("#shoebox [data-do=close]");
 
-  // The sun goes on the walk to another bench, and the page before anybody gets there.
+  // It gets light on the walk to another bench, and the page before anybody gets there.
   await cover();
   await sit();
-  await chrome.evaluate("game.round.state.t = game.afternoon.sunset - 1.5, 1");
+  await chrome.evaluate("game.round.state.t = game.afternoon.dawn - 1.5, 1");
   await h.goUp();
   await chrome.evaluate("document.querySelector(`#benches [data-seat='${game.round.state.seat ? 0 : 1}']`).click(), 1");
   await cover();

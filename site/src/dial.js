@@ -1,17 +1,18 @@
-// The clock's hands: a slider over the hours that the sun is up, with the date beside it. It is the same one whether an
+// The clock's hands: a slider from one sunrise to the next with sunset marked on it, and the date beside it. It is the same one whether an
 // afternoon is still being chosen or is under way, and whoever opens it is told what is done with it.
 import { clockWords } from "./words.js";
 import { isDate } from "./sim/sun.js";
 
 const $ = (id) => document.getElementById(id), two = (n) => String(n).padStart(2, "0");
 const TYPING = 700; // ms a date is left alone for, since a year is typed a figure at a time
-let told = null, date = null, typing = 0;
+let told = null, date = null, typing = 0, wall = (t) => t;
 
 const text = ({ y, m, d }) => `${y}-${two(m)}-${two(d)}`;
 function show(t) {
   const at = Math.floor(t);
   if ($("sweep").valueAsNumber !== at) $("sweep").value = at;
-  if ($("hour").textContent !== clockWords(at)) { $("hour").textContent = clockWords(at); $("sweep").setAttribute("aria-valuetext", clockWords(at)); }
+  const words = clockWords(wall(at));
+  if ($("hour").textContent !== words) { $("hour").textContent = words; $("sweep").setAttribute("aria-valuetext", words); }
 }
 function newDay() {
   clearTimeout(typing);
@@ -28,13 +29,16 @@ export const dial = {
    * clear, and `hold` hears that somebody has taken hold of it. `fair` says that it is clear by choice or for want of a
    * record, and `choice` that there is one to go back to.
    */
-  show(at, { t, sunrise, sunset }, how) {
+  show(at, { t, sunrise, sunset, dawn, wall: says }, how) {
     told = how;
     date = at;
+    wall = says;
     $("sweep").min = sunrise;
-    $("sweep").max = sunset - 1;
+    $("sweep").max = dawn - 1;
+    $("hours").style.setProperty("--set", ((sunset - sunrise) / (dawn - 1 - sunrise)).toFixed(4));
     $("dawn").textContent = clockWords(sunrise);
     $("dusk").textContent = clockWords(sunset);
+    $("light").textContent = clockWords(says(dawn));
     if ($("day").value !== text(at)) $("day").value = text(at);
     this.sky(how);
     $("hour").textContent = "";

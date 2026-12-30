@@ -243,13 +243,13 @@ test("a bench picked from above while on foot is as far as it is from there, and
   assert.equal(state.t - t, 5);
 });
 
-test("an afternoon on foot ends at sunset, and one broken off begins again from the bench that was left", () => {
+test("a day on foot ends at dawn, and one broken off begins again from the bench that was left", () => {
   const round = sitting(), { state } = round, { seat } = state;
   round.getUp({ x: 1, y: 2 });
   const kept = checkedRound(round.keep()), again = createRound(round.afternoon, undefined, kept);
   assert.ok(again.resumed && again.state.seat === seat && !again.state.afoot);
-  round.pass(600);
-  assert.equal(state.over, "sunset");
+  for (let i = 0; i < 4 && !state.over; i++) round.pass(1500);
+  assert.equal(state.over, "dawn");
 });
 
 test("a door is gone in by from in front of it, looking at it", () => {
