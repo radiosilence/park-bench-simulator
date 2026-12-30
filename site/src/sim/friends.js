@@ -49,8 +49,8 @@ export function eveningOut({ y, m, d }, sunset) {
 }
 
 /** What they are at: `music` while it is on, `goodbyes` for a good while after, or null. `air` is the weather. */
-export function outside(evening, t, air = {}) {
-  if (!evening || t < evening.from || t >= evening.till + GOODBYES || (air.rain ?? 0) > DRY || (air.temp ?? 10) < COLD) return null;
+export function outside(evening, t, air = null) {
+  if (!evening || t < evening.from || t >= evening.till + GOODBYES || (air?.rain ?? 0) > DRY || (air?.temp ?? 10) < COLD) return null;
   return t < evening.till ? "music" : "goodbyes";
 }
 

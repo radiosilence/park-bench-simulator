@@ -4,6 +4,7 @@ import { loadPlace } from "./load.mjs";
 import { cafeOf, standing, eveningOut, outside, heardFrom, story, FRIENDS, NOD, SPEAKER } from "../site/src/sim/friends.js";
 import { heightAt, SOLID, fenced } from "../site/src/sim/world.js";
 import { sunDay } from "../site/src/sim/sun.js";
+import { createAfternoon } from "../site/src/sim/afternoon.js";
 
 const park = loadPlace("park"), catford = loadPlace("catford");
 
@@ -35,6 +36,9 @@ test("they are out most evenings, later at the end of the week, and stay in when
     assert.equal(outside(evening, from + 10, { rain: 0, temp: 0 }), null);
   }
   assert.ok(out > 18 && out < 28);
+  const friday = { y: 2026, m: 10, d: 2 }, under = (sky) => createAfternoon(catford, friday, sky && { sky: { sky: { at: () => sky }, date: friday } }), { sunset } = under();
+  assert.equal(outside(eveningOut(friday, sunset), 1300, under().air(1300)), "music", "with no weather known");
+  assert.equal(outside(eveningOut(friday, sunset), 1300, under({ temp: 9, rain: 4 }).air(1300)), null);
   const june = eveningOut({ y: 2026, m: 6, d: 20 }, sunDay(catford, { y: 2026, m: 6, d: 20 }).sunset);
   assert.ok(june.till - june.from > 90);
 });

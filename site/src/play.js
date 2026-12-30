@@ -959,7 +959,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function moveFriends(dt, t) {
     if (!there || mode === "opening") return;
     const { camera } = stage, { x, y, z } = camera.position, { box: big } = there, high = mode === "up" || mode === "end", heard = sound?.party;
-    party.is = mode === "end" ? null : outside(evening, t, afternoon.now(t));
+    party.is = mode === "end" ? null : outside(evening, t, afternoon.air(t));
     if (!party.from || Math.hypot(party.from[0] - x, party.from[1] + z) > 0.8) { party.from = [x, -z]; party.metres = heardFrom(world, big, x, -z); }
     const plays = party.is === "music" && !still && party.metres < FAR;
     heard?.set(plays, echoes, big.yaw);
