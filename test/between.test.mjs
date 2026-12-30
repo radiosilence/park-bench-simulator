@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { DATA, loadPlace } from "./load.mjs";
+import { kerbside } from "../site/src/sim/kerbside.js";
 
 const world = loadPlace("catford"), under = zlib.gunzipSync(fs.readFileSync(path.join(DATA, "catford/under.gz"))), { w, h } = world, at = (x, y) => (h - 1 - y) * w + x;
 /** The middle of the high street, as far as it is walked. */
@@ -44,4 +45,10 @@ test("a side wall has its things within its length and above the ground", () => 
     assert.equal(guess, 1);
     for (const [k, s, up] of on) assert.ok(s >= 0 && s <= Math.hypot(bx - ax, by - ay) && up >= 0, `${k} at ${ax}, ${ay}`);
   }
+});
+
+test("no lamp of the road stands on a thing beside it", () => {
+  const { posts } = kerbside(world), things = [...world.street.map(({ x, y }) => [x, y]), ...world.bins.map(({ x, y }) => [x, y]), ...world.saplings];
+  assert.ok(posts.length > 150);
+  for (const { x, y } of posts) for (const [u, v] of things) assert.ok(Math.hypot(u - x, v - y) > 1, `${u}, ${v}`);
 });

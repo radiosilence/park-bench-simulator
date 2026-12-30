@@ -10,7 +10,7 @@ const made = new WeakMap();
  */
 export function kerbside(world) {
   if (made.has(world)) return made.get(world);
-  const posts = [], parked = [], lamps = [], street = world.street ?? [];
+  const posts = [], parked = [], lamps = [], street = world.street ?? [], things = [...street, ...(world.bins ?? [])].map(({ x, y }) => [x, y]).concat(world.saplings ?? []);
   const clearOfSeats = (x, y, room) => world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > room), open = (x, y) => heightAt(world, x, y, SOLID) - heightAt(world, x, y) < 0.5;
   const inTown = (x, y) => x > 4 && y > 4 && x < world.w - 4 && y < world.h - 4;
   const ways = (world.lines ?? []).filter(({ k }) => k === "road" || k === "service").map(({ p, w }) => ({ p, w, box: [0, 1].map((n) => Math.min(...p.map((q) => q[n])) - w / 2 - 5).concat([0, 1].map((n) => Math.max(...p.map((q) => q[n])) + w / 2 + 5)) }));
@@ -24,8 +24,14 @@ export function kerbside(world) {
       for (; carry < l; carry += line.main ? 15 : 6.4) {
         const x = ax + dx * carry, y = ay + dy * carry, side = hash(x, y) > 0.5 ? 1 : -1, yaw = Math.atan2(dx, dy);
         if (line.main) {
-          const s = posts.length % 2 ? 1 : -1, px = x - dy * s * (line.w / 2 + 0.9), py = y + dx * s * (line.w / 2 + 0.9);
-          if (inTown(px, py) && open(px, py) && Math.hypot(px - world.cat[0], py - world.cat[1]) > 16 && clearOfSeats(px, py, 2.2) && world.lamps.every(([u, v]) => Math.hypot(u - px, v - py) > 30)) posts.push({ x: px, y: py, yaw: yaw + (s * Math.PI) / 2 });
+          // One that would stand on top of something else in the street goes a little further along.
+          const s = posts.length % 2 ? 1 : -1;
+          for (const slide of [0, 2, -2, 4]) {
+            const px = x + dx * slide - dy * s * (line.w / 2 + 0.9), py = y + dy * slide + dx * s * (line.w / 2 + 0.9);
+            if (things.some(([u, v]) => Math.hypot(u - px, v - py) < 1.3)) continue;
+            if (inTown(px, py) && open(px, py) && Math.hypot(px - world.cat[0], py - world.cat[1]) > 16 && clearOfSeats(px, py, 2.2) && world.lamps.every(([u, v]) => Math.hypot(u - px, v - py) > 30)) posts.push({ x: px, y: py, yaw: yaw + (s * Math.PI) / 2 });
+            break;
+          }
         } else if (hash(y, x) > 0.42 && free(line, x, y)) {
           const px = x - dy * side * (line.w / 2 - 1.05), py = y + dx * side * (line.w / 2 - 1.05);
           if (inTown(px, py) && open(px, py)) parked.push({ x: px, y: py, yaw: yaw + (side > 0 ? 0 : Math.PI), paint: hash(px, 3) });

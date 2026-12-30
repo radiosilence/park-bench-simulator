@@ -207,7 +207,8 @@ function lanes({ scene, w, h, above, under }) {
           const busy = built || doors.some((d) => reach(q, d) < 3.2) || points.some((d) => reach(q, d) < 2) || things.some((o) => Math.hypot(o.x - x, o.y - y) < 2.2) || scene.trees.some((o) => Math.hypot(o[0] - x, o[1] - y) < 1) || scene.gates?.some?.((o) => Math.hypot((o.x ?? o[0]) - x, (o.y ?? o[1]) - y) < 3);
           if (busy) flush(); else run.push(q);
           const kerb = [ax + dx * carry - dy * side * (line.w / 2 + 0.5), ay + dy * carry + dx * side * (line.w / 2 + 0.5)];
-          if (side > 0 && !other && since >= 27 && from > 24 && scene.lamps.every((o) => Math.hypot(o[0] - kerb[0], o[1] - kerb[1]) > 20) && things.every((o) => Math.hypot(o.x - kerb[0], o.y - kerb[1]) > 2) && !near.some((b) => inside(kerb, b.p))) { scene.lamps.push(round2(kerb)); lamps++; since = 0; }
+          // The lamps of the main road keep thirty metres from any that is listed, so these begin further in.
+          if (side > 0 && !other && since >= 27 && from > 38 && scene.lamps.every((o) => Math.hypot(o[0] - kerb[0], o[1] - kerb[1]) > 20) && things.every((o) => Math.hypot(o.x - kerb[0], o.y - kerb[1]) > 2) && !near.some((b) => inside(kerb, b.p))) { scene.lamps.push(round2(kerb)); lamps++; since = 0; }
         }
         carry -= l;
       }
