@@ -108,7 +108,7 @@ export function createHands(material, plate, things) {
   bunHand.wrist = v3(0.085, 0.018, 0.055); popHand.wrist = v3(0.067, 0.043, 0.055);
   held.add(bite, bun, pop, bunHand, popHand);
   // Both of them open, to be rubbed together.
-  const palms = [1, -1].map((s) => Object.assign(shape(openHand), { s })), CHAFE = 3.4; // seconds of it
+  const palms = [1, -1].map((s) => Object.assign(shape(openHand), { s })), CHAFE = 3.4, FORE = v3(0, 0, 1); // seconds of it, and the way the fingers lie
   for (const p of palms) p.scale.x = p.s;
   held.add(can, cup, paperOne, slice, canHand, cupHand, paperHand, sliceHand);
   const drinks = { lager: [can, canHand], tea: [cup, cupHand], coffee: [paperOne, paperHand], orange: [slice, sliceHand], wings: [bite, sliceHand], burger: [bun, bunHand], pop: [pop, popHand] }, EATEN = ["orange", "wings", "burger"];
@@ -137,6 +137,8 @@ export function createHands(material, plate, things) {
     /** What is in the hand, in the sitter's frame. */
     held,
     smoking: null,
+    /** Whether they are somebody's on foot, who has the one arm in the picture. */
+    afoot: false,
     get drinking() { return !!drink; },
     /** Whether the drinking hand is still busy with something it is throwing or has just thrown. */
     get flinging() { return !!(empty?.then || empty?.gone); },
@@ -252,8 +254,9 @@ export function createHands(material, plate, things) {
         // They come up from the lap, go to and fro along one another a little slower each time, and part.
         const t = chafing, near = ease(t / 0.16) * (1 - ease((t - 0.84) / 0.16)), rubs = 0.034 * Math.sin(38 * t - 9 * t * t) * ease((t - 0.14) / 0.08) * (1 - ease((t - 0.76) / 0.1));
         for (const [p, arm] of [[palms[0], drinkArm], [palms[1], warmArm]]) {
-          p.position.set(p.s * (0.001 + 0.13 * (1 - near)), 0.92 - 0.45 * (1 - near) + p.s * rubs * 0.45, -0.26 + 0.3 * (1 - near) - p.s * rubs);
-          p.rotation.set(0.5, p.s * 0.5 * (1 - near), 0);
+          // The right hand lies aslant on the left with its back to the eyes, or there would be nothing to see but two edges.
+          p.rotation.set(0.35 + p.s * 0.32 * near, p.s * 0.5 * (1 - near), 0.95 * near, "ZXY");
+          p.position.set(p.s * (0.001 + 0.13 * (1 - near)), p.s * rubs * 0.3, -p.s * rubs).applyAxisAngle(FORE, p.rotation.z).add(v3(0, 0.92 - 0.45 * (1 - near), -0.24 + 0.28 * (1 - near)));
           arm.position.set(0, 0, 0);
           arm.reach(wrist.copy(p.wrist).multiply(v3(p.s, 1, 1)).applyEuler(p.rotation).add(p.position), p.s);
           p.visible = arm.visible = near > 0.02;
@@ -262,7 +265,7 @@ export function createHands(material, plate, things) {
         api.nod = 0;
       } else api.nod = 0;
 
-      const s = api.smoking, hand = -side;
+      const s = api.afoot ? null : api.smoking, hand = -side;
       pinch.visible = smokeArm.visible = !!s;
       lighter.visible = false;
       if (!s) return;

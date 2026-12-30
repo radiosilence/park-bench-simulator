@@ -344,6 +344,78 @@ test("an empty can goes in the bin for whoever looks at it, holds, and lets go i
   assert.ok(await h.read("document.getElementById('tag-empty').hidden"));
 });
 
+test("on foot an empty is picked up, carried, dropped, thrown and sat down with, by key, mouse and thumb", { skip, timeout: 60000 }, async () => {
+  const world = loadPlace("catford"), solids = solidsOf(world), bin = world.bins.find((b) => !b.guess && roomFor(solids, b.x, b.y - 2.6, 0.4)), litter = "game.round.state.litter", label = "document.getElementById('tag-empty')";
+  const down = () => h.until(`${litter}.length === 1 && !${label}.hidden`), up = () => h.until(`${label}.hidden && game.stage.seats.hands.held.visible`);
+  const stand = `(${litter}.length = 0, ${litter}.push({ k: "can", x: ${bin.x}, y: ${bin.y - 1.7}, up: 0, turn: 0, on: null }), game.foot.place(${bin.x}, ${bin.y - 2.6}), Object.assign(game.foot, { yaw: 0, pitch: -30 }), 1)`;
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&view=foot`, "window.game?.frames > 5 && game.mode === 'foot'");
+  await h.read(stand);
+  await h.until(`${label}.textContent === "Pick up the can" && !${label}.matches(".quiet, [hidden]")`);
+  await hold("e");
+  await up();
+  assert.match(await h.read("document.getElementById('says').textContent"), /bin/);
+  await h.read("(Object.assign(game.foot, { pitch: -50 }), 1)");
+  await hold("e");
+  await h.until(`!game.stage.seats.hands.held.visible`);
+  await down();
+  assert.ok(Math.hypot(...(await h.read(`[${litter}[0].x - game.foot.x, ${litter}[0].y - game.foot.y]`))) < 1.6, "a tap drops it");
+  await h.press("#tag-empty");
+  await up();
+  const b = await h.box(), x = b.x + b.w * 0.6, y = b.y + b.h * 0.5;
+  await h.read("(Object.assign(game.foot, { yaw: 180, pitch: -10 }), document.getElementById('near').textContent = '', 1)");
+  await chrome.mouse.down(x, y); await wait(1000); await chrome.mouse.up(x, y);
+  await h.until(`/on the ground/.test(document.getElementById("near").textContent)`);
+  assert.ok(await h.read(`Math.hypot(${litter}[0].x - game.foot.x, ${litter}[0].y - game.foot.y)`) > 1.5, "held, it goes further");
+  // At the bin, a busy machine may be late to let go, so there are a few goes at it.
+  for (let go = 0, into = false; !into; go++) {
+    assert.ok(go < 6, "never in the bin");
+    await h.until("!game.stage.seats.hands.held.visible");
+    await h.read(stand);
+    await h.until(`!${label}.hidden`);
+    await h.read("(document.getElementById('near').textContent = '', 1)");
+    await hold("e");
+    await up();
+    await hold("e", 810);
+    await h.until(`/in the bin|on the ground/.test(document.getElementById("near").textContent)`);
+    into = !(await h.read(`${litter}.length`));
+  }
+  // It goes along to the view from above, and to a bench.
+  await h.read(stand);
+  await h.until(`!${label}.hidden`);
+  await hold("e");
+  await up();
+  await h.goUp();
+  await hold("Escape");
+  await h.until("game.mode === 'foot'");
+  await up();
+  await h.read(openTo("catford", await h.seat(), 1).look);
+  await h.until("!document.getElementById('tag-foot').matches('.quiet, [hidden]')");
+  await hold("u");
+  await h.seated();
+  assert.deepEqual(await h.read(`[${litter}.length, ${litter}[0].on === game.round.state.seat]`), [1, true]);
+  const touch = (type, ...points) => chrome.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  await hold("u");
+  await h.until("game.mode === 'foot'");
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  try {
+    await h.read(stand);
+    await h.until(`!${label}.hidden`);
+    await h.read(`(${label}.click(), 1)`);
+    await up();
+    await touch("touchStart", [b.x + b.w * 0.8, y]);
+    await touch("touchMove", [b.x + b.w * 0.7, y]);
+    await wait(500);
+    await touch("touchEnd");
+    await wait(100);
+    assert.equal(await h.read(`${litter}[0].y`), bin.y - 1.7, "a thumb that looks round lets go of nothing");
+    await touch("touchStart", [b.x + b.w * 0.8, y]);
+    await wait(900);
+    await touch("touchEnd");
+    await h.until(`!${litter}.some((l) => l.y === ${bin.y - 1.7}) && !game.stage.seats.hands.held.visible`);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); }
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=lager&still`, "window.game?.frames > 5 && game.mode === 'seat'");
   const lifts = JSON.parse(await chrome.evaluate(`import("./src/draw/lager.js").then(({ LID }) => {

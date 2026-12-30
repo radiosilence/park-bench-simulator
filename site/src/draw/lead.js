@@ -17,16 +17,19 @@ export function dressLead(s, first, colour, { worn = false } = {}) {
 }
 
 const grid = ([x, y, z]) => [x, -z, y], scene = ([x, y, z]) => [x, z, -y];
-/** The lead itself, `long` metres of it. `where` is { floor, kind, blocks } as sim/hang.js has them, once somebody says. */
+const SAGS = 1.08, OUT = 3, IN = 0.8; // how much longer than the way to the dog a lead on a reel is, and metres a second that it goes out and comes back in
+/** The lead itself, `long` metres of it, or as much of that as a reel in the hand lets out if somebody wears it. `where` is { floor, kind, blocks } as sim/hang.js has them, once somebody says. */
 export class Lead {
-  constructor({ long = 1.5 } = {}) { this.long = long; this.where = {}; this.hang = null; this.held = null; this.dirty = true; }
+  constructor({ long = 1.5 } = {}) { this.long = this.out = long; this.where = {}; this.hang = null; this.held = null; this.dirty = true; }
   /** It is somewhere else from now on, lying behind whoever holds it. */
   place() { this.hang = null; }
   /** Has the hand with it at a place, and `other` hold the collar up if it does or the neck that it is round, `worn`; then lets `dt` seconds go by. */
   move(hand, yaw, dt, { other = null, worn = false, wind } = {}) {
+    if (worn) this.reel(Math.hypot(...sub(other, hand)), dt);
     if (!this.hang) {
-      const parts = worn ? cordParts(grid(hand), grid(other), this.long, { links: LINKS }) : leadParts(grid(hand), this.long, { links: LINKS, yaw });
+      const parts = worn ? cordParts(grid(hand), grid(other), this.out, { links: LINKS }) : leadParts(grid(hand), this.long, { links: LINKS, yaw });
       this.ring = parts.ring;
+      this.links = parts.links;
       this.hang = createHang({ ...parts, ...this.where });
       this.hang.hold(0, grid(hand));
       for (let i = 0; i < 12; i++) this.hang.move(0.1);
@@ -37,6 +40,14 @@ export class Lead {
     hang.hold(ring ? ring[3] : LINKS, other && grid(other));
     hang.move(dt, wind);
     this.dirty ||= !(was && hang.asleep);
+  }
+  /** Lets out or takes in what there is between the hand and a neck `far` metres from it. */
+  reel(far, dt) {
+    const want = Math.min(this.long, Math.max(0.4, far * SAGS)), off = want - this.out;
+    if (!this.hang) this.out = want;
+    else if (Math.abs(off) < 0.03 && far <= this.out) return;
+    else this.out = Math.min(this.long, Math.max(far, this.out + Math.min(OUT * dt, Math.max(-IN * dt, off))));
+    if (this.hang) { for (const link of this.links) link[2] = (this.out / LINKS) * (link[3] ? 1.35 : 1); this.hang.wake(); }
   }
   /** Where the middle of the collar is, or nothing if there is no lead yet. */
   get at() { if (!this.ring || !this.hang) return null; const c = [0, 0, 0]; for (const i of this.ring) { const p = this.hang.point(i); for (let k = 0; k < 3; k++) c[k] += p[k] / this.ring.length; } return scene(c); }
@@ -104,7 +115,7 @@ export class Tail {
   place() { this.tail = null; }
   /** Has it hang from `top`, and gives where its middle and its end are. */
   move(body, top, dt, to = null) {
-    if (!this.tail) { const at = grid(top); this.tail = hung(body, cordParts(at, to ? grid(to) : [at[0], at[1], at[2] - this.long], this.long, { links: 6, r: this.r, weight: this.weight, sail: this.sail }), this.against); }
+    if (!this.tail) { const at = grid(top); this.tail = hung(body, cordParts(at, to ? grid(to) : [at[0], at[1], at[2] - this.long], this.long, { links: 6, r: this.r, limp: 0, weight: this.weight, sail: this.sail }), this.against); }
     const { hang, where } = this.tail;
     where();
     hang.hold(0, grid(top));

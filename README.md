@@ -30,14 +30,14 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | S | the empty end of the bench | slide along to it. Its label is out while the light there is better, and otherwise appears under the mouse or the keyboard. While somebody is standing there the label is Budge up, and touching it or them lets them sit down |
 | X | Turn round, or Other side at a table | on a bench without a back, or a picnic table, sit facing the other way. From above, such a bench has a button for each way, and the key changes which it would be |
 | U | Walk about | get up, and stand beside the bench |
-| W A S D, arrows | the left thumb, on a phone | on foot, walk. The left and right arrows turn, as do Q and E, and Page Up and Page Down look up and down. Shift goes quicker, and so does pushing the thumb further |
+| W A S D, arrows | the left thumb, on a phone | on foot, walk. The left and right arrows turn, and Page Up and Page Down look up and down. Shift goes quicker, and so does pushing the thumb further |
 | the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
 | U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
 | Enter | the label on the door | on foot, go in at a shop with a counter. There 1 to 3, a label or the thing itself asks for something, a drag looks round, and U, Escape or Back outside goes out again |
 | H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
-| E | the empty itself, or its label | with a bin in reach, pick up what is finished with. Then look at the bin, hold E or the picture, and let go: the longer it is held, the harder it goes. A tap drops it, and Escape or Never mind puts it back |
+| E | the empty itself, or its label | pick up what is finished with: on a bench with a bin in reach, and on foot wherever it lies. Then look at the bin, hold E or the picture, and let go: the longer it is held, the harder it goes. A tap drops it, as Escape does on foot. On a bench, Escape or Never mind puts it back |
 | R | the twig by your boots | pick it up, and plant it where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then. One that is right shows the shade half an hour from now, there and then |
 | L | Speaker, in the bag | puts the little speaker on the bench and starts it, or puts it away. Touching it brings back its buttons |
 | J, K, V | Play, Skip, Turn up | plays and stops, goes on to the next tune, and goes round four levels |
@@ -119,8 +119,13 @@ than a head turns, and with nothing tall in the way. What misses rolls to rest b
 a cup or a peel, and a strong wind moves what is empty until something stops it. The furthest wants about three quarters
 of the strength there is, let go within a tenth of a second.
 What misses lies where it stops, and a crow may walk over to look at it. A neighbour has one line for the first that goes
-in and one for the first that does not. A bin marked as a `guess` in `pipeline/bins.mjs` is drawn but not thrown at, so
-where there are no others the bench is as it was; giving it a `why` of `photo` is all it takes to change that.
+in and one for the first that does not. A bin marked as a `guess` in `pipeline/bins.mjs` is drawn, but no bench offers to have
+things thrown at it; giving it a `why` of `photo` is all it takes to change that.
+
+Whoever gets up leaves the empty can on the bench. On foot anything left about can be picked up (`emptyBy`), carried as
+far as anybody likes, and thrown at whatever they look at, a guessed bin included, with the speed they are walking at
+added to the throw. Sitting down with it puts it to one side of the bench. The arm is the sitter's own, which `carry` in
+`draw/sitter.js` puts before the eyes of the walker.
 
 ## The weather
 
@@ -345,7 +350,8 @@ three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted
 
 What hangs or is dragged is worked out in `sim/hang.js`: points with a weight, links of a fixed length, and friction with the
 ground and with what stands on it, in steps of 1/240 s whatever the frame rate. Tony's lead and the leads of real dogs are made of
-it (`draw/lead.js`), and lie on the ground and against the legs of a bench as `sim/benches.js` has them. So are bags, which swing from
+it (`draw/lead.js`), and lie on the ground and against the legs of a bench as `sim/benches.js` has them. A real
+dog's is on a reel, which keeps it off the ground between the hand and the neck. So are bags, which swing from
 the hand, come up against the legs and stand where they are put down, and scarves and ribbons. Once nothing has moved
 for a while it sleeps, and costs nothing until its holder moves or a strong wind stirs it. `test/hang.test.mjs` holds it to links that do
 not stretch, to nothing ending under the ground or in anything solid, and to the same end at any frame rate.
