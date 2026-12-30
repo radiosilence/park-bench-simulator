@@ -166,10 +166,10 @@ export function createTrunks(world, plate, palette) {
         rnd();
         const g = heightAt(world, cx, cy), vase = kind === 5, r = girth(kind, height), lime = kind === 6, old = kind === 7 || kind === 10, fork = vase ? 2.3 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = coat(kind), far = Math.hypot(cx - sx, cy - sy);
         /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
-        const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25]) => {
+        const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25], skin = bark) => {
           const at = (t) => [from[0] + Math.cos(a) * out * t ** far1 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t ** high, from[2] + Math.sin(a) * out * t ** far1 + Math.cos(a) * bend * Math.sin(t * 3.14)];
-          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.9 * t))]), bark, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
-          if (deep) for (let k = 0, n = deep > 1 ? 3 : 2 + (thick < 0.03); k < n; k++) { const t = 0.32 + (0.5 * (k + rnd() * 0.6)) / n, turn = (k % 2 ? 1 : -1) * (0.45 + 0.5 * rnd()), l = (1 - t * 0.55) * (0.6 + 0.3 * rnd()); bough(at(t), a + turn, out * l * 0.75, up * l * 0.8, thick * (1 - 0.8 * t) * 0.62, deep - 1, (rnd() - 0.5) * out * 0.16); }
+          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.9 * t))]), skin, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
+          if (deep) for (let k = 0, n = deep > 1 ? 3 : 2 + (thick < 0.03); k < n; k++) { const t = 0.32 + (0.5 * (k + rnd() * 0.6)) / n, turn = (k % 2 ? 1 : -1) * (0.45 + 0.5 * rnd()), l = (1 - t * 0.55) * (0.6 + 0.3 * rnd()); bough(at(t), a + turn, out * l * 0.75, up * l * 0.8, thick * (1 - 0.8 * t) * 0.62, deep - 1, (rnd() - 0.5) * out * 0.16, undefined, skin); }
           return at(1);
         };
         if (kind === 3) {
@@ -177,6 +177,15 @@ export function createTrunks(world, plate, palette) {
           for (const [a, out, up, thick, bend] of [[3.35, 0.68, 0.56, 0.17, 0.4], [3.9, 0.6, 0.55, 0.12, -0.4], [0.3, 0.12, 0.82, 0.14, 0.3], [4.5, 0.1, 0.86, 0.15, -0.3], [2.5, 0.32, 0.7, 0.11, 0.4], [5.6, 0.3, 0.66, 0.1, 0.3]])
             tips.push((([u, v, q]) => [u, -q, v])(bough([cx + Math.cos(a) * 0.16, g + 0.95, -cy + Math.sin(a) * 0.16], a, out * height, up * height, thick, far < 34 ? 3 : 1, bend, out > 0.4 ? [1.35, 0.72] : undefined)));
           b.tube([[cx, g - 0.3, -cy, 0.6], [cx, g + 0.12, -cy, 0.44], [cx, g + 0.5, -cy, 0.33], [cx, g + 0.95, -cy, 0.33], [cx, g + 1.3, -cy, 0.2]], bark, { sides: 12, ground: g });
+          continue;
+        }
+        const heap = (world.heaps ?? []).find((e) => Math.hypot(e.at[0] - cx, e.at[1] - cy) < 1);
+        if (heap) {
+          // One leaning trunk, and a limb up into each of the great masses of leaves.
+          const [u, v] = heap.lean, stem = (t) => [cx + u * t ** 1.2, g + heap.fork * t, -cy - v * t ** 1.2], top = stem(1);
+          const sooty = palette.bark.clone().lerp(new THREE.Color("#2f2a26"), 0.85);
+          b.tube([[cx, g - 0.4, -cy, r * 2.4], [cx, g + 0.08, -cy, r * 1.75], [...stem(0.12), r * 1.25], [...stem(0.35), r * 1.02], [...stem(0.7), r * 0.94], [...top, r * 0.98]], sooty, { sides: 12, ground: g });
+          for (const [mx, my, mz, mr] of heap.masses.slice(0, heap.limbs)) { const dx = mx - top[0], dz = -my - top[2], from = stem(0.86 + 0.14 * rnd()); tips.push((([a, h, c]) => [a, -c, h])(bough(from, Math.atan2(dz, dx), Math.hypot(dx, dz), g + mz + mr * 0.2 - from[1], r * (0.34 + 0.09 * mr), far < 34 ? 2 : 1, (rnd() - 0.5) * 2.6, [1.05, 0.85], sooty))); }
           continue;
         }
         if (kind === 9) {

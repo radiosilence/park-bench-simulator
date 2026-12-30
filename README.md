@@ -393,6 +393,11 @@ a sign can be read from any bench for little.
 them), `BUILT` for what the map lacks, `THINGS` that stand on the pavement, the `YARDS`, `WALLS` and `BUSHES` before the
 buildings, and `LITTER` for where leaves lie in winter. Everybody walks round the walls. A stretch of the road may have lists of its own in another file, for `dress()` and `shops()`.
 
+`PAINT` in the same file is what is painted on the road from the lights to the bookshop: lines, dashes, zigzags and words,
+measured from the kerbs given in `ROAD`. It becomes `paint` in the scene, which any stretch may add to, and `draw/paint.js`
+draws it. The big evergreen is one of the `HEAPS` in `pipeline/greens.mjs`: balls of leaves on a leaning trunk, placed from
+photographs, and its shade is worked out from the same balls.
+
 The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
 to places and tags. The photographs were looked at and are not in the game: Geograph
 [315855](https://www.geograph.org.uk/photo/315855) and [349178](https://www.geograph.org.uk/photo/349178) by Danny Robinson,

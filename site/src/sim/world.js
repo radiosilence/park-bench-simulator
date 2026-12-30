@@ -60,7 +60,7 @@ export function buildWorld(scene, groundBytes, aboveBytes, under) {
   }
   fillGaps(field, w, h);
   // The trees that somebody has seen in leaf in winter, as the balls their crowns fill.
-  const evergreens = (scene.trees ?? []).filter((t) => t[5] === 1 || t[5] === 9).map(([x, y, high, wide]) => { const o = (Math.floor(y + 0.5) * w + Math.floor(x + 0.5)) * 4; return { at: [x + 0.5, y + 0.5, field[o + GROUND] + high * 0.6], r: Math.max(wide * 0.75, high * 0.5) }; });
+  const evergreens = (scene.trees ?? []).filter((t) => t[5] === 1 || t[5] === 9).map(([x, y, high, wide]) => { const heap = (scene.heaps ?? []).find((e) => Math.hypot(e.at[0] - x - 0.5, e.at[1] - y - 0.5) < 1)?.masses[0], o = (Math.floor(y + 0.5) * w + Math.floor(x + 0.5)) * 4; return { at: [heap?.[0] ?? x + 0.5, heap?.[1] ?? y + 0.5, field[o + GROUND] + high * 0.6], r: Math.max(wide * 0.75, high * 0.5) }; });
   return { ...scene, field, evergreens, top: scene.maxH - minH, fences: [...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? []), ...(scene.gates ?? []).flatMap(leaves)] };
 }
 

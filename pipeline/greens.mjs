@@ -45,7 +45,7 @@ export const GREENS = [
     spots: [{ id: 4000000000019, x: 939.5, y: 1037.4, f: 94, near: "on Lewisham High Street by Albacore Crescent" }] },
   // The bay by the gate, and one bench at the foot of the big evergreen.
   { way: 580349397, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [929, 1009.8], pair: [4000000000020, 4000000000021], bin: 0, why: "photo" }],
-    ways: [{ side: "west", by: [925.4, 1002.4], kind: "gap", why: "guess" }], walk: { wide: 1, p: [[925.2, 1002.5], [930, 1002.3], [934.2, 1001.2]] },
+    ways: [{ side: "west", by: [925.4, 1002.4], kind: "gap", why: "guess" }], walk: { wide: 1.2, p: [[925.2, 1002.5], [932, 1002.1]] },
     spots: [{ id: 4000000000018, x: 932.7, y: 999.7, f: 0 }], bin: [930.95, 999.6, 0], lamps: [[926.3, 1015.7, 270]] },
   // The pigeons' green, which has a winding path in place of a bay.
   { way: 580349396, edge: "rail", why: "photo", source: WALK, add: [{ id: 5000000000002, x: 926, y: 978, f: 90, near: "on Lewisham High Street by Roxley Road" }, { id: 5000000000003, x: 926, y: 975, f: 90, near: "on Lewisham High Street by Roxley Road" }],
@@ -89,7 +89,7 @@ const BAY = { wide: 4.7, deep: 4.5, apart: 3.2, off: 2.6, tin: 0.55, gate: { kin
  * guess at from the crowns, and are as high as the scan has the crown above them unless a height is given.
  */
 const SEEN = [915, 820, 945, 1050], TREES = [
-  [935.5, 1017.3, 4, 6.5, 15], [934.8, 1006, 2, 5, 11], [929, 1006.9, 3, 5.5, 8], [932.9, 997, 1, 8.2, 13.4], [930.2, 981.2, 2, 3.6, 10],
+  [935.5, 1017.3, 4, 6.5, 15], [934.9, 1007.4, 2, 5, 11], [929, 1006.9, 3, 5.5, 8], [932.9, 997, 1, 8.2, 14.6], [930.2, 981.2, 2, 3.6, 10],
   [925.4, 981.3, 10, 8, 14], [922.9, 967.5, 0, 4, 6.5], [933.9, 973.6, 2, 3.8], [933.9, 965.9, 0, 4], [933.9, 957.3, 0, 3, 6.5], [922.3, 952.3, 5, 3.4, 5.8], [933.8, 946, 4, 6.5],
   [932, 923, 4, 4.5], [925.5, 926, 0, 4], [933.4, 910, 7, 6.5], [932.4, 893.6, 2, 3, 9], [932.6, 883.4, 2, 10],
   [932.3, 869, 6, 5.5], [932.3, 857, 6, 5.5], [932.4, 846, 6, 5.5], [932.2, 834.3, 6, 5.5],
@@ -101,7 +101,14 @@ const TIDY = [918, 822, 936, 1030];
 /** Where the crowns start well above anybody's head, as [x, y, x, y, metres]. What the scan has under that is vans, stalls and a branch or two. */
 const LIFTED = [[915, 822, 945, 876, 5], [915, 876, 945, 1062, 3]];
 /** Trees planted since the scan, as [x, y, height, clear height, spread]. Their shade goes in with them. */
-const GROWN = [[935.5, 1017.3, 15, 4, 6.3], [922.3, 952.3, 6.6, 2.6, 3.3], [932.9, 997, 13.2, 2.4, 8.2]];
+const GROWN = [[935.5, 1017.3, 15, 4, 6.3], [922.3, 952.3, 6.6, 2.6, 3.3]];
+/**
+ * A crown that is not a ball but a heap of masses of leaves, each [x, y, height of its middle, radius], on a trunk that leans
+ * `lean` metres by the time it divides at `fork`. The first of them have limbs going up into them. Their shade is that of the masses.
+ */
+const HEAPS = [{ at: [932.9, 997], fork: 3.4, lean: [0.95, -0.8], limbs: 12, masses: [
+  [932.8, 994, 11, 3.6], [929.9, 991.2, 9.9, 3.1], [935, 990.7, 9.6, 3], [936.4, 995.6, 9.4, 3], [930.4, 997.7, 9.6, 3], [933.7, 998.9, 8.8, 2.8], [938.1, 992.6, 6.9, 2.5], [938.4, 997.9, 6.3, 2.5], [927.2, 992.2, 6.8, 2.6], [927.5, 997, 6.6, 2.6], [929.2, 987.7, 7, 2.7], [933.4, 987.1, 6.8, 2.6],
+  [935.2, 1001.4, 5, 2.1], [930.6, 1000.8, 4.7, 2], [933, 1000.4, 5.4, 1.7], [937.3, 989.6, 5.3, 2], [940, 995.6, 4.9, 1.6], [936.9, 1000.6, 3.8, 1.4], [931.4, 1002.3, 3.9, 1.4], [927.7, 999.6, 4.1, 1.5], [939.7, 999.2, 4, 1.3], [926.2, 994.7, 4.1, 1.5], [935.3, 986.9, 4.2, 1.6], [939.2, 991.6, 4.2, 1.5]] }];
 const GUARDS = [767079328, 767079329, 767079330, 767079332, 767079333]; // pedestrian barrier at the Brownhill Road lights
 
 // Thackeray's Almshouses, behind the railings: homes of yellow brick, with a garden wall and a gate in the middle of it.
@@ -248,6 +255,12 @@ export function greens({ local, scene, w, h, ground, above, under }) {
     const d = Math.hypot(u + 0.5 - x, v + 0.5 - y) / wide, i = (h - 1 - v) * w + u;
     if (d < 1 && (!under[i] || above[i] < 10 * (top - d * d * wide * 0.5))) above[i] = Math.round(10 * (top - d * d * wide * 0.5)), under[i] = Math.max(1, Math.round(4 * (foot + d)));
   }
+  for (const { at: [x, y], masses } of HEAPS) for (let v = Math.floor(y - 14); v <= y + 6; v++) for (let u = Math.floor(x - 10); u <= x + 10; u++) {
+    const i = (h - 1 - v) * w + u, over = masses.map(([a, b, z, r]) => [z, r * r - (a - u - 0.5) ** 2 - (b - v - 0.5) ** 2]).filter(([, d]) => d > 0);
+    if (over.length) above[i] = Math.round(10 * Math.max(...over.map(([z, d]) => z + Math.sqrt(d)))), under[i] = Math.max(1, Math.round(4 * Math.min(...over.map(([z, d]) => z - Math.sqrt(d)))));
+    else if (under[i] && v > 985 && Math.hypot(u - x, v - y) < 12 && v < 1001) above[i] = under[i] = 0;
+  }
+  scene.heaps = HEAPS;
   // What a tree is comes sixth, where somebody has looked.
   const top = (x, y) => { let best = 0; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) best = Math.max(best, above[(h - 1 - Math.floor(y + v)) * w + Math.floor(x + u)] / 10); return best; };
   scene.trees = scene.trees.filter(([x, y]) => x < SEEN[0] || y < SEEN[1] || x > SEEN[2] || y > SEEN[3]);
