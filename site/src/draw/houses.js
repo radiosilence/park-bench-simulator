@@ -28,7 +28,7 @@ const FRONTS = /* glsl */ `
   // A pane that is drawn by itself, with somebody in behind it.
   if (vWall.w >= 6.0) lamp = vec4(1.0, 0.86, 0.52, smoothstep(0.0, 0.3, uDusk) * mix(0.12, 0.86, dim));
   else if (vWall.w >= 1.0) {
-    float kind = floor(vWall.w + 0.001), own = fract(vWall.w), along = vWall.x, len = vWall.y, eave = vWall.z, up = vWorld.y - vBase;
+    float kind = floor(vWall.w + 0.001), own = fract(vWall.w), along = vWall.x, len = abs(vWall.y), eave = vWall.z, up = vWorld.y - vBase;
     vec3 trim = vec3(0.96, 0.92, 0.82), pane = vec3(0.45, 0.53, 0.58), warm = mix(vec3(1.0, 0.80, 0.42), vec3(1.0, 0.90, 0.66), own);
     float style = floor(vLook.a * 255.0 + 0.5);
     float near = 1.0 - smoothstep(14.0, 38.0, d), far = 1.0 - smoothstep(260.0, 520.0, d);
@@ -293,6 +293,16 @@ const FRONTS = /* glsl */ `
     }
     paper = mix(before, paper, far);
     glass *= far;
+    // The gutter stands out from the wall, and the ledge over a sign: a cut edge under them in the sun, which goes down the wall as it climbs, and a duller light all the same.
+    float over = vWall.y < 0.0 ? eave - 0.1 - up : 99.0;
+    if (shop > 0.0 && up < 3.7) over = min(over, 3.7 - up);
+    if (over < 3.0 && over > 0.0) {
+      float falls = min(0.27 * uSunDir.y / max(facing, 0.03), 0.8), w = max(fwidth(up), 0.004);
+      ink = max(ink, 1.0 - smoothstep(falls - w, falls + w, over));
+      paper *= 1.0 - 0.24 * (1.0 - smoothstep(0.0, 0.6, over));
+    }
+    // And its foot has the ground before it, and not the sky.
+    paper *= 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.7, up));
     // The sky lies across the glass in one slant.
     float slant = step(0.62, fract((along + up * 0.8) * 0.21 + own));
     paper = mix(paper, pane * (1.0 + 0.2 * slant), glass);
@@ -477,7 +487,10 @@ export function createHouses(world, plate, palette) {
       const [u, v] = ring[(k + 1) % n], l = Math.hypot(u - x, v - y);
       if (l < 0.05) return;
       const out = [(v - y) / l, 0, (u - x) / l], other = drawn?.around && k !== ahead, front = other ? HOUSE : drawn && STYLES.indexOf(drawn.style) > 3 && drawn.style !== "single" ? ((k === ahead && !["villa", "fitted"].includes(drawn.style)) || AROUND.includes(drawn.style) ? HOUSE : BRICKS) : kind === SHOP ? (shops.has(k) ? SHOP : drawn ? BRICKS : l > 2.6 && l < 9 ? HOUSE : BLANK) : kind === HOUSE && l < 2.2 ? BLANK : kind;
-      const at = (along) => [along, l, eave - z, front ? front + own : 0];
+      // A length below nothing is a wall with a gutter over it: one that goes along the roof, at the edge that the roof comes down to.
+      const t = ((x + u) / 2 - cx) * -long[1] + ((y + v) / 2 - cy) * long[0], level = Math.abs((u - x) * long[0] + (v - y) * long[1]) > 0.8 * l;
+      const guttered = level && (house.hip || (pitched && [[t0, e0], [t1, e1]].some(([edge, h]) => Math.abs(t - edge) < 0.6 && h - eave < 0.15)));
+      const at = (along) => [along, guttered ? -l : l, eave - z, front ? front + own : 0];
       const own4 = look;
       if (other) look = [...own4.slice(0, 3), STYLES.indexOf(drawn.around)];
       // Where a shop can be gone into there is a hole behind its front.
