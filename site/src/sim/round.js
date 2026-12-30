@@ -5,11 +5,38 @@ import { planDay, catOn, dice } from "./plan.js";
 const EPS = 1e-9;
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
 
+const num = (v, most = 24 * 60, least = 0) => Number.isFinite(v) && v >= least && v <= most, whole = (v, most = 1e4) => Number.isInteger(v) && num(v, most), list = (v) => (Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined) : []);
+/** What `keep` gave, as far as it still makes sense, or nothing where it does not say when it was and where you sat. */
+export function checkedRound(kept) {
+  const bench = (s) => whole(s, kept.seats - 1), end = (e) => e === 0 || e === 1, thing = (f) => Object.hasOwn(THINGS, f?.kind), had = (f) => thing(f) && bench(f.seat) && num(f.t);
+  if (!kept || !whole(kept.seats) || !num(kept.t) || !bench(kept.seat) || !end(kept.end)) return undefined;
+  const { t, seat, seats, out, can, twig, company } = kept, once = (all) => all.filter((f, i) => all.findIndex((g) => g.kind === f.kind) === i);
+  return {
+    t, seat, seats, end: kept.end,
+    out: thing(out) && num(out.minutes, 100) && num(out.done, out.minutes) ? { kind: out.kind, minutes: out.minutes, done: out.done, chill: num(out.chill, 100) ? out.chill : 0, solved: whole(out.solved, CLUES) ? out.solved : 0, earns: !!out.earns } : null,
+    bag: Object.fromEntries(Object.keys(THINGS).filter((k) => whole(kept.bag?.[k], 1)).map((k) => [k, kept.bag[k]])),
+    used: list(kept.used).filter(bench),
+    finished: once(list(kept.finished).filter(had)).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t })),
+    packed: once(list(kept.packed).filter((f) => had(f) && whole(f.minutes, THINGS[f.kind].minutes * EARLY))).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t, minutes: f.minutes })),
+    spoiled: once(list(kept.spoiled).filter(had)).map((f) => ({ kind: f.kind, seat: f.seat, t: f.t })),
+    sits: list(kept.sits).filter((s) => bench(s.seat) && end(s.end) && num(s.t)).map((s) => ({ t: s.t, seat: s.seat, end: s.end })),
+    strip: list(kept.strip).filter((s) => s === "walk" || whole(s, 2)).slice(0, 24 * 60),
+    tips: list(kept.tips).filter((s) => bench(s.seat) && num(s.until)).map((s) => ({ seat: s.seat, until: s.until })),
+    can: can && num(can.left, CAN.ml) && num(can.heat, 1e4) ? { left: can.left, heat: can.heat } : null,
+    twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
+    company: company && whole(company.who, 5) && num(company.until) ? { who: company.who, until: company.until } : null,
+    ahead: whole(kept.ahead, 3) ? kept.ahead : 0, units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
+    ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
+    sandwich: kept.sandwich !== false, stayed: !!kept.stayed, dog: !!kept.dog,
+  };
+}
+
 /**
  * One afternoon played on the benches. It knows nothing of drawing or of real time: a caller moves the clock with `pass`
- * and makes the player's decisions with the other calls, each of which returns whether it was allowed.
+ * and makes the player's decisions with the other calls, each of which returns whether it was allowed. `kept` is one that
+ * was broken off, to go on with; one that no longer fits the afternoon is left aside.
  */
-export function createRound(afternoon, plan = planDay(afternoon)) {
+export function createRound(afternoon, plan = planDay(afternoon), kept = null) {
   const { world, day } = afternoon, rnd = dice(`round ${plan.seed}`);
   const state = {
     t: afternoon.start, seat: plan.seat, end: plan.end, phase: "sitting", out: null, over: null,
@@ -25,7 +52,14 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
   const light = (t = state.t) => afternoon.at(state.seat, state.end, t);
   const cat = (seat = state.seat, t = state.t) => catOn(plan, seat, t);
   const lit = (x, y, t) => lightAt(world, x, y, day.at(t), 0.05) === SUN;
-  note("sit");
+  const resumed = !!kept && kept.seats === afternoon.seats && kept.t >= afternoon.start && kept.t < afternoon.sunset - 1;
+  if (resumed) {
+    const { seats, sits, used, bag, waiting, ...rest } = kept, sum = (all, minutes) => all.reduce((n, f) => n + minutes(f), 0);
+    Object.assign(state, structuredClone(rest), { used: new Set(used), log: sits.map((s) => ({ type: "sit", ...s })), warm: sum(rest.finished, (f) => THINGS[f.kind].minutes) + sum(rest.packed, (f) => f.minutes) });
+    for (const kind of plan.bag) state.bag[kind] = bag[kind] ?? 1;
+    callers.splice(0, callers.length - waiting);
+  }
+  if (!state.log.length) note("sit");
   const makeRoom = () => { const c = cat(); if (c && c.end === state.end) state.end = 1 - c.end; };
   makeRoom();
 
@@ -69,7 +103,13 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
   }
 
   const round = {
-    state, afternoon, plan, light, cat,
+    state, afternoon, plan, light, cat, resumed,
+    /** All that is needed to go on from here another time. Whoever is standing there asking will come back and ask again. */
+    keep() {
+      if (state.phase !== "sitting") return null;
+      const { phase, over, caller, warm, reckoned, smoking, used, log, ...rest } = state;
+      return { ...rest, seats: afternoon.seats, used: [...used], sits: log.filter((e) => e.type === "sit").map(({ t, seat, end }) => ({ t, seat, end })), waiting: callers.length + (caller ? 1 : 0) };
+    },
     /** Harm the thing that is out can take. A dog on your feet is no use to a can. */
     limit: () => (state.dog && !THINGS[state.out?.kind]?.cold ? CHILL * DOG : CHILL),
     /** Whether a cold thing has sat in the bag too long to be worth opening. */

@@ -19,6 +19,8 @@ const KIND = {
   robin: { far: 2.3, near: 0, gain: 0.11, most: 0.52, likes: ["crumb"], air: 5.5, foot: 0.8, wide: 0.14, meals: 14 },
 };
 
+export const eats = (kind) => KIND[kind].likes;
+
 /**
  * Everybody with feathers at one place. It lives in real seconds, since a crow takes as long to cross a path whatever
  * the afternoon is doing, and knows nothing of drawing. `saved` is what is kept between afternoons, and is changed in place.

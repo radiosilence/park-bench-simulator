@@ -44,7 +44,23 @@ export const PACKED = {
   doze: "You sit up. That was half a sleep, and half a sleep counts for half.",
 };
 export const USED = "You've done your thing here. Time for another bench, or another drink.";
+/** The same, said on sitting down again, and in as many words as fit on a sign. */
+export const HAD = "You've had your go on this one. It's good for food and drink, and a sit.";
+export const HAD_SIGN = "you've had your go on this one";
+/** What the bag has to say of its things on such a bench. */
+export const SPENT = { once: "elsewhere", endless: "just because" };
 export const SOUP = "It's been in the bag since lunch. It's as warm as you are.";
+/** The can, opened where its minutes would not count. */
+export const SUNNY = "You open it in the sun, so it's just a drink. Its minutes want shade. You can still have them later.";
+/** Shown until it has been done once. */
+export const HURRY = { finger: "Nothing's happening, which is the idea. If you'd like it to happen quicker, press on the picture and hold.", mouse: "Nothing's happening, which is the idea. If you'd like it to happen quicker, hold the space bar, or press on the picture and hold." };
+/** An afternoon broken off, as the cover tells it. */
+export const LEFT = {
+  none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",
+  crossword: "Nobody's filled any of it in for you.", radio: "They've held the match.", chapter: "Your thumb's still in the page.", doze: "You're still asleep on it.",
+};
+export const BACK_AGAIN = (place) => `${place}, just as you left it.`;
+export const MOVED = "They've moved the benches about since you were last here. You start again.";
 /** Food and drink that will earn nothing: had already, or on a bench that has had its thing. */
 export const AGAIN = {
   orange: "An orange for its own sake. It doesn't count towards anything, except oranges.",
@@ -79,7 +95,7 @@ export const TWIGS = {
   ask: "Point at the ground where the edge of the shade will be in ten minutes.",
   first: "You reckon you know where the shade's going. Prove it. Stick a twig in the ground where its edge will be in ten minutes. Get it right and you'll see where it'll be in half an hour.",
   in: "Twig in. Ten minutes, you reckon.",
-  shown: "That's what it gets you: the shade in half an hour, and chalk where it is now. You've one more look. Hold Look ahead.",
+  shown: "It's earned you this: the shade in half an hour, and chalk where it is now. Hold Look ahead to see it again.",
   own: "Too close. That's your own shadow you're guessing at.",
   far: "You can't reach that far. You're not getting up for it.",
   right: ["Ten minutes on the nose. You've got your eye in.", "Bang on. Somebody should have been watching.", "The shade touches the twig as if you'd arranged it."],

@@ -20,6 +20,34 @@ test("a saved game keeps what is good and loses the rest", () => {
   assert.deepEqual(checked({ later: { any: 1 } }), { later: { any: 1 } }, "what a later version has kept is left for it");
 });
 
+test("an afternoon broken off is kept as far as it makes sense", () => {
+  const f = { kind: "tea", seat: 8, t: 900 }, round = { t: 960.5, seat: 8, end: 1, seats: 60, out: { kind: "chapter", minutes: 50, done: 12, chill: 1, solved: 0, earns: true }, bag: { tea: 0, chapter: 0, doze: 1 }, used: [8, 9], finished: [f], packed: [], spoiled: [], sits: [{ t: 880, seat: 9, end: 0 }, { t: 910, seat: 8, end: 1 }], strip: [0, 1, "walk", 2], tips: [{ seat: 3, until: 1000 }], can: { left: 200, heat: 1.5 }, twig: { x: 1, y: 2, t: 955, lit: true }, company: { who: 2, until: 990 }, ahead: 1, units: 1.5, waiting: 1, cans: 1, rollups: 0, fed: 1, refused: 0, shared: 1, sandwich: false, stayed: false, dog: true };
+  const good = { place: "park", date: { y: 2026, m: 10, d: 1 }, options: { seat: 9, end: 0, bag: ["tea", "lager", "crossword", "chapter", "doze"] }, round, made: ["keith"], speaker: true };
+  assert.deepEqual(checked({ sitting: good }).sitting, good);
+  const none = (change) => assert.deepEqual(checked({ sitting: { ...good, ...change } }), {}, JSON.stringify(change)), part = (change) => checked({ sitting: { ...good, round: { ...round, ...change } } }).sitting?.round;
+  for (const change of [{ place: "moon" }, { date: "today" }, { date: { y: 2026, m: 2, d: 30 } }, { round: null }, { round: 5 }, { round: { ...round, t: "late" } }, { round: { ...round, t: -1 } }, { round: { ...round, seat: 60 } }, { round: { ...round, end: 2 } }, { round: { ...round, seats: null } }]) none(change);
+  for (const nothing of [null, 7, "x", []]) assert.deepEqual(checked({ sitting: nothing }), {});
+  assert.deepEqual(part({ out: { kind: "constructor", minutes: 1, done: 0 }, can: { left: 9999, heat: 0 }, twig: { x: "x" }, company: { who: 40, until: 5 }, units: -1, ahead: 99, cans: "<b>", strip: "abc", used: [8, 700, "x"], finished: [f, f, null, { kind: "sword", seat: 1, t: 1 }] }), { ...round, out: null, can: null, twig: null, company: null, units: 0, ahead: 0, cans: 0, strip: [], used: [8], finished: [f] });
+  assert.deepEqual(checked({ sitting: { ...good, options: { seat: 400, end: 7, bag: ["tea", "tea", "tea", "tea", "tea"] }, made: ["dave", "keith", 4], speaker: "yes" } }).sitting, { ...good, options: {}, made: ["keith"] });
+});
+
+test("changing one thing leaves what another tab has written", async () => {
+  const kept = {}, had = Object.getOwnPropertyDescriptor(globalThis, "localStorage"), key = "park-bench-simulator";
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { if (kept.full) throw new Error("full"); kept[k] = v; } } });
+  try {
+    const [one, two] = await Promise.all(["one", "two"].map((tab) => import(`../site/src/store.js?${tab}`)));
+    one.remember("played", 4); two.remember("book", 2); one.remember("loud", 3);
+    assert.deepEqual(JSON.parse(kept[key]), { played: 4, book: 2, loud: 3 });
+    assert.equal(one.recall("book"), 2);
+    kept[key] = "{torn";
+    one.remember("loud", 2);
+    assert.deepEqual(JSON.parse(kept[key]), { loud: 2 }, "a save that cannot be read is replaced");
+    kept.full = true;
+    one.remember("played", 5); one.remember("food", "crumb");
+    assert.deepEqual([one.recall("played"), one.recall("food")], [5, "crumb"], "it plays on with what it cannot write down");
+  } finally { Object.defineProperty(globalThis, "localStorage", had ?? { configurable: true, value: undefined }); }
+});
+
 test("the address gets a default for nonsense and a limit for too much", () => {
   const p = new URLSearchParams("n=12&big=999999&bad=abc&none=&inf=Infinity&d=2026-10-1&e=not-a-date&f=2026-02-30&g=99999-1-1&t=15:44.5&u=abc&v=16&w=dog-1,stranger-99,bogus,constructor-1,dog-x&thing=constructor");
   assert.deepEqual(["n", "big", "bad", "none", "inf", "gone"].map((k) => numberIn(p, k, 7, 0, 300)), [12, 300, 7, 7, 7, 7]);

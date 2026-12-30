@@ -10,7 +10,7 @@ import { afternoons, PLACES, FIRST_AFTERNOON, scoreKey } from "./afternoons.js";
 import { keep, message, tallyOf } from "./cards.js";
 import { openShoebox, showCard } from "./shoebox.js";
 import { recall, remember } from "./store.js";
-import { shortDate, dateWords, escaped } from "./words.js";
+import { shortDate, dateWords, clockWords, escaped, LEFT } from "./words.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
 
 const $ = (id) => document.getElementById(id);
@@ -78,18 +78,23 @@ function title() {
   show("cover");
   $("panel").innerHTML = "";
   use(() => createHeading(renderer, { date: at ?? today(), phone, calm, at: numberIn(params, "title", null, -1, 59) }));
-  $("sit").firstChild.textContent = recall("played", 0) ? "Sit down" : "Sit down for the first time";
-  $("cover").querySelector("p").textContent = "Three hours till sunset. Five things in the bag, and the shade coming round.";
+  const left = recall("sitting");
+  $("go-on").hidden = !left;
+  $("sit").className = left ? "line" : "plain";
+  $("sit").firstChild.textContent = left ? "Sit down afresh" : recall("played", 0) ? "Sit down" : "Sit down for the first time";
+  $("cover").querySelector("p").textContent = left ? `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]}` : "Three hours till sunset. Five things in the bag, and the shade coming round.";
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
 }
 
 /** An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. */
-async function lay({ place, date, options = {} }, { hover = false, plain = false } = {}) {
+async function lay({ place, date, options = {} }, { hover = false, plain = false, left = null } = {}) {
   const mine = ++turn, world = await openPlace(place);
   if (mine !== turn) return null;
   const again = () => begin({ place, date, options });
   use(() => createPlay({
-    renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound, hear,
+    renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound, hear, left,
+    // An afternoon from an address is somebody's photograph, and is not kept.
+    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, bag: options.bag }, ...sitting }) : undefined,
     onOver(result) {
       const key = scoreKey(place, date, options.seat), scores = recall("best", {}), last = scores[key] ?? 0, { warm } = result.round.state;
       if (!params.has("still")) { remember("best", { ...scores, [key]: Math.max(last, warm) }); remember("played", recall("played", 0) + 1); }
@@ -101,9 +106,9 @@ async function lay({ place, date, options = {} }, { hover = false, plain = false
   }));
   return scene;
 }
-async function begin(afternoon) {
+async function begin(afternoon, left = null) {
   remember("place", afternoon.place);
-  const ready = await lay(afternoon, { hover: true, plain: true });
+  const ready = await lay(afternoon, { hover: true, plain: true, left });
   if (!ready) return;
   show("margin");
   ready.start();
@@ -139,6 +144,7 @@ $("begin").addEventListener("click", () => {
 });
 
 $("sit").addEventListener("click", () => { const places = recall("place", "park"); begin(recall("played", 0) ? afternoons().find((a) => a.daily && a.place === places) : FIRST_AFTERNOON); });
+$("go-on").addEventListener("click", () => { const left = recall("sitting"); if (left) begin(left, left); });
 $("other-one").addEventListener("click", () => choose());
 $("box").addEventListener("click", openShoebox);
 $("leave").addEventListener("click", title);

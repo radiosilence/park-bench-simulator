@@ -1,5 +1,5 @@
-import { byId, GIFTS } from "./sim/cast.js";
-import { FRIEND } from "./sim/flock.js";
+import { byId, GIFTS, TASTES } from "./sim/cast.js";
+import { FRIEND, eats } from "./sim/flock.js";
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1), a = (kind) => `a ${kind}`;
 /** What the player calls it: a name once it has eaten your food, and until then only what it is. */
@@ -7,6 +7,13 @@ export const nameOf = (id, known) => (known[id]?.n ? byId[id].name : a(byId[id].
 export const Name = (id, known) => cap(nameOf(id, known));
 export const giftWords = (kind) => GIFTS[kind];
 export const standing = (t = 0) => (t >= 0.85 ? "an old friend" : t >= FRIEND ? "a friend" : t >= 0.25 ? "getting used to you" : "making up its mind about you");
+const FOOD = { peanut: "peanuts", walnut: "walnuts", crumb: "crumbs" }, TUNES = { dub: "dub", house: "a bit of piano", low: "a slow one", jungle: "jungle", daft: "the one with the ducks" };
+/** Who a bird is and what it likes, for anybody who asks by pointing at it. Its taste in music takes longer to find out. */
+export function about(id, known) {
+  const { name, kind, seen, habit } = byId[id], food = eats(kind).map((f) => FOOD[f]), likes = food.length > 2 ? "anything you've got" : food.join(" and "), me = known[id], [loves, hates] = TASTES[id] ?? [];
+  if (!me?.n) return `${cap(seen)}. ${seen.startsWith(a(kind)) ? "" : `${cap(a(kind))}. `}Likes ${likes}. You haven't been introduced.`;
+  return `${name}. ${habit} Likes ${likes}${loves && me.t >= FRIEND ? `, and ${TUNES[loves]}. Can't stand ${TUNES[hates]}` : ""}.`;
+}
 export const FOOD_NAMES = { peanut: "Peanut", walnut: "Walnut", crumb: "Crumbs" };
 
 export const FEED = {

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, SUN, SHADE } from "../site/src/sim/afternoon.js";
-import { createRound } from "../site/src/sim/round.js";
+import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
 import { KINDS, THINGS, CHILL, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
@@ -88,6 +88,33 @@ test("food and drink come out as often as anybody likes, and only the first on a
   assert.equal(round.state.warm, THINGS.tea.minutes);
   assert.deepEqual(round.state.finished.map((f) => f.kind), ["tea"]);
   assert.equal(round.takeOut("chapter"), false);
+});
+
+test("an afternoon broken off goes on as if it had not been", () => {
+  const plan = { ...planDay(october, { name: "test", seat: 8, end: 1, bag: ["tea", "lager", "crossword", "chapter", "doze"] }), naps: [], callers: [{ t: october.start + 12, type: "stranger", who: 1, stays: 20 }, { t: october.start + 70, type: "dog", who: 0 }] };
+  const early = (r) => { r.takeOut("tea"); r.pass(10); r.open(); r.swig(); r.plant(world.seats[8].x + 4, world.seats[8].y); r.pass(3); };
+  const through = createRound(october, plan), first = createRound(october, plan);
+  early(through); early(first);
+  assert.ok(first.state.caller, "somebody is asking when it is broken off");
+  const kept = JSON.parse(JSON.stringify(first.keep()));
+  assert.deepEqual(JSON.parse(JSON.stringify(checkedRound(kept))), kept, "what is kept passes its own check");
+  const again = createRound(october, plan, checkedRound(kept));
+  assert.ok(again.resumed);
+  again.pass(0.5);
+  assert.equal(again.state.caller?.who, 1, "and asks again");
+  // The half minute it took to ask again is taken out of the comparison by letting it go by for the other as well.
+  through.answer(false); again.answer(false); through.pass(0.5);
+  for (const r of [through, again]) { r.shuffle(); for (let i = 0; i < 10; i++) r.pass(5); r.walkTo(31); r.takeOut("chapter"); for (let i = 0; i < 30; i++) { r.pass(5); if (r.state.caller) r.answer(true); } r.goHome(); }
+  const { log: a, reckoned: x, refused: p, ...one } = through.state, { log: b, reckoned: y, refused: q, ...two } = again.state, sits = (log) => log.filter((e) => e.type === "sit").map((e) => [e.seat, e.end, Math.round(e.t)]);
+  assert.deepEqual(sits(b), sits(a));
+  assert.equal(two.warm, one.warm);
+  assert.deepEqual([two.finished, two.packed, two.spoiled].map((l) => l.map((f) => f.kind)), [one.finished, one.packed, one.spoiled].map((l) => l.map((f) => f.kind)));
+  assert.equal(two.units, one.units);
+  assert.equal(two.fed, one.fed);
+  assert.equal(two.strip.length, one.strip.length);
+  assert.equal(createRound(october, plan, { ...kept, seats: 5 }).resumed, false, "a place with other benches is begun afresh");
+  assert.equal(createRound(october, plan, { ...kept, t: 5 }).resumed, false);
+  assert.equal(again.keep(), null, "nothing is kept of one that is over");
 });
 
 test("time passes the same in one stride or in many", () => {

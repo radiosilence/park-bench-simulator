@@ -25,6 +25,24 @@ export const FOOTBALL = [
   "“Four minutes of added time, for the dog.”",
 ];
 
+/** What goes through the head of somebody knitting, and of somebody who is only resting their eyes. */
+export const KNITTING = [
+  "Knit, knit, purl. Somebody slows down to look, so you slow down to be looked at.",
+  "The wool rolls off the bench. It won't get far. It's attached.",
+  "Your hands have got this. The rest of you looks at a tree.",
+  "You hold it up. It's longer than it was, and no wider, and you can't ask more of a scarf.",
+  "You count the stitches. You count them again and get a number you prefer.",
+];
+export const DOZE = [
+  "You're not asleep. You're listening.",
+  "Somebody says “aah”. It's either you or a dog.",
+  "You're on a bus, and the bus is also your old school. Nobody minds.",
+  "You've got the tickets. You've had them all along. They're leaves.",
+  "A long way off, somebody's snoring. You hope they're all right.",
+  "Your mum's calling you in. It isn't dark yet.",
+  "One ear comes back before the rest of you.",
+];
+
 /** Clues for whoever does the crossword on a bench. Everything they want can be seen from one, or thought of there. */
 export const CLUES = [
   ["It has four legs and never goes anywhere", "BENCH"], ["Goes all the way round without getting up", "SHADOW"], ["Doctor with a bill, found on water", "DUCK"], ["Star that's always late for work in December", "SUN"],
