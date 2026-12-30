@@ -48,6 +48,12 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   // Dark paper is never black, and where there is no lamp whoever sits there has got used to it and makes out what is close by.
   float close = 1.0 - smoothstep(3.0, 18.0, distance(cameraPosition, world));
   c = mix(c, c * mix(1.5 + (0.55 + 0.5 * uBlind) * close, 1.34, uTown) + mix(vec3(0.011, 0.0145, 0.027) * (1.0 + (0.6 + 1.1 * uBlind) * close), vec3(0.012, 0.016, 0.031), uTown), uNight);
+  // Whatever stands within a step or two parts from the ground: a little of the sky on what looks up, and a cold cut edge where it turns away.
+  float beside = dot(faces, faces) > 0.0 ? uNight * (1.0 - smoothstep(2.4, 7.0, distance(cameraPosition, world))) * smoothstep(0.02, 0.07, above) : 0.0;
+  if (beside > 0.0) {
+    float turned = 1.0 - abs(dot(faces, normalize(cameraPosition - world))), w = clamp(fwidth(turned), 0.01, 0.2);
+    c += beside * ((paper * 0.07 + vec3(0.003, 0.006, 0.014)) * (0.4 + 0.6 * max(0.0, faces.y)) + vec3(0.032, 0.046, 0.072) * smoothstep(0.7 - w, 0.7 + w, turned));
+  }
   if (uLamps <= 0.0) return c;
   vec2 at = vec2(world.x, -world.z) + vec2(faces.x, -faces.z) * 0.5;
   vec4 p = dot(faces, faces) > 0.0 ? poolAt(at) : groundPoolAt(at);
