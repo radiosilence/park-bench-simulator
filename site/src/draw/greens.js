@@ -69,7 +69,7 @@ export function createGreens(world, plate, palette, ground, casts, { month = 6 }
     // Five points and a stalk, curling up at the edge.
     const rim = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.045 : i === 0 ? 0.03 : 0.085; return [Math.sin(a) * r, i % 2 ? 0.004 : 0.022, Math.cos(a) * r]; });
     rim.forEach((q, i) => leaf.tri([0, 0.004, 0], q, rim[(i + 1) % 10], c("#ffffff"), 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]));
-    const many = month > 10 || month < 2 ? 15 : 7; // to a metre of railing
+    const many = month > 10 || month < 2 ? 30 : 9; // to a metre of railing
     for (const p of world.drifts) for (let i = 0; i + 1 < p.length; i++) {
       const [ax, ay] = p[i], [bx, by] = p[i + 1], l = Math.hypot(bx - ax, by - ay);
       for (let k = 0; k < l * many; k++) {

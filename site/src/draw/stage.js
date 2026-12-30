@@ -12,14 +12,13 @@ import { createBins } from "./bins.js";
 import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
-import { leavesDown } from "../sim/afternoon.js";
 import { createLife } from "./life.js";
 import { createFlockView } from "./flock.js";
 import { createSmoke, createWind } from "./smoke.js";
 import { createSkylight, createWeather, windBelow } from "./weather.js";
 import { madeSky } from "../sim/weather.js";
 import { heightAt } from "../sim/world.js";
-import { sitterAt, ENDS, SUN } from "../sim/afternoon.js";
+import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
 
 /** One graphics context serves every scene. */

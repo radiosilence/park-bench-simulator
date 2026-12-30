@@ -1,0 +1,84 @@
+// The shops and other fronts along the road, from north to south: where each is, what it sells, what its front looks
+// like and how that is known. "photo" is from first-hand photographs, December 2026; "map" is a place and a trade from
+// OpenStreetMap, with a look that is a guess. A name that belongs to somebody is changed for one like it. Words that only
+// say what a place is are left alone.
+//
+// `at` is a point in the building. `sign` is the board over the shop: `on` its colour and `says` a list of [words,
+// colour, size]; `strip` is a second board under it. `front` is the colour of the woodwork, `piers` of the pillars at both
+// ends. `open` is what is between them: "glass" (with `panes`, a `door` counted from the left, and `sill` metres of wall
+// under the glass), "shutter" (with its colour as `metal`) or "wall". `goods` are the colours of what is in the window.
+// `awning` has a colour and may have words along its edge. `boards` hang anywhere on the wall: `u` along it from the left,
+// `up` its middle, `wide` and `high` in metres, and `side` a point by another wall than the front.
+const WHITE = "#f3efe4", BLACK = "#24272b", GOLD = "#d9b45c", CREAM = "#efe5cd", NAVY = "#26356f", GLASSY = "#9cc7bd";
+const G = { fruit: ["#d98a3a", "#8fa648", "#c94c3c", "#e6c04a"], tins: ["#c94c3c", "#e6d9b0", "#3f6fa8", "#d9a441"], cakes: ["#d9a765", "#efe0c0", "#a8653c"], clothes: ["#e9d9cf", "#c9a7a0", "#8fa0ad"], books: ["#7a3f38", "#3f5f58", "#c9a35c", "#e9dcb8"], phones: ["#3f7fc4", "#e9e4d6", "#d94a3a"] };
+export const SHOPS = [
+  // --- the east side, from the north
+  { at: [975, 1076], trade: "fuel", known: "map", canopy: 1, sign: { on: WHITE, says: [["PETROL", NAVY]] } },
+  { at: [970, 1053.5], trade: "place of worship", known: "map", sign: { on: "#e8e4d6", says: [] }, front: CREAM, open: "glass", panes: 4, door: 1, sill: 0.6 },
+  { at: [970, 1047.5], trade: "books", known: "photo", sign: { on: "#eceaf0", says: [["PAGES OF WISDOM", NAVY]] }, strip: { on: NAVY, says: [["BOOKS  GIFTS", WHITE]] }, front: CREAM, open: "glass", panes: 3, door: 2, sill: 0.4, goods: G.books },
+  { at: [970, 1041], trade: "nursery", known: "photo", sign: { on: "#6f9a3a", says: [["OLIVETTE NURSERY", WHITE]] }, front: "#e2d8c4", open: "wall", door: 0.62, boards: [{ u: 0.8, up: 1.5, wide: 0.7, high: 0.9, on: "#b8c84a" }, { u: 0.88, up: 1.5, wide: 0.6, high: 0.9, on: "#6fb8c0" }, { u: 0.96, up: 1.5, wide: 0.5, high: 0.9, on: "#3f8fc4" }] },
+  { at: [968, 1014.5], trade: "funeral directors", known: "photo", sign: { on: BLACK, says: [["EVENTIDE FUNERAL DIRECTORS", GOLD]] }, front: "#2d2b28", open: "glass", panes: 5, door: 3, sill: 0.55, goods: ["#e9e2d4", "#b8a88c"] },
+  { at: [968, 1008], trade: "hairdresser", known: "photo", sign: { on: "#c8302a", says: [["FAIR REWARD", WHITE]], panel: BLACK, slant: 0.25 }, strip: { on: WHITE, says: [["FULLY AIR CONDITIONED", BLACK]] }, front: "#a83028", open: "shutter", metal: "#8f9a94" },
+  { at: [968, 1002], trade: "baby goods", known: "photo", sign: { on: WHITE, says: [["PRECIOUS SPROGS", "#cf5f7a"]] }, front: WHITE, open: "glass", panes: 3, door: 1, sill: 0.3, goods: G.clothes, boards: [{ u: 0.52, up: 2.55, wide: 2.6, high: 0.5, on: "#c8302a", says: [["CLOSING DOWN SALE", WHITE]] }] },
+  { at: [968, 995.5], trade: "restaurant", known: "photo", sign: { on: BLACK, says: [["RESTAURANT", GOLD]] }, front: "#e6e2d8", open: "wall", door: 0.3 },
+  { at: [968, 990], trade: "restaurant", known: "photo", sign: { on: BLACK, says: [["WAYFARER", WHITE, 1.15]], sub: [["AFGHAN CUISINE", GOLD]] }, front: BLACK, open: "shutter", metal: "#3a3f43" },
+  { at: [968, 985], trade: "parcels", known: "photo", sign: { on: "#2a2d31", says: [["WE SHIP TO", WHITE], ["NIGERIA", "#6fbf5a"]], sub: [["AND THE REST OF THE WORLD", WHITE]] }, front: BLACK, piers: WHITE, open: "glass", panes: 2, door: 1, sill: 0.3, goods: ["#6fbf5a", "#d9a765", "#e9e4d6"] },
+  { at: [968, 979.5], trade: "shisha lounge", known: "photo", sign: { on: BLACK, says: [["SHISHA", "#c9c4b8"]] }, front: BLACK, open: "shutter", metal: "#33373b" },
+  { at: [968, 974.5], trade: "butcher", known: "photo", sign: { on: BLACK, says: [["DAMSON HALAL MARKET", WHITE, 0.8]] }, front: BLACK, piers: WHITE, open: "glass", panes: 3, door: 2, sill: 0.5, goods: G.fruit, awning: { on: "#2f3337" } },
+  { at: [968, 968.5], trade: "cafe", known: "photo", sign: { on: BLACK, says: [["STIR CAFE", WHITE, 1.25]], cup: WHITE }, front: BLACK, piers: WHITE, open: "glass", panes: 4, door: 2, sill: 0.35, goods: G.cakes, awning: { on: "#2f3337", says: [["CAPPUCCINO  LATTE  MOCHA  PANINI  SALAD", WHITE]] } },
+  { at: [969, 951], trade: "restaurant", known: "photo", sign: { on: BLACK, says: [["TASTE", "#f0c23a"], ["SOLE", WHITE], ["GOOD", "#e8823a"]], sub: [["FUSION OF FLAVOURS", WHITE]] }, front: "#2b2622", open: "glass", panes: 3, door: 2, sill: 0.4, goods: ["#8f5fa0", "#4fa08f", "#d9a441"] },
+  { at: [968, 945.5], trade: "kebabs", known: "photo", sign: { on: "#d0302c", says: [["LEWISHAM ZEST KEBAB", WHITE]], slant: 0.16 }, strip: { on: "#6f6a34", says: [["KEBABS  BURGERS  CHICKEN", WHITE]] }, front: "#c8302a", open: "shutter", metal: "#39436a" },
+  { at: [968, 940], trade: "restaurant", known: "photo", sign: { on: "#2b4a94", says: [["ANNAPURNA", WHITE]] }, strip: { on: "#2f55a8", says: [["INDIAN RESTAURANT", WHITE]] }, front: "#f0ece2", open: "wall", door: 0.2, timber: "#a8663a", boards: [{ u: 0.48, up: 1.55, wide: 0.72, high: 1.3, on: "#6a4632", glass: 1 }, { u: 0.68, up: 1.55, wide: 0.72, high: 1.3, on: "#6a4632", glass: 1 }, { u: 0.88, up: 1.55, wide: 0.72, high: 1.3, on: "#6a4632", glass: 1 }] },
+  { at: [968, 935], trade: "massage", known: "photo", sign: { on: "#7fb39a", says: [["CARDAMOM AYURVEDA", "#8f3f38"]] }, strip: { on: "#7a2f34", says: [["MASSAGE & PAIN TREATMENTS", WHITE]] }, front: "#5f6668", piers: "#cfcabb", open: "glass", panes: 4, door: 1, sill: 0.3, goods: ["#e9e4d6", "#cfd8d2"] },
+  { at: [968, 929.5], to: [968, 924], trade: "groceries", known: "photo", sign: { on: "#eef0f2", says: [["EALING SHOP", NAVY, 1.25]], sub: [["GROCERIES  OFF LICENCE  FRESH FISH  FRESH MEAT  NEWS", NAVY]] }, front: "#e6e8ea", open: "glass", panes: 6, door: 3, sill: 0.3, goods: G.fruit, awning: { on: "#2f6fbe", says: [["EUROPEAN ASIAN & CARIBBEAN GROCERIES", WHITE]] } },
+  { at: [968, 918], trade: "tuition", known: "photo", sign: { on: "#222a4a", says: [["HOUSE OF TUTUS", "#f0c23a"]] }, front: "#232c56", open: "glass", panes: 3, door: 9, sill: 0.8, blinds: "#8fcbe0" },
+  { at: [966, 885], trade: "supermarket", known: "photo", front: "#8fa3ab", sign: { on: "#2456a8", says: [] }, open: "glass", panes: 11, door: 4, sill: 0.25, goods: G.tins, boards: [{ u: 0.7, up: 3.42, wide: 6.6, high: 0.82, on: "#f4f3ee", says: [["TRESCO", "#d4302c"], ["EXPRESS", "#2456a8", 0.8]], slant: 0.08 }] },
+  { at: [965, 860], trade: "flats", known: "photo", boards: [{ u: 0.17, up: 2.7, wide: 1.2, high: 0.55, says: [["VOLE", "#4a4038"]], sub: [["HOUSE", "#4a4038"]] }] },
+  { at: [968, 835], trade: "fried chicken", known: "photo", sign: { on: "#d4302c", says: [["METEOR", WHITE, 1.2]], slant: 0.22 }, strip: { on: WHITE, says: [["FRIED CHICKEN  BURGERS", "#d4302c"]] }, front: "#c8302a", open: "glass", panes: 3, door: 1, sill: 0.5, goods: ["#e8b23a", "#d4302c", "#efe4c8"] },
+  { at: [968, 830], trade: "second-hand goods", known: "photo", sign: { on: "#eceef0", says: [["CASH BOOSTERS", "#2f5f9a"]] }, front: "#5f8fb0", open: "shutter", metal: "#8fa8a0" },
+
+  // --- the west side, from the north
+  { at: [920, 1098], trade: "cafe", known: "map", sign: { on: "#3f7f6f", says: [["GEM CAFE", WHITE]] }, front: "#3f6f64", open: "glass", panes: 3, door: 1, sill: 0.5, goods: G.cakes, awning: { on: "#4f8f7f" } },
+  { at: [920, 1092.5], trade: "groceries", known: "map", sign: { on: "#d8a23a", says: [["SUPPER SAVER", "#7a2f28"]] }, front: "#b98a34", open: "glass", panes: 3, door: 2, sill: 0.4, goods: G.fruit },
+  { at: [918, 1079.5], trade: "accountant", known: "photo", sign: { on: "#2f3a4a", says: [["ADEPT ACCOUNTANTS", WHITE]] }, front: "#3a4552", open: "glass", panes: 4, door: 1, sill: 0.6, blinds: "#d9dcd8" },
+  { at: [912, 1005], trade: "security", known: "photo", canopy: 0, boards: [{ u: 0.58, up: 3.55, wide: 4.6, high: 1.05, out: 1.5, on: "#25366f", says: [["SOS", "#c9ced8", 1.35], ["SECURITY", "#c9ced8"]] }] },
+  { at: [910, 988], trade: "church hall", known: "photo", sign: { on: "#e4e4e0", says: [["CHURCH HALL", "#6a6f74"]] }, front: "#d9d9d4", open: "glass", panes: 5, door: 4, sill: 0.4, blinds: "#b9bfbd" },
+  { at: [895, 979], trade: "church", known: "photo", boards: [{ u: 0.5, up: 3.2, wide: 3.8, high: 0.9, on: "#f1efe8", says: [["LEWISHAM CHURCH", "#3a3a40"]] }] },
+  { at: [900, 963], trade: "theatre", known: "photo", boards: [{ u: 0.47, up: 3.08, wide: 5.4, high: 0.86, on: "#33363c", says: [["YOUTH", "#e8683a"], ["THEATRE", WHITE]] }, { u: 0.2, up: 3.08, wide: 0.86, high: 0.86, on: "#e8683a" }] },
+  { at: [897, 896], trade: "cars", known: "photo", boards: [{ u: 0.5, up: 3.95, wide: 5.4, high: 0.95, says: [["MOUNT RUSHEY", WHITE]], sub: [["SALES  FINANCE  SERVICING  REPAIRS", WHITE]] }] },
+  { at: [908, 872], trade: "nails", known: "photo", sign: { on: "#ece0b8", says: [["JAUNTY", "#3f7f4a", 0.75], ["NAILS", "#c8302a", 1.2], ["STUDIO", "#3f7f4a", 0.75]] }, front: "#3f8f5a", open: "glass", panes: 3, door: 1, sill: 0.6, blinds: "#dfe3d8", boards: [{ side: [907, 876], u: 0.35, up: 3.3, wide: 4.2, high: 1.5, on: "#34489a", says: [["MOUNT RUSHEY", WHITE]], sub: [["CARS  THIS WAY", WHITE]] }] },
+  { at: [908, 867], trade: "hair", known: "photo", sign: { on: "#eceae6", says: [["EASTER BEAUTY PRO", "#c8302a"]] }, front: "#2f78b8", open: "glass", panes: 4, door: 2, sill: 0.5, goods: G.clothes },
+  { at: [908, 862], trade: "barber", known: "photo", sign: { on: BLACK, says: [["ZAGS", "#d4302c", 1.3], ["BARBERS", WHITE]] }, strip: { on: "#e6e2d8", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#5f6a6e", piers: "#d9d0ba", open: "glass", panes: 3, door: 1, sill: 0.4, goods: ["#e9e4d6", "#c94c3c"] },
+  { at: [908, 856.5], trade: "cafe", known: "photo", sign: { on: "#2b3fc0", says: [["NEB'S", WHITE, 1.15], ["CAFE", WHITE, 1.15]], cup: WHITE }, front: "#23262a", piers: "#d9d0ba", open: "shutter", metal: "#33373b", awning: { on: "#26306a", says: [["CAFE & SANDWICH BAR  BAGUETTES  PANINIS", "#f0c86a"]] } },
+  { at: [908, 850], trade: "smoothies", known: "photo", sign: { on: "#55704e", says: [["FAUNA", WHITE, 1.1]] }, front: "#4a6446", open: "glass", panes: 4, door: 2, sill: 0.45, goods: ["#e9c86a", "#c9d8c0"] },
+  { at: [908, 843], trade: "groceries", known: "photo", sign: { on: "#2a2d31", says: [["EUROPEAN MARKET", WHITE]] }, strip: { on: "#f2d02c", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#e6c42a", open: "glass", panes: 4, door: 2, sill: 0.5, goods: G.tins },
+  { at: [908, 835.5], trade: "dry cleaners", known: "photo", sign: { on: "#222528", says: [["CATFOLD", GOLD, 1.25]], sub: [["DRY CLEANERS", GOLD]] }, front: "#26292c", open: "shutter", metal: "#9a8fb0" },
+  { at: [908, 831], trade: "barber", known: "photo", sign: { on: "#efece4", says: [["GOOD 'N' MANE", "#c0302c"]] }, front: "#3f454b", open: "glass", panes: 3, door: 1, sill: 0.35, goods: ["#e9e4d6", "#33373b"] },
+  { at: [908, 826.5], trade: "coffee", known: "photo", sign: { on: "#202326", says: [["SWERVESMITHS", WHITE, 0.6]] }, front: "#25292c", open: "glass", panes: 3, door: 1, sill: 0.35, goods: G.cakes },
+];
+
+const inside = ([x, y], p) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
+const ROAD = 942; // how far east the road is
+
+/** Finds the wall each front is on, and gives it to the scene as two corners, from left to right as one faces it. */
+export function shops(scene) {
+  const wallOf = (at, towards) => {
+    const house = scene.buildings.find((b) => inside(at, b.p));
+    if (!house) throw new Error(`No building at ${at}`);
+    const turn = Math.sign(house.p.reduce((s, [x, y], i) => { const [u, v] = house.p[(i + 1) % house.p.length]; return s + x * v - u * y; }, 0));
+    let best = null;
+    house.p.forEach(([ax, ay], i) => {
+      const [bx, by] = house.p[(i + 1) % house.p.length], l = Math.hypot(bx - ax, by - ay), out = [((by - ay) / l) * turn, (-(bx - ax) / l) * turn], m = [(ax + bx) / 2, (ay + by) / 2];
+      const score = Array.isArray(towards) ? -Math.hypot(m[0] - towards[0], m[1] - towards[1]) : l * out[0] * Math.sign(ROAD - at[0]);
+      if (!best || score > best.score) best = { score, wall: turn > 0 ? [bx, by, ax, ay] : [ax, ay, bx, by], house };
+    });
+    return best;
+  };
+  scene.shops = SHOPS.map(({ at, to, known, boards = [], ...shop }) => {
+    const { wall, house } = wallOf(at);
+    if (shop.canopy) { house.t = "canopy"; delete house.s; }
+    if (to) { const other = wallOf(to).wall, west = at[0] < ROAD, [first, last] = (wall[1] < other[1]) === west ? [wall, other] : [other, wall]; wall.splice(0, 4, first[0], first[1], last[2], last[3]); }
+    return { ...shop, wall, z: house.z, ...(known === "map" && { guess: 1 }), ...(boards.length && { boards: boards.map(({ side, ...b }) => ({ ...b, ...(side && { wall: wallOf(at, side).wall }) })) }) };
+  });
+  return scene.shops.length;
+}

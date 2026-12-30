@@ -64,10 +64,10 @@ export const GREENS = [
 const RAIL = 0.95, BRICK = 0.45, GUARD = 1.05, WAY_IN = 1.7; // metres
 /** Measured in the photographs from the height of the railing: the paving, how far the benches are from each other and from the railing, and the gate, `up` from the middle towards the second bench. */
 const BAY = { wide: 4.7, deep: 4.5, apart: 3.2, off: 2.6, gate: { kind: "gate", leaves: 1, open: 74, wide: 1.35, up: 0.72 } }, ROW = { apart: 3.1 };
-/** The stretch in the photographs, and what grows there where it is not a lime: 1 an evergreen, 2 a plane, 3 many stems leaning over the paving, 4 a tree hung with pods, 5 a young one like a vase. One the scan has only as a crown is added. */
-const SEEN = [915, 820, 945, 1050], KINDS = [[930.6, 997.3, 1], [928.1, 883.4, 2], [934.4, 1008.2, 2], [931.5, 966.2, 2], [931.2, 1007.1, 3], [932.5, 944.5, 4], [932.6, 1017.8, 4], [921.6, 970.6, 2], [921.9, 951.9, 5]];
+/** The stretch in the photographs, and what grows there where it is not a lime: 1 an evergreen, 2 a plane, 3 many stems leaning over the paving, 4 a tree hung with pods, 5 a young one like a vase. A fourth number is how far it reaches, where its crown is run into another. One the scan has only as a crown is added. */
+const SEEN = [915, 820, 945, 1050], KINDS = [[930.6, 997.3, 1, 4.6], [928.1, 883.4, 2], [934.4, 1008.2, 2], [931.5, 966.2, 2], [931.2, 1007.1, 3, 5.5], [932.5, 944.5, 4], [932.6, 1017.8, 4], [921.6, 970.6, 2], [921.9, 951.9, 5]];
 /** The footways along that stretch, which the photographs show without a tree or a bush. The scan has the vans and the stalls of one morning on them. */
-const FOOTWAYS = [[944, 822, 963, 1060, true], [894, 822, 918, 1062, true]];
+const FOOTWAYS = [[944, 822, 963, 1060, true], [894, 822, 918, 1062, true], [918, 822, 921.4, 1062, false], [921, 985, 925, 1030, false]];
 /** Trees planted since the scan, as [x, y, height, clear height, spread]. Their shade goes in with them. */
 const GROWN = [[921.9, 951.9, 5.6, 2.2, 2.7]];
 const GUARDS = [767079328, 767079329, 767079330, 767079332, 767079333]; // pedestrian barrier at the Brownhill Road lights
@@ -193,7 +193,7 @@ export function greens({ local, scene, w, h, ground, above, under }) {
   }
   // What a tree is comes sixth, where somebody has looked.
   for (const [x, y] of KINDS) if (!scene.trees.some((t) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5)) { const i = (h - 1 - Math.floor(y)) * w + Math.floor(x); scene.trees.push([round(x - 0.5), round(y - 0.5), Math.max(5, above[i] / 10), 3.5, 1]); }
-  for (const t of scene.trees) if (t[0] > SEEN[0] && t[1] > SEEN[1] && t[0] < SEEN[2] && t[1] < SEEN[3]) t[4] ??= 0, t[5] = KINDS.find(([x, y]) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5)?.[2] ?? 0;
+  for (const t of scene.trees) if (t[0] > SEEN[0] && t[1] > SEEN[1] && t[0] < SEEN[2] && t[1] < SEEN[3]) { const [, , kind = 0, wide = t[3]] = KINDS.find(([x, y]) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5) ?? []; t[3] = wide; t[4] ??= 0; t[5] = kind; }
   const homes = scene.buildings.find((b) => inside(ALMSHOUSES.at, b.p));
   homes.t = "house"; homes.brick = 1; delete homes.s;
   scene.walls = [ALMSHOUSES.wall, ALMSHOUSES.rest];

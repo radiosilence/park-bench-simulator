@@ -28,7 +28,7 @@ function bicycle(b, m, { frame, guards = 0, basket = null, tyre = 0.018 }) {
   rod(b, saddle, [0, 0.95, 0.29], 0.013, STEEL, m); b.add(new THREE.SphereGeometry(1, 8, 5), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.97, 0.31)).scale(new THREE.Vector3(0.07, 0.03, 0.14)));
   b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 14).rotateZ(Math.PI / 2), STEEL, m.clone().multiply(new THREE.Matrix4().makeTranslation(0.05, 0.29, 0.06)));
   rod(b, [0.07, 0.29, 0.06], [0.07, 0.14, 0.0], 0.01, STEEL, m); rod(b, [-0.05, 0.29, 0.06], [-0.05, 0.44, 0.12], 0.01, STEEL, m); box(b, 0.12, 0.13, 0, 0.09, 0.02, 0.06, BLACK, m); box(b, -0.1, 0.45, 0.12, 0.09, 0.02, 0.06, BLACK, m);
-  if (basket) { box(b, 0, 0.9, -0.55, 0.3, 0.02, 0.24, basket, m); for (const [x, z, sx, sz] of [[0, -0.67, 0.34, 0.02], [0, -0.43, 0.34, 0.02], [-0.16, -0.55, 0.02, 0.24], [0.16, -0.55, 0.02, 0.24]]) box(b, x, 1.0, z, sx, 0.2, sz, basket, m); }
+  if (basket) { rod(b, [0, 0.78, -0.36], [0, 0.8, -0.6], 0.014, BLACK, m); rod(b, [0, r, wheels[0]], [0, 0.8, -0.58], 0.008, BLACK, m); box(b, 0, 0.81, -0.53, 0.28, 0.02, 0.22, basket, m); for (const y of [0.86, 0.915, 0.97]) for (const [x, z, sx, sz] of [[0, -0.645, 0.33, 0.012], [0, -0.415, 0.33, 0.012], [-0.16, -0.53, 0.012, 0.23], [0.16, -0.53, 0.012, 0.23]]) box(b, x, y, z, sx, 0.034, sz, basket, m); }
 }
 
 /** What each kind of thing on the pavement is made of. They stand at the origin and look along -z. */

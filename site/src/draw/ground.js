@@ -150,7 +150,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
         vec3 plan = close ? texture(uNearPlan, near + wander / uPlanBox.zw).rgb : texture(uFarPlan, (at + wander) / max(uWorld.x, uWorld.y)).rgb;
         vec4 f = texture(uField, at / uWorld);
         #ifdef TOWN
-          float grass = cut(min(plan.r, plan.g)), path = cut(plan.r) * (1.0 - grass), brick = path * cut(plan.b + 0.42), setts = brick * cut(plan.b + 0.14), kerb = cut(plan.b + 0.32) * (1.0 - path), road = cut(plan.b - 0.04), paint = cut(plan.b - 0.36), water = 0.0;
+          float grass = cut(min(plan.r, plan.g)), path = cut(plan.r) * (1.0 - grass), brick = path * cut(plan.b + 0.42), setts = brick * cut(plan.b + 0.14), kerb = cut(plan.b + 0.32) * (1.0 - path) * (1.0 - smoothstep(0.02, 0.12, plan.r)), road = cut(plan.b - 0.04), paint = cut(plan.b - 0.36), water = 0.0;
         #else
           float path = cut(plan.r), water = cut(plan.g), road = cut(plan.b);
         #endif
@@ -179,7 +179,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
           float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
           // Some are the colour of sand and some of slate, all of them trodden, and moss keeps to the joints.
           float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0), nigh = 1.0 - smoothstep(10.0, 26.0, d);
-          vec3 paving = uPaving * mix(vec3(0.80, 0.76, 0.69), mix(vec3(0.68, 0.68, 0.70), vec3(0.88, 0.81, 0.69), smoothstep(0.3, 0.7, whose)), 0.35 + 0.65 * fine) * (1.0 + (other - 0.5) * 0.11 * fine);
+          vec3 paving = uPaving * mix(vec3(0.80, 0.77, 0.71), mix(vec3(0.735, 0.72, 0.70), vec3(0.85, 0.80, 0.71), smoothstep(0.25, 0.75, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.10 * fine);
           paving *= 1.0 - 0.09 * smoothstep(0.52, 0.56, noise2(at * 1.9 + whose * 40.0) * 0.6 + noise2(at * 7.0) * 0.4) * nigh;
           paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
           paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);
@@ -224,7 +224,7 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1 } 
         #ifdef TOWN
           // Plane leaves, with five points to them. They lie from October until the wind or the council has them.
           float points = 0.15 * (0.5 + 0.5 * abs(cos(atan(lp.y, lp.x) * 2.5)));
-          float leaf = step(length(lp), points) * step(1.0 - 0.004 - uFallen * (0.012 + grass * 0.11 + 0.10 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(18.0, 36.0, d)) * (1.0 - road);
+          float leaf = step(length(lp), points) * step(1.0 - 0.004 - uFallen * (0.012 + grass * 0.2 + 0.10 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(18.0, 36.0, d)) * (1.0 - road);
         #else
           float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
         #endif
