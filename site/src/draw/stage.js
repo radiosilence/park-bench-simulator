@@ -278,6 +278,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       bins.watch(camera.position);
       pigeons?.watch();
       if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now); town.watch(camera, world.seats[afternoon.last.seat]); }
+      casts.look(camera.position);
       before = clock;
       if (near) casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
@@ -289,6 +290,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     dispose() {
       scene.traverse((o) => {
         o.geometry?.dispose();
+        for (const form of o.userData.forms ?? []) form.dispose();
         if (o.isInstancedMesh) o.dispose();
         o.skeleton?.dispose();
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }

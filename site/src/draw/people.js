@@ -70,6 +70,7 @@ export const bobble = (colour, pom) => ({ b, s, N, u, B }) => { s.tube(B, [[0, N
 const band = (colour) => ({ s, N, u, B }) => s.tube(B, [[0, N + u(0.198), u(0.004), u(0.0935)], [0, N + u(0.224), u(0.006), u(0.0915)]], colour, { sides: 18 });
 const felt = (colour, ribbon) => ({ b, s, N, u, B }) => { b(0, 0.225, 0.004, 0.142, 0.012, 0.15, colour); s.tube(B, [[0, N + u(0.226), u(0.006), u(0.099)], [0, N + u(0.3), u(0.012), u(0.082)], [0, N + u(0.318), u(0.012), u(0.05)]], colour, { sides: 18 }); s.tube(B, [[0, N + u(0.232), u(0.006), u(0.1)], [0, N + u(0.256), u(0.007), u(0.0965)]], ribbon, { sides: 18 }); };
 
+const PLAIN = 15, ROUND = 4; // metres off, beyond which nobody could count the sides of a sleeve, and how far anything of theirs is from them
 const shapes = new WeakMap(); // by material, since that is made and thrown away with each afternoon
 
 /**
@@ -79,8 +80,12 @@ const shapes = new WeakMap(); // by material, since that is made and thrown away
 export function createPerson(look, { material, casts, ground, seed = 1, calm = false }) {
   const body = new Body(look.manner, { ground, extra: look.extra ?? 0, seed, calm }), known = shapes.get(material) ?? new Map();
   shapes.set(material, known);
-  if (!known.has(look)) { const s = skinner(), p = proportions(body.manner); clothe(s, look, p); look.dress?.(s, p, restOf(p)); known.set(look, s.geometry()); }
-  const mesh = casts.add(skinned(known.get(look), material, body.bones)), things = look.things?.(body) ?? {};
+  if (!known.has(look)) known.set(look, [false, true].map((plain) => { const s = skinner({ plain }), p = proportions(body.manner); clothe(s, look, p); look.dress?.(s, p, restOf(p)); return s.geometry(); }));
+  const forms = known.get(look), mesh = casts.add(skinned(forms[0], material, body.bones)), things = look.things?.(body) ?? {};
+  // The bones say where the mesh is, so nothing else could tell whether it can be seen.
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ROUND);
+  mesh.frustumCulled = true;
+  mesh.userData = { forms, look(eye) { const [x, y, z] = body.at; mesh.boundingSphere.center.set(x, y + 1, z); return forms[mesh.boundingSphere.center.distanceTo(eye) > PLAIN ? 1 : 0]; } };
   mesh.visible = false;
   /** What they have with them comes along when they turn up somewhere. */
   const comes = () => { things.place?.(body); for (const one of Object.values(things)) for (const thing of [one].flat()) if (thing instanceof Lead || thing instanceof Bag || thing instanceof Tail) thing.place(); };
