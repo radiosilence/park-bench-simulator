@@ -96,6 +96,7 @@ vec4 airTo(vec3 world) {
   return vec4(air, min(m, 0.965));
 }
 
+vec4 aired = vec4(-1.0); // what stands in the air before this spot, worked out once
 /** One flat piece of paper printed with the light on it, \`ink\` where the sun is kept off. */
 vec3 plate(vec3 paper, float ink, float haze) {
   float lit = sunned < 0.0 ? uStrong : sunned;
@@ -104,8 +105,8 @@ vec3 plate(vec3 paper, float ink, float haze) {
   vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.26, 1.0, lit)) * (1.0 + uFlash * 0.5);
   if (uNight > 0.0) c = afterDark(paper, c, stands);
   c = mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink * lit), haze);
-  vec4 air = airTo(stands);
-  return mix(c, air.rgb, air.a);
+  if (aired.a < 0.0) aired = airTo(stands);
+  return mix(c, aired.rgb, aired.a);
 }
 
 /** What rain and snow do to the top of a thing. \`settles\` is 0 for whatever shakes it off. */

@@ -325,8 +325,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
             seen = mix(seen * 0.94, vec3(1.0), 0.45 * drops.z);
             // Deeper and cooler than what it shows, with a bright line where the water ends.
             seen *= mix(vec3(0.80, 0.86, 0.94), vec3(1.0), graze);
-            vec4 air = airTo(vWorld);
-            c = mix(c, mix(seen, air.rgb, air.a), pool * (0.62 + 0.35 * graze) * far);
+            c = mix(c, mix(seen, aired.rgb, aired.a), pool * (0.62 + 0.35 * graze) * far);
             c = mix(c, mix(uHorizon, vec3(1.0), 0.2) * mix(0.72, 1.0, sunned), smoothstep(0.0, 0.5, pool) * smoothstep(1.0, 0.5, pool) * 0.75 * far);
           }
           vec3 shine = vec3(0.0);
@@ -373,8 +372,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           w = mix(w, mix(uGlow, vec3(1.0), 0.6), sparkle * (1.0 - ink) * 0.95);
           // Rain takes the shine off it, in flat pale strokes further out.
           w = mix(w, mix(uHorizon, vec3(1.0), 0.25), max(drops.z * 0.75, uRain * 0.3 * step(0.62, noise2(vec2(r.x * 3.0, r.y * 2.0 - uClock * 1.7))) * smoothstep(8.0, 40.0, d)));
-          vec4 air = airTo(vWorld);
-          c = mix(c, mix(w, air.rgb, air.a), water);
+          c = mix(c, mix(w, aired.rgb, aired.a), water);
         }
         #endif
 
