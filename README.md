@@ -378,8 +378,9 @@ whoever comes to a bench takes, dogs included.
 `pipeline/north.mjs` has what stands north of y 1050 and is like nothing else: the three towers, the petrol station, the
 telephone box, the shelters, and the trees by the road, whose heights and places it corrects in the scan as well, so that
 the shade agrees. `draw/north.js` draws them, with a file each for the four red brick shops (`parade.js`), the hospital
-(`hospital.js`), the war memorial (`obelisk.js`) and the small things on the footway (`kerb.js`); `kit.js` has the colours,
-brick, bars and lit windows they share. Heights are from the scan, shapes and colours from the photographs. The hospital
+(`hospital.js`), the war memorial (`obelisk.js`), the small things on the footway (`kerb.js`) and the lawns below the towers
+(`lawn.js`); `kit.js` has the colours, brick, bars and lit windows they share. It also narrows the road by the petrol station,
+and adds what is painted there to the scene's `paint`, which `draw/paint.js` lays on the road. Heights are from the scan, shapes and colours from the photographs. The hospital
 is not named, and nothing is written on the memorial.
 
 A single bench goes under `spots`. `TREES` has every tree on the photographed greens, by kind, where its trunk stands; a kind

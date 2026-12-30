@@ -128,7 +128,7 @@ const BARK = /* glsl */ `
   paper *= mix(1.0, 0.82, step(0.56, ridge) * (1.0 - smoothstep(12.0, 40.0, d)));
   ink = mix(ink, max(ink, 0.5 * step(0.62, ridge)), 1.0 - smoothstep(8.0, 30.0, d));`;
 
-/** Trunks: forked near the seat, plain posts further off. */
+/** Trunks: grown twig by twig near the seat, a few limbs further off, and plain posts where no bench is near. */
 export function createTrunks(world, plate, palette) {
   const material = solidMaterial(plate, { marks: BARK, bends: true });
   const close = new THREE.Mesh(new THREE.BufferGeometry(), material);
@@ -137,9 +137,17 @@ export function createTrunks(world, plate, palette) {
   // Most trunks are guessed from the highest point of each crown, and one that would stand on somebody's feet is a wrong
   // guess. A mapped one has a fifth value, and keeps its place beside a bench.
   const trees = world.trees.filter(([x, y, , , mapped]) => world.seats.every((s) => Math.hypot(s.x - x - 0.5, s.y - y - 0.5) > (mapped ? 1.2 : 3.6)));
-  for (const [x, y, height] of trees) {
-    const g = heightAt(world, x + 0.5, y + 0.5), r = Math.max(0.14, Math.min(0.55, height / 42));
-    posts.tube([[x + 0.5, g - 0.5, -(y + 0.5), r * 1.2], [x + 0.5, g + height * 0.6, -(y + 0.5), r * 0.6]], palette.bark, { sides: 4, ground: g });
+  const coat = (kind) => (kind === 8 ? OLD : kind === 5 || kind === 10 ? palette.bark.clone().lerp(SMOOTH, 0.85) : kind === 2 ? palette.bark.clone().lerp(PLANE, 0.7) : kind === undefined ? palette.bark : palette.bark.clone().lerp(DARK, 0.6));
+  const girth = (kind, height) => (kind === 5 ? 0.15 : Math.max(kind === 0 ? 0.08 : 0.13, Math.min(0.55, height / (kind === 0 ? 50 : 40))));
+  for (const [x, y, height, spread, , kind] of trees) {
+    const cx = x + 0.5, cy = y + 0.5, g = heightAt(world, cx, cy), r = girth(kind, height), bark = coat(kind), limbs = kind !== 1 && kind !== 9 && world.seats.some((s) => Math.hypot(s.x - cx, s.y - cy) < 200), fork = height * (limbs ? 0.36 : 0.6);
+    posts.tube([[cx, g - 0.5, -cy, r * 1.2], [cx, g + fork, -cy, r * (limbs ? 0.85 : 0.6)]], bark, { sides: 4, ground: g });
+    // Bare in winter, so what holds the twigs up has to be seen: four limbs, and a lesser one off each.
+    if (limbs) for (let k = 0; k < 4; k++) {
+      const turn = x * 1.7 + y + k * 1.75, out = spread * (k ? 0.62 : 0.2), at = (t, a = turn, more = 0) => [cx + Math.cos(a) * (out * t ** 0.8 + more), g + fork - 0.1 + (height * (k ? 0.88 : 0.95) - fork) * t, -cy + Math.sin(a) * (out * t ** 0.8 + more)];
+      posts.tube([[...at(0), r * 0.6], [...at(0.45), r * 0.4], [...at(1), 0.02]], bark, { sides: 3, ground: g });
+      posts.tube([[...at(0.45), r * 0.34], [...at(0.85, turn + (k % 2 ? 0.7 : -0.7), spread * 0.22), 0.02]], bark, { sides: 3, ground: g });
+    }
   }
   const far = new THREE.Mesh(posts.geometry(), solidMaterial(plate, {}));
   far.material.fragmentShader = far.material.fragmentShader.replace("void main() {", "void main() { if (uSeat.y > 0.0 && distance(vWorld.xz, uSeat.xz) < 62.0) discard;");
@@ -162,7 +170,7 @@ export function createTrunks(world, plate, palette) {
         let seed = 1 + x * 31 + y * 17;
         const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         rnd();
-        const g = heightAt(world, cx, cy), vase = kind === 5, r = vase ? 0.15 : Math.max(kind === 0 ? 0.08 : 0.13, Math.min(0.55, height / (kind === 0 ? 50 : 40))), lime = kind === 6, old = kind === 7 || kind === 10, fork = vase ? 2.3 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = kind === 8 ? OLD : vase || kind === 10 ? palette.bark.clone().lerp(SMOOTH, 0.85) : kind === 2 ? palette.bark.clone().lerp(PLANE, 0.7) : kind === undefined ? palette.bark : palette.bark.clone().lerp(DARK, 0.6), far = Math.hypot(cx - sx, cy - sy);
+        const g = heightAt(world, cx, cy), vase = kind === 5, r = girth(kind, height), lime = kind === 6, old = kind === 7 || kind === 10, fork = vase ? 2.3 : old ? 2.9 : lime ? height * 0.36 : height * (0.3 + 0.1 * rnd()), bark = coat(kind), far = Math.hypot(cx - sx, cy - sy);
         /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
         const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25], skin = bark) => {
           const at = (t) => [from[0] + Math.cos(a) * out * t ** far1 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t ** high, from[2] + Math.sin(a) * out * t ** far1 + Math.cos(a) * bend * Math.sin(t * 3.14)];
@@ -190,6 +198,18 @@ export function createTrunks(world, plate, palette) {
           // A cedar: one stem to the top, and boughs held out level in tiers.
           b.tube([[cx, g - 0.4, -cy, r * 1.6], [cx, g + height * 0.5, -cy, r * 0.8], [cx, g + height * 0.96, -cy, 0.04]], bark, { ground: g });
           for (let k = 0; k < 26; k++) { const t = 0.14 + 0.78 * (k / 26); bough([cx, g + height * t, -cy], k * 2.4 + rnd(), spread * (1.02 - 0.86 * t) * (0.8 + 0.3 * rnd()), 0.35 - 0.3 * rnd(), r * 0.3 * (1.1 - t), 1); }
+          continue;
+        }
+        if (kind === 11) {
+          // A weeping tree that leans: a bare trunk to a swollen elbow, a few twisted limbs, and twigs hanging from all of them.
+          const up = height * 0.5, stem = (k) => [cx + 0.2 * k, g + up * k, -cy - 0.3 * k - 1.7 * k ** 4], elbow = stem(1);
+          b.tube([[cx, g - 0.4, -cy, 0.62], [cx, g + 0.15, -cy, 0.44], [...stem(0.35), 0.34], [...stem(0.62), 0.33], [...stem(0.84), 0.42], [...elbow, 0.28]], bark, { sides: 11, ground: g });
+          const hang = ([u, v, q], a, l, n) => { for (let i = 0; i < n; i++) { const e = a + (rnd() - 0.5) * 2.6, o = 0.25 + 0.5 * rnd(), d = l * (0.55 + 0.6 * rnd()), at = (t, w) => [u + Math.cos(e) * o * t, v + 0.18 * Math.sin(t * 3.14) - w * d, q + Math.sin(e) * o * t]; b.tube([[u, v, q, 0.014], [...at(0.6, 0.08), 0.011], [...at(1, 0.5), 0.008], [...at(1.05, 1), 0.004]], bark, { sides: 3, ground: g }); } };
+          for (const [k, a, out, rise, thick] of [[0.66, 1.45, 4.6, 1.4, 0.2], [0.8, 1.1, 3.8, 3.4, 0.2], [0.95, -1.9, 2.2, 1.6, 0.17], [1, -0.7, 3.2, 3, 0.16], [1, 0.9, 3.6, 3.6, 0.17], [1, 2.6, 3.2, 2.8, 0.15], [0.95, 3.6, 2.2, 1.8, 0.13]]) {
+            let at = k === 1 ? elbow : stem(k), turn = a; const line = [[...at, thick]], lift = rise / 5;
+            for (let i = 1; i <= 6; i++) { turn += (rnd() - 0.5) * 1.3; at = [at[0] + Math.cos(turn) * (out / 6), at[1] + lift * (1.9 - i * 0.55) + (rnd() - 0.5) * 0.25, at[2] + Math.sin(turn) * (out / 6)]; line.push([...at, Math.max(0.02, thick * (1 - i * 0.14))]); hang(at, turn, 0.9 + i * 0.22, far < 34 ? 7 : 4); if (i === 3) { const side = turn + (rnd() > 0.5 ? 1 : -1), tip = [at[0] + Math.cos(side) * 1.1, at[1] + 0.35, at[2] + Math.sin(side) * 1.1]; b.tube([[...at, thick * 0.4], [(at[0] + tip[0]) / 2, tip[1] + 0.15, (at[2] + tip[2]) / 2, thick * 0.3], [...tip, 0.015]], bark, { sides: 5, ground: g }); hang(tip, side, 1.4, 7); hang([(at[0] + tip[0]) / 2, tip[1] + 0.15, (at[2] + tip[2]) / 2], side, 1.3, 6); } }
+            b.tube(line, bark, { sides: 6, ground: g });
+          }
           continue;
         }
         const lean = [(rnd() - 0.5) * 0.09 * height, (rnd() - 0.5) * 0.09 * height], p = (t) => [cx + lean[0] * t * t, g + fork * t, -cy + lean[1] * t * t];

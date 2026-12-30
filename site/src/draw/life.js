@@ -269,8 +269,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
     sing() { if (hound) hound.sings = 2.2; },
     /** Where everybody on their feet is. */
     get folk() { return [...walks, call, guest].filter((o) => o?.p && !o.p.body.seated).map(({ p }) => ({ x: p.at[0], y: -p.at[2] })).concat((regulars?.here ?? []).map(({ p }) => ({ x: p.at[0], y: -p.at[2] }))); },
-    /** Where every dog about is. */
-    get dogs() { return [...walks.map((w) => [w.kind, w.p.things?.dog]), ["caller", hound?.d]].filter(([, d]) => d).map(([id, d]) => ({ id, x: d.at[0], y: -d.at[2] })); },
+    /** Where every dog about is, and whether it is drawn. */
+    get dogs() { return [...walks.map((w) => [w.kind, w.p.things?.dog]), ["caller", hound?.d]].filter(([, d]) => d).map(([id, d]) => ({ id, x: d.at[0], y: -d.at[2], drawn: d.mesh.visible })); },
     get dog() { return hound && hound.state !== "goes" ? hound.who : null; },
     /** Where whoever is waiting for an answer has got to, or nothing. */
     get asking() { return hound?.state === "comes" ? hound.d.at : call?.state === "comes" ? call.p?.at : null; },
