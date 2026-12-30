@@ -1,13 +1,13 @@
-import { THINGS, CAN, unitsIn } from "./sim/things.js";
+import { CAN, HOLD, unitsIn } from "./sim/things.js";
 
 const plain = (n) => String(+n.toFixed(2));
 
-export const NAMES = { orange: "Orange", tea: "Flask of tea", lager: "Can of lager", knitting: "Knitting", crossword: "Crossword", radio: "The football", chapter: "Chapter", doze: "Doze" };
+export const NAMES = { orange: "Orange", tea: "Tea", lager: "Lager", knitting: "Knitting", crossword: "Crossword", radio: "Football", chapter: "Chapter", doze: "Doze" };
 
 export const OUT = {
   orange: "You start the peel and try to keep it in one piece.",
   tea: "You pour. Too hot. It's always too hot.",
-  lager: `Półcień, ${CAN.strength}%. Cold from the bag. Keep it out of the sun or you'll be drinking soup.`,
+  lager: `Półcień, ${CAN.strength}%, cold from the bag. While it's cold you won't mind the shade, not for ${HOLD} minutes anyway.`,
   knitting: "Row one. It's a scarf. It has always been a scarf.",
   crossword: "You do it in pen.",
   radio: "Second half. You turn it down so nobody knows you care.",
@@ -16,61 +16,58 @@ export const OUT = {
 export const DONE = {
   orange: "Orange finished. Your hands will smell of it till Friday.",
   tea: "Tea finished, warm to the last inch.",
-  lager: "Twenty-five minutes in the shade with a cold can. That's all anybody's after.",
   knitting: "Eight inches of scarf. Somebody's getting it for Christmas.",
   crossword: "Crossword done. Fourteen down is a guess, and it stays between us.",
   radio: "Full time. You breathe out for the first time since the hour mark.",
   chapter: "End of the chapter.",
   doze: "You wake up warm, with the brim of your hat printed on your nose.",
 };
-export const LOST = {
+/** The same, where it was finished in the shade with cold hands. */
+export const DONE_COLD = { orange: "Orange finished. It was like eating a snowball.", tea: "You finish the tea cold. It's still tea.", doze: "You wake up stiff as a plank, and every bit as warm." };
+/** Said as the cold gets to somebody, by what they have out. */
+export const COLD = {
   orange: "The sun's gone round. Nobody wants a cold orange.",
   tea: "The sun's gone round. The tea is cold.",
-  lager: "The sun's found the can. It's warm now. It's still lager.",
   knitting: "The sun's gone round, and you've dropped a stitch you can't feel your way back to.",
   crossword: "The sun's gone round, and you've lost the will for nine letters.",
   radio: "The sun's gone round. You're too cold to care who wins.",
   chapter: "The sun's gone round. You've read the same line four times.",
   doze: "You wake up freezing, in the shade, with a pigeon looking at you.",
+  none: "The sun's gone round. You've stopped being able to feel the bench.",
 };
 export const PACKED = {
-  orange: "You wrap up the other half for later. There is no later for an orange.",
-  tea: "Lid back on. Half a flask of tea, warm while it lasted.",
-  lager: "You've somewhere to be. The can's coming with you.",
-  knitting: "You wind it up mid-row and hope you remember where you were.",
+  orange: "You wrap up the other half for later. It'll be all right.",
+  tea: "Lid back on. It'll stay hot till you want it.",
+  knitting: "You wind it up mid-row. You'll remember where you were.",
   crossword: "You fold it up half done, with the top corner looking good.",
-  radio: "You switch off at nil-nil. Now you'll never sleep.",
+  radio: "You switch off at nil-nil. They'll manage without you.",
   chapter: "You turn down the corner of the page, like an animal.",
-  doze: "You sit up. That was half a sleep, and half a sleep counts for half.",
+  doze: "You sit up. The rest of it'll keep.",
 };
-export const USED = "You've done your thing here. Time for another bench, or another drink.";
-/** The same, said on sitting down again, and in as many words as fit on a sign. */
-export const HAD = "You've had your go on this one. It's good for food and drink, and a sit.";
-export const HAD_SIGN = "you've had your go on this one";
-/** What is written on a thing in the bag: what it wants, how it is getting on, and what came of it. */
-export const BAG = {
-  wants: (kind) => `${THINGS[kind].minutes} min ${THINGS[kind].cold ? "shade" : "sun"}`,
-  going: (left) => `${left} min to go`, wrong: (left) => `spoils in ${left} min`, keeps: (n) => (n ? `keep ${n} min` : "keep nothing"),
-  earned: (n) => `+${n} min`, lost: "spoiled", soup: "gone warm",
-  // On a bench that has had its thing: the rest wait, and food and drink are only food and drink.
-  once: "next bench", endless: "0 min here",
-};
-/** Said the first time anything is seen through to the end. */
-export const FIRST_EARNED = (n) => `That's ${n} minutes well spent. A bench is good for one thing, so the next one wants another bench.`;
-/** Said as the light goes wrong for whatever is out. */
-export const WRONG = { sun: (n) => `You're in the shade, and this wants sun. ${some(n, "minute")} of that and it's spoiled.`, shade: (n) => `The sun's on the can, and it wants shade. ${some(n, "minute")} of that and it's soup.` };
-/** What stops a thing, in its own words, and what is said before it does. */
-export const STOP = { knitting: "Put it down", crossword: "Fold it up", radio: "Turn it off", chapter: "Shut the book", doze: "Wake up" };
-export const SURE = (kind, keeps) => `${STOP[kind]}? You'd ${keeps ? `keep ${keeps} of its ${THINGS[kind].minutes} minutes` : "keep nothing of it yet"}. Once more, if you mean it.`;
+/** Said when a thing that was put away half done comes out again. */
+export const GO_ON = { orange: "The other half. It's held up.", tea: "Still hot. Good flask, this.", knitting: "You count the stitches. You count them again.", crossword: "You look at it fresh. It looks back.", radio: "Still nil-nil. You haven't missed a thing.", chapter: "You find your corner of the page.", doze: "Where were you. Oh, yes." };
+/** What is written on a thing in the bag: the minutes it takes, how far along it is, and how the can is doing. */
+export const BAG = { takes: (n) => `${n} min`, going: (n) => `${n} min left`, shade: (n) => `${n} min shade`, drink: "just a drink", soup: "gone warm" };
+/** How it is to sit there, after the minutes that have counted. */
+export const MOOD = { settling: (n) => `settled in ${n} min`, chilly: (n) => `cold in ${n} min`, cold: () => "too cold to count", held: (n) => `can's good for ${n} min`, fine: () => "comfortable" };
+/** Said the first time each of these happens, in full, because it is how the afternoon works. After that they go by quicker. */
+export const SETTLED = { first: "That's you settled. From here every minute you're comfortable counts, whatever you're doing with it, or nothing.", again: ["Settled.", "That's you in.", "The bench has got used to you."] };
+export const SHADED = { first: (n) => `The sun's gone. You've ${some(n, "minute")} before you're cold, and nothing counts when you're cold.`, again: (n) => `Shade. ${some(n, "minute")} before you feel it.` };
+export const COLD_FIRST = "Nothing counts till you've warmed up. Shuffle along, find a bench with some sun on it, or open a cold can.";
+export const WARM = ["There it is. You can feel your hands.", "Warm again. You forgive everybody.", "That's better."];
+export const SPENT = "The can's done all it can about the shade. They're only for drinking now.";
+/** What stops a thing, in its own words. */
+export const STOP = { knitting: "Put down", crossword: "Fold up", radio: "Turn off", chapter: "Shut it", doze: "Wake up" };
 /** Said before an afternoon is ended early, with what it would come to. */
 export const GOING = (minutes) => `Go home? That's your afternoon, with ${some(minutes, "minute")} well spent. Once more, if you mean it.`;
 /** Said once, as soon as somebody moves the clock's hands. */
 export const BY_HAND = "You've set the clock yourself, so this one won't go down as a best. Nobody minds.";
 export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the sun.`;
 export const ANY_DAY = (date) => `${dateWords(date)} ${date.y}, as the sun had it or is going to.`;
-export const SOUP = "It's been in the bag since lunch. It's as warm as you are.";
-/** The can, opened where its minutes would not count. */
-export const SUNNY = "You open it in the sun, so it's just a drink. Its minutes want shade. You can still have them later.";
+export const SOUP = "The sun's found the can. It's warm now. It's still lager, but it's no use against the shade.";
+/** The can, opened in the sun, or once it has kept off all the shade it will. */
+export const SUNNY = "You open it in the sun, where it won't stay cold for long. In the shade, a cold one keeps you comfortable.";
+export const ANOTHER = "Another can. The shade's had the best of you already, so this one's just for drinking.";
 /** Shown until it has been done once. */
 export const HURRY = { finger: "Nothing's happening, which is the idea. If you'd like it to happen quicker, press on the picture and hold.", mouse: "Nothing's happening, which is the idea. If you'd like it to happen quicker, hold the space bar, or press on the picture and hold." };
 /** An afternoon broken off, as the cover tells it. */
@@ -78,17 +75,13 @@ export const LEFT = {
   none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",
   crossword: "Nobody's filled any of it in for you.", radio: "They've held the match.", chapter: "Your thumb's still in the page.", doze: "You're still asleep on it.",
 };
+/** The same, for one begun under rules that have changed since. */
+export const LEFT_BEFORE = (date, place) => `You were half way through ${date}, in ${place}. The bench has different rules now, so it'll start from the top.`;
+export const AFRESH = "Same afternoon, same bench, from the top. It's sitting comfortably that counts now, whatever you do there.";
 /** Said beside the button that begins another. */
 export const GIVES_UP = (time) => `Sitting down gives up the one you left at ${time}.`;
 export const BACK_AGAIN = (place) => `${place}, just as you left it.`;
 export const MOVED = "They've moved the benches about since you were last here. You start again.";
-/** Food and drink that will earn nothing: had already, or on a bench that has had its thing. */
-export const AGAIN = {
-  orange: "An orange for its own sake. It doesn't count towards anything, except oranges.",
-  tea: "A cup for its own sake. It doesn't count towards anything. It's tea.",
-  lager: "A can for company. It doesn't count towards anything. There's a bench on the front, in half-shade.",
-};
-
 /** What the hand can do with a thing that is out, and what comes of it. */
 export const HANDS = { lager: "Swig", tea: "Sip", orange: "Have a bit" };
 export const SWIGS = {
@@ -96,7 +89,7 @@ export const SWIGS = {
   cool: ["Not as cold as it was.", "The sun's had a bit of that.", "You hold it up to the light, for no reason."],
   warm: ["Warm. You've had worse at weddings.", "That's bathwater with ideas.", "Drink up. It isn't getting any better."],
   last: "The last swig's warm. The last swig is always warm.",
-  empty: "You crush the can with one hand and it hurts. There's another in the bag.",
+  empty: "You crush the can with one hand and it hurts. There's always another in the bag.",
 };
 /** Said once, at the first swig ever. */
 export const UNITS = `A unit is 10 ml of pure alcohol, which is four swigs of this. The can is ${plain(unitsIn(CAN.ml))}.`;
@@ -166,8 +159,12 @@ export function spokenTime(minutes) {
   const m = Math.floor(minutes / 5) * 5, past = m % 60, hour = Math.floor(m / 60) + (past > 30 ? 1 : 0);
   return past ? `${PARTS[past]} ${HOURS[hour % 12]}` : `${HOURS[hour % 12]} o'clock`;
 }
-export const totalOf = (bag) => bag.reduce((n, k) => n + THINGS[k].minutes, 0);
-export const listed = (things) => things.map((f) => NAMES[f.kind ?? f].toLowerCase()).join(", ");
+/** Things by name, in the order they were first finished, and how often. */
+export function listed(things) {
+  const times = {};
+  for (const { kind } of things) times[kind] = (times[kind] ?? 0) + 1;
+  return Object.entries(times).map(([kind, n]) => `${NAMES[kind].toLowerCase()}${n === 1 ? "" : n === 2 ? " twice" : ` ${n} times`}`).join(", ");
+}
 
 /** A seat by where it is, since the map gives benches no names. */
 export function seatWords(world, seat) {

@@ -1,12 +1,11 @@
 /**
- * Everything that may turn up in the bag, and the minutes it takes. All of it wants sun except the lager, which wants
- * shade: the sun warms it on the bench, and the bag warms it by itself, so it only counts if opened within `keeps` minutes.
- * What is `endless` can be had again and again, on any bench. Only the first, on a bench not yet used, earns its minutes.
+ * Everything in the bag, which is the same every afternoon, and the minutes each takes to see through. Any of it can come
+ * out on any bench, at any time and as often as wanted, and none of it is worth more than sitting there with nothing.
  */
 export const THINGS = {
   orange: { minutes: 12, endless: true },
   tea: { minutes: 20, endless: true },
-  lager: { minutes: 25, endless: true, cold: true, keeps: 110 },
+  lager: { minutes: 25, endless: true },
   knitting: { minutes: 28 },
   crossword: { minutes: 35 },
   radio: { minutes: 45 },
@@ -14,14 +13,17 @@ export const THINGS = {
   doze: { minutes: 75 },
 };
 export const KINDS = Object.keys(THINGS);
-export const CHILL = 3; // minutes of full shade that spoil a thing
+export const RULES = 2; // goes up when an afternoon begun under the last rules cannot be gone on with
+export const SETTLE = 5; // minutes on a bench before sitting there counts
+export const CHILL = 3; // minutes of full shade before a sitter is cold, or of full sun before a can is warm
 export const DOG = 2; // times as long, with a dog lying on your feet
+export const HOLD = THINGS.lager.minutes; // minutes of an afternoon, in shade or under leaves, that a sitter with a cold can does not mind
+export const HELD = 3; // how a minute of those goes down among the light sat in
 export const CLUE = 4; // minutes a solved clue takes off the crossword
 export const CLUES = 3;
 export const CAN = { ml: 500, strength: 5, swig: 50 }; // strength in per cent by volume
 /** Units of alcohol: millilitres times strength in per cent, divided by a thousand. */
 export const unitsIn = (ml, strength = CAN.strength) => (ml * strength) / 1000;
-export const EARLY = 0.5; // share of the minutes kept by packing up before the end
 
 export const TWIG = 10; // minutes ahead a twig is planted for
 export const NEAR_ENOUGH = 2.5; // minutes out it may be and still count
@@ -33,5 +35,5 @@ export const BACK = { seat: 10, above: 30 }, AHEAD = 30; // minutes seen by look
  */
 export const speakerSpot = ({ back, table }, end) => (table ? [end * 0.74, -0.62, 0.761] : back ? [end * -0.07, -0.13, 0.468] : [end * 0.76, -0.12, 0.468]);
 
-/** London minutes that pass in a second of play with each thing out. Time goes quicker in a good book. */
+/** London minutes that pass in a second of play with each thing out, or a can beside you. Time goes quicker in a good book. */
 export const PACE = { idle: 0.3, orange: 0.32, tea: 0.4, lager: 0.42, knitting: 0.45, crossword: 0.45, radio: 0.6, chapter: 0.65, doze: 1.35, hurry: 5 };

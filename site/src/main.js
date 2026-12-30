@@ -11,7 +11,8 @@ import { keep, message, tallyOf } from "./cards.js";
 import { openShoebox, showCard } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
 import { skyOf } from "./skies.js";
-import { shortDate, dateWords, clockWords, escaped, LEFT, GIVES_UP, BY_HAND, ANY_DAY } from "./words.js";
+import { shortDate, dateWords, clockWords, escaped, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ANY_DAY } from "./words.js";
+import { RULES } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
 
@@ -85,7 +86,7 @@ function title() {
   $("go-on").hidden = !left;
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : recall("played", 0) ? "Sit down" : "Sit down for the first time";
-  $("cover").querySelector("p").textContent = left ? `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh gives it up.` : "Three hours till sunset, and five things in the bag. Each wants its own minutes of sun, and a bench to itself.";
+  $("cover").querySelector("p").textContent = left ? left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh gives it up.` : "Three hours till sunset, and everything you like in the bag. Sit where it's comfortable. Every minute that is, counts.";
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
 }
 
@@ -99,7 +100,7 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
   use(() => createPlay({
     renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
-    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, bag: options.bag, start: options.start }, ...sitting }) : undefined,
+    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, start: options.start }, ...sitting }) : undefined,
     onDay: async (day, kept, options) => {
       const next = await lay({ place, date: day, options, again: () => begin({ place, date: day }) }, { plain: true, left: kept });
       if (!next) return;
@@ -111,9 +112,9 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
     // Nor does it count: only what was sat through from its beginning is a score.
     onScore({ warm, byHand }) {
       if (!plain) return;
-      const key = scoreKey(place, date, options.seat), scores = latest("best", {});
+      const key = scoreKey(place, date, options.seat), scores = latest("well", {});
       last = byHand ? 0 : (scores[key] ?? 0);
-      if (!byHand) remember("best", { ...scores, [key]: Math.max(last, warm) });
+      if (!byHand) remember("well", { ...scores, [key]: Math.max(last, warm) });
       remember("played", latest("played", 0) + 1);
     },
     onOver(result) {
@@ -139,7 +140,7 @@ async function begin(afternoon, left = null) {
 // --- choosing an afternoon
 let picked = null, offered = [];
 async function choose(place = recall("place", "park"), sent = null) {
-  const list = afternoons().flatMap((a) => (sent && a.id === `today-${sent.place}` ? [sent, a] : [a])), scores = recall("best", {});
+  const list = afternoons().flatMap((a) => (sent && a.id === `today-${sent.place}` ? [sent, a] : [a])), scores = recall("well", {});
   show("choose");
   offered = list;
   $("list").innerHTML = Object.keys(PLACES).map((p) => `<div role="group" aria-label="${PLACES[p]}"><h2>${PLACES[p]}</h2>${list.filter((a) => a.place === p).map((a) => {
@@ -237,7 +238,7 @@ if (moment) {
 else if (params.has("choose")) await choose(place);
 else if (at || named) {
   // Somebody sent this: the same afternoon they had, waiting to be begun.
-  picked = at && { id: "sent", name: "Sent to you", place, date, words: "Somebody else sat through this one. Same sun, same bag, same cats.", options: {} };
+  picked = at && { id: "sent", name: "Sent to you", place, date, words: "Somebody else sat through this one. Same sun, same seat, same cats.", options: {} };
   await choose(place, picked);
 } else title();
 window.ready = true;

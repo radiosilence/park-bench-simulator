@@ -1,56 +1,54 @@
-import { THINGS, CHILL } from "./things.js";
+import { SETTLE, CHILL, HOLD } from "./things.js";
+
+const EPS = 1e-6;
 
 /**
- * For every seat, thing and minute, the first minute at or after it when the thing can be started there and finished.
- * A sitter may shuffle freely, so each minute counts at the kinder end; a dozer is stuck with the end they chose.
+ * A very good afternoon, worked out backwards from sunset: for every bench and minute, the most that can still be had by
+ * sitting down there then. A sitter may shuffle freely, so each minute counts at the kinder end, and the can is opened
+ * once, on one bench, as the shade first bites. A can carried on to the next bench is left out, so this is a strong answer
+ * and not a proof of the best one.
  */
-function chances(afternoon, kinds) {
-  const { start, minutes: span, seats, at } = afternoon, table = [];
-  for (let s = 0; s < seats; s++) {
-    const sums = (list) => list.reduce((a, c) => (a.push(a.at(-1) + c), a), [0]);
-    const [wants, cold] = [afternoon.chill, afternoon.warming].map((harm) => {
-      const ends = [0, 1].map((e) => Array.from({ length: span }, (_, m) => harm(at(s, e, start + m))));
-      return { best: sums(ends[0].map((c, m) => Math.min(c, ends[1][m]))), 0: sums(ends[0]), 1: sums(ends[1]) };
-    });
-    table.push(kinds.map((kind) => {
-      const { minutes: need, keeps = span } = THINGS[kind], runs = THINGS[kind].cold ? cold : wants, first = new Int16Array(span + 1).fill(-1), side = new Int8Array(span + 1);
-      for (let m = Math.min(span - need, keeps); m >= 0; m--) {
-        const fine = (key) => runs[key][m + need] - runs[key][m] < CHILL;
-        const good = kind === "doze" ? (fine(0) ? 0 : fine(1) ? 1 : -1) : fine("best") ? 2 : -1;
-        if (good >= 0) { first[m] = m; side[m] = good; } else { first[m] = first[m + 1]; side[m] = side[m + 1]; }
+export function bestRoute(afternoon, from) {
+  const { start, minutes: span, seats, at } = afternoon, all = Array.from({ length: seats }, (_, s) => s);
+  const kinder = (harm) => all.map((s) => Float64Array.from({ length: span }, (_, m) => Math.min(harm(at(s, 0, start + m)), harm(at(s, 1, start + m)))));
+  const chill = kinder(afternoon.chill), warming = kinder(afternoon.warming), walks = all.map((s) => all.map((to) => afternoon.walk(s, to)));
+  /** Sits down at a minute and calls `each` with the half minutes counted by the end of every one after it. */
+  function sit(s, begin, can, each) {
+    let harmed = 0, cold = false, well = 0, left = can ? HOLD : 0, heat = 0, opened = null;
+    for (let m = begin; m < span; m++) {
+      const harm = chill[s][m];
+      if (opened === null && left && harm && harmed + harm >= CHILL - EPS) opened = m;
+      for (let half = 0; half < 2; half++) {
+        const held = harm > 0 && opened !== null && left > EPS && heat < CHILL - EPS;
+        if (m - begin >= SETTLE && (held || !cold)) well++;
+        if (held) { left -= 0.5; cold = false; } else {
+          harmed = harm ? Math.min(CHILL, harmed + harm / 2) : Math.max(0, harmed - 0.5);
+          cold = cold ? harmed > CHILL - 1 + EPS : harmed >= CHILL - EPS;
+        }
+        if (opened !== null) heat += warming[s][m] / 2;
       }
-      return { first, side };
-    }));
-  }
-  return table;
-}
-
-/** A very good afternoon, by a beam search over routes. It is a strong answer and not a proof of the best one. */
-export function bestRoute(afternoon, from, { beam = 900, bag: kinds } = {}) {
-  const table = chances(afternoon, kinds), { start, seats } = afternoon, lengths = kinds.map((k) => THINGS[k].minutes);
-  let front = [{ m: 0, seat: from, warm: 0, bag: kinds.map(() => 1), used: [], steps: null }], best = front[0];
-  while (front.length) {
-    const next = new Map();
-    for (const here of front) for (let s = 0; s < seats; s++) {
-      if (here.used.includes(s)) continue;
-      const arrive = here.m + afternoon.walk(here.seat, s);
-      if (arrive >= afternoon.minutes) continue;
-      for (let k = 0; k < kinds.length; k++) {
-        if (!here.bag[k]) continue;
-        const begin = table[s][k].first[arrive];
-        if (begin < 0) continue;
-        const m = begin + lengths[k], warm = here.warm + lengths[k], bag = here.bag.slice();
-        bag[k]--;
-        const key = `${s}|${m}|${bag}`;
-        if (next.get(key)?.warm >= warm) continue;
-        next.set(key, { m, seat: s, warm, bag, used: [...here.used, s], steps: { before: here.steps, seat: s, kind: kinds[k], start: start + begin, end: start + m, side: table[s][k].side[arrive] } });
-      }
+      each(m + 1, well, opened);
     }
-    // Rank by how little of the afternoon has been wasted so far, then by how much has been banked.
-    front = [...next.values()].sort((a, b) => a.m - a.warm - (b.m - b.warm) || b.warm - a.warm).slice(0, beam);
-    for (const f of front) if (f.warm > best.warm || (f.warm === best.warm && f.m < best.m)) best = f;
+  }
+  // Each of these is kept twice: once the can has been opened, and with it still in the bag.
+  const both = (make) => [0, 1].map(() => all.map(make)), most = both(() => new Int16Array(span + 1)), stay = both(() => new Array(span + 1).fill(null));
+  const onward = both(() => new Int16Array(span + 1)), whither = both(() => new Int16Array(span + 1).fill(-1));
+  for (let m = span - 1; m >= 0; m--) for (const can of [0, 1]) {
+    for (const s of all) for (const to of all) {
+      const there = m + walks[s][to];
+      if (to !== s && there < span && most[can][to][there] > onward[can][s][m]) { onward[can][s][m] = most[can][to][there]; whither[can][s][m] = to; }
+    }
+    for (const s of all) sit(s, m, can, (end, well, opened) => {
+      const after = opened === null ? can : 0, total = well + onward[after][s][end];
+      if (total > most[can][s][m]) { most[can][s][m] = total; stay[can][s][m] = { end, after, opened }; }
+    });
   }
   const steps = [];
-  for (let s = best.steps; s; s = s.before) steps.unshift({ seat: s.seat, kind: s.kind, start: s.start, end: s.end, side: s.side });
-  return { warm: best.warm, steps };
+  for (let s = from, m = 0, can = 1; stay[can][s][m];) {
+    const { end, after, opened } = stay[can][s][m], to = whither[after][s][end];
+    steps.push({ seat: s, start: start + m, end: start + end, can: opened === null ? null : start + opened });
+    if (to < 0) break;
+    [s, m, can] = [to, end + walks[s][to], after];
+  }
+  return { warm: Math.floor(most[1][from][0] / 2), steps };
 }
