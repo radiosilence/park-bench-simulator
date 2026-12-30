@@ -1,9 +1,12 @@
-import { bustle, running } from "./routes.js";
+import { bustle } from "./routes.js";
 
-const TICK = 1 / 12, CRUISE = 8.5, WAITS = 7, PATIENCE = 5; // seconds, metres a second, seconds at a stop, and the most it adds to them
+const TICK = 1 / 12, CRUISE = 8.5, WAITS = 7, PATIENCE = 5; // seconds, metres a second, seconds at a stop, and the most that somebody still getting on adds to them
+const SLOW = 4.5, SOON = 4, SHUTS = 2.2, QUEUE = 27, FLEET = 30; // the least a bus with time in hand drives at, seconds into its minute that it means to be at a stop, seconds from its doors shutting to its going, metres behind the flag that a second bus lets people off, and how many buses there are to draw
+const HURRY = 3, JUMP = 1 / 3, LATE = 45, ROOMY = 250, SMALL = 350; // times the real pace from which the clock is hurried, minutes in one step that are a jump, metres out of its place that a bus nobody sees is put right, metres between buses while the clock is hurried, and how far off a bus is too small for anybody to miss
 const PULL = 1.7, BRAKE = 1.5, JERK = 3.2, LEAN = 2.2; // metres a second a second, how fast either may come on, and the pull to the side in a bend
 const HARD = 9, NOSE = { bus: 5.3, car: 2.1 }, HALF = { bus: 1.27, car: 0.93 }, BERTH = 0.75, SHORT = 1.3, HORN = 2.6; // the most a brake can do, metres to the front and to the side of each, how much room somebody on foot gets beside and before one, and seconds until a driver says something
 const PATIENT = 14; // seconds that a crossing is kept clear for somebody who is standing at it
+const FRESH = { speed: 0, pull: 0, wait: 0, held: 0, off: 0, at: null, next: 0, signal: 0, kneels: false, opens: false, hold: false, blocked: false, kept: 0, ended: false, stray: false };
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** A point `u` along a list of points as a smooth curve: a uniform cubic B-spline, held at both ends. */
@@ -13,30 +16,57 @@ function along(points, u) {
   return at(i).map((_, a) => w[0] * at(i - 1)[a] + w[1] * at(i)[a] + w[2] * at(i + 1)[a] + w[3] * at(i + 2)[a]);
 }
 
+/** Where two lanes run together, for every four metres of the second: how far along the first that is. `kind` is 1 there, 2 on the way to where they join or cross, and 0 elsewhere. */
+function together(a, b) {
+  const at = new Float32Array(b.length).fill(NaN), kind = new Uint8Array(b.length), side = new Float32Array(b.length), way = (p, i) => { const q = p[Math.max(0, i - 1)], r = p[Math.min(p.length - 1, i + 1)]; return Math.atan2(r[0] - q[0], r[1] - q[1]); };
+  const spot = b.map(([x, y], j) => {
+    let near = Infinity, n = 0;
+    const look = (i) => { const d = (a[i][0] - x) ** 2 + (a[i][1] - y) ** 2; if (d < near) { near = d; n = i; } };
+    for (let i = 0; i < a.length; i += 5) look(i);
+    for (let i = Math.max(0, n - 5), m = n; i <= Math.min(a.length - 1, m + 5); i++) look(i);
+    const yaw = way(a, n), dx = x - a[n][0], dy = y - a[n][1], turn = way(b, j) - yaw;
+    side[j] = dx * Math.cos(yaw) - dy * Math.sin(yaw);
+    return { s: n * 4 + dx * Math.sin(yaw) + dy * Math.cos(yaw), d: Math.sqrt(near), same: Math.cos(turn) > 0.8 };
+  });
+  spot.forEach(({ s, d, same }, j) => { if (d < 2.4 && same) { at[j] = s; kind[j] = 1; } });
+  const lead = (j, s, before, after) => { for (let k = -before; k <= after; k++) if (b[j + k] && !kind[j + k]) { at[j + k] = s + k * 4; kind[j + k] = 2; } };
+  for (let j = 1; j < b.length; j++) {
+    if (kind[j] === 1 && kind[j - 1] !== 1) lead(j, at[j], 7, 0);
+    if (kind[j] !== 1 && kind[j - 1] === 1) lead(j - 1, at[j - 1], 0, 2);
+    if (kind[j] !== 1 && kind[j - 1] !== 1 && spot[j].d < 5 && spot[j - 1].d < 5 && side[j] * side[j - 1] < 0) lead(j, spot[j].s, 7, 3);
+  }
+  return { at, kind };
+}
+
 /**
- * Buses and cars, a queue on each lane, every one watching the one in front. The rules run twelve times a second; a
- * vehicle is always shown between its last two places, by the time that has gone since. It lives in real seconds, so
- * nothing that hurries the afternoon hurries the street. `routes` are points four metres apart, `height` the road's. Everybody
+ * Buses and cars, a queue on each lane, every one watching whoever is in front. The rules run twelve times a second; a
+ * vehicle is always shown between its last two places, by the time that has gone since. `routes` are points four metres apart, of which cars
+ * have the first `roads`, round and round, and buses any; `height` is the road's. Everybody
  * stops for whoever is on foot in the road, and at `crossings`, { a, b, wide } from kerb to kerb, for whoever waits there.
- * A lane's `traffic` is what is on it, in the order it goes in, and `fleet` everything it has by day.
+ * A lane's `traffic` is what is on it, and `fleet` every car it has by day.
  */
-export function createTraffic(routes, height, crossings = []) {
+export function createTraffic(routes, height, crossings = [], { roads = routes.length } = {}) {
   const lanes = routes.map((p, i) => {
     const length = (p.length - 1) * 4, traffic = [];
-    for (let s = 30 + i * 37, k = 0; s < length - 20; s += 95 + hash(i, k) * 90, k++) traffic.push({ id: k, way: i, route: ((k / 3) * 2 + i) % 5, s, was: s, bus: k % 3 === 0, speed: 0, pull: 0, wait: 0, done: false, paint: hash(i, k + 50), signal: 0, kneels: false, opens: false, hold: false, held: 0 });
+    if (i < roads) for (let s = 30 + i * 37, k = 0; s < length - 20; s += 95 + hash(i, k) * 90, k++) if (k % 3) traffic.push({ ...FRESH, id: k, way: i, s, was: s, bus: false, paint: hash(i, k + 50) });
     // The scan's road is rough to the centimetre, so what drives on it takes the height of a few metres at a time.
     const line = p.map(([x, y]) => [x, y, height(x, y)]), level = line.map(([x, y], n) => [x, y, [-1, 0, 1].reduce((sum, k) => sum + (line[n + k] ?? line[n])[2], 0) / 3]);
     // How fast each point may be taken: slower where the road turns, over the eight metres either side.
     const head = (n) => { const [a, b] = [line[Math.max(0, n)], line[Math.min(line.length - 1, n + 2)]]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
     const calm = line.map((_, n) => { const d = head(n) - head(n - 2); return Math.max(2.5, Math.min(CRUISE, Math.sqrt((LEAN * 8) / Math.max(0.01, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))))))); });
-    return { length, traffic, fleet: [...traffic], stop: null, kerb: 0, level, calm };
+    return { way: i, length, traffic, fleet: [...traffic], level, calm };
   });
+  const shared = lanes.map((b, j) => lanes.slice(0, j).map((a) => together(a.level, b.level)));
   const on = (lane, s) => along(lane.level, s / 4);
-  /** How far a bus has pulled in to the left, `s` metres along: all the way at the stop, over the twenty metres before it. */
-  const aside = (lane, v, s) => { if (!v.bus || lane.stop === null || !lane.kerb) return 0; const k = Math.max(0, 1 - Math.abs(s - lane.stop) / (s < lane.stop ? 26 : 22)); return lane.kerb * Math.min(1, 1.25 * k * k * (3 - 2 * k)); };
+  /** How far a bus has pulled in to the left, `s` metres along: all the way at a stop of its own, over the twenty metres before it. */
+  function aside(v, s) {
+    let most = 0;
+    if (v.calls) for (const c of [v.calls[v.next - 1], v.calls[v.next]]) if (c?.kerb) { const k = Math.max(0, 1 - Math.abs(s - c.s) / (s < c.s ? 26 : 22)); most = Math.max(most, c.kerb * Math.min(1, 1.25 * k * k * (3 - 2 * k))); }
+    return most;
+  }
   /** Where a vehicle's axle is at a point of its lane. */
   function kept(lane, v, s) {
-    const p = on(lane, s), inward = aside(lane, v, s);
+    const p = on(lane, s), inward = aside(v, s);
     if (!inward) return p;
     const [ax, ay] = on(lane, s - 0.5), [bx, by] = on(lane, s + 0.5), l = Math.hypot(bx - ax, by - ay) || 1;
     return [p[0] - ((by - ay) / l) * inward, p[1] + ((bx - ax) / l) * inward, p[2]];
@@ -46,10 +76,10 @@ export function createTraffic(routes, height, crossings = []) {
   let foot = null, stood = 0;
   const heard = [];
   /** How far along a lane a place is, and how far to the left of it. */
-  function whereOn(lane, x, y) {
+  function whereOn(lane, x, y, reach = 30) {
     let near = Infinity, n = 0;
     lane.level.forEach(([u, v], i) => { const d = (u - x) ** 2 + (v - y) ** 2; if (d < near) { near = d; n = i; } });
-    if (near > 900) return null;
+    if (near > reach ** 2) return null;
     const [ax, ay] = lane.level[Math.max(0, n - 1)], [bx, by] = lane.level[Math.min(lane.level.length - 1, n + 1)], l = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / l, dy = (by - ay) / l, [mx, my] = on(lane, n * 4);
     return { s: n * 4 + (x - mx) * dx + (y - my) * dy, left: (y - my) * dx - (x - mx) * dy };
   }
@@ -64,7 +94,7 @@ export function createTraffic(routes, height, crossings = []) {
     v.blocked = false;
     const at = foot && lane.foot;
     if (at) {
-      const left = at.s - v.s - nose, off = Math.abs(at.left - aside(lane, v, at.s));
+      const left = at.s - v.s - nose, off = Math.abs(at.left - aside(v, at.s));
       if (left > -nose && off < half + BERTH) { want = Math.min(want, left < SHORT + 0.15 ? 0 : within(left - SHORT)); v.blocked = left < 6; }
     }
     if (lane.line !== undefined) { const left = lane.line - v.s - nose; if (left > -0.6 && left > (v.speed ** 2) / (2 * BRAKE * 2.2) - 1) want = Math.min(want, left < 0.2 ? 0 : within(left)); }
@@ -78,86 +108,190 @@ export function createTraffic(routes, height, crossings = []) {
     const clear = at && stood > 0.8 && (inRoad || stood < PATIENT);
     for (const lane of lanes) { const p = clear ? whereOn(lane, (at.a[0] + at.b[0]) / 2, (at.a[1] + at.b[1]) / 2) : null; lane.line = p ? p.s - at.wide / 2 - 1.4 : undefined; }
   }
+  /** How far `o` is in front of `v`, by the lane they share, or nothing if they do not meet. Whoever still has to join a lane counts by how far off that is, and not at all while it stands. */
+  function ahead(v, o) {
+    if (v.way === o.way) { const d = o.s - v.s; return !v.bus && d < 0 && !o.bus ? d + lanes[v.way].length : !v.bus && d < -99 ? d + lanes[v.way].length : d; }
+    const [low, high] = v.way < o.way ? [v, o] : [o, v], { at, kind } = shared[high.way][low.way], u = high.s / 4, n = Math.floor(u), f = u - n;
+    if (!kind[n] || !(n + 1 < kind.length) || !kind[n + 1] || Math.abs(at[n + 1] - at[n] - 4) > 3) return null;
+    if ((kind[n] === 2 || kind[n + 1] === 2) && o.speed < 0.3) return null;
+    const d = (at[n] + (at[n + 1] - at[n]) * f - low.s) * (low === v ? 1 : -1);
+    return d === 0 ? low.way - high.way : d;
+  }
+  const all = [], room = (v, o) => (o.bus ? 8.2 : 5) + (v.bus ? 6 : 3);
+  /** Whoever is next in front, as { o, gap }. */
+  function next(v) {
+    let o = null, gap = Infinity;
+    for (const other of all) { if (other === v) continue; const d = ahead(v, other); if (d !== null && d > 0 && d < 200 && d - room(v, other) < gap) { gap = d - room(v, other); o = other; } }
+    return { o, gap };
+  }
+  /** The seconds a bus has until it means to be at its next stop, or nothing if it goes by no timetable. */
+  const spare = (v, c) => (hurried || v.stray ? null : (v.journey.at + c.on - minute) * 60 + SOON);
+  /** How fast a bus may go for its next stop, and what it does there. */
+  function serve(v, want, front) {
+    while (v.at === null && v.calls[v.next]?.s < v.s - 1) v.next++;
+    const c = v.calls[v.next], left = c ? c.s - v.s : 1e9, last = v.calls[v.next - 1];
+    if (c) {
+      const time = spare(v, c);
+      if (time !== null && left > 1) want = Math.min(want, Math.max(SLOW, time > 5 ? left / (time - 4) : CRUISE));
+      if (left > -1 && left < 60) want = Math.min(want, left < 0.25 ? 0 : within(left) + 0.08);
+      const second = left < QUEUE && front.o?.bus && front.gap < 2.5 && front.o.at === c.stop;
+      if (v.at !== c.stop && left > -1 && (left < 0.25 || second) && v.speed < 0.1) Object.assign(v, { at: c.stop, wait: 0, held: 0, off: 0 });
+      if (v.at === c.stop) {
+        want = 0;
+        v.wait += TICK;
+        // It waits for its minute, and for whoever is still getting on, within reason, and shuts its doors before it goes.
+        if (v.off || (v.wait > WAITS - SHUTS && !(time > SHUTS))) { if (!v.off && v.hold && v.held < PATIENCE) v.held += TICK; else v.off += TICK; }
+        if (v.off > SHUTS) { v.next++; v.at = null; v.wait = v.held = v.off = 0; }
+      }
+    }
+    const there = v.at !== null;
+    v.kneels = there && v.wait > 0.3 && v.off < SHUTS - 1; v.opens = there && v.wait > 0.9 && v.off < SHUTS - 1.7;
+    v.signal = there ? (v.off > SHUTS - 1.6 ? 1 : -1) : last && v.s - last.s < 9 ? 1 : left < 34 ? -1 : 0;
+    return want;
+  }
   function tick() {
     look();
-    for (const lane of lanes) lane.traffic.forEach((v, i) => {
-      const { traffic, length } = lane, next = traffic[(i + 1) % traffic.length], gap = ((next.s - v.s + length) % length) - (next.bus ? 8.2 : 5) - (v.bus ? 6 : 3);
-      let want = Math.min(CRUISE, traffic.length > 1 ? within(gap, next.speed) : CRUISE);
+    all.length = 0;
+    for (const lane of lanes) all.push(...lane.traffic);
+    for (const lane of lanes) for (const v of lane.traffic) {
+      const front = next(v);
+      let want = Math.min(CRUISE, front.o ? within(front.gap, front.o.speed) : CRUISE);
       for (let k = 0; k < 7; k++) { const n = Math.floor(v.s / 4) + k, limit = lane.calm[n]; if (limit < CRUISE) want = Math.min(want, Math.sqrt(limit ** 2 + 2 * BRAKE * Math.max(0, n * 4 - v.s))); }
       const heed = heeds(lane, v);
       want = Math.min(want, heed);
       // Whoever has been kept waiting by somebody in the road, and could be let past, mentions it.
       v.kept = v.blocked && v.speed < 0.3 && lane.line === undefined ? (v.kept ?? 0) + TICK : 0;
       if (v.kept > HORN) { v.kept = -4 - 5 * hash(v.s, 7); heard.push({ type: "horn", v }); }
-      if (v.bus && lane.stop !== null && !v.done) {
-        const left = lane.stop - v.s;
-        if (left > -1 && left < 60) want = Math.min(want, left < 0.25 ? 0 : within(left) + 0.08);
-        if (left > -1 && left < 0.25 && v.speed < 0.1) {
-          // It waits for whoever is still getting on, within reason, and shuts its doors before it goes.
-          if (v.hold && v.wait > WAITS - 2.2 && v.held < PATIENCE) v.held += TICK; else v.wait += TICK;
-          if (v.wait > WAITS) { v.done = true; v.wait = v.held = 0; }
-        }
-      }
-      if (v.bus) {
-        const left = lane.stop === null ? 1e9 : lane.stop - v.s;
-        v.kneels = v.wait > 0.3 && v.wait < WAITS - 1; v.opens = v.wait > 0.9 && v.wait < WAITS - 1.7;
-        v.signal = !v.done && left < 34 && left > -1 && v.wait < WAITS - 1.6 ? -1 : v.wait >= WAITS - 1.6 || (v.done && left > -9 && left < 1) ? 1 : 0;
-      }
+      if (v.bus) want = serve(v, want, front);
       const urgent = heed < v.speed - 0.4, pull = Math.max(urgent ? -HARD : -BRAKE * 2.5, Math.min(PULL, (want - v.speed) * (urgent ? 6 : 2.2))), most = urgent ? HARD : JERK * TICK * (pull < v.pull ? 2.5 : 1);
       v.pull += Math.max(-most, Math.min(most, pull - v.pull));
       v.speed = Math.max(0, v.speed + v.pull * TICK);
       if (v.speed === 0) v.pull = Math.max(0, v.pull);
       v.was = v.s;
       v.s += v.speed * TICK;
-      if (v.s >= length) { v.s -= length; v.was -= length; v.done = false; v.ended = true; }
-    });
-    lanes.forEach(turnOver);
-  }
-  let late = 0, minute = null, checked = 0;
-  const wants = (lane, bus) => { const all = lane.fleet.reduce((n, v) => n + (v.bus === bus), 0), { cars, buses } = bustle(minute); return Math.min(all, Math.max(1, Math.round(all * (bus ? buses : cars)))); };
-  const count = (lane, bus) => lane.traffic.reduce((n, v) => n + (v.bus === bus), 0);
-  /** Gives a bus that is setting out a route that runs at this hour: the one it had, while there are only the day's. */
-  function assign(lane, v) {
-    if (!v.bus) return;
-    const now = running(minute, v.way);
-    if (!now.includes(v.route) || now.some((i) => i > 4)) v.route = now[(lane.sent = (lane.sent ?? v.way) + 1) % now.length];
-  }
-  /** At the end of its lane, far outside the map, whatever is no longer wanted at this hour stays away, and whatever is wanted again comes back. */
-  function turnOver(lane) {
-    if (minute === null) return;
-    for (const v of lane.traffic.filter((o) => o.ended)) {
-      v.ended = false;
-      if (count(lane, v.bus) > wants(lane, v.bus)) lane.traffic.splice(lane.traffic.indexOf(v), 1); else assign(lane, v);
+      if (v.s >= lane.length) { v.ended = true; if (!v.bus) { v.s -= lane.length; v.was -= lane.length; } }
     }
-    const { traffic, length } = lane;
-    if (traffic.length === lane.fleet.length || traffic.some((v) => v.s < 40 || v.s > length - 40)) return;
-    const v = lane.fleet.find((o) => !traffic.includes(o) && count(lane, o.bus) < wants(lane, o.bus));
-    if (!v) return;
-    Object.assign(v, { s: 0, was: 0, speed: CRUISE, pull: 0, wait: 0, held: 0, done: false, signal: 0, kneels: false, opens: false, hold: false, blocked: false, kept: 0 });
-    assign(lane, v);
-    // In front of the one that has come the least far, so that each still has the next one on the road after it.
-    let first = 0;
-    traffic.forEach((o, i) => { if (o.s < traffic[first].s) first = i; });
-    traffic.splice(first, 0, v);
+    for (const lane of lanes) turnOver(lane);
+    if ((since += 1) % 6 === 0) dispatch();
+  }
+  let late = 0, minute = null, checked = 0, since = 0;
+  const wants = (lane) => { const { cars } = bustle(minute); return Math.min(lane.fleet.length, Math.max(1, Math.round(lane.fleet.length * cars))); };
+  const remove = (v) => { const { traffic } = lanes[v.way]; traffic.splice(traffic.indexOf(v), 1); if (v.bus) { v.journey = v.calls = null; idle.push(v); } };
+  /** At the end of its lane, far outside the map, a car that is no longer wanted at this hour stays away, one that is wanted again comes back, and a bus has gone. */
+  function turnOver(lane) {
+    const { traffic, length, fleet } = lane;
+    for (const v of traffic.filter((o) => o.ended)) { v.ended = false; if (v.bus || (minute !== null && traffic.reduce((n, o) => n + !o.bus, 0) > wants(lane))) remove(v); }
+    if (minute === null || !fleet.length) return;
+    const cars = traffic.filter((o) => !o.bus);
+    if (cars.length >= wants(lane) || cars.some((v) => v.s > length - 40)) return;
+    const v = fleet.find((o) => !cars.includes(o));
+    if (!clear(lane.way, 0, 40)) return;
+    traffic.push(Object.assign(v, FRESH, { s: 0, was: 0, speed: CRUISE }));
+  }
+
+  // --- the buses
+  const pool = Array.from({ length: FLEET }, (_, i) => ({ ...FRESH, id: i, way: 0, bus: true, paint: hash(3, i), journey: null, calls: null })), idle = [...pool];
+  let timetable = null, ways = [], hurried = false, sent = 0, hidden = () => false, told = null;
+  /** Whether nobody is within `far` metres of a place on a lane. */
+  const clear = (way, s, far, but = null) => { const v = { way, s, bus: true, speed: 0 }; return lanes.every((lane) => lane.traffic.every((o) => { if (o === but) return true; const d = ahead(v, { ...o, speed: 9 }); return d === null || Math.abs(d) > far; })); };
+  /**
+   * Where each kind of journey is by the second, counted from the minute of its first stop: { from, to, leaves, s, going } over stretches between which it goes evenly.
+   * A bus is at a stop from soon after its minute begins, for as long as it takes, and drives as fast as gets it to the next in time.
+   */
+  function plan(calls, length) {
+    const out = [];
+    let leaves = 0;
+    calls.forEach((c, i) => {
+      const last = calls[i - 1], due = c.on * 60 + SOON, arrives = last ? Math.max(Math.min(due, leaves + (c.s - last.s) / SLOW), leaves + (c.s - last.s) / (CRUISE - 0.7) + 4) : due;
+      if (last) out.push([leaves, last.s, i, null]);
+      out.push([arrives, c.s, i, c.stop]);
+      leaves = Math.max(due, arrives) + WAITS;
+    });
+    const run = (d) => d / (CRUISE - 0.7) + 2, first = out[0], end = calls.at(-1);
+    out.unshift([first[0] - run(first[1]), 0, 0, null]);
+    out.push([leaves, end.s, calls.length, null], [leaves + run(length - end.s), length, calls.length, null]);
+    return out;
+  }
+  /** Where a journey is by the timetable: { s, next, at, wait }, or nothing if it is not on the road. */
+  function planned(journey) {
+    const { points } = ways[journey.route], sec = (minute - journey.at) * 60, i = points.findIndex(([t]) => t > sec);
+    if (i <= 0) return null;
+    const [t0, s0, next, at] = points[i - 1], [t1, s1] = points[i];
+    return { s: s0 + ((s1 - s0) * (sec - t0)) / (t1 - t0), next, at, wait: at === null ? 0 : sec - t0 };
+  }
+  function enter(journey, { s, next, at, wait }, speed) {
+    const v = idle.pop();
+    if (!v) return null;
+    const { way, calls } = ways[journey.route];
+    Object.assign(v, FRESH, { way, s, next, at, wait, speed: at === null ? Math.min(speed, within((calls[next]?.s ?? 1e9) - s)) : 0, journey, calls, route: journey.route });
+    v.was = s - v.speed * TICK;
+    lanes[v.way].traffic.push(v);
+    return v;
+  }
+  const running = () => timetable.between(minute - ways.longest, minute + ways.lead).map((journey) => ({ journey, at: planned(journey) })).filter(({ at }) => at);
+  const unseen = (way, s) => s < 30 || s > lanes[way].length - 30 || hidden(spot(lanes[way], s), SMALL);
+  const spot = (lane, s) => { const [x, y, z] = on(lane, s); return { x, y, z }; };
+  /** Puts every bus where the timetable has it, and whatever would be under one out of its way. */
+  function place() {
+    for (const lane of lanes) for (const v of lane.traffic.filter((o) => o.bus)) remove(v);
+    for (const { journey, at } of running().sort((a, b) => b.at.s - a.at.s)) {
+      const { way } = ways[journey.route];
+      // One that has another where it should be stands behind it.
+      let s = at.s;
+      while (s > 0 && lanes.some((lane) => lane.traffic.some((o) => { if (!o.bus) return false; const d = ahead({ way, s, bus: true, speed: 9 }, { ...o, speed: 9 }); return d !== null && Math.abs(d) < 15; }))) s -= 1;
+      if (s > 0) enter(journey, s === at.s ? at : { ...at, s, at: null, wait: 0 }, s === at.s ? CRUISE * 0.8 : 0);
+    }
+    for (const lane of lanes) for (const v of lane.traffic.filter((o) => !o.bus)) {
+      let turns = 0;
+      while (!clear(lane.way, v.s, 16, v) && turns++ < 300) v.s = v.was = (v.s + lane.length - 7) % lane.length;
+      if (turns >= 300) remove(v);
+    }
+  }
+  /** Twice a second: has whatever is due set out, and puts right what has gone wrong where nobody sees it. */
+  function dispatch() {
+    if (!timetable || minute === null) return;
+    if (hurried) {
+      // A bus is left out sooner than made up, or run into the one before it.
+      for (const journey of timetable.between(sent, minute + ways.lead)) { const { way, points } = ways[journey.route], sets = journey.at + points[0][0] / 60; if (sets > sent && sets <= minute && clear(way, 0, ROOMY)) enter(journey, { s: 0, next: 0, at: null, wait: 0 }, CRUISE); }
+      sent = minute;
+      return;
+    }
+    const due = new Map(running().map((one) => [one.journey.id, one]));
+    for (const lane of lanes) for (const v of lane.traffic.filter((o) => o.bus)) {
+      const one = due.get(v.journey.id), off = one ? one.at.s - v.s : Infinity;
+      if (one) due.delete(v.journey.id);
+      v.stray = !one && v.next < v.calls.length;
+      if ((v.stray || off > LATE) && unseen(v.way, v.s) && (!one || unseen(v.way, one.at.s))) { if (!one) remove(v); else if (clear(v.way, one.at.s, 16, v)) Object.assign(v, one.at, { was: one.at.s, off: 0, speed: 0, pull: 0 }); }
+    }
+    for (const { journey, at } of due.values()) { const { way, calls } = ways[journey.route]; if (at.next < calls.length && unseen(way, at.s) && clear(way, at.s, 16)) enter(journey, at, CRUISE); }
   }
   return {
-    lanes, on,
+    lanes, on, pool,
+    /** How far along a lane the place nearest to one is, and how far to the left of it. */
+    along: (lane, x, y) => whereOn(lane, x, y, Infinity),
+    /** Gives the street its buses: a timetable from sim/buses.js, and where they stop, from sim/stops.js. */
+    serve(table, halts) {
+      timetable = table;
+      ways = table.routes.map(({ lane, calls }) => { const list = calls.map(([stop, on]) => ({ stop, on, ...halts[stop].at[lane] })); return { way: lane, calls: list, points: plan(list, lanes[lane].length) }; });
+      ways.longest = Math.max(...ways.map(({ points }) => points.at(-1)[0])) / 60 + 1; ways.lead = Math.max(...ways.map(({ points }) => -points[0][0])) / 60 + 1;
+      minute = null;
+    },
     /**
-     * Tells the street the time, in minutes of the day. Whatever is too many for it goes at the end of its lane, or before that where `hidden(v)` says that
-     * nobody can see it. When the time has jumped, as it has on a new page, the street is as it would be by then.
+     * Tells the street the time, in minutes after the midnight before the afternoon. A car too many for it goes at the end of its lane, or before that where `nobody(place, reach)` says that
+     * it cannot be seen, or is further than `reach` metres off. When the time has jumped, as it has on a new page, the street is as it would be by then.
      */
-    clock(t, hidden = () => false) {
-      const jumped = minute === null || Math.abs(t - minute) > 60;
-      minute = t;
+    clock(t, nobody = () => false) {
+      const jumped = told === null || minute === null || Math.abs(t - minute) > 60;
+      hidden = nobody;
+      if (jumped) { minute = t; late = 0; }
+      told = t;
       if (!jumped && (checked += 1) % 30) return;
       for (const lane of lanes) {
-        for (const bus of [true, false]) {
-          const extra = count(lane, bus) - wants(lane, bus), list = lane.traffic.filter((v) => v.bus === bus), stays = new Set(list.filter((_, i) => Math.floor(((i + 1) * (list.length - extra)) / list.length) > Math.floor((i * (list.length - extra)) / list.length)));
-          let gone = 0;
-          for (const v of list) if (gone < extra && (jumped ? !stays.has(v) : hidden(this.place(lane, v)))) { lane.traffic.splice(lane.traffic.indexOf(v), 1); gone++; }
-        }
-        if (jumped) for (const v of lane.traffic) assign(lane, v);
+        const list = lane.traffic.filter((v) => !v.bus), extra = list.length - wants(lane), stays = new Set(list.filter((_, i) => Math.floor(((i + 1) * (list.length - extra)) / list.length) > Math.floor((i * (list.length - extra)) / list.length)));
+        let gone = 0;
+        for (const v of list) if (gone < extra && (jumped ? !stays.has(v) : hidden(this.place(lane, v)))) { remove(v); gone++; }
       }
+      if (jumped && timetable) { hurried = false; place(); }
     },
     /** Tells the drivers who is on foot: { x, y }, or nobody. */
     see(who) { foot = who; if (!who) { stood = 0; for (const lane of lanes) { lane.foot = null; lane.line = undefined; } } },
@@ -177,8 +311,19 @@ export function createTraffic(routes, height, crossings = []) {
         return more ? [body, { ...body, x: p.x + Math.sin(p.yaw) * (long + more) / 2, y: p.y + Math.cos(p.yaw) * (long + more) / 2, d: more }] : [body];
       }));
     },
-    /** Lets `seconds` go by. After a long gap, as when the page was hidden, the street carries on from where it was. */
-    advance(seconds) { for (late += Math.min(0.5, Math.max(0, seconds)); late >= TICK; late -= TICK) tick(); },
+    /**
+     * Lets `seconds` go by. After a long gap, as when the page was hidden, the street carries on from where it was. Buses go by the clock while it keeps real time. While it
+     * is hurried they drive as fast as they can, and once it is not, each goes to where it should be as soon as nobody sees it. If the clock has jumped, they jump with it.
+     */
+    advance(seconds) {
+      if (told !== null && minute !== null && told !== minute) {
+        const gone = (told - minute) * 60;
+        if (timetable && (gone < -0.5 || (told - minute > JUMP && gone > 400 * seconds))) { minute = told; hurried = false; place(); }
+        else if (seconds > 0) { const pace = gone / seconds; if (pace > HURRY) { if (!hurried) sent = minute; hurried = true; } else if (hurried) { hurried = false; } }
+        minute = told;
+      }
+      for (late += Math.min(0.5, Math.max(0, seconds)); late >= TICK; late -= TICK) tick();
+    },
     /** Where a vehicle is shown: { x, y, z, yaw clockwise from north, slope, s along the lane, and how far its front wheels `steer` }. Its heading is that of its two axles. */
     place(lane, v) {
       const axle = v.bus ? 2.8 : 1.3, s = Math.max(axle, Math.min(lane.length - axle, v.was + (v.s - v.was) * (late / TICK))), [ax, ay, az] = kept(lane, v, s - axle), [bx, by, bz] = kept(lane, v, s + axle), [cx, cy] = kept(lane, v, Math.min(lane.length, s + axle + 1)), yaw = Math.atan2(bx - ax, by - ay), way = Math.atan2(cx - bx, cy - by) - yaw;

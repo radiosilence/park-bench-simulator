@@ -10,7 +10,7 @@ import { findWays } from "../site/src/sim/ways.js";
 import { crosses } from "../site/src/sim/gates.js";
 import { fenced, heightAt, SOLID } from "../site/src/sim/world.js";
 import { createTalk } from "../site/src/regulartalk.js";
-import { REGULARS as WORDS } from "../site/src/regularwords.js";
+import { comesBy, REGULARS as WORDS } from "../site/src/regularwords.js";
 import { STRANGERS } from "../site/src/words.js";
 
 const catford = loadPlace("catford"), ids = REGULARS.map((r) => r.id);
@@ -112,6 +112,8 @@ test("what they do is told when there is room, once, and forgotten when it is ov
   assert.deepEqual(run(3, [{ id: "mags", what: "music" }]), [WORDS.mags.music]);
   assert.deepEqual(run(3, [{ id: "dennis", what: "stares" }]), [], "there is nothing to say about that");
   assert.deepEqual(run(3, [{ id: "mags", what: "conducts", first: true }]), [WORDS.mags.again[0]]);
+  assert.equal(comesBy("mags", 3, true), WORDS.mags.christmas);
+  assert.equal(comesBy("tony", 0, true), WORDS.tony.first, "who has nothing to say about it");
   assert.equal(kept.mags.s, 2);
   room = false;
   run(9, [{ id: "perry", what: "can" }]);

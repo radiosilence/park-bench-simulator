@@ -77,11 +77,13 @@ async function company({ stage, wait, game }, script, { from = [-0.45, 1.35, 0.1
 }
 /** A bus coming to the stop, or anything at all going by, seen from the pavement or following it. */
 async function street({ stage, look, wait, game }, { bus = true, from = 40, warm = 0, side = 12, ahead = 6, turn = null, far = 9, up = 2.4, follow = false, at = null, wheels = 0 } = {}) {
-  const { heightAt } = await import("/src/sim/world.js"), world = game.world, lanes = stage.town.lanes, lane = lanes.find((l) => l.kerb && l.stop !== null) ?? lanes[0], v = lane.traffic.find((o) => o.bus === bus);
-  const goal = at ?? lane.stop;
-  // Everybody else keeps out of the way.
-  lane.traffic.filter((o) => o !== v).forEach((o, i) => { o.s = o.was = (goal + 130 + i * 28) % lane.length; o.speed = 0; });
-  Object.assign(v, { s: goal - from, was: goal - from, speed: 8, wait: 0, done: false });
+  const { heightAt } = await import("/src/sim/world.js"), { world } = game, { traffic } = stage.town, { lanes } = traffic, s = world.seats[game.round.state.seat], tell = traffic.clock;
+  const near = (v) => (v.calls ?? []).map((c, i) => { const [x, y] = traffic.on(lanes[v.way], c.s); return { i, s: c.s, d: Math.hypot(x - s.x, y - s.y) }; }).sort((a, b) => a.d - b.d)[0], v = bus ? traffic.pool.filter((o) => o.journey).sort((a, b) => near(a).d - near(b).d)[0] : lanes[0].traffic.find((o) => !o.bus), lane = lanes[v.way];
+  const goal = at ?? (bus ? near(v).s : traffic.along(lane, s.x, s.y).s);
+  // Everybody else keeps out of the way, and nobody puts it back where the timetable has it.
+  traffic.clock = (t) => tell.call(traffic, t, () => false);
+  for (const l of lanes) l.traffic.filter((o) => o !== v).forEach((o, i) => { o.s = o.was = (goal + 130 + i * 28) % l.length; o.speed = 0; });
+  Object.assign(v, { s: goal - from, was: goal - from, speed: 8, at: null, wait: 0, stray: true, next: bus && at === null ? near(v).i : 99 });
   for (let i = 0; i < warm * 60; i++) wait(1 / 60);
   let hold = null;
   return () => { const p = v.shown, yaw = p.yaw; hold ??= follow ? null : { ...p, x: p.x, y: p.y }; const q = follow ? p : (() => { const c = lane.level[Math.round(goal / 4)], d = lane.level[Math.round(goal / 4) + 1]; return { x: c[0], y: c[1], yaw: Math.atan2(d[0] - c[0], d[1] - c[1]) }; })(); const cx = q.x + Math.sin(q.yaw) * ahead, cy = q.y + Math.cos(q.yaw) * ahead; look([cx, heightAt(world, cx, cy) + (wheels || 1.5), -cy], { far, from: q.yaw + (turn ?? -Math.PI / 2 + 0.5), up, fov: 46 }); };

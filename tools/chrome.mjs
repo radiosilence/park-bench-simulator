@@ -62,7 +62,10 @@ export async function openChrome({ width = 1500, height = 1000, dpr = 1, visible
         await new Promise((r) => setTimeout(r, 100));
         if (await evaluate(ready).catch(() => false)) return;
       }
-      throw new Error(`Not ready: ${address}\n${messages.join("\n")}`);
+      // How far the page came: a page too busy to answer is told from one that waits for something.
+      const far = evaluate(`JSON.stringify({ ready: window.ready ?? null, since: Math.round(performance.now()), marks: Object.fromEntries(performance.getEntriesByType("mark").map((m) => [m.name, Math.round(m.startTime)])) })`).catch((e) => e.message);
+      const told = await Promise.race([far, new Promise((r) => setTimeout(() => r("the page does not answer"), 3000))]);
+      throw new Error(`Not ready: ${address}\n${told}\n${messages.join("\n")}`);
     },
     async shot(file, format = "png") {
       const { data } = await send("Page.captureScreenshot", { format });

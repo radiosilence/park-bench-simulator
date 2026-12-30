@@ -1,0 +1,499 @@
+{
+ "date": "2026-12-30",
+ "stops": [
+  {
+   "id": "490015150W",
+   "lat": 51.44381,
+   "lon": -0.02046,
+   "name": "Bromley Road / Lewisham Town Hall",
+   "letter": "W"
+  },
+  {
+   "id": "490013282A",
+   "lat": 51.44711,
+   "lon": -0.01873,
+   "name": "The Catford Centre",
+   "letter": "A"
+  },
+  {
+   "id": "490011703HE",
+   "lat": 51.44921,
+   "lon": -0.01726,
+   "name": "Rosenthal Road",
+   "letter": "B"
+  },
+  {
+   "id": "490007163HF",
+   "lat": 51.45184,
+   "lon": -0.01691,
+   "name": "Mount Pleasant Road",
+   "letter": "HF"
+  },
+  {
+   "id": "490009109HH",
+   "lat": 51.45286,
+   "lon": -0.01658,
+   "name": "Lewisham Hospital",
+   "letter": "HH"
+  },
+  {
+   "id": "490009113HJ",
+   "lat": 51.45455,
+   "lon": -0.01611,
+   "name": "Lewisham Park",
+   "letter": "HJ"
+  },
+  {
+   "id": "490009111HL",
+   "lat": 51.4572,
+   "lon": -0.01362,
+   "name": "Lewisham Fire Station",
+   "letter": "HL"
+  },
+  {
+   "id": "490009111HN",
+   "lat": 51.45675,
+   "lon": -0.01392,
+   "name": "Lewisham Fire Station",
+   "letter": "HN"
+  },
+  {
+   "id": "490009113S",
+   "lat": 51.45427,
+   "lon": -0.01597,
+   "name": "Lewisham Park",
+   "letter": "HP"
+  },
+  {
+   "id": "490009109S",
+   "lat": 51.45289,
+   "lon": -0.01628,
+   "name": "Lewisham Hospital",
+   "letter": "HR"
+  },
+  {
+   "id": "490007163HS",
+   "lat": 51.4512,
+   "lon": -0.01678,
+   "name": "Mount Pleasant Road",
+   "letter": "HS"
+  },
+  {
+   "id": "490011703O",
+   "lat": 51.44813,
+   "lon": -0.01764,
+   "name": "Rosenthal Road",
+   "letter": "G"
+  },
+  {
+   "id": "490013282D",
+   "lat": 51.44476,
+   "lon": -0.01987,
+   "name": "The Catford Centre",
+   "letter": "D"
+  },
+  {
+   "id": "490015150Z",
+   "lat": 51.44339,
+   "lon": -0.0203,
+   "name": "Bromley Road / Lewisham Town Hall",
+   "letter": "Z"
+  },
+  {
+   "id": "490015150Y",
+   "lat": 51.44371,
+   "lon": -0.02023,
+   "name": "Bromley Road / Lewisham Town Hall",
+   "letter": "Y"
+  },
+  {
+   "id": "490013282H",
+   "lat": 51.44571,
+   "lon": -0.01977,
+   "name": "The Catford Broadway",
+   "letter": "H"
+  },
+  {
+   "id": "490009111HK",
+   "lat": 51.45707,
+   "lon": -0.01391,
+   "name": "Lewisham Fire Station",
+   "letter": "HK"
+  },
+  {
+   "id": "490013282C",
+   "lat": 51.44555,
+   "lon": -0.01959,
+   "name": "The Catford Centre",
+   "letter": "C"
+  },
+  {
+   "id": "490009117T",
+   "lat": 51.44476,
+   "lon": -0.02102,
+   "name": "Catford Road / Lewisham Town Hall",
+   "letter": "T"
+  },
+  {
+   "id": "490009117V",
+   "lat": 51.44475,
+   "lon": -0.02078,
+   "name": "Catford Road / Lewisham Town Hall",
+   "letter": "V"
+  }
+ ],
+ "routes": [
+  {
+   "number": "47",
+   "way": 0,
+   "to": "SHOREDITCH",
+   "calls": [
+    [0, 0],
+    [1, 1],
+    [2, 2],
+    [3, 3],
+    [4, 4],
+    [5, 5],
+    [6, 7]
+   ],
+   "days": {
+    "fgmn": "15:KUUUUUUKKKFFCCCCCCB9779ABCCCCCCCCDDDCCCDCDCCCCCCCCCCCCCCCCCCCCBBCCCCCCCCCDDDCCCCCCCCDCDCFFKKKKKKKKKK",
+    "s": "15:KUUUUUUKKKKKKKKKKKFFFFCCABCBBCBCBCBBBBCBCCCCCCCCCCDCCCCDCCCCCCCDCCCCCDDDDDDDDFFFGKKKKKKKKKKK",
+    "u": "15:KUUUUUUKUUUUUUKKKKKKKKIJIKKKKKKKKKKKLLLKLKLKKKKKKKKKKKKKKKKKKKKKK"
+   }
+  },
+  {
+   "number": "47",
+   "way": 1,
+   "to": "CATFORD|GARAGE",
+   "calls": [
+    [7, 0],
+    [8, 1],
+    [9, 2],
+    [10, 3],
+    [11, 4],
+    [12, 6],
+    [13, 7]
+   ],
+   "days": {
+    "fg": "54:JIRTTTUVUUJMGGHFFECCCCCCCCCCCCBCCBABCCCCCCCCCDCDCCDCDCDDCCCCCCCDDCCCCCCCBBCBBBA9ABCCBBEFFDKJJJKKKK",
+    "mn": "50:JKSTUTUUVUJMGGHFFECCCCCCCCCCCCBCCBABCCCCCCCCCDCDCCDCDCDDCCCCCCCDDCCCCCCCBBCBBBA9ABCCBBEFFDKJJJKJJJ",
+    "s": "57:KKTTRTRUTUDMMKLKLLLLLGFHCCCCDCDCCDDDDCCDCCDCCCCCCCDCCCBCCCCCCCCCCCCCCCCBBDBBCBCEFEFKKKKJJKK",
+    "u": "58:LKRTSSSTSUGVUVUVLLLLMLMKKKKMLKKKKKKKKKKKKKKKKJJJJJJJJKIJJJJJJJKKK"
+   }
+  },
+  {
+   "number": "54",
+   "way": 0,
+   "to": "WOOLWICH",
+   "calls": [
+    [0, 0],
+    [1, 1],
+    [2, 3],
+    [3, 4],
+    [4, 5],
+    [5, 6],
+    [6, 7]
+   ],
+   "days": {
+    "ngmf": "319:FFCDDCDCCCBBBCCCCDCBBCCCCCCCDCCCCCCCCCCCCCCCDDDCCCCCCCCCCCBBBCCDCCCCBCCCCCCCCDFFFGFFFFGFEFFFFEFE",
+    "s": "317:FFFGGFGHFFGGCCDBCCCBBCCCCCDCCCCCDCCCCCCCCDCCCCCCCCECCCBCCCCBBCCCDCCFFFEFFFEFFFEFFFEEFEFFFEEF",
+    "u": "392:FGGGFGGFFFHFFEFFEFFEFGGGGFFFFFFFFEFEFFEEFFEFFFEGEFFEFFFFGFFFGFGFFFEEFFFEFFEE"
+   }
+  },
+  {
+   "number": "54",
+   "way": 1,
+   "to": "ELMERS END",
+   "calls": [
+    [7, 0],
+    [8, 1],
+    [9, 2],
+    [10, 3],
+    [11, 5],
+    [12, 7],
+    [14, 7]
+   ],
+   "days": {
+    "ng": "282:FFCCBCCECADCBCCBCCCCCBCBCCCCCCCCCDCCDCDCCCCCCCCCBBDCCBCCCCCCCCCCCBCCCCCCBBCCCBCFFEFFEGFFFGFEFFEF",
+    "mf": "282:FFCCBCCECADBBCCBCCCCCBCCCCCCCCCCCDCCDCDCCCCCCCCCBBDCCBCCCCCCCCCCCBCCCCCCBBCCCBCFFEFFEGFFFGFEFFEF",
+    "s": "281:FFFFFGGFFGGFCDCDCCCDCBCCCBCBBDBCCCDCDCCCDCDCCCCCCCCCCCCCCCCDCCCCCCCDFEEFFFFFFFFFFFFFFFFFEFE",
+    "u": "388:FFFGDFGFFFFGFHFFFFEFFFFFGEFGFFFFFFEFEFFFFFEEFFFFFHFFFEGFEFFFEFFFFFEGFFFFF"
+   }
+  },
+  {
+   "number": "75",
+   "way": 0,
+   "to": "LEWISHAM",
+   "calls": [
+    [15, 0],
+    [1, 0],
+    [2, 2],
+    [3, 3],
+    [4, 3],
+    [5, 4],
+    [16, 6]
+   ],
+   "days": {
+    "ngmf": "292:VKMGFGFFFDDDDDDDDDDDDCCCDDDDDDDDEEDDDDDDEEEEFFDDDDDDDDDEDCDBCBBAABCCCDCCDEEFEEFFEEFEEFEFDFEFF",
+    "s": "289:VKLLLLLKGGHFEEFDDDDDDDDDDEEEDEDEDEDDDDDDEDDDDEDDDDCCCDCCDBCEDDDDCEDEFEEEEEFFFEEEFFEFEEEEE",
+    "u": "290:UKLLLLLLKLFFFFGGGFFFFFFFGGFEFFFFFFEEGFEFEEEFFFEEFFFFFFFEFEFEDEEFFFFFFFFFFFFEGGFFF"
+   }
+  },
+  {
+   "number": "75",
+   "way": 1,
+   "to": "CROYDON",
+   "calls": [
+    [7, 0],
+    [8, 1],
+    [9, 2],
+    [10, 3],
+    [11, 5],
+    [17, 7],
+    [18, 9]
+   ],
+   "days": {
+    "ng": "243:UKKGFEA9BBECBCDDEDCDDDDCDDDCCDDDDDDDDDDDDCEDDCCDDDDCDDDDDDDEEEDEEEDDDEDEEEFFFGGFFGFGGFFFFEEE",
+    "mf": "243:UKKGFEA9BCDCBCDDDDCDDDDDDDDCCDDDDDDDDDDDDCEDDCCDDDDCDDDDDDDEEEDEEEDDDEDEEEFFFGGFFGFGGFFFFEEE",
+    "s": "243:UUKKLKKKKGFFCCCBCBCCDCDCDCDDDDDDDDEDDDDDDCDDDEEDDDDDDEDEEEEDDDDDEDEDFFFGGGGGFFFFFFFFFFF",
+    "u": "243:UUKKLKKKKKLFFEFEFEEEEEEEEGFFFFFFFFFFFFFFFFFFGGFFFFFGGFFFGGFFFFFFFEFGGFGFFFFFFFE"
+   }
+  },
+  {
+   "number": "136",
+   "way": 0,
+   "to": "ELEPHANT|& CASTLE",
+   "calls": [
+    [0, 0],
+    [1, 1],
+    [2, 3],
+    [3, 4],
+    [4, 5],
+    [5, 6],
+    [6, 8]
+   ],
+   "days": {
+    "ng": "301:FFCCDCCA88AA8AA9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBAAA9AAA9AACCBCCEFFEEFFEFFFFFFEE",
+    "mf": "301:FFCCDCCA88AA8AA9AAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA99999989AAAAAAAAAAA9AAA9AACBCBCFFFEEFFEFFFFFFFD",
+    "s": "300:FFFGCDCCDCCCCCAAAAA9A999AAA9AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAA999AAAACCCCFEEFFFEFFEFFEEFFFF",
+    "u": "299:FFFFFGFGFFGFGFFFGFCBBCCBBBCCCCCCCCBBCCCCCCCCCCBCCBCCCCCBCCCCCCCBEEFEFFFFFFFFFFEFEEFFFEFF"
+   }
+  },
+  {
+   "number": "136",
+   "way": 1,
+   "to": "GROVE PARK",
+   "calls": [
+    [7, 0],
+    [8, 1],
+    [9, 2],
+    [10, 3],
+    [11, 5],
+    [12, 7],
+    [14, 7]
+   ],
+   "days": {
+    "ngmf": "318:FFCDDCDCCAAAAA9AAAAAAAAABAAAAAAAAAAAAAAAAAAAAAABABBBAAA9AAAAAAAAAAAAAAA9A99AAAAAAAAAAABACBCEFEDFFEEEFEEFFGCEF",
+    "s": "317:FFFGCCCDCCCDDEAAAA9AAAAAAAAAAAAAAAA99AAAAAAAAAAAAAAAA9AAAAABABBABAAAABBAAAAAAAAAABBCBCFEEEFFFFFEEEEFFDEEFF",
+    "u": "317:FFFFFGFFGFFGGGGGGGDCBBCCCCCCCEEBBCCCCCCCCDCCDCCCCCCCCCDDCDCCCCCFEFFEFFEFFEEEEEEFEEEFFFFFF"
+   }
+  },
+  {
+   "number": "185",
+   "way": 0,
+   "to": "LEWISHAM",
+   "calls": [
+    [15, 0],
+    [1, 0],
+    [2, 1],
+    [3, 3],
+    [4, 3],
+    [5, 4],
+    [16, 5]
+   ],
+   "days": {
+    "mfng": "357:EEDCAAA99999A99998899999988898988898899899A9898888999899889989898899898998889897987987989887778788779A9899A8CACCBBCACACCBBACBBAB",
+    "s": "356:NLGHCEDDDBCAABCB8999A9999999A989998999898989998989898989898999898989898988888888898888A9AAA7ACCBBAABCCCBBCCBCBBCCBABCC",
+    "u": "356:WWLMNLFGGICECCDCCCCCDCCDDCEDCCCDCCCCCCCCCBDCCCCBCBCBCBCCCACCCCBACACCBBCCABCBCBCBBBCCACBCCC"
+   }
+  },
+  {
+   "number": "185",
+   "way": 1,
+   "to": "VICTORIA",
+   "calls": [
+    [7, 0],
+    [8, 1],
+    [9, 2],
+    [10, 3],
+    [11, 5],
+    [17, 7],
+    [19, 7]
+   ],
+   "days": {
+    "mfng": "271:FFFCBAAAAA987898888989898989888988888989988988899988988999989898989898989988989898989899898989988898999AAACCCCCCCCCCCCBCCCCCCC",
+    "s": "271:KKKFFGFCCCCCAAAAA98997998987899889898989998989898989898989898989898989898989898988998989AAAACCBCCCDCCCCCCCCCCCCCBCCCC",
+    "u": "271:UUKLKFFFFEFCCCCCCCBCCAACCCCCCCBCCCCCCCCCCCCCCCCCCCCBCCCCCCCCCCCBCCCCCCCCCCCCCCCCCBCCCCCCCCCC"
+   }
+  },
+  {
+   "number": "199",
+   "way": 0,
+   "to": "CANADA|WATER",
+   "calls": [
+    [0, 0],
+    [1, 1],
+    [2, 2],
+    [3, 3],
+    [4, 4],
+    [5, 5],
+    [6, 7]
+   ],
+   "days": {
+    "mfngsu": "282:UKKKKFFFFFCCCBBBCBCBABCCCCCCCCCCCCCCCCCCCCCCDCCDCDCCCCDDCCCCCCFFGGGGGGGGGFFFFKKKKKKK"
+   }
+  },
+  {
+   "number": "199",
+   "way": 1,
+   "to": "CATFORD|GARAGE",
+   "calls": [
+    [7, 0],
+    [8, 1],
+    [9, 2],
+    [10, 3],
+    [11, 4],
+    [12, 6],
+    [13, 6]
+   ],
+   "days": {
+    "mfngsu": "345:ULKMLKGHHGDCCCCDCCDCCCEECDCDCDCCCCCCCCCCCCDCCCCCCCCCCCCCCCCBEFFEEEFEEEFEFFFFFFFKKKJJ"
+   }
+  },
+  {
+   "number": "208",
+   "way": 0,
+   "to": "LEWISHAM",
+   "calls": [
+    [0, 0],
+    [1, 1],
+    [2, 2],
+    [3, 4],
+    [4, 4],
+    [5, 5],
+    [16, 6]
+   ],
+   "days": {
+    "ngmf": "277:UXMOPHFCDCDCCCCCCCBBBCBBBCCCDCCDCCCCDCCCCCCDDDDCCCCCCCCCCBCBBBBBBBBABBBCBDEEEFEEEFEEFEEEEED",
+    "s": "276:WVLLLGFGGGHHHEDDCDDCCCDCDCCDDDDCCCCDCCCCBCCCBCCCCCCCBCCCCBBBBCCFEEEEDFEEEEEEEEFFFFFEEFE",
+    "u": "379:LKLLGGHHGFHGGGGHFFGFHGFGFFFEFFEEFFEEFFEEFFEFFEEDEEEEFFEFEFFEFFEFEEEEEFFE"
+   }
+  },
+  {
+   "number": "208",
+   "way": 1,
+   "to": "ORPINGTON",
+   "calls": [
+    [7, 0],
+    [8, 1],
+    [9, 2],
+    [10, 3],
+    [11, 5],
+    [12, 7],
+    [14, 7]
+   ],
+   "days": {
+    "ng": "303:KKLFGBA9BCCCCCCCBCCCCCCCCCCCCCCCCDCCCCCCCCCCDCCCCCCCCCCCCCCBCCCCBCCCBCCCFFFFFEFFFFFFFFFFFFFE",
+    "mf": "303:KKLFGBA9BBCCCCCCCCCCCCCCCCCCCCCCCDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCBCCCBCCCFFFFFEFFFFFFFFFFFFFE",
+    "s": "303:UKKLFFFFGFFFCBBABBABCBBBBCCBCCCDCCCCCCCCCCCCCCCCCDCCCCDCCCCCCCCFFEFFFFFFEFFFFFFFFFFFFFFF",
+    "u": "373:VKKKKFFFGFFEFEEEDEFGFGFFFFFFFFFFFFFFGFFGFFFFFFFFFFFGFFFFFFGFFFFFEFFFFGFE"
+   }
+  },
+  {
+   "number": "N136",
+   "way": 0,
+   "to": "OXFORD|CIRCUS",
+   "calls": [
+    [0, 0],
+    [1, 1],
+    [2, 1],
+    [3, 2],
+    [4, 3],
+    [5, 3],
+    [6, 4]
+   ],
+   "days": {
+    "mfngsu": "1482:UUUUVVVU"
+   }
+  },
+  {
+   "number": "N136",
+   "way": 1,
+   "to": "CHISLEHURST",
+   "calls": [
+    [7, 0],
+    [8, 0],
+    [9, 1],
+    [10, 2],
+    [11, 3],
+    [12, 5],
+    [14, 5]
+   ],
+   "days": {
+    "mfngsu": "1525:URUUTSVU"
+   }
+  },
+  {
+   "number": "N199",
+   "way": 0,
+   "to": "TRAFALGAR|SQUARE",
+   "calls": [
+    [0, 0],
+    [1, 1],
+    [2, 1],
+    [3, 2],
+    [4, 3],
+    [5, 3],
+    [6, 4]
+   ],
+   "days": {
+    "mfngsu": "1482:UUUUUUU"
+   }
+  },
+  {
+   "number": "N199",
+   "way": 0,
+   "to": "CANADA|WATER",
+   "calls": [
+    [0, 0],
+    [1, 1],
+    [2, 1],
+    [3, 2],
+    [4, 3],
+    [5, 3],
+    [6, 4]
+   ],
+   "days": {
+    "mfngsu": "1722:"
+   }
+  },
+  {
+   "number": "N199",
+   "way": 1,
+   "to": "ST MARY|CRAY",
+   "calls": [
+    [7, 0],
+    [8, 0],
+    [9, 1],
+    [10, 2],
+    [11, 3],
+    [12, 5],
+    [14, 5]
+   ],
+   "days": {
+    "mfngsu": "1514:UTTUUUUUU"
+   }
+  }
+ ]
+}

@@ -11,6 +11,7 @@ export const REGULARS = {
   mags: {
     first: "Mags is conducting the traffic with a wooden spoon. It's good. She's good.",
     again: ["Mags is back on the traffic. The first half was patchy, she says, but the buses have come round to it.", "Mags holds up two fingers and a van waits. The van couldn't tell you why.", "Mags brings the buses in one at a time, like violins.", "Mags wants less from the motorbikes. She gets it."],
+    christmas: "There are no buses on Christmas Day. Mags is conducting the rests.",
     rain: (n) => ["It's come on to rain, and nobody had cued it. Mags brings it down with both hands. It's a bit quieter. Isn't it?", "Mags shushes the rain. She's got the buses to think of.", "Mags has written the rain in now. It's got most of the second half."][n % 3],
     music: "Mags hears the speaker, turns round and takes over. It had been getting by without her.",
   },
@@ -82,8 +83,8 @@ export const REGULARS = {
 
 /** Says something of somebody the way a function of the count or a plain line is written. */
 const told = (words, n) => (typeof words === "function" ? words(n) : words);
-/** What to say when a regular comes into view, who has been seen `n` times before. */
-export const comesBy = (id, n) => (n ? REGULARS[id].again[(n - 1) % REGULARS[id].again.length] : REGULARS[id].first);
+/** What to say when a regular comes into view, who has been seen `n` times before. Some have something else to say at `christmas`. */
+export const comesBy = (id, n, christmas = false) => (christmas && REGULARS[id].christmas) || (n ? REGULARS[id].again[(n - 1) % REGULARS[id].again.length] : REGULARS[id].first);
 /** What to say when one has just begun something, if there is anything to say about it. `sun` is whether it is out. */
 export const seenDoing = (id, event, n, sun = true) => told((!sun && REGULARS[id].sunless?.[event]) || REGULARS[id][event], n);
 /** What a caller says, if they are one of the regulars: `how` is as `greets` in sim/regulars.js gives it. */

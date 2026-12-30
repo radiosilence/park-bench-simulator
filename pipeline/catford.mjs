@@ -72,10 +72,10 @@ for (const e of ways) {
 }
 const named = (name) => ways.filter((e) => e.tags?.name === name && e.tags.highway === "trunk").flatMap((e) => e.nodes);
 const south = named("Bromley Road").filter((n) => spots.get(n)?.[1] < 60), north = named("Lewisham High Street").filter((n) => spots.get(n)?.[1] > H - 80);
-/** Every four metres along a chain of nodes, on the left where the road is shared, with the corners taken wide. */
-function lane(nodes) {
+/** Every four metres along a chain of nodes, on the left where the road is shared, with the corners taken wide. `against` holds the nodes where buses alone come the other way, along the far kerb. */
+function lane(nodes, against = new Set()) {
   const raw = nodes.map((n, i) => {
-    const [x, y] = spots.get(n), a = spots.get(nodes[Math.max(0, i - 1)]), b = spots.get(nodes[Math.min(nodes.length - 1, i + 1)]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, off = twoWay.has(n) ? (y > 1055 ? 3.4 : 1.9) : 0;
+    const [x, y] = spots.get(n), a = spots.get(nodes[Math.max(0, i - 1)]), b = spots.get(nodes[Math.min(nodes.length - 1, i + 1)]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, off = twoWay.has(n) ? (y > 1055 ? 3.4 : 1.9) : against.has(n) ? 3.1 : 0;
     return [x - ((b[1] - a[1]) / l) * off, y + ((b[0] - a[0]) / l) * off];
   });
   const even = [];
@@ -104,6 +104,31 @@ function drive(starts, ends) {
   return best?.p;
 }
 const routes = [drive(south, north), drive(north, south)].filter(Boolean);
+// Southbound buses go straight on through the middle of Catford, against the rest, over a link of their own, and those for Forest Hill leave and join there.
+const against = new Set(ways.filter((e) => e.tags?.["busway:right:oneway"] === "-1").flatMap((e) => e.nodes)), reserved = new Map();
+for (const e of ways) if (e.tags?.highway === "service" && e.tags.bus === "designated") e.nodes.forEach((n, i) => { spots.set(n, local(e.geometry[i])); if (i) reserved.set(e.nodes[i - 1], [...(reserved.get(e.nodes[i - 1]) ?? []), n]); });
+function shortest(from, to) {
+  const cost = new Map([[from, 0]]), via = new Map(), open = new Set([from]);
+  while (open.size && !cost.has(to) || open.has(to)) {
+    let at = null;
+    for (const n of open) if (at === null || cost.get(n) < cost.get(at)) at = n;
+    if (at === to) break;
+    open.delete(at);
+    for (const n of [...(links.get(at) ?? []), ...(reserved.get(at) ?? [])]) { const [ax, ay] = spots.get(at), [bx, by] = spots.get(n), c = cost.get(at) + Math.hypot(ax - bx, ay - by); if (c < (cost.get(n) ?? Infinity)) { cost.set(n, c); via.set(n, at); open.add(n); } }
+  }
+  const p = [to];
+  while (via.has(p[0])) p.unshift(via.get(p[0]));
+  return p;
+}
+const closest = (nodes, [x, y]) => nodes.filter((n) => spots.has(n)).sort((a, b) => Math.hypot(spots.get(a)[0] - x, spots.get(a)[1] - y) - Math.hypot(spots.get(b)[0] - x, spots.get(b)[1] - y))[0];
+const [up, down] = routes, forest = named("Stanstead Road"), ends = { north: closest(north, down[0]), out: closest(north, up.at(-1)), south: closest(south, down.at(-1)), from: closest(forest, [-127, -76]), to: closest(forest, [-127, -76]) };
+const timetable = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "buses.json"), "utf8"));
+// The street's lanes are `routes` and then these `lines`: a bus northbound along the whole road shares its lane with the cars.
+const buses = {
+  date: timetable.date, lines: [lane(shortest(ends.north, ends.south), against), lane(shortest(ends.from, ends.out)), lane(shortest(ends.north, ends.to), against)],
+  stops: timetable.stops.map((s) => { const [x, y] = local(s); return { name: s.name, letter: s.letter, x, y }; }),
+  routes: timetable.routes.map((r) => ({ ...r, lane: ["75", "185"].includes(r.number) ? 3 + r.way : r.way * 2 })),
+};
 
 const HIGH = new Set(["Rushey Green", "Lewisham High Street", "Catford Broadway", "Winslade Way", "Catford Road", "Bromley Road", "Sangley Road"]);
 const fronts = roads.filter((r) => HIGH.has(r.name)), side = roads.filter((r) => ["residential", "tertiary", "unclassified"].includes(r.class) && !HIGH.has(r.name));
@@ -181,7 +206,7 @@ for (const a of scene.areas) if (a.k === "parking") { const p = shift(a.p); if (
 const map = {
   avoid: seats.flatMap((s, i) => (late(s.id) >= 0 ? [i] : [])), town: true, w: W, h: H, origin: [scene.origin[0] + X0, scene.origin[1] + Y0],
   lat: scene.lat + (Y0 + H / 2 - h / 2) / 111200, lon: scene.lon + (X0 + W / 2 - w / 2) / 69500, convergence: scene.convergence,
-  outline: [], seats, bins: [], buildings, cat: catAt, routes,
+  outline: [], seats, bins: [], buildings, cat: catAt, routes, buses,
   trees: scene.trees.map(([x, y, t, s]) => [x - X0, y - Y0, t, s]).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H),
   water: [], lines,
   areas: [...scene.parks.map((p) => ({ k: "park", p: shift(p.p) })), ...scene.areas.map((a) => ({ k: a.k, p: shift(a.p) }))].filter((a) => touches(a.p)),
@@ -198,4 +223,4 @@ write("catford", whole, ground, above, under);
 // Where people walk depends on all that stands there, as the game itself reads it.
 fs.writeFileSync(path.join(DATA, "catford/scene.json"), JSON.stringify({ place: "catford", ...whole, strolls: strolls(loadPlace("catford")) }));
 const count = (list) => JSON.stringify(list.reduce((a, k) => ({ ...a, [k]: (a[k] ?? 0) + 1 }), {}));
-console.log(seats.length, "seats", count(seats.map((s) => s.kind)), "\n", count(seats.map((s) => s.near)), "\n", buildings.length, "buildings", count(buildings.map((b) => b.t)), "\n routes", routes.map((r) => r.length), "low", low, "high", high, "cells of traffic", cleared);
+console.log(seats.length, "seats", count(seats.map((s) => s.kind)), "\n", count(seats.map((s) => s.near)), "\n", buildings.length, "buildings", count(buildings.map((b) => b.t)), "\n routes", routes.map((r) => r.length), buses.lines.map((r) => r.length), "low", low, "high", high, "cells of traffic", cleared);
