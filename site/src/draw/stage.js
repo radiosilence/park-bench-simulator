@@ -48,11 +48,12 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const shade = createShade(renderer, world, phone ? { near: 384, far: 512 } : {});
   shade.uniforms.uLeaf.value = afternoon.leaf;
   const skylight = createSkylight(palette, holder, { calm, still });
-  const plate = createPlate(shade, palette, skylight.uniforms, world.town ? 0.45 : 1), press = createPress(renderer);
+  const plate = createPlate(shade, palette, skylight.uniforms, world.town ? 0.45 : 1), press = createPress(renderer, shade.uniforms.uNoise.value);
   await step("ground");
   const ground = createGround(renderer, world, plate, palette, { cells: phone ? 120 : 200, fallen: leavesDown(afternoon.date), upside: !!world.town && !phone });
   await step("trees", world.trees.length);
-  const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf });
+  const leaves = await createLeaves(world, plate, palette, { far: phone ? 4 : 2.6, leaf: afternoon.leaf, turn: () => step("trees", world.trees.length) });
+  await step("trees", world.trees.length);
   const trunks = createTrunks(world, plate, palette);
   await step("benches", world.seats.length);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
@@ -132,7 +133,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     for (let lot = 0; lot < LOTS; lot++) {
       await step("print", lot + 1, LOTS);
       was.length = 0;
-      scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = !o.material; });
+      // What is made of parts has to be there for its parts to be drawn.
+      scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = !o.material || o.children.length > 0; });
       const now = drawn.filter((_, i) => i % LOTS === lot).map(([o, many, key]) => { const n = many?.[key]; o.visible = true; o.frustumCulled = false; if (n === 0) many[key] = 1; return [many, key, n]; });
       casts.draw(renderer, NOON, camera.position.x, camera.position.y, camera.position.z);
       if (!lot) weather.warm(camera);
@@ -283,7 +285,9 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       cells.watch(camera, press.height, weather.water);
       trunks.watch(camera.position);
       bins.watch(camera.position);
+      pigeons?.watch();
       if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now); town.watch(camera, world.seats[afternoon.last.seat]); }
+      casts.look(camera.position);
       before = clock;
       if (near) casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
@@ -296,6 +300,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     dispose() {
       scene.traverse((o) => {
         o.geometry?.dispose();
+        for (const form of o.userData.forms ?? []) form.dispose();
         if (o.isInstancedMesh) o.dispose();
         o.skeleton?.dispose();
         for (const m of [o.material].flat()) { if (!m) continue; for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); }

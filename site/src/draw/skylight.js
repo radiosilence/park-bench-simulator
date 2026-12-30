@@ -121,15 +121,16 @@ vec3 skyColour(vec3 dir) {
   }
   vec2 over = aloft(d), p = dir.xz / (up + 0.22);
   vec3 lit = mix(uCloud, mix(uEmber, uCloud, 0.35), uLow * (0.25 + 0.6 * beside)), dark = mix(uCloudShade, uCloudShade * mix(vec3(1.0), uEmber, 0.4), uLow);
-  // The highest are strokes of a dry brush, combed one way.
-  if (uCover.z > 0.02) {
+  // The highest are strokes of a dry brush, combed one way. Under a lid of low cloud neither they nor the next can be seen.
+  bool lid = uCover.x > 0.97;
+  if (uCover.z > 0.02 && !lid) {
     vec2 q = vec2(dot(over, vec2(0.83, 0.56)) * 0.42, dot(over, vec2(-0.56, 0.83)) * 2.1) + uGone * 0.00006;
     float n = noise2(q + 1.6 * noise2(q * 0.6)) * 0.6 + noise2(q * vec2(2.2, 4.3) + 7.0) * 0.28 + noise2(q * vec2(5.0, 15.0)) * 0.12, w = max(fwidth(n), 0.004), line = mix(0.74, 0.3, uCover.z);
     float veil = smoothstep(line - w, line + w, n) * 0.5 + smoothstep(line + 0.1 - w, line + 0.1 + w, n) * 0.5;
     c = mix(c, lit, veil * smoothstep(0.02, 0.16, up) * (0.34 + 0.3 * uCover.z));
   }
   // Long flat clouds with one cut edge.
-  {
+  if (!lid) {
     vec2 q = p + uGone * 0.00008;
     float n = noise2(q * vec2(1.1, 2.6) + 3.0) * 0.6 + noise2(q * vec2(2.7, 6.0) + 11.0) * 0.3 + noise2(q * 13.0) * 0.1, w = max(fwidth(n), 0.003), line = mix(0.6, 0.34, uCover.y);
     c = mix(c, mix(lit, dark, 0.55 * smoothstep(line + 0.08, line + 0.09 + w, n) * uCover.y), smoothstep(line - w, line + w, n) * smoothstep(0.03, 0.12, up) * 0.85);
