@@ -1,8 +1,8 @@
 # Park Bench Simulator
 
-It is 1 October in Beckenham Place Park, three hours before sunset. You are on a bench with a flask of tea, an orange, a
-crossword, a chapter and the makings of a doze. Each takes its own number of minutes in the sun, and full shade for three
-minutes spoils whatever is out. The shadows are the real ones: a laser scan of the park, and the sun where it would be.
+The last three hours of sun in a London park, spent on its benches. There are five things in the bag. Each takes its own
+number of minutes and wants the sun, apart from the lager, which the sun ruins. The shadows are the real ones: a laser
+scan of the place, and the sun where it would be.
 
 ## Run it
 
@@ -14,10 +14,13 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | --- | --- | --- |
 | drag, arrows | | look around |
 | 1 to 5 | the bag | take something out; a bench is good for one thing |
-| hold B | Look back | the shade as it was ten minutes ago, with the present edge left in chalk |
+| hold B | Look back | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk |
+| R | Reckon | plant a twig where the edge of the shade will be in ten minutes |
+| hold N | Look ahead | the shade half an hour from now; each twig that was right earns one look |
 | S | Shuffle | slide to the other end of the bench |
-| U | Get up | see the park from above and choose the next bench; walking costs daylight |
-| hold Space | | let time go slowly |
+| P | Pack up | stop early and keep half the minutes |
+| U | Get up | see the place from above and choose the next bench; walking costs daylight |
+| hold Space, or press and hold the picture | | let time go quickly |
 
 An address can name one exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
 the lake at 15:44. The parameters are `d` (date), `t` (time, fractions of a minute allowed), `seat`, `end` (0 left, 1
@@ -27,7 +30,7 @@ right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `v
 ## How it is put together
 
 `site/src/sim` holds the rules and knows nothing about drawing, so a simulated player can play hundreds of afternoons in
-Node. `site/src/draw` draws a moment and never changes one. `site/src/main.js` joins them to the hands and the clock.
+Node. `site/src/draw` draws a moment and never changes one. `site/src/play.js` joins them to the hands and the clock.
 
 The scan becomes four heights per square metre: ground, solid top, crown top, crown underside. From these a shader marches
 towards the sun once per square of a texture and records **how high the shade stands** there, instead of whether the

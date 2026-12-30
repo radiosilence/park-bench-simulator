@@ -20,7 +20,7 @@ export function createPlate(shade, palette) {
     ...shade.uniforms,
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow }, uHaze: { value: palette.haze },
     uZenith: { value: palette.zenith }, uHorizon: { value: palette.horizon }, uCloud: { value: palette.cloud },
-    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
+    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
     uAir: { value: 1 },
   };
 }
@@ -31,7 +31,7 @@ uniform sampler2D uField;
 uniform vec3 uInk, uSunTint, uGlow, uHaze, uZenith, uHorizon, uCloud, uSeat;
 uniform sampler2D uSmall; // the bench and whatever is on it, seen from the sun
 uniform mat4 uSmallMatrix;
-uniform float uChalk, uClock, uAir; // uAir thins the haze when the view leaves the ground
+uniform float uChalk, uChalkFar, uClock, uAir; // uAir thins the haze when the view leaves the ground
 
 float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
@@ -71,7 +71,7 @@ vec3 skyColour(vec3 dir) {
 `;
 
 /** A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun. */
-export function solidMaterial(plate, { near = false, marks = "", instanced = false } = {}) {
+export function solidMaterial(plate, { near = false, marks = "", head = "" } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
@@ -91,6 +91,7 @@ export function solidMaterial(plate, { near = false, marks = "", instanced = fal
       }`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}
+      ${head}
       varying vec3 vWorld, vNormal, vTint, vLocal;
       varying float vBase;
       void main() {
@@ -144,6 +145,7 @@ export function createPress(renderer) {
   scene.add(quad);
   return {
     uniforms: material.uniforms,
+    dispose() { target.dispose(); material.dispose(); quad.geometry.dispose(); },
     resize(width, height, dpr) { target.setSize(width, height); material.uniforms.uSize.value.set(width, height); material.uniforms.uDpr.value = dpr; },
     print(world, view) {
       renderer.setRenderTarget(target);

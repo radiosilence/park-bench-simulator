@@ -90,4 +90,5 @@ try {
 } finally {
   await chrome.close();
   server.close();
+  server.closeAllConnections();
 }

@@ -41,6 +41,8 @@ const above = Uint16Array.from(top, (t, i) => Math.max(0, Math.round((t - steps[
 
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const packed = {
+  place: "park",
+  avoid: [6], // leaves hang in the sitter's face there, so it is nobody's first bench
   ...pick(scene, ["w", "h", "origin", "lat", "lon", "convergence", "minH", "maxH"]),
   outline: scene.park,
   seats: scene.benches.map((b) => ({ ...pick(b, ["id", "kind", "x", "y", "f", "material"]), back: b.backrest !== "no" })),

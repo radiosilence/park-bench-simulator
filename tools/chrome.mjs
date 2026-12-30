@@ -60,8 +60,10 @@ export async function openChrome({ width = 1500, height = 1000, dpr = 1, visible
     },
     async close() {
       socket.close();
-      child.kill();
-      await new Promise((r) => child.on("exit", r));
+      // Chrome's crash reporter can outlive it and hold this pipe open, which would keep Node from ending.
+      child.stderr.destroy();
+      if (child.exitCode === null) { const gone = new Promise((r) => child.on("exit", r)); child.kill(); await Promise.race([gone, new Promise((r) => setTimeout(r, 4000).unref())]); }
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
       fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     },
   };

@@ -11,22 +11,43 @@ export function sitterAt(seat, end) {
   return { x: seat.x + Math.cos(f) * end * END_OFFSET, y: seat.y - Math.sin(f) * end * END_OFFSET };
 }
 
+/** How much leaf is on the trees, from 0 in winter to 1 in summer. The scan's crowns are drawn and counted as full. */
+export function leafiness({ m, d }) {
+  const day = (m - 1) * 30.4 + d, ramp = (from, to) => Math.min(1, Math.max(0, (day - from) / (to - from)));
+  return day < 200 ? ramp(92, 135) : 1 - ramp(302, 340);
+}
+
 /** The last hours of one day: the light at both ends of every seat, minute by minute, and how far apart the seats are. */
-export function createAfternoon(world, date, { start } = {}) {
-  const day = sunDay(world, date), from = start ?? day.sunset - LENGTH, minutes = day.sunset - from, n = world.seats.length;
-  const light = new Uint8Array(n * 2 * (minutes + 1));
+export function createAfternoon(world, date, { start, minutes: length = LENGTH } = {}) {
+  const day = sunDay(world, date), from = start ?? day.sunset - length, minutes = day.sunset - from, n = world.seats.length;
+  const light = new Uint8Array(n * 2 * (minutes + 1)), leaf = leafiness(date);
   const spots = world.seats.map((seat) => ENDS.map((end) => sitterAt(seat, end)));
   for (let m = 0; m <= minutes; m++) {
     const sun = day.at(from + m);
     for (let s = 0; s < n; s++) for (let e = 0; e < 2; e++) light[(s * 2 + e) * (minutes + 1) + m] = lightAt(world, spots[s][e].x, spots[s][e].y, sun);
   }
   const at = (seat, e, t) => light[(seat * 2 + e) * (minutes + 1) + Math.min(minutes, Math.max(0, Math.floor(t - from)))];
+  const dapple = 0.1 + 0.4 * leaf;
+  /** Minutes of harm done by one minute in this light. Bare branches let most of the sun through. */
+  const chill = (l) => (l === SUN ? 0 : l === DAPPLE ? dapple : 1);
+  /** The same for a cold can, which the sun spoils and the shade keeps. */
+  const warming = (l) => (l === SUN ? 1 : l === DAPPLE ? 0.05 + 0.5 * (1 - leaf) : 0);
+  /** Minutes until `limit` of harm has been done at a seat, at one end or, with none given, at whichever is kinder. */
+  function lasts(seat, end, t, { limit = 1, cold = false } = {}) {
+    const harms = cold ? warming : chill;
+    let harm = 0, m = 0;
+    for (; t + m < day.sunset; m++) {
+      harm += end === undefined ? Math.min(harms(at(seat, 0, t + m)), harms(at(seat, 1, t + m))) : harms(at(seat, end, t + m));
+      if (harm >= limit) break;
+    }
+    return m;
+  }
   let last = { seat: 0, end: 0, t: from };
   for (let s = 0; s < n; s++) for (let e = 0; e < 2; e++) for (let t = day.sunset; t > last.t; t--) if (at(s, e, t) === SUN) { last = { seat: s, end: e, t }; break; }
   return {
-    world, day, date, start: from, sunset: day.sunset, minutes, seats: n,
+    world, day, date, leaf, start: from, sunset: day.sunset, minutes, seats: n,
     /** Light on seat number `seat`, end 0 (left) or 1 (right), at a London minute. */
-    at,
+    at, chill, warming, lasts,
     last,
     /** Whole minutes on foot, allowing a quarter extra for paths that wander. */
     walk: (a, b) => (a === b ? 0 : Math.max(1, Math.round((Math.hypot(world.seats[a].x - world.seats[b].x, world.seats[a].y - world.seats[b].y) * 1.25) / 80))),

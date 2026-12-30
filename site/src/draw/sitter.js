@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
+import { createCan } from "./lager.js";
 import { heightAt } from "../sim/world.js";
 
 const c = (hex) => new THREE.Color(hex);
@@ -88,7 +89,7 @@ function legs(b) {
 }
 
 /** The things from the bag, standing on the slats beside the sitter. Each has a `set(progress)`. */
-function createThings(material) {
+function createThings(material, plate) {
   const make = (build) => { const b = builder(); build(b); const m = new THREE.Mesh(b.geometry(), material); m.visible = false; return m; };
   const S = 0.47; // top of the slats
   const orange = new THREE.Group(), tea = new THREE.Group(), paper = new THREE.Group(), book = new THREE.Group(), hat = new THREE.Group();
@@ -114,7 +115,35 @@ function createThings(material) {
   book.add(covers, leaf);
   hat.add(make((b) => { b.add(new THREE.CylinderGeometry(0.15, 0.155, 0.008, 28), c("#dfc48a"), new THREE.Matrix4().makeTranslation(0, S + 0.006, 0)); b.add(new THREE.CylinderGeometry(0.072, 0.09, 0.095, 24), c("#dfc48a"), new THREE.Matrix4().makeTranslation(0, S + 0.055, 0)); b.add(new THREE.CylinderGeometry(0.091, 0.092, 0.024, 24, 1, true), c("#a8483a"), new THREE.Matrix4().makeTranslation(0, S + 0.024, 0)); }));
 
-  const all = { orange, tea, crossword: paper, chapter: book, doze: hat }, group = new THREE.Group();
+  const lager = new THREE.Group(), can = createCan(plate), crushed = createCan(plate);
+  can.position.set(0, S, 0.02);
+  crushed.scale.set(1.12, 0.42, 0.86);
+  crushed.position.copy(can.position);
+  can.rotation.y = crushed.rotation.y = -0.16;
+  lager.add(can, crushed);
+
+  const WOOL = c("#d8574a"), WOOL_DARK = c("#b5423c"), needles = new THREE.Group(), knitting = new THREE.Group();
+  const ball = make((b) => { b.add(new THREE.SphereGeometry(0.05, 18, 12), WOOL, new THREE.Matrix4().makeTranslation(0.15, S + 0.035, 0.03)); for (let i = 0; i < 5; i++) b.add(new THREE.TorusGeometry(0.0495, 0.0035, 5, 22).rotateX(i * 0.7).rotateY(i * 1.1), WOOL_DARK, new THREE.Matrix4().makeTranslation(0.15, S + 0.035, 0.03)); });
+  const scarf = make((b) => { for (let i = 0; i < 24; i++) b.box(0, 0.004, (i + 0.5) * 0.012, 0.15, 0.008, 0.0105, i % 8 < 4 ? WOOL : c("#f2e2bd")); });
+  scarf.position.set(-0.02, S + 0.02, -0.02);
+  needles.add(make((b) => { b.tube([[-0.12, S + 0.026, -0.025, 0.0035], [0.1, S + 0.036, -0.035, 0.0035]], c("#e0a32e"), { sides: 6 }); b.add(new THREE.SphereGeometry(0.008, 8, 6), c("#24384c"), new THREE.Matrix4().makeTranslation(-0.12, S + 0.026, -0.025)); }),
+    make((b) => { b.tube([[0.11, S + 0.03, 0.0, 0.0035], [-0.08, S + 0.042, -0.05, 0.0035]], c("#e0a32e"), { sides: 6 }); b.add(new THREE.SphereGeometry(0.008, 8, 6), c("#24384c"), new THREE.Matrix4().makeTranslation(0.11, S + 0.03, 0.0)); }));
+  needles.children.forEach((m) => { m.visible = true; });
+  knitting.add(ball, scarf, needles);
+
+  const radio = new THREE.Group(), SHELL = c("#e9dcb8");
+  radio.add(make((b) => {
+    b.box(0, S + 0.045, 0.02, 0.15, 0.09, 0.045, SHELL);
+    b.box(0, S + 0.045, 0.0435, 0.138, 0.078, 0.002, c("#2f7f86"));
+    for (let i = 0; i < 7; i++) b.box(-0.034, S + 0.018 + i * 0.009, 0.045, 0.056, 0.004, 0.002, c("#e9dcb8"));
+    b.box(0.036, S + 0.064, 0.045, 0.052, 0.018, 0.002, c("#fff6dc"));
+    b.box(0.03, S + 0.064, 0.0465, 0.002, 0.018, 0.001, c("#c8452f"));
+    for (const x of [0.022, 0.052]) b.add(new THREE.CylinderGeometry(0.009, 0.009, 0.008, 16).rotateX(Math.PI / 2), c("#efe2c4"), new THREE.Matrix4().makeTranslation(x, S + 0.034, 0.048));
+    b.tube([[0.06, S + 0.09, 0.01, 0.0022], [0.13, S + 0.27, 0.0, 0.0012]], c("#c9cdc6"), { sides: 5 });
+    b.tube([[-0.06, S + 0.09, 0.02, 0.004], [-0.05, S + 0.112, 0.02, 0.004], [0.04, S + 0.112, 0.02, 0.004], [0.05, S + 0.09, 0.02, 0.004]], c("#24384c"), { sides: 6 });
+  }));
+
+  const all = { orange, tea, lager, knitting, radio, crossword: paper, chapter: book, doze: hat }, group = new THREE.Group();
   for (const g of Object.values(all)) { group.add(g); g.children.forEach((m) => { m.visible = true; }); g.visible = false; }
   const step = letters.geometry.attributes.position.count;
   return {
@@ -122,11 +151,13 @@ function createThings(material) {
     /** Moves the flask away from the cup, as when one is on a knee and the other on the slats. */
     stand(x, y, z) { flask.position.set(x, y, z); },
     show(kind, progress = 0) {
-      this.onLap = kind === "chapter" || kind === "crossword";
+      this.onLap = kind === "chapter" || kind === "crossword" || kind === "knitting";
       for (const [k, g] of Object.entries(all)) g.visible = k === kind;
       this.kind = kind;
       if (kind === "orange") { fruit.scale.setScalar(1); fruit.visible = progress < 0.97; peel.visible = progress > 0.12; }
       if (kind === "tea") { brew.position.y = S + 0.055 - 0.045 * progress; brew.visible = progress < 0.97; }
+      if (kind === "lager") { can.visible = progress < 0.985; crushed.visible = !can.visible; }
+      if (kind === "knitting") { scarf.scale.z = 0.08 + progress; ball.scale.setScalar(1); ball.visible = progress < 0.96; needles.rotation.y = Math.sin(progress * 240) * 0.05; }
       if (kind === "crossword") letters.geometry.setDrawRange(0, Math.floor((step / 36) * progress) * 36);
       if (kind === "chapter") leaf.rotation.z = ((progress * 9) % 1) * Math.PI;
     },
@@ -157,7 +188,7 @@ export function createSeats(world, plate) {
   const sitterMaterial = solidMaterial(plate, { near: true, marks: CLOTH });
   const body = builder();
   legs(body);
-  const sitter = new THREE.Group(), legMesh = new THREE.Mesh(body.geometry(), sitterMaterial), things = createThings(sitterMaterial);
+  const sitter = new THREE.Group(), legMesh = new THREE.Mesh(body.geometry(), sitterMaterial), things = createThings(sitterMaterial, plate);
   sitter.add(legMesh, things.group);
   sitter.visible = false;
   group.add(sitter);
@@ -183,7 +214,8 @@ export function createSeats(world, plate) {
       legMesh.visible = seat.kind !== "table";
       const lap = things.onLap, table = seat.kind === "table", arm = seat.back && !table && !lap;
       // A cup goes on the arm of the bench; anything to read goes across the knees.
-      things.group.position.set(arm ? Math.sign(end) * (0.82 - END) : table ? -0.1 : lap ? 0 : 0.12, table ? 0.29 : arm ? 0.211 : lap ? 0.135 : 0.1, table ? -0.5 : arm ? -0.13 : lap ? -0.3 : -0.27);
+      const beside = !arm && !table && !lap && (things.kind === "lager" || things.kind === "radio");
+      things.group.position.set(...(beside ? [-Math.sign(end) * 0.34, 0, -0.06] : [arm ? Math.sign(end) * (0.82 - END) : table ? -0.1 : lap ? 0 : 0.12, table ? 0.29 : arm ? 0.211 : lap ? 0.135 : 0.1, table ? -0.5 : arm ? -0.13 : lap ? -0.3 : -0.27]));
       things.group.rotation.x = lap && !table ? 0.3 : 0;
       if (arm || table) things.stand(0, 0, 0);
       else things.stand(-Math.sign(end) * 0.36 - 0.12, -0.1, 0.06);

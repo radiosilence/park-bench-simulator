@@ -1,78 +1,117 @@
-// Plays the park with simulated people, to see whether judging the sun is worth anything and whether each rule earns its place.
-//   node tools/players.mjs [games per person]
-import { loadPark } from "../test/load.mjs";
-import { createAfternoon } from "../site/src/sim/afternoon.js";
-import { createRound, KINDS, THINGS, CHILL, chillOf } from "../site/src/sim/round.js";
+// Plays whole afternoons with simulated people, to see whether judging the shade is what wins and what each rule is worth.
+//   node tools/players.mjs [afternoons per date] [place]
+import fs from "node:fs";
+import { loadPlace, DATA } from "../test/load.mjs";
+import { createAfternoon, SUN } from "../site/src/sim/afternoon.js";
+import { createRound } from "../site/src/sim/round.js";
+import { planDay } from "../site/src/sim/plan.js";
 import { bestRoute } from "../site/src/sim/route.js";
+import { THINGS, PACE, CLUES, AHEAD, NEAR_ENOUGH, TWIG } from "../site/src/sim/things.js";
 
-const games = +(process.argv[2] ?? 150), park = loadPark();
+const days = +(process.argv[2] ?? 6), only = process.argv[3];
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const pick = (list) => list[Math.floor(rnd() * list.length)];
+const IN_SIGHT = 14; // benches a person would weigh up before choosing
+const mean = (list) => list.reduce((x, y) => x + y, 0) / list.length;
 
-/** Minutes a thing started now would survive at one end, or at the kinder end throughout. */
-function sunLeft(a, seat, end, t, both) {
-  let chill = 0, n = 0;
-  for (; t + n < a.sunset; n++) {
-    chill += both ? Math.min(chillOf(a.at(seat, 0, t + n)), chillOf(a.at(seat, 1, t + n))) : chillOf(a.at(seat, end, t + n));
-    if (chill >= CHILL) break;
-  }
-  return n;
-}
-
-/** `error` is how far out a guess at the remaining sun may be, as a share of it; null picks the nearest sunny seat and anything from the bag. */
-function play(a, from, { error, shuffles }) {
-  const round = createRound(a, { seat: from, end: 1 }), { state } = round;
-  let tried = 0;
+/**
+ * `error` is how far out a guess at the remaining sun may be, as a share of it; null goes to the nearest sunny bench and
+ * takes anything from the bag. `uses` lists what else the player does: shuffle, pack (put away when it turns cold),
+ * twig, clues, share, dog, cat.
+ */
+function play(a, plan, { error, uses = [] }) {
+  const round = createRound(a, plan), { state } = round, does = (what) => uses.includes(what);
+  let tried = 0, seconds = 5, planted = 0;
+  const cold = (k) => !!THINGS[k].cold, harm = (k, s, e, t) => (cold(k) ? a.warming : a.chill)(a.at(s, e, t));
+  const guess = (seat, end, t, kind, ahead) => {
+    const real = a.lasts(seat, end, t, { limit: 3, cold: cold(kind) }), about = real * (1 + (rnd() * 2 - 1) * error);
+    // A look ahead settles the next half hour and leaves the rest to judgement.
+    return ahead ? (real < AHEAD ? real : Math.max(AHEAD, about)) : about;
+  };
   while (state.phase !== "over") {
-    const left = KINDS.filter((k) => state.bag[k]);
+    const left = Object.keys(state.bag).filter((k) => state.bag[k] && !round.warm(k));
     if (!left.length) { round.goHome(); break; }
-    const open = Array.from({ length: a.seats }, (_, s) => s).filter((s) => !state.used.has(s) && [0, 1].some((e) => chillOf(a.at(s, e, state.t)) === 0));
+    const kinds = (s, t) => left.filter((k) => Math.min(harm(k, s, 0, t), harm(k, s, 1, t)) < 0.3);
+    const open = Array.from({ length: a.seats }, (_, s) => s).filter((s) => !state.used.has(s) && kinds(s, state.t).length)
+      .sort((x, y) => a.walk(state.seat, x) - a.walk(state.seat, y)).slice(0, IN_SIGHT);
     if (!open.length) { round.goHome(); break; }
     let seat, kind;
     if (error === null) {
       seat = open.reduce((x, y) => (a.walk(state.seat, y) < a.walk(state.seat, x) ? y : x));
-      kind = pick(left);
+      kind = pick(kinds(seat, state.t));
     } else {
+      const ahead = does("twig") && state.ahead > 0 && round.lookAhead();
       let best = -1;
       for (const s of open) {
-        const walk = a.walk(state.seat, s), guess = sunLeft(a, s, 0, state.t + walk, true) * (1 + (rnd() * 2 - 1) * error);
-        for (const k of left) {
-          const need = THINGS[k].minutes, worth = (guess >= need ? need : 0) / (need + walk + 2);
+        const walk = a.walk(state.seat, s), t = state.t + walk, told = state.tips.find((x) => x.seat === s);
+        for (const k of kinds(s, state.t)) {
+          let lasts = guess(s, undefined, t, k, ahead);
+          if (!cold(k) && does("share") && told) lasts = told.until - t;
+          if (!cold(k) && does("cat") && round.cat(s)) lasts = Math.max(lasts, 60);
+          const need = THINGS[k].minutes, worth = (lasts >= need + (error > 0.4 ? 0 : 2) ? need : lasts > 12 ? (Math.min(need, lasts) - 6) * 0.35 : 0) / (need + walk + 2);
           if (worth > best) [best, seat, kind] = [worth, s, k];
         }
       }
       if (best <= 0) { round.goHome(); break; }
     }
-    if (seat !== state.seat) round.walkTo(seat);
+    seconds += 14;
+    if (seat !== state.seat) { round.walkTo(seat); seconds += 4; }
     if (state.phase === "over") break;
-    if (chillOf(round.light()) > 0) round.shuffle();
-    if (kind === "doze" && sunLeft(a, seat, 1 - state.end, state.t) > sunLeft(a, seat, state.end, state.t) && error !== null) round.shuffle();
-    round.takeOut(kind);
+    if (harm(kind, seat, state.end, state.t) > 0.3) round.shuffle();
+    if (kind === "doze" && does("shuffle") && a.lasts(seat, 1 - state.end, state.t) > a.lasts(seat, state.end, state.t)) round.shuffle();
+    if (!round.takeOut(kind)) { round.goHome(); break; }
     tried++;
+    if (kind === "crossword" && does("clues")) for (let i = 0; i < CLUES; i++) if (rnd() < 0.6) round.solve();
+    planted = state.t;
     while (state.out && state.phase !== "over") {
-      if (shuffles && chillOf(round.light()) > chillOf(a.at(state.seat, 1 - state.end, state.t))) round.shuffle();
-      round.pass(1);
+      if (state.caller) { round.answer(state.caller.type === "dog" ? does("dog") && a.chill(round.light()) > 0 : does("share")); seconds += 5; }
+      const { out } = state;
+      if (!out) break;
+      const other = harm(kind, seat, 1 - state.end, state.t), here = harm(kind, seat, state.end, state.t);
+      if (does("shuffle") && here > other) round.shuffle();
+      if (does("pack") && here > 0.3 && harm(kind, seat, state.end, state.t) > 0.3 && out.chill > round.limit() * 0.6 && out.minutes - out.done > 2) { round.packUp(); break; }
+      // A twig is right when the guess at ten minutes is near enough; not every bench has an edge worth guessing at.
+      if (does("twig") && kind !== "doze" && state.t - planted >= TWIG) {
+        planted = state.t;
+        if (rnd() < 0.6 && Math.abs((rnd() * 2 - 1) * error * TWIG) <= NEAR_ENOUGH) state.ahead = Math.min(3, state.ahead + 1);
+      }
+      seconds += round.pass(0.5) / PACE[kind];
     }
   }
-  return { warm: state.warm, tried, finished: state.finished.length, stayed: state.stayed };
+  return { spent: state.warm, tried, finished: state.finished.length, stayed: state.stayed, seconds };
 }
 
+const careful = ["shuffle", "pack", "twig", "clues", "share", "dog", "cat"], without = (what) => careful.filter((c) => c !== what);
 const people = {
-  "nearest sun, anything": { error: null, shuffles: false },
-  "same, but shuffles": { error: null, shuffles: true },
-  "sun within 60%": { error: 0.6, shuffles: true },
-  "sun within 20%": { error: 0.2, shuffles: true },
-  "within 20%, no shuffle": { error: 0.2, shuffles: false },
+  "nearest sun, anything": { error: null },
+  "the same, using every rule": { error: null, uses: careful },
+  "judges within 60%": { error: 0.6, uses: careful },
+  "judges within 30%": { error: 0.3, uses: careful },
+  "judges within 15%": { error: 0.15, uses: careful },
+  "  30%, sun alone": { error: 0.3, uses: [] },
+  ...Object.fromEntries(careful.map((c) => [`  30% without ${c}`, { error: 0.3, uses: without(c) }])),
 };
-const only = process.argv[3];
-for (const [name, date] of Object.entries({ "21 March": { y: 2026, m: 3, d: 21 }, "21 June": { y: 2026, m: 6, d: 21 }, "1 October": { y: 2026, m: 10, d: 1 }, "30 December": { y: 2026, m: 12, d: 30 } })) {
-  if (only && !name.includes(only)) continue;
-  const a = createAfternoon(park, date), starts = Array.from({ length: 12 }, () => pick(Array.from({ length: a.seats }, (_, s) => s)));
-  const ideal = starts.map((s) => bestRoute(a, s, { beam: 250 }).warm), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length;
-  console.log(`\n${name}: best route found ${mean(ideal).toFixed(0)} warm minutes`);
-  for (const [who, how] of Object.entries(people)) {
-    const runs = Array.from({ length: games }, (_, i) => play(a, starts[i % starts.length], how));
-    console.log(`  ${who.padEnd(24)} ${mean(runs.map((r) => r.warm)).toFixed(0).padStart(4)} warm   ${mean(runs.map((r) => r.finished)).toFixed(1)} of ${mean(runs.map((r) => r.tried)).toFixed(1)} finished`);
+const seasons = { March: [2027, 3, 14], June: [2027, 6, 14], October: [2027, 10, 1], December: [2026, 12, 28] };
+for (const place of fs.readdirSync(DATA).filter((p) => fs.existsSync(`${DATA}/${p}/ground.gz`) && (!only || p === only))) {
+  const world = loadPlace(place), table = Object.fromEntries(Object.keys(people).map((p) => [p, []])), ideal = [], length = [];
+  for (const [y, m, d] of Object.values(seasons)) {
+    const cells = Object.fromEntries(Object.keys(people).map((p) => [p, []])), best = [];
+    for (let i = 0; i < days; i++) {
+      const a = createAfternoon(world, { y, m, d: d + i }), plan = planDay(a, { name: place });
+      best.push(bestRoute(a, plan.seat, { beam: 200, bag: plan.bag }).warm);
+      for (const [who, how] of Object.entries(people)) for (let g = 0; g < 12; g++) cells[who].push(play(a, plan, how));
+    }
+    ideal.push(mean(best));
+    for (const who in people) table[who].push(cells[who]);
+    length.push(mean(cells["judges within 30%"].map((r) => r.seconds)) / 60);
   }
+  console.log(`\n${place}: minutes well spent, by season`);
+  console.log(`${"".padEnd(28)}${Object.keys(seasons).map((s) => s.padStart(10)).join("")}      mean  finished`);
+  console.log(`${"best route found".padEnd(28)}${ideal.map((v) => v.toFixed(0).padStart(10)).join("")}${mean(ideal).toFixed(0).padStart(10)}`);
+  for (const [who, cells] of Object.entries(table)) {
+    const all = cells.flat();
+    console.log(`${who.padEnd(28)}${cells.map((c) => mean(c.map((r) => r.spent)).toFixed(0).padStart(10)).join("")}${mean(all.map((r) => r.spent)).toFixed(0).padStart(10)}   ${mean(all.map((r) => r.finished)).toFixed(1)} of ${mean(all.map((r) => r.tried)).toFixed(1)}`);
+  }
+  console.log(`${"minutes of play in a round".padEnd(28)}${length.map((v) => v.toFixed(1).padStart(10)).join("")}`);
 }

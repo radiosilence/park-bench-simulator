@@ -1,77 +1,113 @@
-import { SUN, DAPPLE } from "./shade.js";
+import { SUN, lightAt } from "./shade.js";
+import { THINGS, CHILL, DOG, CLUE, CLUES, EARLY, TWIG, NEAR_ENOUGH } from "./things.js";
+import { planDay, catOn, dice } from "./plan.js";
 
-/**
- * What the bag holds: one of each, and the minutes it takes. Together they need more sun than an afternoon has, so
- * something always goes home uneaten; tools/players.mjs shows what the balance does to good and bad judges of shade.
- */
-export const THINGS = {
-  orange: { minutes: 12 },
-  tea: { minutes: 20 },
-  crossword: { minutes: 35 },
-  chapter: { minutes: 50 },
-  doze: { minutes: 75 },
-};
-export const KINDS = Object.keys(THINGS);
-export const CHILL = 3; // minutes of full shade that spoil a thing; dappled shade counts half
-
-/** Minutes of harm done by one minute in this light. */
-export const chillOf = (light) => (light === SUN ? 0 : light === DAPPLE ? 0.5 : 1);
+const EPS = 1e-9;
+const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
 
 /**
  * One afternoon played on the benches. It knows nothing of drawing or of real time: a caller moves the clock with `pass`
  * and makes the player's decisions with the other calls, each of which returns whether it was allowed.
  */
-export function createRound(afternoon, { seat, end = 1 }) {
+export function createRound(afternoon, plan = planDay(afternoon)) {
+  const { world, day } = afternoon, rnd = dice(`round ${plan.seed}`);
   const state = {
-    t: afternoon.start, seat, end, phase: "sitting", out: null, over: null,
-    bag: Object.fromEntries(KINDS.map((k) => [k, 1])), used: new Set(), warm: 0, finished: [], spoiled: [], log: [], strip: [], stayed: false,
+    t: afternoon.start, seat: plan.seat, end: plan.end, phase: "sitting", out: null, over: null,
+    bag: Object.fromEntries(plan.bag.map((k) => [k, 1])), sandwich: true, used: new Set(), warm: 0,
+    finished: [], packed: [], spoiled: [], log: [], strip: [], stayed: false,
+    twig: null, ahead: 0, reckoned: [], // the twig in the ground, the looks ahead it has earned, and how each twig did
+    caller: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0,
   };
+  const callers = plan.callers.slice();
   const note = (type, more = {}) => state.log.push({ type, t: state.t, seat: state.seat, end: state.end, ...more });
   const light = (t = state.t) => afternoon.at(state.seat, state.end, t);
+  const cat = (seat = state.seat, t = state.t) => catOn(plan, seat, t);
+  const lit = (x, y, t) => lightAt(world, x, y, day.at(t), 0.05) === SUN;
   note("sit");
+  const makeRoom = () => { const c = cat(); if (c && c.end === state.end) state.end = 1 - c.end; };
+  makeRoom();
 
+  function putAway(why) {
+    const { kind, done } = state.out, minutes = Math.floor(done * EARLY);
+    state.warm += minutes;
+    state.packed.push({ kind, seat: state.seat, t: state.t, minutes });
+    note("packed", { kind, minutes, why });
+    state.out = null;
+  }
   function finish(why) {
-    if (state.out) spoil("left");
+    if (state.out) putAway(why);
     state.over = why;
     state.phase = "over";
     note("over", { why });
   }
-  function spoil(why) {
-    state.spoiled.push({ kind: state.out.kind, seat: state.seat, t: state.t, why });
-    note("spoiled", { kind: state.out.kind, why });
-    state.out = null;
+  /** Something true about a bench within reach that this player has not used. */
+  function tip() {
+    const good = [];
+    for (let s = 0; s < afternoon.seats; s++) {
+      const walk = afternoon.walk(state.seat, s), t = Math.ceil(state.t) + walk + 10;
+      if (s === state.seat || state.used.has(s) || walk > 9 || t >= afternoon.sunset) continue;
+      good.push([afternoon.lasts(s, undefined, t) + 10, s, t]);
+    }
+    if (!good.length) return null;
+    good.sort((a, b) => b[0] - a[0]);
+    const [, seat, t] = good[Math.floor(rnd() * Math.min(5, good.length))];
+    return { seat, until: t + afternoon.lasts(seat, undefined, t) };
+  }
+  /** Checks the twig: it is right when the light on it changes about ten minutes after it went in. */
+  function watch() {
+    const { twig } = state;
+    if (!twig) return;
+    const after = state.t - twig.t, changed = lit(twig.x, twig.y, state.t) !== twig.lit;
+    if (!changed && after < TWIG + NEAR_ENOUGH) return;
+    const right = changed && Math.abs(after - TWIG) <= NEAR_ENOUGH;
+    if (right) state.ahead = Math.min(3, state.ahead + 1);
+    state.reckoned.push({ after: changed ? after : null, right });
+    note("reckoned", { after: changed ? after : null, right });
+    state.twig = null;
   }
 
   const round = {
-    state, afternoon, light,
+    state, afternoon, plan, light, cat,
+    /** Harm the thing that is out can take. A dog on your feet is no use to a can. */
+    limit: () => (state.dog && !THINGS[state.out?.kind]?.cold ? CHILL * DOG : CHILL),
+    /** Whether a cold thing has sat in the bag too long to be worth opening. */
+    warm: (kind) => state.t - afternoon.start > (THINGS[kind].keeps ?? Infinity),
 
     /** Takes something out of the bag. A bench is good for one thing. */
     takeOut(kind) {
-      if (state.phase !== "sitting" || state.out || !state.bag[kind] || state.used.has(state.seat)) return false;
+      if (state.phase !== "sitting" || state.out || state.caller || !state.bag[kind] || state.used.has(state.seat) || round.warm(kind)) return false;
       state.bag[kind]--;
       state.used.add(state.seat);
-      state.out = { kind, minutes: THINGS[kind].minutes, done: 0, chill: 0 };
+      state.out = { kind, minutes: THINGS[kind].minutes, done: 0, chill: 0, solved: 0 };
+      if (kind === "doze") state.twig = null;
       note("out", { kind });
       return true;
     },
 
-    /** Slides to the other end of the bench, which nobody can do asleep. */
+    /** Puts away what is out before it is finished or spoiled, and keeps half the minutes. */
+    packUp() {
+      if (state.phase !== "sitting" || !state.out) return false;
+      putAway("early");
+      return true;
+    },
+
+    /** Slides to the other end of the bench, unless somebody is on it. Nobody does it asleep. */
     shuffle() {
-      if (state.phase !== "sitting" || state.out?.kind === "doze") return false;
+      if (state.phase !== "sitting" || state.out?.kind === "doze" || state.company || cat()) return false;
       state.end = 1 - state.end;
       note("shuffle");
       return true;
     },
 
-    /** Walks to another seat, leaving unfinished whatever is out. */
+    /** Walks to another seat, packing up whatever is out. */
     walkTo(next) {
       if (state.phase !== "sitting" || next === state.seat) return false;
-      if (state.out) spoil("left");
+      if (state.out) putAway("left");
       const minutes = afternoon.walk(state.seat, next);
       note("leave", { to: next });
       for (let i = 0; i < minutes; i++) state.strip.push("walk");
-      state.t += minutes;
-      state.seat = next;
+      Object.assign(state, { t: state.t + minutes, seat: next, twig: null, caller: null, company: null, dog: false });
+      makeRoom();
       note("sit");
       if (state.t >= afternoon.sunset) finish("sunset");
       return true;
@@ -79,28 +115,83 @@ export function createRound(afternoon, { seat, end = 1 }) {
 
     goHome() { if (state.phase !== "over") finish("home"); },
 
-    /** Lets time go by on the bench, stopping early when something happens. Returns the minutes that passed. */
-    pass(minutes) {
+    /** Plants a twig where the edge of the shade should be in ten minutes. Says why not, or nothing when it is in. */
+    plant(x, y) {
+      if (state.phase !== "sitting" || state.out?.kind === "doze") return "asleep";
+      if (state.twig) return "one";
+      if (Math.hypot(x - world.seats[state.seat].x, y - world.seats[state.seat].y) < OWN) return "own";
+      state.twig = { x, y, t: state.t, lit: lit(x, y, state.t) };
+      note("twig");
+      return null;
+    },
+
+    /** Spends an earned look at the shade to come. */
+    lookAhead() {
+      if (!state.ahead || state.phase !== "sitting") return false;
+      state.ahead--;
+      note("ahead");
+      return true;
+    },
+
+    /** A clue solved is a few minutes less crossword. */
+    solve() {
+      if (state.out?.kind !== "crossword" || state.out.solved >= CLUES) return false;
+      state.out.solved++;
+      state.out.minutes = Math.max(state.out.done + 0.5, state.out.minutes - CLUE);
+      note("solved");
+      return true;
+    },
+
+    /** Yes or no to whoever is standing there. */
+    answer(yes) {
+      const { caller } = state;
+      if (!caller) return null;
+      state.caller = null;
+      note("answer", { who: caller.type, yes });
+      if (!yes) { state.refused++; return { caller }; }
+      if (caller.type === "dog") { state.sandwich = false; state.dog = true; state.fed++; return { caller }; }
+      state.shared++;
+      state.company = { until: state.t + caller.stays, who: caller.who };
+      const told = tip();
+      if (told) state.tips.push(told);
+      return { caller, tip: told };
+    },
+
+    /**
+     * Lets time go by on the bench, stopping early when something happens. Returns the minutes that passed. With `peeking`
+     * a dozer has one eye open: the shade still counts and the sleep does not.
+     */
+    pass(minutes, { peeking = false } = {}) {
       let left = minutes;
-      while (left > 1e-9 && state.phase === "sitting") {
-        const step = Math.min(left, Math.floor(state.t + 1 + 1e-9) - state.t), now = light();
-        if (Math.floor(state.t + 1e-9) - afternoon.start >= state.strip.length) state.strip.push(now);
+      while (left > EPS && state.phase === "sitting" && !state.caller) {
+        const step = Math.min(left, Math.floor(state.t * 2 + 1 + 1e-6) / 2 - state.t), now = light();
+        if (Math.floor(state.t + 1e-6) - afternoon.start >= state.strip.length) state.strip.push(now);
         state.t += step;
         left -= step;
+        const before = state.log.length;
+        watch();
+        if (state.company && state.t >= state.company.until) { state.company = null; note("alone"); }
         if (state.out) {
           const { out } = state;
-          out.done += step;
-          out.chill += step * chillOf(now);
-          if (out.chill >= CHILL - 1e-9) { spoil("shade"); break; }
-          if (out.done >= out.minutes - 1e-9) {
-            state.warm += out.minutes;
-            state.finished.push({ kind: out.kind, seat: state.seat, t: state.t });
+          if (!peeking) out.done += step;
+          out.chill += step * (THINGS[out.kind].cold ? afternoon.warming : afternoon.chill)(now);
+          if (out.chill >= round.limit() - EPS) {
+            state.spoiled.push({ kind: out.kind, seat: state.seat, t: state.t });
+            note("spoiled", { kind: out.kind });
             state.out = null;
+          } else if (out.done >= out.minutes - EPS) {
+            state.warm += THINGS[out.kind].minutes;
+            state.finished.push({ kind: out.kind, seat: state.seat, t: state.t });
             note("finished", { kind: out.kind });
-            break;
+            state.out = null;
+          } else if (out.kind !== "doze" && callers.length && state.t >= callers[0].t && !state.company && !cat()) {
+            const caller = callers.shift();
+            // A dog is only interested in a sandwich.
+            if (caller.type !== "dog" || state.sandwich) { state.caller = caller; note("caller", { who: caller.type }); }
           }
         }
-        if (state.t >= afternoon.sunset - 1e-9) finish("sunset");
+        if (state.t >= afternoon.sunset - EPS) finish("sunset");
+        if (state.log.length > before) break;
       }
       // Being on the last lit bench when its sun goes is worth remembering.
       if (state.seat === afternoon.last.seat && state.t >= afternoon.last.t) state.stayed = true;

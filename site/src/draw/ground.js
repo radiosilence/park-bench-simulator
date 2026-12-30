@@ -146,11 +146,11 @@ export function createGround(world, plate, palette, { cells = 200 } = {}) {
 
         // Look back: the present edge stays behind in chalk.
         if (uChalk > 0.0) {
-          vec2 n = (at - uNearBox.xy) / uNearBox.zw;
-          vec4 e = texture(uNearB, n);
+          vec2 n = (at - uNearBox.xy) / uNearBox.zw, rim = min(n, 1.0 - n);
+          vec4 e = min(rim.x, rim.y) > 0.01 ? texture(uNearB, n) : texture(uFarB, at / uWorld);
           float a = max(e.r, e.g), w = fwidth(a);
           float line = 1.0 - smoothstep(1.2, 2.2, abs(a) / max(w, 1e-4));
-          c = mix(c, vec3(1.0, 0.98, 0.92), line * uChalk * step(w, 0.6) * step(0.25, noise2(at * 9.0)) * (1.0 - smoothstep(20.0, 45.0, d)));
+          c = mix(c, vec3(1.0, 0.98, 0.92), line * uChalk * step(w, uChalkFar > 0.5 ? 4.0 : 0.6) * step(0.25, noise2(at * (uChalkFar > 0.5 ? 1.5 : 9.0))) * max(uChalkFar, 1.0 - smoothstep(20.0, 45.0, d)));
         }
         gl_FragColor = vec4(c, 1.0);
       }`,

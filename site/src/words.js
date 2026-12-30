@@ -1,47 +1,105 @@
-export const NAMES = { orange: "Orange", tea: "Flask of tea", crossword: "Crossword", chapter: "Chapter", doze: "Doze" };
+import { THINGS } from "./sim/things.js";
+
+export const NAMES = { orange: "Orange", tea: "Flask of tea", lager: "Can of lager", knitting: "Knitting", crossword: "Crossword", radio: "The football", chapter: "Chapter", doze: "Doze" };
 
 export const OUT = {
   orange: "You start the peel and try to keep it in one piece.",
   tea: "You pour. Too hot. It's always too hot.",
-  crossword: "One across. You write it in pen.",
-  chapter: "Page 112. You have been on page 112 before.",
+  lager: "Półcień. Cold from the bag. Keep it out of the sun or you'll be drinking soup.",
+  knitting: "Row one. It's a scarf. It has always been a scarf.",
+  crossword: "You do it in pen.",
+  radio: "Second half. You turn it down so nobody knows you care.",
   doze: "Hat down. You'll just rest your eyes.",
 };
 export const DONE = {
   orange: "Orange finished. Your hands will smell of it till Friday.",
   tea: "Tea finished, warm to the last inch.",
+  lager: "Lager finished, cold all the way down. You crush the can with one hand and it hurts.",
+  knitting: "Eight inches of scarf. Somebody's getting it for Christmas.",
   crossword: "Crossword done. Fourteen down is a guess, and it stays between us.",
-  chapter: "Chapter finished. It was the brother all along.",
+  radio: "Full time. You breathe out for the first time since the hour mark.",
+  chapter: "End of the chapter.",
   doze: "You wake up warm, with the brim of your hat printed on your nose.",
 };
 export const LOST = {
-  shade: {
-    orange: "The sun's gone round. Nobody wants a cold orange.",
-    tea: "The sun's gone round. The tea is cold.",
-    crossword: "The sun's gone round, and you've lost the will for nine letters.",
-    chapter: "The sun's gone round. You read the same line four times.",
-    doze: "You wake up freezing, in the shade, with a pigeon looking at you.",
-  },
-  left: {
-    orange: "You leave half an orange for the ants.",
-    tea: "You tip the tea out on the grass.",
-    crossword: "You fold up the crossword, unsolved.",
-    chapter: "You turn down the corner of the page, like an animal.",
-    doze: "You sit up. That didn't count as sleep.",
-  },
+  orange: "The sun's gone round. Nobody wants a cold orange.",
+  tea: "The sun's gone round. The tea is cold.",
+  lager: "The sun's found the can. It's warm. You pour it out for the ants, who take it well.",
+  knitting: "The sun's gone round, and you've dropped a stitch you can't feel your way back to.",
+  crossword: "The sun's gone round, and you've lost the will for nine letters.",
+  radio: "The sun's gone round. You're too cold to care who wins.",
+  chapter: "The sun's gone round. You've read the same line four times.",
+  doze: "You wake up freezing, in the shade, with a pigeon looking at you.",
+};
+export const PACKED = {
+  orange: "You wrap up the other half for later. There is no later for an orange.",
+  tea: "Lid back on. Half a flask of tea, warm while it lasted.",
+  lager: "You pour the rest into a hedge, with respect.",
+  knitting: "You wind it up mid-row and hope you remember where you were.",
+  crossword: "You fold it up half done, with the top corner looking good.",
+  radio: "You switch off at nil-nil. Now you'll never sleep.",
+  chapter: "You turn down the corner of the page, like an animal.",
+  doze: "You sit up. That was half a sleep, and half a sleep counts for half.",
 };
 export const USED = "You've done your thing here. Time for another bench.";
+export const SOUP = "It's been in the bag since lunch. It's as warm as you are.";
 
-const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+export const TWIGS = {
+  ask: "Point at the ground where the edge of the shade will be in ten minutes.",
+  in: "Twig in. Ten minutes, you reckon.",
+  own: "Too close. That's your own shadow you're guessing at.",
+  far: "You can't reach that far. You're not getting up for it.",
+  right: ["Ten minutes on the nose. You've got your eye in.", "Bang on. Somebody should have been watching.", "The shade touches the twig as if you'd arranged it."],
+  early: (m) => `The shade's there already, in ${m} minute${m === 1 ? "" : "s"}. It's quicker than it looks.`,
+  late: "Ten minutes, and the shade's not there yet. It's slower than it looks.",
+  earned: "That's earned you one look ahead.",
+};
+
+const STRANGERS = [
+  ["Somebody with three bags for life wants to know if anyone's sitting there.", "Anyone sitting here?"],
+  ["A postman with bad knees nods at the other end of the bench.", "Mind if I take the weight off?"],
+  ["Somebody holding a very large houseplant asks whether you could budge up.", "It's heavier than it looks."],
+  ["A jogger, no longer jogging, points at the space beside you and can't speak.", "Please."],
+  ["Somebody in a good coat asks if this bench is taken.", "I've come out to be left alone, too."],
+  ["Somebody with a tartan shopping trolley parks it on your side.", "Shift up, then."],
+];
+export const DOGS = ["A brown dog sits down in front of you and looks at your sandwich.", "A small white dog arrives and looks at your sandwich as if it were a sunrise.", "A long, low dog comes to a stop and looks through you, at your sandwich."];
+export const ASK = {
+  stranger: { yes: "Budge up", no: "Sorry, it's taken", words: (c) => STRANGERS[c.who % STRANGERS.length][0] },
+  dog: { yes: "Share the sandwich", no: "Not today", words: (c) => DOGS[c.who % DOGS.length] },
+};
+export const NO = { stranger: "They say no problem in a way that means it is one.", dog: "The dog leaves without looking back. You eat the crusts in silence." };
+export const FED = "Gone in one. The dog lies down on your feet, and it's like wearing a loaf.";
+export const TOLD = (place, until) => `“${place} keeps it till ${until},” they say. “I've been coming here years.”`;
+export const ALONE = "They get up, say “right then”, and go. You can shuffle again.";
+export const CAT = "There's a cat asleep on the other end. You don't move a cat.";
+export const TAKEN = "There's somebody sitting there now.";
+
+const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 export const dateWords = ({ y, m, d }) => LONG.format(Date.UTC(y, m - 1, d));
+export const shortDate = ({ y, m, d }) => SHORT.format(Date.UTC(y, m - 1, d));
 export const clockWords = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
+const HOURS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];
+const PARTS = { 5: "five past", 10: "ten past", 15: "quarter past", 20: "twenty past", 25: "twenty-five past", 30: "half past", 35: "twenty-five to", 40: "twenty to", 45: "quarter to", 50: "ten to", 55: "five to" };
+/** The way a person says it, rounded down so that nobody's word is worth less than the sun. */
+export function spokenTime(minutes) {
+  const m = Math.floor(minutes / 5) * 5, past = m % 60, hour = Math.floor(m / 60) + (past > 30 ? 1 : 0);
+  return past ? `${PARTS[past]} ${HOURS[hour % 12]}` : `${HOURS[hour % 12]} o'clock`;
+}
+export const totalOf = (bag) => bag.reduce((n, k) => n + THINGS[k].minutes, 0);
+export const listed = (things) => things.map((f) => NAMES[f.kind ?? f].toLowerCase()).join(", ");
 
 /** A seat by where it is, since the map gives benches no names. */
 export function seatWords(world, seat) {
+  const words = world.place === "catford" ? catford(seat) : park(world, seat);
+  return words[0].toUpperCase() + words.slice(1);
+}
+const what = (seat) => ({ table: "picnic table", front: "bench outside the pub", garden: "bench in the pub garden" })[seat.kind] ?? "bench";
+function park(world, seat) {
   const near = (x, y) => Math.hypot(seat.x - x, seat.y - y);
   const lake = Math.min(...world.water[0].map(([x, y]) => near(x, y))), pond = Math.min(...world.water.at(-1).map(([x, y]) => near(x, y)));
-  const what = seat.kind === "table" ? "picnic table" : "bench";
   const place = near(515, 820) < 60 ? "by the mansion" : near(650, 955) < 40 ? "between the hedges" : near(602, 942) < 25 ? "by the long wall" : lake < 25 ? "on the lake" : lake < 75 ? "above the lake"
     : pond < 90 ? "by the far pond" : seat.y < 660 ? "on the south lawns" : seat.x > 1000 ? "along the woods" : "in the middle of the park";
-  return `${what[0].toUpperCase()}${what.slice(1)} ${place}`;
+  return `${what(seat)} ${place}`;
 }
+const catford = (seat) => (seat.kind === "front" || seat.kind === "garden" ? `${what(seat)}${seat.near ? ` ${seat.near}` : ""}` : `${what(seat)} ${seat.near ?? "in Catford"}`);

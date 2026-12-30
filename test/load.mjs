@@ -3,6 +3,8 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { buildWorld } from "../site/src/sim/world.js";
 
-export const DATA = path.join(import.meta.dirname, "../site/data/park");
-const gunzip = (f) => new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(DATA, f))));
-export const loadPark = () => buildWorld(JSON.parse(fs.readFileSync(path.join(DATA, "scene.json"), "utf8")), gunzip("ground.gz"), gunzip("above.gz"), gunzip("under.gz"));
+export const DATA = path.join(import.meta.dirname, "../site/data");
+export function loadPlace(place) {
+  const read = (f) => fs.readFileSync(path.join(DATA, place, f)), gunzip = (f) => new Uint8Array(zlib.gunzipSync(read(f)));
+  return buildWorld(JSON.parse(read("scene.json")), gunzip("ground.gz"), gunzip("above.gz"), gunzip("under.gz"));
+}

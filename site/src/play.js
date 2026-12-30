@@ -1,0 +1,551 @@
+import * as THREE from "three";
+import { heightAt } from "./sim/world.js";
+import { createAfternoon, sitterAt, SUN, DAPPLE, SHADE } from "./sim/afternoon.js";
+import { createRound } from "./sim/round.js";
+import { planDay, dice } from "./sim/plan.js";
+import { bestRoute } from "./sim/route.js";
+import { lightAt } from "./sim/shade.js";
+import { THINGS, PACE, BACK, AHEAD, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { createStage } from "./draw/stage.js";
+import { groundAlong } from "./draw/twig.js";
+import { ICONS } from "./icons.js";
+import { NOVEL, FOOTBALL, CLUES, BOOK } from "./reading.js";
+import * as W from "./words.js";
+import { recall, remember } from "./store.js";
+
+const $ = (id) => document.getElementById(id);
+const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
+const REACH = 9; // metres a twig can be thrown
+
+/**
+ * One afternoon at one place, from the first bench to the replay. `options` fixes any part of it: the date, the plan of
+ * the day, and with `params` one exact moment.
+ */
+export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, onOver = () => {}, onLeave = () => {} }) {
+  const number = (k, d) => (params.get(k) ? +params.get(k) : d), has = (k) => params.has(k), still = has("still");
+  const afternoon = createAfternoon(world, date, { start: options.start }), print = $("print");
+  const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
+  if (has("seat")) Object.assign(plan, { seat: clamp(number("seat", 0), 0, world.seats.length - 1), end: number("end", 1) > 0 ? 1 : 0 });
+  const stage = createStage(renderer, afternoon, { phone }), round = createRound(afternoon, plan), { state } = round;
+  const clockAt = params.get("t")?.split(":").map(Number), startAt = clockAt && clockAt[0] * 60 + (clockAt[1] || 0);
+  if (startAt) state.t = clamp(startAt, afternoon.start, afternoon.sunset - 1);
+  const stop = new AbortController(), listen = (el, type, fn, more = {}) => el.addEventListener(type, fn, { signal: stop.signal, ...more });
+  const chance = dice(`words ${plan.seed}`), any = (list) => list[Math.floor(chance() * list.length)];
+
+  let mode = "opening", look = { yaw: number("yaw", 0), pitch: number("pitch", -14) }, slide = state.end * 2 - 1, lids = 0, flight = null;
+  let back = 0, shift = 0, held = null, chalk = 0, hurry = false, aiming = null, over = null, replay = null, chosen = null, heard = state.log.length, line = -1, solving = null;
+  const seat = () => world.seats[state.seat], seatName = (i) => W.seatWords(world, world.seats[i]);
+  let said = "";
+  const say = (words) => { said = words; $("says").textContent = words; };
+
+  // --- the camera
+  const pose = (position, yaw, pitch, fov) => ({ position, yaw, pitch, fov });
+  /** The print is wider or taller than the view was composed for, so the shorter side keeps its angle. */
+  const spread = (fov) => (stage.camera.aspect >= 1.2 ? fov : 2 * Math.atan(Math.tan((fov * rad) / 2) * Math.min(1.35, 1.2 / stage.camera.aspect)) / rad);
+  const seated = () => pose(stage.seats.eye(seat(), slide), seat().f + look.yaw, look.pitch, number("fov", 64));
+  function above() {
+    const { x, y, yaw, high, tilt = 46 } = over, away = high / Math.tan(tilt * rad);
+    return pose(new THREE.Vector3(x - Math.sin(yaw * rad) * away, heightAt(world, clamp(x, 1, world.w - 2), clamp(y, 1, world.h - 2)) + high, -(y - Math.cos(yaw * rad) * away)), yaw, -tilt, 50);
+  }
+  function aim(p) {
+    const { camera } = stage, fov = spread(p.fov);
+    camera.position.copy(p.position);
+    camera.rotation.set(p.pitch * rad, -p.yaw * rad, 0, "YXZ");
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  }
+  function between(a, b, k) {
+    const turn = ((((b.yaw - a.yaw) % 360) + 540) % 360) - 180;
+    return pose(a.position.clone().lerp(b.position, k), a.yaw + turn * k, a.pitch + (b.pitch - a.pitch) * k, a.fov + (b.fov - a.fov) * k);
+  }
+  /** Moves the camera, and the hands of the clock with it, then calls `then`. Cuts instead when motion is unwelcome. */
+  function fly(from, to, seconds, then, clock = [state.t, state.t]) { flight = { from, to, k: 0, seconds: calm ? 0.01 : seconds, then, clock }; }
+
+  // --- decisions
+  const free = () => mode === "seat" && !state.caller && !aiming && !flight;
+  function takeOut(kind) {
+    if (!free() || state.out) return;
+    if (state.used.has(state.seat)) return say(W.USED);
+    if (state.bag[kind] && round.warm(kind)) return say(W.SOUP);
+    if (round.takeOut(kind)) { line = -1; sound?.play(kind); say(W.OUT[kind] ?? ""); if (kind === "crossword") nextClue(); }
+    drawBag();
+  }
+  function shuffle() {
+    if (!free()) return;
+    if (round.cat()) return say(W.CAT);
+    if (state.company) return say(W.TAKEN);
+    if (!round.shuffle()) return;
+    sound?.play("shuffle");
+    say(round.light() === SUN ? "You shuffle along, into the sun." : round.light() === DAPPLE ? "You shuffle along, under the leaves." : "You shuffle along, into the shade.");
+  }
+  function packUp() { if (free() && round.packUp()) { react(); drawBag(); } }
+  function getUp() {
+    if (!free()) return;
+    over = { x: seat().x, y: seat().y, yaw: seat().f + look.yaw, high: 95 };
+    chosen = null;
+    mode = "moving";
+    look.pitch = clamp(look.pitch, -40, 10);
+    stage.seats.enlarge(3);
+    fly(seated(), above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); say("Every shadow as it is now. Pick a bench; the walk costs daylight."); choose(nearestTo(null)); });
+    drawBag();
+  }
+  function sitDown(next) {
+    if (mode !== "up" || flight) return;
+    release();
+    const from = above(), t = state.t;
+    $("benches").hidden = true;
+    mode = "moving";
+    if (next !== state.seat) { round.walkTo(next); slide = state.end * 2 - 1; look = { yaw: 0, pitch: -14 }; sound?.play("walk"); }
+    stage.settle(seat());
+    stage.seats.enlarge(1);
+    fly(from, seated(), next === undefined || t === state.t ? 1.2 : 2.4, () => {
+      mode = "seat";
+      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}`);
+      react();
+      drawBag();
+    }, [t, state.t]);
+    drawBag();
+  }
+  function answer(yes) {
+    const told = round.answer(yes);
+    if (!told) return;
+    const { type } = told.caller;
+    say(!yes ? W.NO[type] : type === "dog" ? W.FED : told.tip ? W.TOLD(seatName(told.tip.seat), W.spokenTime(told.tip.until)) : "They sit down with a noise like a sofa.");
+    heard = state.log.length;
+    stage.company?.answered(told.caller, yes);
+    sound?.play(yes ? type : "no");
+    drawBag();
+    if (document.activeElement === document.body) print.focus({ preventScroll: true });
+  }
+  $("yes").onclick = () => answer(true);
+  $("no").onclick = () => answer(false);
+
+  // --- looking back, and ahead
+  function look1(way, on) {
+    if (on && state.out?.kind === "doze" && way === "back" && mode === "seat") { held = "peek"; return drawBag(); }
+    if (on) {
+      if (held || aiming || flight || state.caller || (mode !== "seat" && mode !== "up") || state.out?.kind === "doze") return;
+      if (way === "ahead" && !round.lookAhead()) return;
+      held = way;
+      const minutes = way === "ahead" ? AHEAD : mode === "up" ? BACK.above : BACK.seat;
+      shift = way === "ahead" ? Math.min(minutes, afternoon.sunset - 1 - Math.ceil(state.t)) : -minutes;
+      say(way === "ahead" ? "Half an hour from now the shade will be here. The chalk is where it is now." : `${mode === "up" ? "Half an hour" : "Ten minutes"} ago the shade was here. The chalk is where it is now.`);
+    } else if (held === way || held === "peek") {
+      if (held !== "peek") say(held === "ahead" ? "That's what's coming." : `That's ${shift === -BACK.above ? "half an hour" : "ten minutes"} of shade.`);
+      held = null;
+    }
+    drawBag();
+  }
+  const release = () => { if (held) look1(held === "peek" ? "back" : held, false); };
+  for (const way of ["back", "ahead"]) {
+    listen($(way), "pointerdown", (ev) => { $(way).setPointerCapture(ev.pointerId); look1(way, true); });
+    for (const type of ["pointerup", "pointercancel"]) listen($(way), type, () => look1(way, false));
+    listen($(way), "contextmenu", (ev) => ev.preventDefault());
+    // Assistive technology clicks without a pointer, and a click cannot be held, so there it switches.
+    listen($(way), "click", (ev) => { if (ev.detail === 0) look1(way, !held); });
+  }
+
+  // --- reckoning: a twig where the edge will be
+  function reckon(on = !aiming) {
+    if (on && (!free() || state.twig || state.out?.kind === "doze")) return;
+    aiming = on ? { u: 0, v: -0.35, spot: null } : null;
+    say(on ? W.TWIGS.ask : "");
+    if (!on) stage.twig.point(null);
+    drawBag();
+  }
+  function plant() {
+    const { spot } = aiming;
+    if (!spot || spot.distance > REACH) return say(W.TWIGS.far);
+    const why = round.plant(spot.x, spot.y);
+    if (why === "own") return say(W.TWIGS.own);
+    aiming = null;
+    stage.twig.point(null);
+    stage.twig.stand(state.twig);
+    heard = state.log.length;
+    sound?.play("twig");
+    say(W.TWIGS.in);
+    drawBag();
+  }
+
+  // --- the crossword
+  function nextClue() {
+    if (state.out?.kind !== "crossword" || state.out.solved >= CLUE_COUNT) { solving = null; return drawBag(); }
+    const [words, reply] = CLUES[(plan.seed + recall("clues", 0)) % CLUES.length];
+    remember("clues", recall("clues", 0) + 1);
+    solving = { reply, given: 0, since: state.t };
+    $("clue").textContent = `${words} (${reply.length})`;
+    $("letters").value = "";
+    $("letters").maxLength = reply.length;
+    $("letters").style.width = `calc(${reply.length} * 1.002em - 2px)`;
+    $("letters").placeholder = "·".repeat(reply.length);
+    $("letters").setAttribute("aria-label", `${words}, ${reply.length} letters`);
+    drawBag();
+  }
+  listen($("letters"), "input", () => {
+    if (!solving) return;
+    const typed = $("letters").value.toUpperCase().replace(/[^A-Z]/g, "");
+    $("letters").value = typed;
+    if (typed !== solving.reply) return;
+    round.solve();
+    heard = state.log.length;
+    sound?.play("pencil");
+    say(state.out.solved < CLUE_COUNT ? "That's in. Four minutes quicker." : "That's the corner done. The rest fills itself in.");
+    nextClue();
+  });
+  listen($("letters"), "keydown", (ev) => { ev.stopPropagation(); if (ev.key === "Escape" || ev.key === "Enter") print.focus({ preventScroll: true }); });
+  /** Hints come by themselves, a letter at a time, for anyone stuck. */
+  function hint() {
+    if (!solving || state.t - solving.since < 5 * (solving.given + 1) || solving.given >= solving.reply.length - 1) return;
+    solving.given++;
+    $("letters").placeholder = solving.reply.slice(0, solving.given) + "·".repeat(solving.reply.length - solving.given);
+  }
+
+  // --- the margin
+  $("bag").innerHTML = plan.bag.map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b>${W.NAMES[k]}</b><span></span></button>`).join("");
+  const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind, b]));
+  function drawBag() {
+    const asleep = state.out?.kind === "doze", ready = mode === "seat" && !state.caller && !aiming;
+    for (const [kind, b] of Object.entries(bagButtons)) {
+      const isOut = state.out?.kind === kind, find = (list) => list.find((f) => f.kind === kind), done = find(state.finished), lost = find(state.spoiled), packed = find(state.packed), soup = state.bag[kind] && round.warm(kind);
+      b.className = isOut ? "out" : done ? "done" : packed ? "packed" : lost || soup ? "lost" : "";
+      b.disabled = isOut || !!done || !!lost || !!packed || !!soup || !!state.out || !ready;
+      b.querySelector("span").textContent = done ? "done" : packed ? `${packed.minutes} min kept` : lost ? "spoiled" : soup ? "gone warm" : THINGS[kind].keeps && !isOut ? `${THINGS[kind].minutes} min, shade` : `${isOut ? state.out.minutes : THINGS[kind].minutes} min`;
+    }
+    $("shuffle").disabled = !ready || asleep;
+    $("reckon").disabled = !(ready || aiming) || asleep || !!state.twig;
+    $("reckon").classList.toggle("held", !!aiming);
+    $("back").disabled = !(ready || mode === "up");
+    $("back").firstChild.textContent = asleep ? "Open one eye" : "Look back";
+    $("back").classList.toggle("held", held === "back" || held === "peek");
+    $("ahead").hidden = !state.ahead && held !== "ahead";
+    $("ahead").disabled = !(ready || mode === "up") || asleep;
+    $("ahead").firstChild.textContent = state.ahead > 1 ? `Look ahead, ${state.ahead}` : "Look ahead";
+    $("ahead").classList.toggle("held", held === "ahead");
+    $("pack").hidden = !state.out;
+    $("pack").disabled = !ready;
+    $("pack").firstChild.textContent = asleep ? "Wake up" : "Pack up";
+    $("up").disabled = !(ready || (mode === "up" && !flight));
+    $("up").firstChild.textContent = mode === "up" ? "Sit" : "Get up";
+    $("ask").hidden = !state.caller;
+    if (state.caller) { $("yes").textContent = W.ASK[state.caller.type].yes; $("no").textContent = W.ASK[state.caller.type].no; }
+    $("scrap").hidden = !solving || state.out?.kind !== "crossword" || mode !== "seat";
+    stage.seats.things.show(state.out?.kind ?? null, state.out ? state.out.done / state.out.minutes : 0);
+  }
+  listen($("bag"), "click", (ev) => { const b = ev.target.closest("button"); if (b) takeOut(b.dataset.kind); });
+  listen($("shuffle"), "click", shuffle);
+  listen($("reckon"), "click", () => reckon());
+  listen($("pack"), "click", packUp);
+  listen($("up"), "click", () => (mode === "up" ? sitDown(chosen ?? state.seat) : getUp()));
+
+  /** Tells the player what has happened since it was last asked. */
+  function react() {
+    const book = recall("book", 0);
+    for (; heard < state.log.length; heard++) {
+      const e = state.log[heard];
+      if (e.type === "finished") {
+        say(e.kind === "chapter" ? NOVEL[book % NOVEL.length].at(-1) : W.DONE[e.kind]);
+        if (e.kind === "chapter") remember("book", book + 1);
+        jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${W.clockWords(e.t)}`);
+        sound?.play("done");
+      }
+      if (e.type === "spoiled") { say(W.LOST[e.kind]); jot(e.seat, `lost the ${W.NAMES[e.kind].replace(/^(The|Can of|Flask of) /, "").toLowerCase()}, ${W.clockWords(e.t)}`); sound?.play("lost"); }
+      if (e.type === "packed" && e.why !== "sunset") { say(W.PACKED[e.kind]); jot(e.seat, `packed up at ${W.clockWords(e.t)}`); }
+      if (e.type === "caller") { say(W.ASK[e.who].words(state.caller)); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); }
+      if (e.type === "alone") { say(W.ALONE); stage.company?.left(); }
+      if (e.type === "reckoned") {
+        say(e.right ? `${any(W.TWIGS.right)} ${W.TWIGS.earned}` : e.after === null ? W.TWIGS.late : W.TWIGS.early(Math.max(1, Math.round(e.after))));
+        if (e.right) sound?.play("right");
+        stage.twig.stand(null);
+      }
+    }
+    if (!state.twig) stage.twig.stand(null);
+    drawBag();
+    if (state.phase === "over") finish();
+  }
+  /** A pencilled note on the map, there next time you look. */
+  function jot(at, words) {
+    const all = recall("notes", {}), here = (all[world.place] ??= {});
+    here[world.seats[at].id] = `${words}, ${W.shortDate(date)}`;
+    remember("notes", all);
+  }
+  /** What the book says, or the match, as it goes along. */
+  function readOn() {
+    const { out } = state;
+    if (!out || (out.kind !== "chapter" && out.kind !== "radio") || state.caller) return;
+    const lines = out.kind === "radio" ? FOOTBALL : NOVEL[recall("book", 0) % NOVEL.length], n = Math.min(lines.length - (out.kind === "chapter" ? 2 : 1), Math.floor((out.done / out.minutes) * (lines.length - (out.kind === "chapter" ? 1 : 0))));
+    if (n === line) return;
+    line = n;
+    say(out.kind === "chapter" && n === 0 ? `${BOOK}, chapter ${(recall("book", 0) % NOVEL.length) + 1}. ${lines[0]}` : lines[n]);
+  }
+
+  // --- benches seen from above
+  $("benches").innerHTML = world.seats.map((s, i) => `<button type="button" data-seat="${i}"><i></i>${ICONS.bench}<b></b></button>`).join("");
+  $("benches").hidden = true;
+  const benchButtons = [...$("benches").children], projected = world.seats.map(() => ({ x: 0, y: 0, shown: false }));
+  function drawBenches() {
+    $("benches").hidden = false;
+    const notes = recall("notes", {})[world.place] ?? {};
+    benchButtons.forEach((b, i) => {
+      const walk = afternoon.walk(state.seat, i), here = i === state.seat, told = state.tips.find((t) => t.seat === i), note = notes[world.seats[i].id];
+      b.classList.toggle("used", state.used.has(i));
+      b.classList.toggle("told", !!told);
+      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}`}${told ? `<small>sun till ${W.spokenTime(told.until)}, they said</small>` : ""}${note ? `<small>${note}</small>` : ""}`;
+    });
+  }
+  function choose(i) {
+    chosen = i;
+    benchButtons.forEach((b, k) => b.classList.toggle("chosen", k === i));
+    if (document.activeElement?.closest("#benches") && i !== null) benchButtons[i].focus({ preventScroll: true });
+  }
+  const gap = (i) => Math.hypot(world.seats[i].x - seat().x, world.seats[i].y - seat().y);
+  /** The next bench on screen in a direction, or the nearest one that still has something to offer. */
+  function nearestTo(direction) {
+    if (!direction) return world.seats.map((_, i) => i).filter((i) => !state.used.has(i) && i !== state.seat).reduce((a, b) => (gap(b) < gap(a) ? b : a));
+    const from = projected[chosen ?? state.seat];
+    let best = chosen, near = Infinity;
+    projected.forEach((p, i) => {
+      if (!p.shown || i === chosen) return;
+      const dx = p.x - from.x, dy = p.y - from.y, along = dx * direction[0] + dy * direction[1], aside = Math.abs(dx * direction[1] - dy * direction[0]);
+      if (along > 4 && along + aside * 2.2 < near) { near = along + aside * 2.2; best = i; }
+    });
+    return best;
+  }
+  listen($("benches"), "click", (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    // A finger cannot hover, so its first tap names the bench and its second sits on it.
+    if (ev.detail && phone && chosen !== +b.dataset.seat) return choose(+b.dataset.seat);
+    sitDown(+b.dataset.seat);
+  });
+  listen($("benches"), "pointerover", (ev) => { const b = ev.target.closest("button"); if (b && ev.pointerType === "mouse") choose(+b.dataset.seat); });
+  listen($("benches"), "focusin", (ev) => { const b = ev.target.closest("button"); if (b) choose(+b.dataset.seat); });
+  const spot = new THREE.Vector3();
+  function project(x, y, up = 0) {
+    spot.set(x, heightAt(world, x, y) + up, -y).project(stage.camera);
+    return { x: ((spot.x + 1) / 2) * print.clientWidth, y: ((1 - spot.y) / 2) * print.clientHeight, shown: spot.z < 1 && Math.abs(spot.x) < 0.98 && Math.abs(spot.y) < 0.96 };
+  }
+  function placeBenches() {
+    const pins = [];
+    world.seats.forEach((s, i) => { const p = (projected[i] = project(s.x, s.y, 2)); p.at = [p.x, p.y - 34]; if (p.shown) pins.push(p); });
+    // Benches stand in rows, so their signs shuffle apart until each can be read, on a line back to its bench.
+    for (let pass = 0; pass < 24; pass++) for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
+      const a = pins[i].at, b = pins[j].at, dx = b[0] - a[0] || 0.01 * (j - i), dy = b[1] - a[1], l = Math.hypot(dx, dy);
+      if (l >= 31) continue;
+      const push = (31 - l) / 2 / Math.max(l, 0.01), px = dx * push, py = dy * push * 0.6;
+      a[0] -= px; a[1] -= py; b[0] += px; b[1] += py;
+    }
+    benchButtons.forEach((b, i) => {
+      const p = projected[i];
+      b.style.visibility = p.shown ? "" : "hidden";
+      if (!p.shown) return;
+      const [x, y] = p.at, dx = p.x - x, dy = p.y - y;
+      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      b.firstChild.style.height = `${Math.hypot(dx, dy).toFixed(1)}px`;
+      b.firstChild.style.transform = `rotate(${(-Math.atan2(dx, dy)).toFixed(3)}rad)`;
+      b.classList.toggle("low", y < 90);
+      b.style.setProperty("--slip", `${clamp(0, 130 - x, print.clientWidth - 130 - x).toFixed(0)}px`);
+    });
+  }
+
+  // --- the end of the afternoon
+  function finish() {
+    if (mode === "end") return;
+    release();
+    mode = "end";
+    aiming = solving = null;
+    const best = bestRoute(afternoon, plan.seat, { bag: plan.bag }), sits = state.log.filter((e) => e.type === "sit").map((e) => e.seat), places = [plan.seat, ...sits, ...best.steps.map((s) => s.seat)].map((s) => world.seats[s]);
+    const mid = (key) => (Math.min(...places.map((p) => p[key])) + Math.max(...places.map((p) => p[key]))) / 2, from = seated();
+    over = { x: mid("x"), y: mid("y"), yaw: 0, high: 130, tilt: 62 };
+    // Rise until both routes fit on the print, whatever its shape.
+    const fits = () => { aim(above()); stage.camera.updateMatrixWorld(); return places.every((p) => { const q = project(p.x, p.y, 3); return q.x > 24 && q.y > 24 && q.x < print.clientWidth - 24 && q.y < print.clientHeight - 24 && q.shown; }); };
+    while (!fits() && over.high < 1500) over.high *= 1.08;
+    over.high *= 1.06;
+    replay = { t: afternoon.start, best, done: false };
+    lids = 0;
+    $("margin").hidden = true;
+    $("benches").hidden = $("scrap").hidden = true;
+    stage.settle(null);
+    stage.seats.sit(null);
+    stage.twig.stand(null);
+    stage.seats.enlarge(5);
+    if (!still) { const all = recall("best", {}), key = world.place; all[key] = Math.max(all[key] ?? 0, state.warm); remember("best", all); }
+    fly(from, above(), 2.2, () => {}, [state.t, afternoon.start]);
+    onOver({ round, afternoon, plan, best, date, world });
+  }
+  function drawRoutes() {
+    const path = (stops) => stops.map((s, i) => { const p = project(world.seats[s].x, world.seats[s].y, 3); return `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join("");
+    const mine = state.log.filter((e) => e.type === "sit" && e.t <= replay.t + 1).map((e) => e.seat);
+    $("yours").setAttribute("d", path(mine.length > 1 ? mine : [plan.seat, plan.seat]));
+    $("best").setAttribute("d", path([plan.seat, ...replay.best.steps.filter((s) => s.start <= replay.t + 1).map((s) => s.seat)]));
+  }
+
+  // --- hands
+  let drag = null;
+  const inPrint = (ev) => { const box = print.getBoundingClientRect(); return [((ev.clientX - box.left) / box.width) * 2 - 1, 1 - ((ev.clientY - box.top) / box.height) * 2]; };
+  listen(print, "pointerdown", (ev) => {
+    if (ev.target.closest("button, #panel, #scrap")) return;
+    drag = { x: ev.clientX, y: ev.clientY, far: 0, since: performance.now() };
+    if (aiming) [aiming.u, aiming.v] = inPrint(ev);
+    print.setPointerCapture(ev.pointerId);
+  });
+  listen(print, "pointermove", (ev) => {
+    if (aiming && (ev.pointerType === "mouse" || drag)) [aiming.u, aiming.v] = inPrint(ev);
+    if (!drag) return;
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    Object.assign(drag, { x: ev.clientX, y: ev.clientY, far: drag.far + Math.hypot(dx, dy) });
+    if (aiming && ev.pointerType !== "mouse") return;
+    if (mode === "seat") turn(-dx * 0.13, dy * 0.13);
+    if (mode === "up") pan(-dx, dy);
+  });
+  listen(print, "pointerup", () => { const tap = drag && drag.far < 8; drag = null; if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
+  listen(print, "pointercancel", () => { drag = null; });
+  listen(print, "wheel", (ev) => { if (mode === "up") { ev.preventDefault(); over.high = clamp(over.high * Math.exp(ev.deltaY * 0.0012), 45, 420); } }, { passive: false });
+  const turn = (yaw, pitch) => { look.yaw = clamp(look.yaw + yaw, -125, 125); look.pitch = clamp(look.pitch + pitch, -62, 38); };
+  function pan(right, ahead) {
+    const k = over.high * 0.0022, a = over.yaw * rad;
+    over.x = clamp(over.x + (Math.cos(a) * right + Math.sin(a) * ahead) * k, 0, world.w);
+    over.y = clamp(over.y + (-Math.sin(a) * right + Math.cos(a) * ahead) * k, 0, world.h);
+  }
+  const pressed = new Set(), ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  listen(window, "keydown", (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || mode === "opening" || mode === "end" || document.querySelector("dialog[open]")) return;
+    const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key, onButton = ev.target.closest?.("button");
+    if (ARROWS[key]) { ev.preventDefault(); if (mode === "up") choose(nearestTo(ARROWS[key])); else pressed.add(key); return; }
+    if (ev.repeat) return void (key === " " && ev.preventDefault());
+    if (state.caller) { if (key === "y") answer(true); if (key === "n") answer(false); return; }
+    if (key >= "1" && key <= "5") takeOut(plan.bag[key - 1]);
+    else if (key === "s") shuffle();
+    else if (key === "r") reckon();
+    else if (key === "p") packUp();
+    else if (key === "b") look1("back", true);
+    else if (key === "n") look1("ahead", true);
+    else if (key === "u") { if (mode === "up") sitDown(chosen ?? state.seat); else getUp(); }
+    else if (key === "Escape") { if (aiming) reckon(false); else if (mode === "up") sitDown(state.seat); else return; ev.preventDefault(); }
+    else if (key === "Enter" && !onButton) { if (aiming) plant(); else if (mode === "up") sitDown(chosen); }
+    else if (key === " " && !onButton) { ev.preventDefault(); hurry = true; }
+  });
+  listen(window, "keyup", (ev) => { pressed.delete(ev.key); const key = ev.key.toLowerCase(); if (key === " ") hurry = false; if (key === "b") look1("back", false); if (key === "n") look1("ahead", false); });
+  listen(window, "blur", () => { pressed.clear(); hurry = false; release(); });
+
+  function findSpot() {
+    const g = groundAlong(world, stage.camera, aiming.u, aiming.v);
+    aiming.spot = g;
+    stage.twig.point(g && g.distance <= REACH ? g : null);
+  }
+
+  /** Where the nearest shade lies, in words, for anyone who would rather not or cannot look for it. */
+  let told = "";
+  function tellShade() {
+    if (mode !== "seat") return;
+    const p = sitterAt(seat(), slide), sun = afternoon.day.at(state.t), here = lightAt(world, p.x, p.y, sun, 0.05) === SUN;
+    let words = here ? "No shade within ten metres" : "No sun within ten metres";
+    search: for (let r = 0.5; r <= 10; r += 0.5) for (let a = 0; a < 360; a += 30) {
+      const g = (seat().f + a) * rad;
+      if ((lightAt(world, p.x + Math.sin(g) * r, p.y + Math.cos(g) * r, sun, 0.05) === SUN) === here) continue;
+      const side = a < 30 || a > 330 ? "ahead of you" : a < 150 ? "to your right" : a <= 210 ? "behind you" : "to your left";
+      words = `${here ? "Shade" : "Sun"} ${Math.round(r)} metre${Math.round(r) === 1 ? "" : "s"} ${side}`;
+      break search;
+    }
+    const light = round.light(), full = `${light === SUN ? "You are in the sun." : light === DAPPLE ? "You are in dappled shade." : "You are in the shade."} ${words}.`;
+    if (full !== told) $("near").textContent = told = full;
+  }
+
+  let toldAt = 0;
+  function frame(now, dt) {
+    let t = state.t;
+    if (flight) {
+      flight.k = Math.min(1, flight.k + dt / flight.seconds);
+      const k = ease(flight.k);
+      aim(between(flight.from, flight.to, k));
+      t = flight.clock[0] + (flight.clock[1] - flight.clock[0]) * k;
+      if (flight.k === 1) { const { then } = flight; flight = null; then(); }
+    } else if (mode === "seat") {
+      for (const k of pressed) turn(ARROWS[k][0] * 55 * dt, -ARROWS[k][1] * 40 * dt);
+      slide += clamp(state.end * 2 - 1 - slide, -dt * 4, dt * 4);
+      const looking = held === "back" || held === "ahead" || (held === null && back > 0.02);
+      if (!still && !looking && !aiming && !state.caller) {
+        const rush = hurry || (drag && drag.far < 6 && performance.now() - drag.since > 350);
+        round.pass(dt * (rush ? PACE.hurry : PACE[state.out?.kind ?? "idle"]), { peeking: held === "peek" });
+        if (state.log.length > heard || state.phase === "over") react();
+        else if (state.out) stage.seats.things.show(state.out.kind, state.out.done / state.out.minutes);
+        readOn();
+        hint();
+      }
+      t = state.t;
+      if (mode === "seat") aim(seated());
+      if (aiming) { stage.camera.updateMatrixWorld(); findSpot(); }
+    } else if (mode === "up") aim(above());
+    else if (mode === "opening") aim(seated());
+    else if (mode === "end" && !replay.done) {
+      replay.t = Math.min(afternoon.sunset - 1, replay.t + dt * (afternoon.minutes / 12));
+      if (still) replay.t = startAt ?? replay.t;
+      replay.done = replay.t >= afternoon.sunset - 1;
+      aim(above());
+    }
+    if (mode === "end" && !flight) t = replay.t;
+
+    // Shade is marched at whole steps and blended between them.
+    const looking = held === "back" || held === "ahead";
+    back = clamp(back + (looking ? dt : -dt) * (calm ? 100 : 2.2), 0, 1);
+    chalk = looking ? 1 : Math.max(0, chalk - dt * 0.5);
+    stage.plate.uChalk.value = chalk;
+    stage.plate.uChalkFar.value = mode === "up" ? 1 : 0;
+    const step = mode === "end" ? 4 : 1, floor = Math.floor(t / step) * step;
+    if (back > 0) stage.light(t + shift, t, 1 - ease(back));
+    else stage.light(floor, floor + step, calm ? 0 : (t - floor) / step, still ? undefined : floor + step * 2);
+
+    // Seen from above the air is clear; it thickens again on the way down.
+    const { x, y, z } = stage.camera.position, lift = y - heightAt(world, clamp(x, 1, world.w - 2), clamp(-z, 1, world.h - 2));
+    stage.plate.uAir.value = 1 - 0.72 * THREE.MathUtils.smoothstep(lift, 8, 90);
+
+    const lid = stage.press.uniforms, asleep = state.out?.kind === "doze" && mode === "seat" && !state.caller;
+    lids = clamp(lids + (asleep ? dt * (held === "peek" ? -3 : 0.9) : -dt * 1.8), asleep && held === "peek" ? 0.62 : 0, 1);
+    lid.uLids.value = ease(lids);
+    lid.uTime.value = now / 1000;
+    const light = round.light(Math.min(t, afternoon.sunset - 1));
+    lid.uLidLight.value += ((light === SUN ? 1 : light === DAPPLE ? 0.9 - 0.35 * afternoon.leaf : 0) - lid.uLidLight.value) * Math.min(1, dt * 2.5);
+
+    if (mode !== "end") stage.seats.sit(seat(), slide);
+    const beat = Math.floor((now / 1000) * 12) / 12; // everything that moves, moves on twos
+    stage.company?.move(beat, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode });
+    stage.draw(beat);
+    if (mode === "up") placeBenches();
+    if (mode === "end" && !flight) drawRoutes();
+    sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, place: world.place, leaf: afternoon.leaf });
+    if (now - toldAt > 4000) { toldAt = now; tellShade(); }
+    $("clock").textContent = W.clockWords(t);
+    $("place").textContent = W.dateWords(date);
+  }
+
+  // --- begin
+  $("margin").hidden = false;
+  $("ending").hidden = $("ask").hidden = $("scrap").hidden = true;
+  $("yours").setAttribute("d", "");
+  $("best").setAttribute("d", "");
+  stage.settle(seat());
+  say("");
+  const thing = params.get("thing") ?? options.out;
+  if (thing) {
+    state.bag[thing] ??= 1;
+    if (round.takeOut(thing)) state.out.done = number("done", 0) * state.out.minutes;
+    heard = state.log.length;
+    say(options.says ?? W.OUT[thing] ?? "");
+    if (thing === "crossword") nextClue();
+  } else say(options.says ?? `${seatName(state.seat)}.`);
+  drawBag();
+
+  return {
+    stage, afternoon, world, round, plan, frame,
+    get mode() { return mode; },
+    get replaying() { return mode === "end" && !replay.done; },
+    /** Ends the opening pause and lets the clock run. */
+    start() {
+      mode = "seat";
+      drawBag();
+      if (has("back")) { look1("back", true); back = 1; }
+      if (params.get("view") === "up") getUp();
+      if (params.get("view") === "end") { round.goHome(); finish(); }
+    },
+    resize: (w, h, dpr) => stage.resize(w, h, dpr),
+    dispose() { stop.abort(); $("yes").onclick = $("no").onclick = null; stage.dispose(); onLeave(); },
+  };
+}

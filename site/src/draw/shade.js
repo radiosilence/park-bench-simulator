@@ -96,6 +96,7 @@ float shadeInk(vec3 world, float reach) {
 
 const QUAD = /* glsl */ `in vec3 position; out vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 export const NEAR_SPAN = 96;
+const SLICES = 10; // frames over which the next moment is worked out
 
 export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   const half = new Uint16Array(world.field.length);
@@ -107,7 +108,8 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   const target = (size) => new THREE.WebGLRenderTarget(size, Math.round((size * (size === near ? 1 : world.h / world.w))), {
     type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   });
-  const pairs = { near: [target(near), target(near)], far: [target(far), target(far)] };
+  // Three moments of each window: the two on show, and the next one, which is worked out a few rows at a time.
+  const slots = Object.fromEntries([["near", near], ["far", far]].map(([which, size]) => [which, Array.from({ length: 3 }, () => ({ target: target(size), key: null, rows: 0 }))]));
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader: MARCH, depthTest: false, depthWrite: false,
     uniforms: {
@@ -120,26 +122,35 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   quad.frustumCulled = false;
   scene.add(quad);
 
-  const corner = new THREE.Vector2();
-  const stamps = { near: [null, null], far: [null, null] };
+  const corner = new THREE.Vector2(), shown = { near: [], far: [] };
   const uniforms = {
     uField: { value: field }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null },
     uNearBox: { value: new THREE.Vector4(0, 0, NEAR_SPAN, NEAR_SPAN) }, uWorld: { value: material.uniforms.uWorld.value },
     uBlend: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
   };
 
-  function render(which, slot, sun, key) {
-    if (stamps[which][slot] === key) return false;
-    const u = material.uniforms, isNear = which === "near";
-    u.uCorner.value.copy(isNear ? corner : new THREE.Vector2(0, 0));
-    if (isNear) u.uExtent.value.set(NEAR_SPAN, NEAR_SPAN); else u.uExtent.value.set(world.w, world.h);
+  /** Works out `rows` more rows of a slot. */
+  function march(which, slot, sun, rows) {
+    const u = material.uniforms, isNear = which === "near", { target: to } = slot, from = slot.rows;
+    const count = Math.min(rows, to.height - from);
+    if (count <= 0) return false;
+    if (isNear) { u.uCorner.value.copy(corner); u.uExtent.value.set(NEAR_SPAN, NEAR_SPAN); } else { u.uCorner.value.set(0, 0); u.uExtent.value.set(world.w, world.h); }
     u.uSun.value.set(sun.x, sun.y, sun.rise);
     const before = renderer.getRenderTarget();
-    renderer.setRenderTarget(pairs[which][slot]);
+    to.scissor.set(0, from, to.width, count);
+    to.scissorTest = true;
+    renderer.setRenderTarget(to);
     renderer.render(scene, camera);
     renderer.setRenderTarget(before);
-    stamps[which][slot] = key;
+    slot.rows += count;
     return true;
+  }
+  /** The slot for a moment, taking over one that holds nothing in `keep` if there is none yet. */
+  function slotFor(which, key, keep) {
+    const list = slots[which];
+    let slot = list.find((s) => s.key === key);
+    if (!slot) { slot = list.find((s) => s.key === null || !keep.includes(s.key)) ?? list[2]; slot.key = key; slot.rows = 0; }
+    return slot;
   }
 
   return {
@@ -150,23 +161,25 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
       corner.set(Math.round(x) - NEAR_SPAN / 2, Math.round(y) - NEAR_SPAN / 2);
       uniforms.uNearBox.value.set(corner.x, corner.y, NEAR_SPAN, NEAR_SPAN);
       uniforms.uAnchor.value.set(x, z, -y);
-      stamps.near = [null, null];
+      for (const slot of slots.near) slot.key = null;
     },
 
     /**
-     * Shows the shade between two moments of `day`. A pair is kept while the clock runs through it; its later moment
-     * becomes the next pair's earlier one, so running forward costs one march per window per step.
+     * Shows the shade between two moments of `day`. Given the moment that will be wanted `next`, it works out a slice of
+     * it each frame, so that no single frame pays for a whole new minute.
      */
-    show(day, from, to, blend) {
+    show(day, from, to, blend, next = null) {
+      const keep = [from, to, next];
       let drawn = 0;
       for (const which of ["near", "far"]) {
-        const keys = stamps[which], pair = pairs[which];
-        if (keys[0] !== from && keys[1] === from) { pair.reverse(); keys.reverse(); }
-        drawn += render(which, 0, day.at(from), from);
-        drawn += render(which, 1, day.at(to), to);
+        const a = slotFor(which, from, keep), b = slotFor(which, to, keep), all = a.target.height;
+        drawn += march(which, a, day.at(from), all);
+        drawn += march(which, b, day.at(to), all);
+        if (next !== null) march(which, slotFor(which, next, keep), day.at(next), Math.ceil(all / SLICES));
+        shown[which] = [a.target, b.target];
       }
-      [uniforms.uNearA.value, uniforms.uNearB.value] = pairs.near.map((t) => t.texture);
-      [uniforms.uFarA.value, uniforms.uFarB.value] = pairs.far.map((t) => t.texture);
+      [uniforms.uNearA.value, uniforms.uNearB.value] = shown.near.map((t) => t.texture);
+      [uniforms.uFarA.value, uniforms.uFarB.value] = shown.far.map((t) => t.texture);
       uniforms.uBlend.value = blend;
       const sun = day.at(from + (to - from) * blend);
       uniforms.uSunDir.value.set(sun.x, sun.rise, -sun.y).normalize();
@@ -176,12 +189,14 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
     /** The heights over one point as drawn, for checking the picture against the simulation. */
     async read(x, y) {
       const out = [];
-      for (const target of pairs.near) {
+      for (const target of shown.near) {
         const px = new Uint16Array(4), s = target.width / NEAR_SPAN;
         renderer.readRenderTargetPixels(target, Math.floor((x - corner.x) * s), Math.floor((y - corner.y) * s), 1, 1, px);
         out.push([...px].map(THREE.DataUtils.fromHalfFloat));
       }
       return out;
     },
+
+    dispose() { for (const list of Object.values(slots)) for (const s of list) s.target.dispose(); field.dispose(); material.dispose(); },
   };
 }
