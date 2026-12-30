@@ -23,7 +23,6 @@ import { createSmoke, createWind } from "./smoke.js";
 import { createSkylight, createWeather, windBelow } from "./weather.js";
 import { madeSky } from "../sim/weather.js";
 import { createNight } from "./night.js";
-import { until } from "./vehicles.js";
 import { awake } from "../sim/hours.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, leavesDown, ENDS, SUN } from "../sim/afternoon.js";
@@ -244,7 +243,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       // Lamps are lit as the light goes, whether the sun is setting or the sky has shut.
       plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * THREE.MathUtils.smoothstep(skylight.now.dark, 0.3, 0.9));
       plate.uAwake.value = plate.uDusk.value * awake(now);
-      plate.uHour.value = until(now);
+      plate.uHour.value = now;
       night.light(altitude, now);
       return drawn;
     },

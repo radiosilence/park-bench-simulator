@@ -3,8 +3,21 @@ import { kerbside } from "./kerbside.js";
 // What is lit after dark, and when the street goes to bed. A shop's `hours` come from pipeline/hours.mjs and are guesses: minutes after the midnight before
 // the afternoon, so that 1500 is one in the morning, and `always` for one that never shuts.
 
-/** Whether a front has its lights on at a minute. A shutter that is down has none all day. */
-export const isLit = ({ open, hours }, t) => !!open && open !== "shutter" && (hours?.always === 1 || t < (hours?.shuts ?? 1080));
+/** Whether a front has its lights on at a minute, of the day, the night after it or the next day. A shutter that is down has none at all. */
+export function isLit({ open, hours }, t) {
+  if (!open || open === "shutter") return false;
+  if (hours?.always) return true;
+  const { opens = 540, shuts = 1080 } = hours ?? {};
+  return (t >= opens && t < shuts) || t - 1440 >= opens || t + 1440 < shuts;
+}
+
+/** The first minutes that shutting and opening are counted from, and how many ways there are for both. */
+export const PACKED = { shuts: 720, opens: 300, steps: 289 * 32 };
+/** Both hours as one number from 0.05 to 0.42, for a shader: opening to a quarter of an hour, and shutting to five minutes. */
+export function packed({ opens = 540, shuts = 1080 }) {
+  const step = (v, from, each, most) => Math.min(most, Math.max(0, Math.round((v - from) / each)));
+  return 0.05 + (0.37 * (step(shuts, PACKED.shuts, 5, 288) * 32 + step(opens, PACKED.opens, 15, 31))) / PACKED.steps;
+}
 
 /** Every front that has lights in it: the middle of its wall, the way it faces, how wide it is, and the shop. */
 export function frontsOf(world) {

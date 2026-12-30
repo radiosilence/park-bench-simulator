@@ -8,7 +8,8 @@ import { dice } from "./plan.js";
 export const SPOT = { lat: 51.43, lon: -0.02, convergence: 0 };
 export const CEILING = 900; // metres up to the clouds that cast shadows
 export const SPAN = 2100; // metres before the clouds repeat
-const TEXELS = 256, STEP = 5; // minutes between worked-out moments
+const TEXELS = 256, STEP = 5, LAST = 2880; // minutes between worked-out moments, and the last of them, counted from the midnight the day began with
+const COOLS = { hour: 0.4, most: 3 }; // degrees that a night nobody has a record of loses by the hour, and altogether
 /** How far the clouds go for each metre of wind. An afternoon passes some twenty times too fast, and they would flicker. */
 const DRIFT = 0.22;
 
@@ -68,21 +69,26 @@ export function cloudField(name) {
 const aloft = (x, up, z) => { const k = 1 / (Math.max(up, 0) + 0.05 / (1 + 20 * Math.max(up, 0))); return [x * k, z * k]; };
 
 /**
- * A day's sky. `hours` holds a list of 24 values for each name in HOUR, by London time; `before` is what lay on the ground
- * at midnight. `fixed` overrides anything worked out, for skies made up by hand.
+ * A day's sky and that of the night after it. `hours` holds a list of 24 values for each name in HOUR, by London time, or
+ * 48 with the next day's; without those the last hour goes on, and grows colder. `before` is what lay on the ground at midnight. `fixed` overrides anything worked out, for skies made up by hand.
  */
 export function createSky(date, { hours, before = {}, fixed = {} }, name = `${date.y}-${date.m}-${date.d}`) {
   const day = sunDay(SPOT, date), rnd = dice(`weather ${name}`);
   let field = null;
-  const list = Object.fromEntries(KEYS.map((k) => { let last = null; return [k, Array.from({ length: 24 }, (_, h) => { const v = hours[k]?.[h]; return Number.isFinite(v) ? (last = v) : HOUR[k] ?? last; })]; }));
+  const list = Object.fromEntries(KEYS.map((k) => {
+    let last = null;
+    const line = Array.from({ length: 24 }, (_, h) => { const v = hours[k]?.[h]; return Number.isFinite(v) ? (last = v) : HOUR[k] ?? last; });
+    for (let h = 24; h < 48; h++) { const v = hours[k]?.[h]; line.push(Number.isFinite(v) ? v : line[23] === null ? null : line[23] - (k === "temp" ? Math.min(COOLS.most, (h - 23) * COOLS.hour) : 0)); }
+    return [k, line];
+  }));
   /** A value between two hours. Sums and means belong to the middle of the hour before. */
-  const read = (k, t, late = 0) => { const h = clamp(t / 60 + late, 0, 23), i = Math.min(22, h | 0), a = list[k][i], b = list[k][i + 1]; return a === null || b === null ? a ?? b : mix(a, b, h - i); };
+  const read = (k, t, late = 0) => { const h = clamp(t / 60 + late, 0, 47), i = Math.min(46, h | 0), a = list[k][i], b = list[k][i + 1]; return a === null || b === null ? a ?? b : mix(a, b, h - i); };
   // Showers come and go within an hour, by the same dice for everybody.
   const knots = Array.from({ length: 200 }, rnd), wave = (u) => { const i = Math.floor(u); return mix(knots[i % 200], knots[(i + 1) % 200], smooth(0, 1, u - i)); };
 
   const steps = [];
   let ground = { lying: 0, wet: 0, pools: 0, ...before }, gone = [0, 0], lastRain = 1e9;
-  for (let t = 0; t <= 1440; t += STEP) {
+  for (let t = 0; t <= LAST; t += STEP) {
     const low = read("low", t) / 100, mid = read("mid", t) / 100, high = read("high", t) / 100, { altitude } = day.at(t), middle = day.at(t).altitude;
     const beam = read("beam", t, 0.5), sure = beam === null ? 0 : smooth(0.12, 0.32, middle), layers = (1 - 0.72 * mid ** 1.5) * (1 - 0.5 * high ** 2);
     const share = mix((1 - low) * layers, clamp((beam ?? 0) / Math.max(1, beamAt(middle))), sure);
@@ -92,7 +98,7 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
     if (wet) cover = Math.max(cover, mix(0.8, 1, smooth(0.1, 1.5, rain + snow * 2)));
     const temp = read("temp", t), humid = read("humid", t), wind = read("wind", t) / 3.6, gust = Math.max(wind * 1.25, (read("gust", t, 0.5) ?? read("wind", t) * 1.8) / 3.6);
     // The way it blows, turned the short way round from hour to hour.
-    const i = Math.min(22, (t / 60) | 0), a = list.from[i], turn = ((((list.from[i + 1] - a) % 360) + 540) % 360) - 180, to = ((a + turn * (t / 60 - i) + 180) * Math.PI) / 180;
+    const i = Math.min(46, (t / 60) | 0), a = list.from[i], turn = ((((list.from[i + 1] - a) % 360) + 540) % 360) - 180, to = ((a + turn * (t / 60 - i) + 180) * Math.PI) / 180;
     const sight = read("sight", t), damp = smooth(91, 100, humid) * smooth(5.5, 1.5, wind) * 0.75;
     const now = {
       low: Math.max(low, wet ? cover : 0), mid, high, cover, humid, sun: clamp(cover > 0.93 ? share : share / (1 - cover)), rain, snow, temp, wind, gust, east: Math.sin(to), north: Math.cos(to),
@@ -112,7 +118,7 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
   const eased = steps.map((s, i) => { const [a, b] = [steps[Math.max(0, i - 1)], steps[Math.min(steps.length - 1, i + 1)]]; return Object.fromEntries(names.map((k) => [k, k.startsWith("gone") ? s[k] : (a[k] + s[k] * 2 + b[k]) / 4])); });
 
   const strikes = [];
-  for (let t = 0; t < 1440; t += 3 + rnd() * 9) { const { thunder } = eased[Math.floor(t / STEP)]; if (rnd() < thunder * 0.9) strikes.push({ t, far: 2 + rnd() * 7, side: rnd() }); }
+  for (let t = 0; t < LAST; t += 3 + rnd() * 9) { const { thunder } = eased[Math.floor(t / STEP)]; if (rnd() < thunder * 0.9) strikes.push({ t, far: 2 + rnd() * 7, side: rnd() }); }
 
   return {
     name, date, strikes,
