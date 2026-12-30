@@ -71,6 +71,7 @@ export const STOP = { knitting: "Put down", crossword: "Fold up", radio: "Turn o
 /** Said before an afternoon is ended early, with what it would come to. */
 export const GOING = (minutes) => `Home, with ${some(minutes, "minute")} well spent? Press it again if you mean it.`;
 /** Said once, as soon as somebody moves the clock's hands. */
+export const HAD = (clock) => `You've sat through this bit already. It counts again from ${clock}.`;
 export const BY_HAND = "You've set the clock yourself, so this one won't go down as a best. Nobody minds.";
 export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the sun.`;
 export const ANY_DAY = (date) => `${dateWords(date)} ${date.y}, as the sun had it or is going to.`;
@@ -81,7 +82,7 @@ export const ANOTHER = "Another can. This one's just for drinking.";
 /** Shown until it has been done once. */
 export const HURRY = { finger: "A minute here is a minute out there. Hold a finger on the picture to make it go quicker.", mouse: "A minute here is a minute out there. Hold the space bar to make it go quicker." };
 export const PICK = "Pick a bench in the sun. The walk takes time.";
-export const FIRST_COVER = "Three hours till sunset. Sit where it's comfortable.", COVER = "A minute here is a minute out there. Sit where it's comfortable.";
+export const FIRST_COVER = (day) => `Your first bench is in the sun, on ${day}. Or take today as it comes.`, COVER = "A minute here is a minute out there. Sit where it's comfortable.";
 /** An afternoon broken off, as the cover tells it. */
 export const LEFT = {
   none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", coffee: "Nobody's touched your coffee.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",

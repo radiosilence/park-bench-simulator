@@ -1070,7 +1070,8 @@ test("opened after dark, it is tonight, at the time that it is", { skip, timeout
     await chrome.go(`http://127.0.0.1:${PORT}/`, "window.game?.frames > 3 && game.screen === 'cover'");
     await forget();
     await chrome.go(`http://127.0.0.1:${PORT}/`, "window.game?.frames > 3 && game.screen === 'cover'");
-    assert.match(await h.read("document.querySelector('#cover p').textContent"), /dark out.+three hours till sunset/, "nobody's first bench is a dark one unless they ask for it");
+    assert.match(await h.read("document.querySelector('#cover p').textContent"), /^Your first bench is in the sun, on 1 October/, "nobody's first bench is a dark one unless they ask for it");
+    assert.equal(await h.read("document.getElementById('sunny').textContent"), "Sit down tonight", "and tonight is there to be asked for");
     await chrome.go(`http://127.0.0.1:${PORT}/?choose&place=catford`, "window.game?.frames > 3 && !document.getElementById('dial').hidden");
     assert.match(await h.read("[...document.querySelectorAll('#list b')].map((b) => b.textContent).join()"), /Tonight/);
     await h.press("#begin");
@@ -1078,6 +1079,36 @@ test("opened after dark, it is tonight, at the time that it is", { skip, timeout
     assert.ok(await h.read("Math.abs(game.round.state.t - 1350) < 5 && !game.round.state.byHand && game.afternoon.lamplit(game.round.state.seat, game.round.state.end, 1350)"));
     assert.match(await says(), /count for as long as you're not cold/, "and it says once what there is to it");
   } finally { await hour(14); }
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("somebody who has got ahead of the present goes back to it with one button, and nothing counts twice", { skip, timeout: 60000 }, async () => {
+  await hour(14);
+  await chrome.go(`http://127.0.0.1:${PORT}/?choose&place=catford`, "window.game?.frames > 3 && !document.getElementById('dial').hidden");
+  await h.press("#begin");
+  await h.until("game.mode === 'seat'", 10000);
+  const hidden = () => h.read("document.getElementById('now').hidden"), off = "Math.abs(game.round.state.t - (new Date().getHours() * 60 + new Date().getMinutes()))";
+  assert.ok(await hidden(), "there is nothing to go back to");
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.pass(20), 1");
+  await h.until("!document.getElementById('now').hidden");
+  const there = await h.read("(({ t, seat, end, well, gone }) => ({ t, seat, end, well, gone }))(game.round.state)");
+  await h.press("#now");
+  await h.until("document.getElementById('now').hidden");
+  const back = await h.read(`(({ t, seat, end, well, gone, byHand }) => ({ t, seat, end, well, gone, byHand, off: ${off} }))(game.round.state)`);
+  assert.ok(back.off < 1.5 && back.gone - there.gone < 0.5 && back.well - there.well < 0.5, JSON.stringify([there, back]));
+  assert.deepEqual([back.seat, back.end, back.byHand], [there.seat, there.end, false]);
+  assert.match(await says(), /^You've sat through this bit already\. It counts again from 14:\d\d\.$/);
+  // The world goes on while it is seen from above.
+  await h.goUp();
+  const t = await h.read("game.round.state.t");
+  await wait(1500);
+  const on = (await h.read("game.round.state.t")) - t;
+  assert.ok(on > 0.01 && on < 0.2, `${on}`);
+  await chrome.evaluate("game.round.pass(20), 1");
+  await h.until("!document.getElementById('now').hidden", 40000);
+  await h.press("#now");
+  await h.until(`game.mode === 'up' && document.getElementById('now').hidden && ${off} < 1.5`);
   await forget();
   assert.deepEqual(chrome.messages, []);
 });

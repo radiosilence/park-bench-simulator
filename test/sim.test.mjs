@@ -444,3 +444,32 @@ test("callers who are all late come one at a time, and not straight after a relo
   for (let i = 0; i < 3 && !again.state.caller; i++) again.pass(1);
   assert.equal(again.state.caller?.who, 2);
 });
+
+test("back to now, no minute counts for the time between, and none counts twice", () => {
+  const round = sit(13), { state } = round;
+  round.plan.callers.length = 0;
+  while (state.settled < SETTLE) round.pass(0.5);
+  wait(round, 10);
+  const { t, well, gone } = state;
+  assert.ok(round.setClock(t - 6.25, { now: true }));
+  assert.ok(state.t === t - 6.25 && !state.byHand && state.gone === gone, "to the very second, and not by hand");
+  round.open();
+  wait(round, 6);
+  assert.equal(state.well, well, "those minutes have been had");
+  const again = createRound(october, round.plan, checkedRound(JSON.parse(JSON.stringify(round.keep()))));
+  assert.equal(again.had, t, "which is kept");
+  wait(round, 4);
+  assert.ok(state.well > well + 3 && state.well < well + 4, `${state.well - well}`);
+  const then = state.well;
+  round.setClock(state.t + 30, { now: true });
+  assert.equal(state.well, then, "nothing counts for a time that was skipped");
+  wait(round, 2);
+  assert.ok(state.well > then + 1.5, "and it goes on from there");
+  round.setClock(state.t + 60);
+  wait(round, 3);
+  const here = state.t;
+  round.setClock(here - 90, { now: true });
+  assert.equal(round.had, null, "hours that nobody sat through are still to be had");
+  round.setClock(here - 2, { now: true });
+  assert.equal(round.had, here, "and three minutes are only three minutes");
+});

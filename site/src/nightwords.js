@@ -13,7 +13,6 @@ export const FROM_HERE = "Nothing stops. From here the minutes are counted on th
 /** The first time that anybody sits down after dark: what there is to it. */
 export const FIRST_NIGHT = "After dark the minutes count for as long as you're not cold. The bag's good for that.";
 /** The cover and the list, when it is dark out already. Whoever has never been before is sent to an afternoon first. */
-export const FIRST_COVER = "It's dark out, but not on this bench: it's three hours till sunset. Tonight's there to be chosen, if you'd sooner.";
 export const COVER = "It's dark out, and the bench is free.";
 export const NO_SUN = "The sun's gone down for today. There's sitting to be had in the dark, too.";
 export const TONIGHT = { name: "Tonight", words: "Tonight, from this minute, with the weather it's got." };

@@ -66,6 +66,8 @@ day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
 
+The first afternoon anybody is offered is 1 October, a sunny one, since it shows how the game goes; the cover says so and offers today beside it.
+
 An afternoon that is broken off, by a reload or by Pause, is kept in the browser and offered on the cover until it is
 finished or another is begun. It holds where and when it was, how far along everything in the bag is, the can, the twig, the speaker and the
 piece on it, a lit rollup, the clue in hand with its letters, who was there, and whether its time was set by hand. The speaker is silent until it is asked for again. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
@@ -81,10 +83,16 @@ A bench without a back and a picnic table can be sat on from both sides. OpenStr
 `openSide` in `sim/sides.js` begins on the other side where that sees a quarter as far again. The end of the bench stays the
 same whichever way one faces, and the light at a table is that of the side sat on.
 
-Time on foot goes by as it does on a bench. The walk to a bench that is picked from above takes a minute for every eighty metres, all at once. Being on foot neither
+Time on foot goes by as it does on a bench. It goes by from above too, though nobody comes up to an empty bench. The walk to a bench that is picked from above takes a minute for every eighty metres, all at once. Being on foot neither
 counts as comfortable nor costs anything else. What was in hand goes back in the bag, and the bicycle stays where it is until another bench is sat on.
 
 ## What counts
+
+A sitting of today keeps the time outside, on the bench, on foot and from above, and stands still while it is paused or the page is
+hidden. Once it is more than a minute and a half out, by hurrying, by setting the clock or by coming back to it later, "Back to now"
+beside the clock takes the same bench, with everything on it, to the present time and weather. Nothing counts for the time
+jumped, and a stretch that was sat through before going back (`had` in `sim/round.js`) does not count again. If the present is
+another day, the first one is ended with its card.
 
 An afternoon whose time was set by hand goes on like any other, and its postcard too, but it is never a best score:
 turning the clock shows the shade to come. The first touch counts, even if the clock is put back, and so does a `t` in an

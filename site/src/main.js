@@ -112,6 +112,8 @@ function clear(name, town) {
 }
 
 let news = "", sunless = ""; // what the cover says first, and what it says of a day without sun
+/** Something else to sit down to from the cover, or nothing. */
+function offer(words, act) { $("sunny").textContent = words ?? ""; $("sunny").hidden = !words; $("sunny").onclick = act; }
 /** What the cover says and offers, by what is on the device now. */
 function cover() {
   const left = sittings.find(), played = latest("played", 0);
@@ -119,16 +121,18 @@ function cover() {
   // There is nothing to open the shoebox for on a first visit.
   if (($("box").hidden = !played && !latest("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
   $("sit").className = left ? "line" : "plain";
-  $("sit").firstChild.textContent = left ? "Sit down afresh" : played ? "Sit down" : "Sit down for the first time";
-  const how = !left ? (news || sunless ? "" : played ? (present().night ? N.COVER : COVER) : present().night ? N.FIRST_COVER : FIRST_COVER) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
+  $("sit").firstChild.textContent = left ? "Sit down afresh" : played ? "Sit down" : `Sit down on ${shortDate(FIRST_AFTERNOON.date)}`;
+  const how = !left ? (news || sunless ? "" : played ? (present().night ? N.COVER : COVER) : FIRST_COVER(shortDate(FIRST_AFTERNOON.date))) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
+  // Somebody's first bench is on a day that shows how it goes, and today is there as well.
+  if (!played) offer(left ? null : present().night ? "Sit down tonight" : "Sit down today", () => begin(todayIn(recall("place", "park"))));
   $("cover").querySelector("p").textContent = [news, how, sunless].filter(Boolean).join(" ");
 }
 async function title() {
   clear();
   show("cover");
   sunless = "";
+  offer(null);
   cover();
-  $("sunny").hidden = true;
   if (latest("played", 0)) withoutSun();
   await use((step) => createHeading(renderer, { date: at ?? today(), phone, calm, at: numberIn(params, "title", null, -1, 59), step }));
   setTimeout(() => { if (screen === "cover") fetchPlace(recall("place", "park")).catch(() => {}); }, 900);
@@ -142,10 +146,7 @@ async function withoutSun() {
   if (mine !== turn || light) return;
   sunless = `${night ? N.NO_SUN : NO_SUN[kind]}${sun ? ` ${LAST_SUN(sun)}` : ""}`;
   cover();
-  if (!sun) return;
-  $("sunny").textContent = `Sit down on ${shortDate(sun)}`;
-  $("sunny").hidden = false;
-  $("sunny").onclick = () => begin({ place: recall("place", "park"), date: sun, options: {} });
+  if (sun) offer(`Sit down on ${shortDate(sun)}`, () => begin({ place: recall("place", "park"), date: sun, options: {} }));
 }
 
 /** Writes the card of an afternoon that is over. What goes on it is kept until it is in the shoebox, in case the page goes first. */
@@ -208,17 +209,17 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
     } : undefined,
     onPicture: (moment) => putAside({ place, date, sky: options.sky, ...moment }, plain),
     onDay: async (day, kept, { sky, ...seated }) => {
-      const air = day === date ? sky && { sky } : carried(place, date, sky), next = await lay({ place, date: day, options: { ...seated, ...air }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain: true, left: kept, held: own });
+      const air = day === date ? sky && { sky } : carried(place, date, sky), next = await lay({ place, date: day, options: { ...seated, ...air, ...(options.now !== undefined && day === date && { now: options.now }) }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain: true, left: kept, held: own });
       if (!next) return;
       show("margin");
       next.start();
       next.clock(true);
       $("day").focus({ preventScroll: true });
     },
-    // The night has run into the next day. It is laid once the frame that it was light in is over.
+    // The night has run into the next day, or somebody has gone back to the present, which is `seated.now`. It is laid once the frame that it was light in is over.
     onDawn: (day, next, seated) => setTimeout(async () => {
       if (mine !== turn) return;
-      const air = carried(place, date, options.sky), laid = await lay({ place, date: day, options: { ...seated, ...air, now: 0 }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain, left: next, held: plain ? sittings.take() : null });
+      const air = seated.now === undefined ? carried(place, date, options.sky) : {}, laid = await lay({ place, date: day, options: { now: 0, ...seated, ...air }, again: () => begin({ place, date: day, options: { ...air } }) }, { plain, left: next, held: !plain ? null : next.moved === "sky" ? own : sittings.take() });
       if (!laid) return;
       show("margin");
       laid.start();

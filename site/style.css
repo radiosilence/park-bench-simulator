@@ -24,6 +24,10 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #moment { grid-area: moment; display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: end; min-width: 216px; }
 /* The clock is a button, and says so by its line. */
 #when { text-align: left; padding: 0; }
+/* The way back to the present stands beside the clock, over the units. */
+#now, #units { grid-column: 2; grid-row: 1; }
+#now { align-self: start; justify-self: start; border: 1.5px solid var(--ink); padding: 3px 8px 4px; font-size: 14px; white-space: nowrap; }
+@media (hover: hover) { #now:hover { background: #f0ead9; } }
 #when #clock { width: max-content; border-bottom: 2px solid var(--ink); padding-bottom: 1px; margin-bottom: 3px; }
 @media (hover: hover) { #when:hover #clock { color: var(--red); border-color: var(--red); } }
 #when[aria-expanded="true"] #clock { background: var(--ink); color: var(--paper); box-shadow: 0 0 0 4px var(--ink); }

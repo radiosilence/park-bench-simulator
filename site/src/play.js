@@ -8,7 +8,7 @@ import { createRound } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
 import { bestRoute } from "./sim/route.js";
 import { lightAt } from "./sim/shade.js";
-import { THINGS, KINDS, RULES, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { THINGS, KINDS, RULES, SETTLE, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
 import { present, sameDay } from "./afternoons.js";
@@ -698,7 +698,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
 
   // --- the birds
   const seatAt = () => ({ x: seat().x, y: seat().y, z: footing(world, seat()), yaw: seat().f * rad, end: handOf(), back: !!seat().back && seat().kind !== "table", arms: armed(seat()), table: seat().kind === "table", bike: () => stage.bike.perch });
-  const settleBirds = (how) => { waited = null; fox.settle(seat()); flock.settle(seatAt(), stage.flock.land(seat()), how); };
+  const settleBirds = (how) => { fox.settle(seat()); flock.settle(seatAt(), stage.flock.land(seat()), how); };
   /** Minutes on foot, less what an escort saves. */
   const saved = (i) => (flock.army && afternoon.walk(state.afoot ?? state.seat, i) >= LONG_WALK ? ESCORT : 0), walkTo = (i) => afternoon.walk(state.afoot ?? state.seat, i) - saved(i);
   /** Friends go and find a bench with sun left in it while you are looking for one. */
@@ -900,7 +900,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function hearBirds() {
     const all = flock.events.splice(0), now = performance.now();
     // Nobody who has walked off hears what goes on round the bench.
-    if ((!all.length && !waited) || (foot && Math.hypot(foot.x - seat().x, foot.y - seat().y) > 25)) return;
+    if (!all.length || (foot && Math.hypot(foot.x - seat().x, foot.y - seat().y) > 25)) return;
     let best = null, keep = false;
     for (const e of all) {
       if (e.type === "caw") sound?.play("caw", { times: e.times, far: e.far });
@@ -918,7 +918,6 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (keep) keepBirds();
     // Small doings do not talk over anything that matters.
     if (!best || state.caller || mode !== "seat" || state.out?.kind === "doze" || (holding() && B.WEIGHT[best.type] <= 6) || now - murmured < (B.WEIGHT[best.type] > 6 ? 1500 : 4500)) return;
-    waited = null;
     countOf[best.type] = (countOf[best.type] ?? 0) + 1;
     mutter(B.TELL[best.type]({ ...best, kind: byId[best.who]?.kind, known: birds.known, any }));
   }
@@ -1083,9 +1082,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     $("when").setAttribute("aria-expanded", "false");
     if (to !== null && to !== state.t) moveTo(to);
   }
-  function moveTo(t) {
+  function moveTo(t, how) {
     const { caller } = state;
-    round.setClock(t);
+    round.setClock(t, how);
     if (caller && !state.caller) stage.company?.answered(caller, false);
     heard = state.log.length;
     toldAt = 0;
@@ -1093,6 +1092,31 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode === "up") { send(); drawBenches(); }
     drawBag();
   }
+  /** What the time is outside, for a sitting of today that has got more than a minute and a half away from it, or null. */
+  function outThere() {
+    if (options.now === undefined || still || setting || state.phase !== "sitting") return null;
+    const now = present();
+    return sameDay(now.date, date) && Math.abs(now.t - state.t) < 1.5 ? null : now;
+  }
+  /** Back to the present on the same bench, from ahead of it or behind. Nothing counts for the time between. */
+  function toNow() {
+    const now = outThere(), today = now && sameDay(now.date, date), sits = { seat: state.seat, end: state.end, side: state.side, now: now && Math.floor(now.t) };
+    if (!now || flight || !(about() || mode === "up")) return;
+    if (today && !options.sky) {
+      stage.morning(now.t);
+      moveTo(now.t, { now: true });
+      return say(round.had ? W.HAD(W.clockWords(round.had)) : "", READ);
+    }
+    // Another day, or a sky that was made up for this one, is laid out afresh; what was sat through of another day is over.
+    if (today) round.setClock(now.t, { now: true });
+    const next = today ? { round: { ...structuredClone(round.keep()), tips: [], byHand: true }, ...besides(), moved: "sky" } : { round: round.tomorrow(now.t), ...besides(), moved: "now" };
+    if (!today) { if (state.gone >= SETTLE) { round.goHome(); ended(); } else keep?.(null); }
+    release();
+    unlock();
+    mode = "moving";
+    onDawn(now.date, next, sits);
+  }
+  listen($("now"), "click", toNow);
   /** Whether the sky is clear by choice, and whether there is any other to be had. */
   const clearing = () => ({ fair: !sky.real && afternoon.kind === "clear", choice: sky.real || (!!options.sky && known(date)) });
   /** The same bench with everything on it, on another day or under another sky. */
@@ -1309,10 +1333,11 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const all = state.warm + state.after;
     if (tallied !== all) { $("tally").classList.toggle("up", tallied !== null && all > tallied); tallied = all; $("tally").firstChild.textContent = N.TALLY(state.warm, state.after); }
     $("tally").firstChild.hidden = !all;
-    $("tally").classList.toggle("stopped", mode !== "seat" || mood.is === "cold" || mood.is === "settling");
+    $("tally").classList.toggle("stopped", mode !== "seat" || round.had || mood.is === "cold" || mood.is === "settling");
     // The night comes on slowly, and there is no counting it down till it is nearly there.
     put($("mood"), mode === "seat" ? ((mood.wet && S.MOOD_WET[mood.is]) || W.MOOD[mood.is === "chilly" && dark() && mood.left > SOON ? "fine" : mood.is])(mood.left) : "");
     $("mood").className = mood.is === "cold" || (mood.is === "chilly" && mood.left <= SOON) ? "bad" : "";
+    $("now").hidden = !outThere();
     $("units").textContent = state.units ? W.unitWords(state.units) : "";
     better = sunnier();
     $("compass").hidden = mode !== "up" || params.has("bare");
@@ -1920,7 +1945,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   /** The page may never come back, so a time that is being set counts as set. */
   const leaving = () => { if (setting?.t) moveTo(setting.t); store(); };
-  listen(document, "visibilitychange", () => { if (document.hidden) leaving(); });
+  listen(document, "visibilitychange", () => { if (document.hidden) leaving(); else if (mode !== "opening" && mode !== "end") drawBag(); });
   listen(window, "pagehide", leaving);
   /** Whoever was there, and whatever was out, as it was. */
   function rejoin() {
@@ -1989,7 +2014,19 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (empty) holdEmpty();
       sayLater();
       hush();
-    } else if (mode === "up") { turnOver(dt); aim(above()); }
+    } else if (mode === "up") {
+      turnOver(dt);
+      aim(above());
+      // The world goes on below. What there is to be said of it waits until somebody is down there again.
+      if (!still && !setting) {
+        round.pass(dt * PACE.real, { away: true });
+        const left = `${Math.floor(state.t * 2)}`;
+        if (left !== counted) { counted = left; drawBag(); drawBenches(); }
+        if (state.phase === "over") react();
+        else if (now - storedAt > 2000) { storedAt = now; store(); }
+      }
+      t = shownAt();
+    }
     else if (mode === "opening" && hover) {
       // Waiting to be chosen: the whole afternoon goes over, again and again.
       if (hover.held === null) {
