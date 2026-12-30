@@ -1329,6 +1329,30 @@ test("an afternoon is a best under the sky it was sat through, whatever the sky 
   assert.deepEqual(chrome.messages, []);
 });
 
+test("a best that the sun goes down on during a walk is kept if the page goes before the walk does", { skip, timeout: 90000 }, async () => {
+  const best = async () => Object.values((await kept()).well ?? {}), open = () => chrome.go(`http://127.0.0.1:${PORT}/`, "window.game?.frames > 3 && game.screen === 'cover'");
+  await open();
+  await forget();
+  await open();
+  await h.press("#sit");
+  await h.seated();
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.pass(9), game.round.state.well = 12, game.round.state.t = game.afternoon.sunset - 0.5, 1");
+  await setOff();
+  await chrome.evaluate("dispatchEvent(new Event('pagehide')), 1");
+  assert.equal(await h.read("game.mode"), "moving");
+  const { sitting } = await kept();
+  assert.ok(sitting.round.t > 1080);
+  assert.deepEqual(await best(), [12]);
+  // As a version had it that kept the walk and settled nothing.
+  await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); s.sitting = ${JSON.stringify({ ...sitting, settled: undefined, id: "older" })}; delete s.well; localStorage[k] = JSON.stringify(s); return 1; })()`);
+  await open();
+  await h.press("#go-on");
+  await h.until("game.mode === 'seat'", 20000);
+  assert.deepEqual(await best(), [12], "it is settled as it is gone on with");
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("the clock's hands count as moved if the page goes straight after they were put back", { skip, timeout: 60000 }, async () => {
   await coverOf();
   await forget();
@@ -1677,23 +1701,34 @@ test("an afternoon can be ended early, on the bench or from above, and has its p
   assert.deepEqual(chrome.messages, []);
 });
 
-test("a night that ends on the walk is over at once, and counts, even if the page goes before the walk does", { skip, timeout: 60000 }, async () => {
+/** From above, sets off for the bench furthest away. */
+const setOff = async () => { await h.goUp(); await chrome.evaluate(`(() => { const { afternoon: a, round: r, world: w } = game, far = w.seats.map((_, i) => i).reduce((p, q) => (a.walk(r.state.seat, q) > a.walk(r.state.seat, p) ? q : p)); document.querySelector('#benches [data-seat="' + far + '"]').click(); return 1; })()`); assert.equal(await h.read("game.mode"), "moving"); };
+
+test("a night that ends on the walk is over at once, and counts, and the morning can be gone on with even if the page goes before the walk does", { skip, timeout: 90000 }, async () => {
   const cover = () => chrome.go(`http://127.0.0.1:${PORT}/`, "window.game?.frames > 3 && game.screen === 'cover'"), saved = () => h.read("JSON.parse(localStorage['park-bench-simulator'])");
   await cover();
   await forget();
   await cover();
   await h.press("#sit");
   await h.seated();
-  await chrome.evaluate("game.round.state.t = game.afternoon.dawn - 3, 1");
-  await h.goUp();
-  const far = await h.read("game.world.seats.map((_, i) => i).reduce((a, b) => (game.afternoon.walk(game.round.state.seat, b) > game.afternoon.walk(game.round.state.seat, a) ? b : a))");
-  await chrome.evaluate(`document.querySelector('#benches [data-seat="${far}"]').click(), 1`);
-  assert.equal(await h.read("game.mode"), "moving");
-  const { sitting, played } = await saved();
-  assert.ok(!sitting && played === 1);
+  const last = "game.round.plan.callers.length = 0, game.round.state.t = game.afternoon.dawn - 0.5, 1", since = "game.round.state.t - game.afternoon.sunrise";
+  await chrome.evaluate(last);
+  await setOff();
+  const { sitting, played } = await saved(), walked = sitting?.round.gone;
+  assert.deepEqual([played, sitting?.date.d, Math.round((walked % 1) * 10)], [1, 2, 5]);
   await cover();
-  assert.ok(await h.read("document.getElementById('go-on').hidden"));
+  await h.press("#go-on");
+  await h.until("game.mode === 'seat'", 20000);
+  assert.deepEqual(await h.read("[game.afternoon.date.d, game.round.state.seat]"), [2, sitting.round.seat]);
+  assert.ok(Math.abs(await h.read(since) - walked) < 0.3, "at the minute that the walk ended");
   assert.equal((await saved()).played, 1);
+  // The same without the page going.
+  await chrome.evaluate(last);
+  await setOff();
+  const { gone } = (await saved()).sitting.round;
+  await h.until("game.afternoon?.date.d === 3 && game.mode === 'seat'", 20000);
+  assert.ok(Math.abs(await h.read(since) - gone) < 0.3, "and it is the same minute for whoever stays");
+  assert.deepEqual(await h.read("[JSON.parse(localStorage['park-bench-simulator']).played, game.round.state.gone < 20]"), [2, true]);
   await forget();
 
   // An address that fixes a moment is a photograph, and no score. A swig that lands after the end is nobody's.

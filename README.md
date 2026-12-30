@@ -72,7 +72,8 @@ The first afternoon anybody is offered is 1 October, a sunny one, since it shows
 
 An afternoon that is broken off, by a reload or by Pause, is kept in the browser and offered on the cover until it is
 finished or another is begun. It holds where and when it was, what was had at a shop, how far along everything in the bag is, the can, the twig, the speaker and the
-piece on it, a lit rollup, the clue in hand with its letters, who was there, and whether its time was set by hand. The speaker is silent until it is asked for again. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
+piece on it, a lit rollup, the clue in hand with its letters, who was there, and whether its time was set by hand. The speaker is silent until it is asked for again. `checkedRound` in `sim/round.js` drops whatever in it makes no sense. Something that took longer in an older version keeps
+what was done of it, with no more to go than it takes now (`LASTED` in `sim/things.js`). An afternoon at a place
 whose benches have since changed is begun afresh. So is one begun under other rules: `RULES` in `sim/things.js` goes up
 whenever what is kept stops meaning what it did. One opened from an address is not kept.
 
@@ -94,7 +95,8 @@ A sitting of today keeps the time outside, on the bench, on foot and from above,
 hidden. What slow frames lose is made up by a clock that goes a quarter quicker until it is right. Once it is more than a minute and a half out, by hurrying, by setting the clock or by coming back to it later, "Back to now"
 beside the clock takes the same bench, with everything on it, to the present time and weather. Nothing counts for the time
 jumped, and a stretch that was sat through before going back (`had` in `sim/round.js`) does not count again, whether the present was gone back to
-or the clock was turned back by hand. If the present is another day, the first one is ended with its card.
+or the clock was turned back by hand. When the date is changed on the bench the count goes on, and `days` has what was sat through of each day, so that
+going back to one does not count it again. If the present is another day, the first one is ended with its card.
 
 An afternoon whose time was set by hand goes on like any other, and its postcard too, but it is never a best score:
 turning the clock shows the shade to come. The first touch counts, even if the clock is put back, and so does a `t` in an
@@ -127,7 +129,7 @@ that off, and reduced motion never has it.
 ### After sunset
 
 The sun goes down on whoever is there, and nothing stops. The afternoon is settled at that minute (`well` in
-`sim/round.js`), which is when its best is kept, so staying on never beats it; the minutes after it are counted apart, as `late`. What it was settled as, and
+`sim/round.js`), and its best is kept before anything is saved of the evening, so staying on never beats it; the minutes after it are counted apart, as `late`. What it was settled as, and
 under which sky, is kept with the sitting (`settled` in `main.js`), so that going on with it under another forecast does not settle it again. The sitting is over when somebody goes home.
 
 There is no sun to be out of at night, so what makes a sitter cold is the temperature of the hour (`nip` in
@@ -142,7 +144,7 @@ They are minutes that go by, and on two nights of the year the clocks part from 
 `afternoon.dateAt` the date. The buses of the hour that is left out in March do not go, and those of the hour that comes round again in October go twice.
 
 At dawn the card is posted and the next day begins on the same bench with everything on it
-(`tomorrow`). It is on the device before it is drawn, so a page that goes meanwhile has it to go on with. A walk that it gets light on is
+(`tomorrow`). It is on the device in the step that ends the day before, so a page that goes meanwhile, or while a walk is still being shown, has it to go on with. A walk that it gets light on is
 yesterday's until then and today's after it. A page opened between sunset and sunrise offers the night that is going on, at the time that it is (`present` in `afternoons.js`).
 
 Regulars keep their own hours and go home at them. Somebody else comes by now and then, until eleven at night in the park and half past two

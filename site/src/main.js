@@ -20,7 +20,7 @@ import { createMaking } from "./making.js";
 import { shortDate, dateWords, clockWords, escaped, FIRST_COVER, COVER, LEFT, LEFT_BEFORE, GIVES_UP, BY_HAND, ELSEWHERE, MAKING } from "./words.js";
 import * as N from "./nightwords.js";
 import { RULES, SETTLE } from "./sim/things.js";
-import { satThrough } from "./sim/round.js";
+import { satDown } from "./sim/round.js";
 import { dial } from "./dial.js";
 import { dateIn, numberIn, oneOf } from "./address.js";
 
@@ -190,8 +190,8 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
   await making.step("sky");
   if (!come) await Promise.race([sky.come, new Promise((r) => setTimeout(r, 3000))]);
   if (mine !== turn) return null;
-  // What it was settled as, under which sky, and the best there was before it. A version that did not write that down had settled whatever saw the sun go down.
-  let card = null, settled = left?.settled ?? (left && !left.moved && left.round.rules === RULES && satThrough(left.round, sunDay(world, date).sunset) ? { last: 0 } : null);
+  // What it was settled as, under which sky, and the best there was before it.
+  let card = null, settled = left?.settled ?? (left && !left.moved && left.round.rules === RULES && satDown(left.round, sunDay(world, date).sunset) ? { last: 0 } : null);
   /** The best of an afternoon is settled as its sun goes down, however long anybody stays after it, and once, whatever the sky is by the time that it is gone on with. */
   function settle({ warm, byHand }, kind) {
     if (settled || !plain) return;
@@ -216,12 +216,12 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       next.clock(true);
       $("day").focus({ preventScroll: true });
     },
-    // The night has run into the next day, or somebody has gone back to the present, which is `seated.now`. It is on the device at once, and laid when the frame that it was light in is over.
+    // The night has run into the next day, or somebody has gone back to the present, which is `seated.now`. It is on the device at once. What comes back lays it, when the frame that it is called in is over.
     onDawn(day, next, seated) {
       if (own?.lost) return;
       const air = seated.now === undefined ? carried(place, date, options.sky) : {}, then = { now: 0, ...seated, ...air }, held = !plain ? null : next.moved === "sky" ? own : sittings.take(null, giveUp);
       if (held !== own) held.keep({ place, date: day, options: then, ...next });
-      setTimeout(async () => {
+      return () => setTimeout(async () => {
         if (mine !== turn) return;
         const laid = await lay({ place, date: day, options: then, again: () => begin({ place, date: day, options: { ...air } }) }, { plain, left: next, held });
         if (!laid) return;

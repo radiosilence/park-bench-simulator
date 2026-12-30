@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, sitterAt, SUN, SHADE } from "../site/src/sim/afternoon.js";
-import { createRound, checkedRound } from "../site/src/sim/round.js";
+import { createRound, checkedRound, satThrough, satDown } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
 import { KINDS, THINGS, ALL, LASTED, FARES, COUNTERS, STAPLES, stockOf, RULES, SETTLE, CHILL, WARMS, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
@@ -519,11 +519,60 @@ test("a stretch that is wound back to by hand is not counted again, however ofte
 test("a save from when fewer people came by has everybody who was still to come, and one from now has nobody twice", () => {
   const catford = loadPlace("catford"), winter = createAfternoon(catford, { y: 2026, m: 12, d: 18 }), plan = planDay(winter, { name: "catford" }), due = plan.callers.map((c) => c.t - winter.start);
   const left = (kept) => createRound(winter, plan, checkedRound(JSON.parse(JSON.stringify(kept)))).plan.callers.map((c) => c.t - winter.start), { keep } = createRound(winter, plan), at = (gone, waiting) => ({ ...keep(), t: winter.start + gone, gone, waiting });
+  const older = (gone, waiting, called = null) => { const { late, since, had, dealt, ...kept } = at(gone, waiting); return { ...kept, called }; }, evening = (...of) => ({ ...older(...of), late: 0 });
   assert.ok(due.length > 8 && due[0] < 12);
-  assert.deepEqual(left(at(3, 4)), due, "nobody had come yet of the four there were");
-  assert.deepEqual(left(at(90, 2)), due.filter((m) => m > 90), "and later on those are left whose time has not come");
+  assert.deepEqual(left(older(3, 4)), due, "nobody had come yet of the four there were");
+  assert.deepEqual(left(older(due[1] + 1, 4)), due, "nor while the first of them was slept through");
+  assert.deepEqual(left(older(due[3] + 1, 2, 80)), due.slice(2), "and later on as many are gone as had been");
+  assert.deepEqual(left(evening(due[1] + 1, 14)), due, "nobody had asked yet of those there were when some first came after dark");
+  assert.deepEqual(left(evening(due[2] + 1, 12, 80)), due.slice(3), "and once somebody has, those whose time has come are gone");
   assert.deepEqual(left(at(due[1] + 1, due.length - 1)), due.slice(1), "somebody who has been slept through still comes");
   assert.deepEqual(left(at(due[2] + 1, due.length - 3)), due.slice(3));
+  assert.deepEqual(left({ ...at(due[1] + 1, 4), dealt: 4 }), due, "however many there are another time");
+});
+
+test("minutes sat through on one day are not counted again after a look at another", () => {
+  const next = createAfternoon(world, { y: 2026, m: 10, d: 2 }), there = (afternoon, kept) => { const round = createRound(afternoon, { ...planDay(afternoon, { name: "test", seat: 13, end: 1 }), ...quiet }, checkedRound(JSON.parse(JSON.stringify(kept)))); assert.ok(round.resumed); return round; };
+  let round = sit(13);
+  while (round.state.settled < SETTLE) round.pass(0.5);
+  wait(round, 10);
+  const { t, well } = round.state;
+  assert.equal(well, 10);
+  round = there(next, round.moved(next.date, t - 10));
+  assert.ok(round.state.byHand && round.state.well === well && !round.had, "the other day has not been sat through");
+  wait(round, 4);
+  assert.equal(round.state.well, well + 4);
+  for (let i = 0; i < 3; i++) {
+    round = there(october, round.moved(october.date, t - 10));
+    wait(round, 10);
+    assert.equal(round.state.well, well + 4, "nor does the first one count again");
+    round = there(next, round.moved(next.date, t - 10));
+    wait(round, 4);
+    assert.equal(round.state.well, well + 4);
+  }
+  wait(round, 3);
+  assert.equal(round.state.well, well + 7, "after it, it does");
+  round = there(october, round.moved(october.date, t - 5));
+  assert.equal(round.had, t, "and another sky over the same day changes nothing");
+});
+
+test("a walk over sunset had not been settled by a version that kept it while it was still being shown, and one after that had", () => {
+  const round = sit(13), kept = () => checkedRound(JSON.parse(JSON.stringify(round.keep()))), far = [...Array(october.seats).keys()].find((s) => october.walk(13, s) >= 6), down = () => satDown(kept(), october.sunset);
+  wait(round, october.sunset - 2 - round.state.t);
+  assert.ok(!down());
+  round.walkTo(far);
+  assert.ok(round.state.t > october.sunset && satThrough(kept(), october.sunset) && !down());
+  round.pass(0.5);
+  assert.ok(down());
+  wait(round, 10);
+  round.walkTo(13);
+  assert.ok(down());
+});
+
+test("an older save that does not say when it was begun has been sat through since then, unless the clock was moved", () => {
+  const { keep } = sit(13), { since, had, ...kept } = keep(), read = (more) => checkedRound(JSON.parse(JSON.stringify({ ...kept, t: october.sunset + 5, ...more })));
+  assert.ok(satThrough(read(), october.sunset));
+  assert.ok(!satThrough(read({ byHand: true }), october.sunset));
 });
 
 test("what took longer in an older version is still out or in the bag, with no more to go than it has now", () => {

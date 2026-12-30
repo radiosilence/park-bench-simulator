@@ -4,7 +4,7 @@ import { EMPTIES, binFor, binNear, createLob, emptyBy, handAt, powerOf, thrown, 
 import { blocksOf } from "./sim/hang.js";
 import { armed, sideOf, twoWay, footing } from "./sim/sides.js";
 import { LENGTH, createAfternoon, sitterAt, SUN, DAPPLE, SHADE } from "./sim/afternoon.js";
-import { createRound } from "./sim/round.js";
+import { createRound, satThrough } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
 import { bestRoute } from "./sim/route.js";
 import { lightAt } from "./sim/shade.js";
@@ -75,7 +75,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   if (asked !== null) { const i = Math.round(asked), side = twoWay(world.seats[i]) ? number("side", afternoon.sides[i]) : 0; Object.assign(plan, { seat: i, end: number("end", 1) > 0 ? 1 : 0, side: side ? 1 : 0 }); }
   const stage = await createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still, step }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
   if (startAt !== null) { state.t = clamp(startAt, afternoon.sunrise, afternoon.dawn - 1); state.gone = Math.max(0, state.t - afternoon.start); }
-  if (left?.moved) round.setClock(state.t);
+  if (left?.moved) round.setClock(state.t, { now: true }); // to the minute that it was kept at, as it would be if it were opened from the device
   stage.morning(state.t);
   await stage.warmUp(step, sideOf(world.seats[state.seat], state.side));
   const stop = new AbortController(), listen = (el, type, fn, more = {}) => el.addEventListener(type, fn, { signal: stop.signal, ...more });
@@ -608,11 +608,12 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     print.classList.remove("handy");
     mode = "moving";
     const escort = !back && flock.army && walkTo(next) >= LONG_WALK - ESCORT, turned = side !== state.side;
-    if (!back) { round.walkTo(next, { escort: saved(next), side }); ended(); sound?.play("walk"); }
+    if (!back) { round.walkTo(next, { escort: saved(next), side }); sound?.play("walk"); }
     else if (foot) round.sitDown(next, { side });
     else if (turned) round.turn();
     foot = null;
     putBeside();
+    ended();
     if (!back || turned) { slide = handOf(); look = { yaw: 0, pitch: -14 }; }
     stage.settle(seat(), !calm);
     stage.seats.enlarge(1);
@@ -1282,7 +1283,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     release();
     unlock();
     mode = "moving";
-    onDawn(now.date, next, sits);
+    onDawn(now.date, next, sits)?.();
   }
   listen($("now"), "click", toNow);
   /** Whether the sky is clear by choice, and whether there is any other to be had. */
@@ -1291,8 +1292,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function otherDay(day, air = options.sky) {
     const { sunrise, dawn } = sunDay(world, day), t = Math.floor(clamp(shownAt(), sunrise, dawn - 1));
     letGo();
-    const kept = round.keep();
-    if (kept) onDay?.(day, { round: { ...structuredClone(kept), t, tips: [], byHand: true, ...(day !== date && { since: t, had: [] }) }, ...besides(), moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
+    if (state.phase === "sitting") onDay?.(day, { round: round.moved(day, t), ...besides(), moved: day === date ? "sky" : "day" }, { seat: state.seat, end: state.end, side: state.side, ...(air && { sky: air }) });
   }
   listen($("when"), "click", () => clock());
   listen($("let-go"), "click", () => letGo());
@@ -1790,7 +1790,6 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const words = any(N.SUNSET[afternoon.sunny ? "seen" : "hidden"]);
     if (recall("night")) cut(words); else say(`${words} ${N.FROM_HERE}`, READ);
     remember("night", 1);
-    onSunset({ state }, afternoon.kind);
     // The night has a picture of its own to look for.
     taken = wanted = null;
     snap(1);
@@ -1800,14 +1799,13 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   /** It is light again: the card of the day that is over is written, and the next begins on the same bench. */
   function tomorrow() {
-    if (morrow) return;
-    morrow = true;
-    const morning = sunDay(world, afternoon.day.next).sunrise, next = { round: round.tomorrow(morning), ...besides(), moved: "dawn" };
     ended();
+    if (!morrow) return;
     release();
     unlock();
     mode = "moving";
-    onDawn(afternoon.day.next, next, { seat: state.seat, end: state.end, side: state.side, start: morning });
+    morrow();
+    morrow = null;
   }
   /** Ends it early, asked twice. */
   function goHome() {
@@ -1823,7 +1821,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const stay = () => { going = 0; $("home").classList.remove("sure"); };
   listen($("home"), "click", goHome);
   const written = () => message({ state, afternoon, world, made });
-  let scored = false, morrow = false;
+  let scored = false, morrow = null; // `morrow` lays the next day, once the one that is over has been seen off
   /** It is over as soon as the rules say so, whatever is still being shown and whether or not the page lasts that long. */
   function ended() {
     if (scored || state.phase !== "over") return;
@@ -1835,6 +1833,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     onScore({ state, back: written(), spare: photograph() }, afternoon.kind);
     keep?.(null);
     keepBirds();
+    if (state.over !== "dawn") return;
+    const morning = sunDay(world, afternoon.day.next).sunrise;
+    morrow = onDawn(afternoon.day.next, { round: round.tomorrow(morning), ...besides(), moved: "dawn" }, { seat: state.seat, end: state.end, side: state.side, start: morning });
   }
   function finish() {
     if (state.over === "dawn") return tomorrow();
@@ -2118,6 +2119,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const sitting = { round: round.keep(), ...besides() }, now = JSON.stringify(sitting);
     if (now === stored) return;
     stored = now;
+    // Before anything is kept of the evening, whether or not anybody has been told that the sun is down.
+    if (satThrough(state, afternoon.sunset)) onSunset({ state }, afternoon.kind);
     keep({ ...sitting, back: written(), worth: taken ?? undefined });
     keepBirds();
   }
