@@ -997,8 +997,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const held = at(a, b);
     swing(((((angle(c, d) - angle(a, b)) / rad) + 540) % 360) - 180);
     over.high = clamp((over.high * size(a, b)) / size(c, d), 45, 420);
-    // Moving over a slope raises or lowers the eye, so the first step is a little out and the second makes it good.
-    for (let i = 0; i < 2; i++) {
+    // Moving over a slope raises or lowers the eye, so each step is a little out and the next makes it good.
+    for (let i = 0; i < 6; i++) {
       const now = at(c, d);
       over.x = clamp(over.x + held.x - now.x, 0, world.w);
       over.y = clamp(over.y + held.y - now.y, 0, world.h);

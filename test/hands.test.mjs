@@ -810,6 +810,7 @@ test("the bag opens and shuts by mouse and by key, and the other end of the benc
 
   // Its label is only out where the light at the other end is better, and is there for the keyboard whenever it is free.
   const quiet = () => h.read("document.getElementById('tag-end').classList.contains('quiet')");
+  await h.until("!document.getElementById('tag-end').hidden");
   assert.ok(await quiet());
   await chrome.evaluate("document.getElementById('tag-end').focus(), 1");
   await press("Enter", 13);
