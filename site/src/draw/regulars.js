@@ -234,7 +234,7 @@ function createPigeon({ plate, casts, ground, group, calm }) {
 export function createRegulars({ date, person, go, free, seen, heightOf, lanes = [], plate, casts, ground, group, seats, calm }) {
   const rota = createRota(date), here = [], events = [], pigeon = createPigeon({ plate, casts, ground, group, calm });
   let seat = null, lane = null, due = 8, ways = new Map(), road = null;
-  const waysFor = (id) => { const clear = id === "phils" ? 0.7 : 0; if (!ways.has(clear)) ways.set(clear, findWays(seat, free, { clear, lane, others: seats })); return ways.get(clear); };
+  const waysFor = (id) => { const clear = id === "phils" ? 0.7 : 0, taken = here.find((m) => m.id !== id && m.visit.doing !== "goes")?.place ?? null, key = `${clear} ${taken}`; if (!ways.has(key)) ways.set(key, findWays(seat, free, { clear, lane, others: seats, taken })); return ways.get(key); };
   /** The nearest bit of road that somebody on the seat can see. */
   function findRoad() {
     const a = (seat.f * Math.PI) / 180;

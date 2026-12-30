@@ -77,9 +77,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   function sayLater() {
     if (!later || holding() || state.caller || mode !== "seat") return;
-    const { words, by, owed } = later;
+    const { words, by, owed, next } = later;
     later = null;
-    if (performance.now() < by) say(words, owed ? READ : 0);
+    if (performance.now() < by) say(words, owed ? READ : 0, next);
   }
 
   // --- the camera
@@ -259,7 +259,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   /** Whether there is room for a remark about something going on. */
   const room = () => mode === "seat" && !flight && !state.caller && state.out?.kind !== "doze" && !holding() && performance.now() - murmured > 3800;
   /** The regulars, who are only in Catford. A photograph is not remembered. */
-  const talk = createTalk(recall("regulars", {}), (saved) => { if (!still) remember("regulars", saved); });
+  const posed = still ? {} : null, talk = createTalk(() => posed ?? latest("regulars", {}), (saved) => { if (!posed) remember("regulars", saved); });
   function hearRegulars(dt) {
     const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground") }, room);
     if (words) mutter(words);
@@ -536,7 +536,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const guarded = type === "stranger" && flock.army, known = type === "stranger" ? talk.answered(told.caller.who, yes) : null;
     if (guarded) flock.stareAt(standsAt());
     const owed = later?.owed ? { ...later, by: performance.now() + 25000 } : null;
-    say(guarded && !yes ? B.ARMY.refuse : guarded && !told.tip ? B.ARMY.accept : !yes ? known ?? W.NO[type] : type === "dog" ? W.FED : told.tip ? W.TOLD(seatName(told.tip.seat), W.spokenTime(told.tip.until)) : known ?? "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
+    const where = told.tip && W.TOLD(seatName(told.tip.seat), W.spokenTime(told.tip.until));
+    // Somebody you know sits down first, and then says where the sun will be.
+    if (where && known && !guarded) say(known, 3200, { words: where, by: performance.now() + 25000, owed: true, next: owed });
+    else say(guarded && !yes ? B.ARMY.refuse : guarded && !told.tip ? B.ARMY.accept : !yes ? known ?? W.NO[type] : type === "dog" ? W.FED : told.tip ? where : known ?? "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
     heard = state.log.length;
     stage.company?.answered(told.caller, yes);
     sound?.play(yes ? type : "no");

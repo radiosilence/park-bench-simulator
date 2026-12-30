@@ -621,6 +621,35 @@ test("the picture keeps its size whatever buttons turn up", { skip, timeout: 600
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
 });
 
+test("a regular of Catford asks, sits down, drinks your health, and knows you another time", { skip, timeout: 60000 }, async () => {
+  const open = async () => { await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&seat=25&t=14:30`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate(`game.round.plan.callers.forEach((c) => { c.t = 1e9; }), game.stage.company.regulars.move = () => {}, 1`); };
+  const perry = (n) => chrome.evaluate(`(() => { const { round } = game, { state, plan } = round; state.used.clear(); state.out = null; state.called = null; state.bag.tea = 1; round.takeOut("tea"); Object.assign(plan.callers[${n}], { type: "stranger", who: 10, t: 0, stays: 1e4 }); return 1; })()`);
+  const guest = "!!game.stage.company.group.getObjectByProperty('isSkinnedMesh', true)";
+  await open();
+  await chrome.evaluate("localStorage.clear(), 1");
+  await perry(0);
+  await words("says", "Perry asks if the bench");
+  await h.press("#no");
+  await words("says", "Perry thanks you");
+  await perry(1);
+  await words("says", "Perry's brought your last answer");
+  await h.press("#yes");
+  await words("says", "Perry takes his seat");
+  await h.until(guest, 1000);
+  await wait(5000);
+  await h.press("#swig");
+  await h.until(`document.getElementById("says").textContent.startsWith("“Your health,” says Perry")`, 20000);
+  await chrome.evaluate("game.round.state.company.until = 0, 1");
+  await h.until(`document.getElementById("says").textContent.startsWith("Perry says it's been an honour")`, 12000);
+  await wait(300);
+  assert.deepEqual(await h.read(`JSON.parse(localStorage.getItem("park-bench-simulator")).regulars`), { perry: { s: 0, n: 1, no: 0 } });
+  await open();
+  await perry(0);
+  await words("says", "Perry's back for the second reading");
+  await chrome.evaluate("localStorage.clear(), 1");
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("damaged saves and nonsense in the address still open the game", { skip, timeout: 90000 }, async () => {
   const { seats } = JSON.parse(fs.readFileSync(new URL("../site/data/park/scene.json", import.meta.url))), markup = "<img src=x onerror=window.hacked=1>", at = `http://127.0.0.1:${PORT}/`;
   const card = { id: 5, place: "park", date: { y: 2026, m: 10, d: 1 }, warm: 40, strip: [], back: { lines: ["x"], to: ["y"] } };
