@@ -23,7 +23,7 @@ export function createPlate(shade, palette) {
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow }, uHaze: { value: palette.haze },
     uZenith: { value: palette.zenith }, uHorizon: { value: palette.horizon }, uCloud: { value: palette.cloud },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
-    uAir: { value: 1 }, uDusk: { value: 0 },
+    uAir: { value: 1 }, uDusk: { value: 0 }, uCoal: { value: 0 },
   };
 }
 
@@ -35,6 +35,7 @@ uniform sampler2D uSmall; // the bench and whatever is on it, seen from the sun
 uniform mat4 uSmallMatrix;
 uniform sampler2D uMid; // whatever moves or was never scanned, within a street's width
 uniform mat4 uMidMatrix;
+uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk; // how many windows have a light on
 uniform float uChalk, uChalkFar, uClock, uAir; // uAir thins the haze when the view leaves the ground
 

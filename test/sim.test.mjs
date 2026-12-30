@@ -99,6 +99,22 @@ test("the lager is the other way round: sun ruins it, shade keeps it, and so doe
   assert.equal(late.takeOut("lager"), false);
 });
 
+test("swigging hurries a can a little and changes nothing else, and a rollup keeps strangers away", () => {
+  const shady = find((s, e, t) => t === october.start && october.lasts(s, e, t, { cold: true, limit: 0.5 }) > 30), round = sit(shady.seat, ["lager"], shady);
+  assert.equal(round.swig(), false);
+  round.takeOut("lager");
+  for (let i = 0; i < 30; i++) round.swig();
+  assert.equal(round.state.out.minutes, THINGS.lager.minutes - 5);
+  round.pass(60);
+  assert.equal(round.state.warm, THINGS.lager.minutes);
+  const smoker = sit(13, ["chapter"], { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }] });
+  smoker.takeOut("chapter");
+  smoker.state.smoking = true;
+  smoker.pass(10);
+  assert.equal(smoker.state.caller, null);
+  assert.ok(smoker.state.log.some((e) => e.type === "putoff"));
+});
+
 test("a twig earns a look ahead only where the light changes in about ten minutes", () => {
   const spot = (want) => {
     for (let r = 2; r < 9; r += 0.25) for (let a = 0; a < 360; a += 10) {

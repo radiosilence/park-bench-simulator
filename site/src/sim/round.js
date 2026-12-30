@@ -1,5 +1,5 @@
 import { SUN, lightAt } from "./shade.js";
-import { THINGS, CHILL, DOG, CLUE, CLUES, EARLY, TWIG, NEAR_ENOUGH } from "./things.js";
+import { THINGS, CHILL, DOG, CLUE, CLUES, SWIG, SWIGS, EARLY, TWIG, NEAR_ENOUGH } from "./things.js";
 import { planDay, catOn, dice } from "./plan.js";
 
 const EPS = 1e-9;
@@ -17,6 +17,7 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
     finished: [], packed: [], spoiled: [], log: [], strip: [], stayed: false,
     twig: null, ahead: 0, reckoned: [], // the twig in the ground, the looks ahead it has earned, and how each twig did
     caller: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0,
+    smoking: false, // a lit rollup, which keeps strangers off the bench
   };
   const callers = plan.callers.slice();
   const note = (type, more = {}) => state.log.push({ type, t: state.t, seat: state.seat, end: state.end, ...more });
@@ -78,7 +79,7 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
       if (state.phase !== "sitting" || state.out || state.caller || !state.bag[kind] || state.used.has(state.seat) || round.warm(kind)) return false;
       state.bag[kind]--;
       state.used.add(state.seat);
-      state.out = { kind, minutes: THINGS[kind].minutes, done: 0, chill: 0, solved: 0 };
+      state.out = { kind, minutes: THINGS[kind].minutes, done: 0, chill: 0, solved: 0, swigs: 0 };
       if (kind === "doze") state.twig = null;
       note("out", { kind });
       return true;
@@ -142,6 +143,15 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
       return true;
     },
 
+    /** A pull at the can. The first few hurry it along a little; after that it is only drinking. */
+    swig() {
+      const { out } = state;
+      if (out?.kind !== "lager") return false;
+      if (out.swigs++ < SWIGS) out.minutes = Math.max(out.done + 0.5, out.minutes - SWIG);
+      note("swig");
+      return true;
+    },
+
     /** Yes or no to whoever is standing there. */
     answer(yes) {
       const { caller } = state;
@@ -187,7 +197,8 @@ export function createRound(afternoon, plan = planDay(afternoon)) {
           } else if (out.kind !== "doze" && callers.length && state.t >= callers[0].t && !state.company && !cat()) {
             const caller = callers.shift();
             // A dog is only interested in a sandwich.
-            if (caller.type !== "dog" || state.sandwich) { state.caller = caller; note("caller", { who: caller.type }); }
+            if (caller.type === "stranger" && state.smoking) note("putoff", { who: caller.who });
+            else if (caller.type !== "dog" || state.sandwich) { state.caller = caller; note("caller", { who: caller.type }); }
           }
         }
         if (state.t >= afternoon.sunset - EPS) finish("sunset");

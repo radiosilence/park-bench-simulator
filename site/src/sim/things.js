@@ -17,6 +17,8 @@ export const CHILL = 3; // minutes of full shade that spoil a thing
 export const DOG = 2; // times as long, with a dog lying on your feet
 export const CLUE = 4; // minutes a solved clue takes off the crossword
 export const CLUES = 3;
+export const SWIG = 1; // minute each of the first swigs takes off a can
+export const SWIGS = 5;
 export const EARLY = 0.5; // share of the minutes kept by packing up before the end
 
 export const TWIG = 10; // minutes ahead a twig is planted for

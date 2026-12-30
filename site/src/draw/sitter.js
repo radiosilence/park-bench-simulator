@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { createCan } from "./lager.js";
+import { createHands } from "./hands.js";
 import { heightAt } from "../sim/world.js";
 
 const c = (hex) => new THREE.Color(hex);
@@ -40,7 +41,9 @@ const GRAIN = /* glsl */ `
   }`;
 
 const CLOTH = /* glsl */ `
-  if (vTint.r > 0.82 && vTint.b < 0.5) paper *= mix(1.0, 0.87, step(0.62, fract(vLocal.x * 62.0)));`;
+  if (vTint.r > 0.82 && vTint.b < 0.5) paper *= mix(1.0, 0.87, step(0.62, fract(vLocal.x * 62.0)));
+  if (vBase < -3.5) lamp = vec4(mix(vec3(1.0, 0.62, 0.18), vec3(1.0, 0.95, 0.7), smoothstep(0.0, 0.7, dot(n, normalize(cameraPosition - vWorld)))), 0.95);
+  else if (vBase < -2.5) lamp = vec4(mix(vec3(0.86, 0.25, 0.12), vec3(1.0, 0.78, 0.32), uCoal), smoothstep(0.0, 0.2, uCoal));`;
 
 function boot(b, x, ankle, out) {
   // Sections from heel to toe: distance along the foot, half width, height, lift of the toe.
@@ -148,6 +151,10 @@ function createThings(material, plate) {
   const step = letters.geometry.attributes.position.count;
   return {
     group, onLap: false,
+    /** Where a drink stands, in the sitter's frame. */
+    anchor(kind) { return ({ lager: can, tea: cup, orange: fruit }[kind]).position.clone().add(new THREE.Vector3(kind === "orange" ? 0.09 : 0, kind === "lager" ? 0 : S, 0)).add(group.position); },
+    /** Takes a drink off the bench while a hand has it. */
+    hold(kind, on) { if (kind === "lager") lager.visible = !on && this.kind === "lager"; if (kind === "tea") cup.visible = brew.visible = !on; },
     /** Moves the flask away from the cup, as when one is on a knee and the other on the slats. */
     stand(x, y, z) { flask.position.set(x, y, z); },
     show(kind, progress = 0) {
@@ -188,8 +195,8 @@ export function createSeats(world, plate) {
   const sitterMaterial = solidMaterial(plate, { near: true, marks: CLOTH });
   const body = builder();
   legs(body);
-  const sitter = new THREE.Group(), legMesh = new THREE.Mesh(body.geometry(), sitterMaterial), things = createThings(sitterMaterial, plate);
-  sitter.add(legMesh, things.group);
+  const sitter = new THREE.Group(), legMesh = new THREE.Mesh(body.geometry(), sitterMaterial), things = createThings(sitterMaterial, plate), hands = createHands(sitterMaterial, plate, things);
+  sitter.add(legMesh, things.group, hands.group);
   sitter.visible = false;
   group.add(sitter);
 
@@ -203,7 +210,7 @@ export function createSeats(world, plate) {
   let hero = null, heroBench = null;
 
   return {
-    group, sitter, things,
+    group, sitter, things, hands,
     /** Puts the sitter on a seat; `end` is -1 or 1, and may be anything between while shuffling. */
     sit(seat, end) {
       sitter.visible = !!seat;
@@ -211,6 +218,7 @@ export function createSeats(world, plate) {
       const m = place(seat), offset = new THREE.Matrix4().makeTranslation(end * END, 0, 0);
       sitter.matrixAutoUpdate = false;
       sitter.matrix.multiplyMatrices(m, offset);
+      if (!hands.drinking) hands.side = (seat.back ? 1 : -1) * (Math.sign(end) || 1);
       legMesh.visible = seat.kind !== "table";
       const lap = things.onLap, table = seat.kind === "table", arm = seat.back && !table && !lap;
       // A cup goes on the arm of the bench; anything to read goes across the knees.

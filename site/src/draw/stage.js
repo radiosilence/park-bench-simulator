@@ -9,6 +9,7 @@ import { createTown } from "./town.js";
 import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
+import { createSmoke, createWind } from "./smoke.js";
 import { heightAt } from "../sim/world.js";
 import { sitterAt, ENDS, SUN } from "../sim/afternoon.js";
 import { HEART } from "../sim/shade.js";
@@ -22,7 +23,7 @@ export function createRenderer(container) {
 }
 
 /** Draws the park at a moment from a seat or from above. It reads the simulation and never changes it. */
-export function createStage(renderer, afternoon, { phone = false, palette = OCTOBER } = {}) {
+export function createStage(renderer, afternoon, { phone = false, palette = OCTOBER, seed = 1 } = {}) {
   const { world, day } = afternoon;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1.5, 0.08, 6000);
 
@@ -33,6 +34,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
   const trunks = createTrunks(world, plate, palette);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
   const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts) : null;
+  const wind = createWind(seed), smoke = createSmoke(world, plate, wind), ember = new THREE.Vector3();
+  scene.add(smoke.group);
   if (town) scene.add(town.group);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
@@ -57,7 +60,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0;
   return {
-    renderer, scene, camera, shade, seats, town, casts, plate, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, casts, smoke, wind, plate, leaves, ground, press, twig,
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. */
     settle(seat) {
       plate.uSeat.value.y = seat ? 1 : 0;
@@ -84,6 +87,14 @@ export function createStage(renderer, afternoon, { phone = false, palette = OCTO
       press.resize(Math.round(width * dpr), Math.round(height * dpr), dpr);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+    },
+    /** Moves the sitter's arms and the smoke, which are smooth where everything else moves on twos. */
+    fidget(dt) {
+      const { hands } = seats;
+      hands.update(dt);
+      seats.sitter.updateMatrixWorld(true);
+      const lit = hands.smoking?.lit && seats.sitter.visible;
+      smoke.update(dt, camera, lit ? hands.tip(ember) : null, 1);
     },
     draw(clock = 0) {
       plate.uClock.value = clock;

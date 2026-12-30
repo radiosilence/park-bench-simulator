@@ -44,6 +44,27 @@ export const PACKED = {
 export const USED = "You've done your thing here. Time for another bench.";
 export const SOUP = "It's been in the bag since lunch. It's as warm as you are.";
 
+/** What the hand can do with a thing that is out, and what comes of it. */
+export const HANDS = { lager: "Swig", tea: "Sip", orange: "Have a bit" };
+export const SWIGS = {
+  cold: ["Cold enough to hurt a tooth.", "That's the stuff. Bread, but quicker.", "You say “ahh” and mean it.", "A burp comes up like a lift. Nobody saw.", "Crisp. You nod at the can, and the can knows."],
+  cool: ["Not as cold as it was.", "The sun's had a bit of that.", "You hold it up to the light, for no reason."],
+  warm: ["Warm. You've had worse at weddings.", "That's bathwater with ideas.", "Drink up. It isn't getting any better."],
+  last: "The last swig's warm. The last swig is always warm.",
+};
+export const SIPS = ["Still hot.", "That'll do.", "You blow on it first, out of respect.", "Tea. Nothing wrong with tea."];
+export const BITS = ["A good one.", "That one had a pip in it.", "You get some in your eye."];
+export const ROLLUP = {
+  names: { roll: "Roll one", toke: "Toke", relight: "Relight", none: "Tin's empty" },
+  lit: ["You roll it thin. It lights on the third go.", "That one's more paper than tobacco. It lights, though.", "The last one. It's mostly crumbs."],
+  toke: ["The smoke goes off to see where the wind is.", "You feel it in your knees.", "You hold it like somebody in a film about the docks.", "You blow a ring. It isn't a ring.", "You really ought to pack it in. You say so, out loud."],
+  relit: "Lit again.",
+  out: "It's gone out. They do that.",
+  end: "Down to the fingers. You put the end back in the tin, because you're not an animal.",
+  hands: { knitting: "Both your hands are full of scarf.", doze: "Not with your eyes shut." },
+  putoff: "Somebody comes to sit down, meets the smoke, and finds they'd rather stand.",
+};
+
 export const TWIGS = {
   ask: "Point at the ground where the edge of the shade will be in ten minutes.",
   in: "Twig in. Ten minutes, you reckon.",

@@ -1,0 +1,195 @@
+import * as THREE from "three";
+import { builder } from "./solids.js";
+import { createCan } from "./lager.js";
+
+const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
+const SKIN = c("#d0956f"), NAIL = c("#eec0a0"), WOOL = c("#3f7580"), CUFF = c("#e9dcb8"), PAPER = c("#f8f1df"), ASH = c("#a9a7a0");
+const COAL = -3; // in place of the ground's height: paint this as something burning
+export const ROLL = 0.074; // metres of rollup, when it is new
+
+// Both hands are built as a right hand and mirrored for a left one. Things held have their own origin.
+
+/** A hand round a can or a cup standing on the origin: the palm to the right of it, the fingers across the far side. */
+function gripHand(b, radius, height) {
+  const around = (deg, out, y) => [Math.sin(deg * Math.PI / 180) * (radius + out), y, -Math.cos(deg * Math.PI / 180) * (radius + out)];
+  b.add(new THREE.SphereGeometry(1, 16, 12), SKIN, new THREE.Matrix4().compose(v3(radius + 0.018, height, 0.02), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, 0.05)), v3(0.022, 0.044, 0.042)));
+  for (let i = 0; i < 4; i++) {
+    const y = height + 0.032 - i * 0.0205, long = [0, 6, 3, -10][i], r = [0.0098, 0.0102, 0.0098, 0.0086][i];
+    b.tube([[...around(108, 0.013, y), r * 1.05], [...around(64, 0.012, y + 0.001), r * 1.06], [...around(22, 0.01, y), r], [...around(-14 - long, 0.009, y - 0.001), r * 0.95], [...around(-32 - long, 0.0085, y - 0.001), r * 0.55]], SKIN, { sides: 9 });
+  }
+  b.tube([[...around(120, 0.016, height + 0.01), 0.013], [...around(158, 0.012, height + 0.03), 0.0118], [...around(196, 0.01, height + 0.042), 0.0105], [...around(214, 0.0095, height + 0.047), 0.006]], SKIN, { sides: 9 });
+  return v3(radius + 0.034, height - 0.012, 0.055);
+}
+
+/** A hand with a rollup held between two fingers at the origin; the rollup points along -z. */
+function smokeHand(b) {
+  b.add(new THREE.SphereGeometry(1, 16, 12), SKIN, new THREE.Matrix4().compose(v3(0.062, -0.012, 0.052), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0.62, -0.18)), v3(0.03, 0.017, 0.043)));
+  const finger = (points, r) => b.tube(points.map((p, i) => [...p, r * [1.08, 1.04, 0.98, 0.9, 0.55][i]]), SKIN, { sides: 9 });
+  finger([[0.052, -0.004, 0.022], [0.034, 0.008, -0.004], [0.012, 0.0125, -0.014], [-0.012, 0.0115, -0.02], [-0.02, 0.0105, -0.022]], 0.0092);
+  finger([[0.062, -0.012, 0.02], [0.042, -0.012, -0.01], [0.016, -0.0125, -0.019], [-0.01, -0.0125, -0.024], [-0.019, -0.012, -0.025]], 0.0095);
+  finger([[0.074, -0.02, 0.022], [0.062, -0.028, -0.008], [0.046, -0.038, -0.014], [0.034, -0.044, -0.002], [0.034, -0.044, 0.006]], 0.0092);
+  finger([[0.084, -0.026, 0.03], [0.078, -0.036, 0.004], [0.064, -0.046, -0.002], [0.054, -0.05, 0.008], [0.054, -0.05, 0.014]], 0.008);
+  b.tube([[0.044, -0.018, 0.07, 0.0118], [0.02, -0.02, 0.056, 0.0108], [0.006, -0.013, 0.036, 0.0098], [0.002, -0.011, 0.026, 0.0055]], SKIN, { sides: 9 });
+  b.box(-0.008, 0.0215, -0.0195, 0.0075, 0.001, 0.008, NAIL);
+  return v3(0.088, -0.016, 0.088);
+}
+
+const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+/** Follows poses set at times: each is [when, position, rotation]. */
+function along(track, t, position, rotation) {
+  let i = 0;
+  while (i + 2 < track.length && t > track[i + 1][0]) i++;
+  const [t0, p0, r0] = track[i], [t1, p1, r1] = track[i + 1], k = ease((t - t0) / (t1 - t0));
+  position.lerpVectors(p0, p1, k);
+  rotation.set(r0[0] + (r1[0] - r0[0]) * k, r0[1] + (r1[1] - r0[1]) * k, r0[2] + (r1[2] - r0[2]) * k);
+}
+
+/**
+ * The sitter's arms. One brings a drink up and tips it; the other keeps a rollup on the knee. Everything is in the
+ * sitter's own frame: facing -z, the ground at 0. `things` says where the drink stands.
+ */
+export function createHands(material, plate, things) {
+  const group = new THREE.Group();
+  const shape = (build) => { const b = builder(), wrist = build(b), mesh = new THREE.Mesh(b.geometry(), material); return Object.assign(mesh, { wrist }); };
+  const limb = (r0, r1, colour) => { const b = builder(); b.tube([[0, 0, 0, r0], [0, 0, 0.5, (r0 + r1) / 2 * 1.04], [0, 0, 1, r1]], colour, { sides: 14 }); return new THREE.Mesh(b.geometry(), material); };
+  const cuff = () => { const b = builder(); b.tube([[0, 0, 0, 0.034], [0, 0, 0.012, 0.037], [0, 0, 0.046, 0.038], [0, 0, 0.05, 0.034]], CUFF, { sides: 14 }); return new THREE.Mesh(b.geometry(), material); };
+
+  /** An arm from a shoulder to a wrist, bent at the elbow. */
+  function createArm() {
+    const arm = new THREE.Group(), skin = limb(0.021, 0.027, SKIN), sleeve = limb(0.034, 0.05, WOOL), upper = limb(0.05, 0.062, WOOL), band = cuff(), elbow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), material);
+    { const n = elbow.geometry.attributes.position.count; elbow.geometry.setAttribute("tint", new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [WOOL.r, WOOL.g, WOOL.b][i % 3]), 3)); elbow.geometry.setAttribute("base", new THREE.Float32BufferAttribute(new Float32Array(n), 1)); }
+    arm.add(skin, sleeve, upper, band, elbow);
+    const lay = (mesh, a, b, stretch = true) => { mesh.position.copy(a); mesh.lookAt(b); if (stretch) mesh.scale.z = a.distanceTo(b); };
+    const [joint, to, start] = [v3(), v3(), v3()];
+    arm.reach = (wrist, side) => {
+      const shoulder = v3(side * 0.21, 1.03, 0.42);
+      // The elbow drops below the line between the two, and out.
+      const span = shoulder.distanceTo(wrist), lift = Math.sqrt(Math.max(0.0004, 0.3 * 0.3 - (span * span) / 4));
+      joint.addVectors(shoulder, wrist).multiplyScalar(0.5).add(v3(side * lift * 0.45, -lift * 0.9, 0));
+      to.subVectors(joint, wrist).normalize();
+      start.copy(wrist).addScaledVector(to, 0.05);
+      // lookAt on a child is done in the parent's space, since nothing above it is scaled.
+      lay(skin, wrist, start);
+      lay(band, start, joint, false);
+      lay(sleeve, start.clone().addScaledVector(to, 0.03), joint);
+      lay(upper, joint, shoulder);
+      elbow.position.copy(joint);
+    };
+    return arm;
+  }
+  // Object3D.lookAt works in the world, and these limbs hang under a turned sitter, so they turn by hand.
+  const forward = v3(0, 0, 1), line = v3();
+  const aimed = (arm) => { for (const m of arm.children) m.lookAt = (at) => { m.quaternion.setFromUnitVectors(forward, line.subVectors(at, m.position).normalize()); }; return arm; };
+
+  // --- drinking
+  const drinkArm = aimed(createArm()), held = new THREE.Group(), can = createCan(plate);
+  const cup = shape((b) => { b.add(new THREE.CylinderGeometry(0.038, 0.03, 0.062, 20, 1, true), c("#efe2c4"), new THREE.Matrix4().makeTranslation(0, 0.031, 0)); b.add(new THREE.CylinderGeometry(0.03, 0.03, 0.002, 20), c("#efe2c4"), new THREE.Matrix4().makeTranslation(0, 0.001, 0)); });
+  const slice = shape((b) => b.add(new THREE.TorusGeometry(0.02, 0.011, 8, 12, Math.PI).scale(1, 1, 0.8), c("#f08a24"), new THREE.Matrix4().makeTranslation(0, 0.03, 0)));
+  const canHand = shape((b) => gripHand(b, 0.033, 0.082)), cupHand = shape((b) => gripHand(b, 0.036, 0.034)), sliceHand = shape((b) => gripHand(b, 0.012, 0.018));
+  canHand.wrist = v3(0.067, 0.07, 0.055); cupHand.wrist = v3(0.07, 0.022, 0.055); sliceHand.wrist = v3(0.046, 0.006, 0.055);
+  held.add(can, cup, slice, canHand, cupHand, sliceHand);
+  const drinks = { lager: [can, canHand], tea: [cup, cupHand], orange: [slice, sliceHand] };
+  let drink = null;
+
+  // --- smoking
+  const smokeArm = aimed(createArm()), pinch = new THREE.Group(), fingers = shape(smokeHand), roll = new THREE.Group();
+  fingers.wrist = v3(0.088, -0.016, 0.088);
+  const paper = shape((b) => b.tube([[0, 0, 0.02, 0.0024], [0.0003, 0, -0.01, 0.0031], [-0.0002, 0.0003, -0.035, 0.0036], [0, 0, 0.02 - ROLL, 0.0039]], PAPER, { sides: 8 }));
+  const ash = shape((b) => b.tube([[0, 0, 0, 0.0038], [0, 0, -0.006, 0.0036], [0, 0, -0.0075, 0.0022]], ASH, { sides: 8 })), coal = shape((b) => b.add(new THREE.SphereGeometry(0.0041, 10, 8), c("#e8562a"), new THREE.Matrix4(), COAL));
+  roll.add(paper, ash, coal);
+  pinch.add(fingers, roll);
+  const lighter = shape((b) => { b.box(0, 0, 0, 0.02, 0.05, 0.011, c("#d6a03a")); b.box(0, 0.03, 0, 0.018, 0.012, 0.01, c("#aeb4b0")); }), flame = shape((b) => { b.add(new THREE.SphereGeometry(1, 10, 10), c("#ffc65a"), new THREE.Matrix4().makeScale(0.005, 0.014, 0.005), COAL - 1); });
+  lighter.add(flame);
+  flame.position.set(0, 0.05, 0);
+  group.add(drinkArm, held, smokeArm, pinch, lighter);
+  for (const o of [drinkArm, held, smokeArm, pinch, lighter]) o.visible = false;
+
+  const position = v3(), rotation = new THREE.Euler(), wrist = v3(), tip = v3(), mouth = v3();
+  const api = {
+    group,
+    /** The side of the bench the drinks stand on: 1 is the sitter's right. The rollup is in the other hand. */
+    side: 1,
+    /** How far the head is tipped back, 0 to 1. */
+    nod: 0,
+    smoking: null,
+    get drinking() { return !!drink; },
+    /** Brings the drink up, tips it by how little is left, and puts it back; then calls `then`. */
+    swig(kind, { left = 1, last = false } = {}, then) {
+      if (drink || !drinks[kind]) return false;
+      drink = { kind, t: 0, left, last, then, drunk: false };
+      return true;
+    },
+    /** A new rollup, or a dead one lit again. */
+    light(then) { api.smoking ??= { burnt: 0, lit: false, t: 0, act: null }; Object.assign(api.smoking, { act: "light", t: 0, then, puffed: false }); },
+    toke(then) { if (!api.smoking || api.smoking.act) return false; Object.assign(api.smoking, { act: "toke", t: 0, then, puffed: false }); return true; },
+    putOut() { api.smoking = null; },
+    /** Where the burning end is, in the world. */
+    tip(out) { return coal.getWorldPosition(out); },
+    mouth(out) { return group.localToWorld(out.copy(mouth.set(0, 1.13, 0.05))); },
+    update(dt) {
+      const { side } = api, flip = v3(side, 1, 1);
+      if (drink) {
+        const swift = drink.last ? 3.6 : 2.7, rest = things.anchor(drink.kind), deep = drink.kind === "lager" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : 0.3;
+        drink.t += dt / swift;
+        const { t } = drink, up = v3(side * 0.075, 0.98, -0.06), at = v3(side * 0.03, 1.07, 0.04);
+        along([[0, rest, [0, 0, 0]], [0.1, rest, [0, 0, 0]], [0.32, up, [0.15, 0, -side * 0.08]], [0.46, at, [deep, 0, -side * 0.05]], [drink.last ? 0.76 : 0.68, at, [deep + 0.12, 0, -side * 0.05]], [0.82, up, [0.1, 0, 0]], [0.97, rest, [0, 0, 0]], [1, rest, [0, 0, 0]]], t, position, rotation);
+        held.position.copy(position);
+        held.rotation.copy(rotation);
+        for (const [k, [thing, hand]] of Object.entries(drinks)) { thing.visible = k === drink.kind; hand.visible = thing.visible && t > 0.06 && t < 0.98; hand.scale.copy(flip); }
+        if (drink.kind === "orange" && t > 0.6) slice.visible = false;
+        const [, hand] = drinks[drink.kind];
+        wrist.copy(hand.wrist).multiply(flip).applyEuler(rotation).add(position);
+        // The empty hand comes in for the drink and leaves without it.
+        const away = t < 0.1 ? 1 - ease(t / 0.1) : t > 0.96 ? ease((t - 0.96) / 0.04) : 0;
+        drinkArm.position.set(side * away * 0.05, -away * 0.35, away * 0.3);
+        hand.position.set(0, 0, 0);
+        drinkArm.reach(wrist, side);
+        held.visible = drinkArm.visible = true;
+        hand.visible &&= away < 0.6;
+        things.hold(drink.kind, true);
+        api.nod = ease((t - 0.3) / 0.16) * (1 - ease((t - 0.7) / 0.14)) * (drink.kind === "orange" ? 0.15 : 0.5 + 0.5 * (1 - drink.left));
+        if (!drink.drunk && t > 0.56) { drink.drunk = true; drink.then?.("drunk"); }
+        if (t >= 1) { const { then, kind } = drink; drink = null; held.visible = drinkArm.visible = false; things.hold(kind, false); api.nod = 0; then?.("down"); }
+      } else api.nod = 0;
+
+      const s = api.smoking, hand = -side;
+      pinch.visible = smokeArm.visible = !!s;
+      lighter.visible = false;
+      if (!s) return;
+      const knee = v3(hand * 0.155, 0.638, -0.27), lips = v3(hand * 0.012, 1.095, 0.0), out = [0.38, hand * -0.65, 0], up = [-0.12, hand * 0.05, 0], low = v3(hand * 0.24, 0.5, 0.2);
+      let glow = s.lit ? 0.35 : 0;
+      if (s.act) {
+        s.t += dt / (s.act === "light" ? 3.4 : 3.1);
+        const { t } = s, from = s.act === "light" && !s.burnt ? low : knee;
+        along([[0, from, out], [0.26, lips, up], [0.62, lips, up], [0.95, knee, out], [1, knee, out]], t, position, rotation);
+        const drawn = ease((t - 0.3) / 0.12) * (1 - ease((t - 0.6) / 0.08));
+        if (s.act === "light") {
+          lighter.visible = t > 0.2 && t < 0.62;
+          const near = ease((t - 0.2) / 0.1) * (1 - ease((t - 0.52) / 0.1)), end = 0.02 - ROLL * (1 - s.burnt);
+          lighter.position.set(-hand * 0.012, 1.043 - (1 - near) * 0.4, end - 0.012 + (1 - near) * 0.1);
+          flame.visible = t > 0.3 && t < 0.52;
+          flame.scale.set(1, 0.85 + 0.25 * Math.sin(t * 190), 1);
+          if (t > 0.42 && !s.lit) { s.lit = true; s.then?.("lit"); }
+        }
+        glow = s.lit ? 0.35 + 0.65 * drawn : 0;
+        api.nod = Math.max(api.nod, 0.28 * ease((t - 0.56) / 0.12) * (1 - ease((t - 0.82) / 0.16)));
+        if (t > 0.66 && !s.puffed) { s.puffed = true; s.then?.("puff"); }
+        if (t >= 1) { const { then } = s; s.act = null; then?.("down"); }
+      } else { position.copy(knee); rotation.set(...out); }
+      pinch.position.copy(position);
+      pinch.rotation.copy(rotation);
+      fingers.scale.set(hand, 1, 1);
+      // Paper burns back towards the fingers with the ash holding on in front of it.
+      const length = Math.max(0.012, ROLL * (1 - s.burnt));
+      paper.scale.z = length / ROLL;
+      paper.position.z = 0.02 - 0.02 * (length / ROLL);
+      coal.position.z = 0.02 - length;
+      ash.position.z = coal.position.z - 0.001;
+      coal.scale.setScalar(s.lit ? 1 : 0.8);
+      plate.uCoal.value = glow;
+      wrist.copy(fingers.wrist).multiply(v3(hand, 1, 1)).applyEuler(rotation).add(position);
+      smokeArm.reach(wrist, hand);
+    },
+  };
+  return api;
+}
