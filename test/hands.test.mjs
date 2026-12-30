@@ -409,6 +409,51 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
   assert.deepEqual(chrome.messages, []);
 });
 
+test("a shop is gone into at its door, and what is asked for there by key, mouse or finger is had on a bench", { skip, timeout: 90000 }, async () => {
+  const world = loadPlace("catford"), door = world.doors.find((d) => d.does === "chicken"), a = (door.f * Math.PI) / 180;
+  const url = `http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&view=foot&x=${door.x + Math.sin(a) * 1.5}&y=${door.y + Math.cos(a) * 1.5}&yaw=${(door.f + 180) % 360}`;
+  const at = (id) => h.read(`(() => { const r = document.querySelector(${JSON.stringify(id)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; })()`), inside = "game.mode === 'foot' && !!game.foot.in";
+  const got = (kind) => h.until(`game.round.state.got.includes("${kind}")`, 2000);
+  await chrome.go(url, "window.game?.frames > 5 && game.mode === 'foot'");
+  await h.until("document.getElementById('tag-foot').textContent.startsWith('Go in')", 2000);
+  const t = await h.read("game.round.state.t");
+  await hold("Enter");
+  await h.until(inside);
+  await hold("1");
+  await got("wings");
+  await h.press("#goods button:nth-child(2)");
+  await got("burger");
+  await h.until(`document.getElementById("says").textContent.startsWith("“Wings and chips.")`, 9000);
+  await hold("Escape");
+  await h.until("game.mode === 'foot' && !game.foot.in");
+  assert.ok(await h.read("game.round.state.t") - t < 3, "at the ordinary pace of the clock");
+  await h.goUp();
+  const sign = (await h.signs()).find((s) => s.clear);
+  await h.click(sign.x, sign.y);
+  await h.seated();
+  await h.take("wings");
+  await h.until("game.round.state.out?.kind === 'wings'");
+  assert.deepEqual(await h.read(`["wings", "burger", "pop"].map((k) => document.querySelector("#bag [data-kind=" + k + "]").hidden)`), [false, false, true], "the bag has what was asked for");
+  assert.equal(await h.read(`getComputedStyle(document.querySelector("#bag [data-kind=pop]")).display`), "none");
+  assert.equal(await h.read("game.round.state.units"), 0);
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  try {
+    for (const [w, tall] of [[390, 844], [844, 390]]) {
+      await chrome.size(w, tall, 2, true);
+      await chrome.go(url, "window.game?.frames > 5 && game.mode === 'foot'");
+      await h.until("!document.getElementById('tag-foot').hidden", 2000);
+      const tap = async (id) => { const [x, y, high] = await at(id); assert.ok(high > 43.5, `${id} is as big as a finger`); await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await wait(40); await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
+      await tap("#tag-foot");
+      await h.until(inside);
+      await wait(100);
+      for (const [n, kind] of ["wings", "burger", "pop"].entries()) { await tap(`#goods button:nth-child(${n + 1})`); await got(kind); }
+      await tap("#outside");
+      await h.until("game.mode === 'foot' && !game.foot.in");
+    }
+    assert.deepEqual(chrome.messages, []);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
+});
+
 test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day, #cloudless")) { if (!b.getClientRects().length || b.closest("#benches, #list, .quiet")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;

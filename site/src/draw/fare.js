@@ -16,7 +16,7 @@ export function wing(b, at = new THREE.Matrix4(), k = 0) {
   b.add(new THREE.CylinderGeometry(0.0075, 0.014, 0.034, 9).rotateZ(-Math.PI / 2), k % 2 ? CRISP : DARK, at.clone().multiply(move(0.03, 0.001, 0)));
   b.add(new THREE.SphereGeometry(0.0085, 8, 6), CRUST, at.clone().multiply(move(0.049, 0.002, 0)));
 }
-const HEAP = [[-0.045, 0, 0.4], [0.0, 0.012, 2.5], [-0.05, -0.028, 1.2], [-0.015, 0.022, -0.6], [-0.03, -0.004, 2.0]], CHIPS = Array.from({ length: 16 }, (_, i) => { const v = (n) => { const s = Math.sin((i + 1) * n) * 43758.5; return s - Math.floor(s); }; return [0.05 + (v(12.9) - 0.5) * 0.035, 0.024 + (i / 16) * 0.024, (v(78.2) - 0.5) * 0.072, (v(37.7) - 0.5) * 1.5, (v(9.3) - 0.5) * 0.5]; });
+const HEAP = [[-0.045, 0, 0.4], [0.0, 0.012, 2.5], [-0.05, -0.028, -1.2], [-0.015, 0.014, -0.6], [-0.03, -0.004, 2.5]], CHIPS = Array.from({ length: 16 }, (_, i) => { const v = (n) => { const s = Math.sin((i + 1) * n) * 43758.5; return s - Math.floor(s); }; return [0.05 + (v(12.9) - 0.5) * 0.035, 0.024 + (i / 16) * 0.024, (v(78.2) - 0.5) * 0.072, (v(37.7) - 0.5) * 1.5, (v(9.3) - 0.5) * 0.5]; });
 /** The box, in parts: the card, and what is in it from the bottom up, so that it can be got through, or all of it `into` one builder. */
 export function wingsBox({ shut = false, into = null } = {}) {
   const make = () => into ?? builder(), card = make(), { wide: W, deep: D, high: H } = BOX, t = 0.002;
