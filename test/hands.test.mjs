@@ -324,7 +324,7 @@ test("two fingers turn the picture from above and draw it closer, and what is be
     await wait(150);
     assert.ok(Math.abs(between(from, await bearing()) + 60) < 1.5, `turned ${between(from, await bearing())}`);
     const now = await under();
-    assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) < 8, `the ground slipped by ${Math.hypot(now[0] - was[0], now[1] - was[1])} m`);
+    assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) < 1, `the ground slipped by ${Math.hypot(now[0] - was[0], now[1] - was[1])} m`);
     for (let i = 1; i <= 12; i++) { await touch("touchMove", ...place(Math.PI / 3, 1 + i / 24)); await wait(16); }
     await wait(150);
     assert.ok((await under())[2] < now[2] - 20, "drawing them apart comes closer");

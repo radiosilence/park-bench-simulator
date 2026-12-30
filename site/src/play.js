@@ -982,24 +982,27 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     }
     $("north").firstChild.style.transform = `rotate(${(-over.yaw).toFixed(1)}deg)`;
   }
-  /** The ground at a place on the picture, taken as level. */
-  function groundAt(x, y) {
+  /** The ground at a place on the picture, taken as level and at that height. */
+  function groundAt(x, y, level) {
     aim(above());
     const { camera } = stage;
     camera.updateMatrixWorld();
     spot.set((x / print.clientWidth) * 2 - 1, 1 - (y / print.clientHeight) * 2, 0.5).unproject(camera).sub(camera.position);
-    const k = -over.high / Math.min(spot.y, -0.05 * spot.length());
+    const k = (level - camera.position.y) / Math.min(spot.y, -0.05 * spot.length());
     return { x: camera.position.x + spot.x * k, y: -(camera.position.z + spot.z * k) };
   }
   /** Two fingers move, turn and draw out the picture, with the ground between them staying there. */
-  function pinch(a, b, c, d) {
-    const angle = (p, q) => Math.atan2(q.y - p.y, q.x - p.x), size = (p, q) => Math.max(20, Math.hypot(q.x - p.x, q.y - p.y)), at = (p, q) => groundAt((p.x + q.x) / 2, (p.y + q.y) / 2);
+  function pinch(a, b, c, d, level) {
+    const angle = (p, q) => Math.atan2(q.y - p.y, q.x - p.x), size = (p, q) => Math.max(20, Math.hypot(q.x - p.x, q.y - p.y)), at = (p, q) => groundAt((p.x + q.x) / 2, (p.y + q.y) / 2, level);
     const held = at(a, b);
     swing(((((angle(c, d) - angle(a, b)) / rad) + 540) % 360) - 180);
     over.high = clamp((over.high * size(a, b)) / size(c, d), 45, 420);
-    const now = at(c, d);
-    over.x = clamp(over.x + held.x - now.x, 0, world.w);
-    over.y = clamp(over.y + held.y - now.y, 0, world.h);
+    // Moving over a slope raises or lowers the eye, so the first step is a little out and the second makes it good.
+    for (let i = 0; i < 2; i++) {
+      const now = at(c, d);
+      over.x = clamp(over.x + held.x - now.x, 0, world.w);
+      over.y = clamp(over.y + held.y - now.y, 0, world.h);
+    }
   }
   function project(x, y, up = 0) {
     spot.set(x, heightAt(world, x, y) + up, -y).project(stage.camera);
@@ -1120,7 +1123,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (ev.pointerType === "touch") {
       if (ev.isPrimary) fingers.clear();
       fingers.set(ev.pointerId, where(ev));
-      if (mode === "up" && fingers.size > 1) { for (const id of fingers.keys()) print.setPointerCapture(id); drag = { two: true }; return; }
+      if (mode === "up" && fingers.size > 1) { for (const id of fingers.keys()) print.setPointerCapture(id); aim(above()); drag = { two: true, level: stage.camera.position.y - over.high }; return; }
     }
     // The right button turns the picture from above, and so does the left with any key held.
     const other = ev.button === 2, turning = mode === "up" && ev.pointerType === "mouse" && (other || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey);
@@ -1143,7 +1146,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (!fingers.has(ev.pointerId) || mode !== "up") return;
       const [a, b] = fingers.keys(), from = [fingers.get(a), fingers.get(b)];
       fingers.set(ev.pointerId, where(ev));
-      if (fingers.size > 1) pinch(...from, fingers.get(a), fingers.get(b));
+      if (fingers.size > 1) pinch(...from, fingers.get(a), fingers.get(b), drag.level);
       return;
     }
     if (!drag || ev.pointerId !== drag.id) return;
