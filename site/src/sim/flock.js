@@ -521,7 +521,7 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
      * may be `waiting` there already, and an escort arrives `from` where it was walking.
      */
     settle(at, land, { waiting = null, from = null } = {}) {
-      const same = seat && gap(seat, at) < 0.1;
+      const same = seat && gap(seat, at) < 1.6; // or the other side of the same table
       seat = at;
       ground = land;
       sitter = { ...local(at.end * 0.42, -0.35), z: at.z };

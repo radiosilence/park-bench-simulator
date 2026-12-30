@@ -45,7 +45,7 @@ const inPage = async (from, hours) => {
         tally[1]++;
         if (lightFrom(now, z) === lightAt(world, x, y, sun, z)) tally[0]++;
       }
-      const p = sitterAt(seat, 1), truth = afternoon.at(i, 1, t);
+      const p = sitterAt(seat, 1), truth = afternoon.at(i, 1, t, 0);
       camera.position.set(p.x, heightAt(world, p.x, p.y, 0) + 1, -p.y);
       camera.lookAt(p.x + sun.x * 50, camera.position.y + sun.rise * 50, -(p.y + sun.y * 50));
       camera.fov = 4; camera.aspect = 1; camera.updateProjectionMatrix(); camera.updateMatrixWorld();

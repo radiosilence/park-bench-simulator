@@ -154,7 +154,7 @@ test("on a phone, either way up, every button is on the page, uncovered and as b
     await h.seated();
     for (const [w, tall] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
       await chrome.size(w, tall, 2, true);
-      await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=tea`, "window.game?.frames > 5 && game.mode === 'seat'");
+      await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=37&t=15:40&thing=crossword`, "window.game?.frames > 5 && game.mode === 'seat'");
       assert.ok(await h.read(`matchMedia("(pointer: coarse)").matches`));
       await chrome.evaluate(`document.getElementById("speaker").click(), game.round.state.units = 12.25, 1`);
       await words("play", "Stop");
@@ -201,6 +201,63 @@ test("a finger drags the view, and its first tap on a bench names it and its sec
     await tap(await h.read(`(() => { const r = document.querySelector("#benches .chosen").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
     await h.until("game.mode === 'seat'", 8000);
     assert.equal(await h.read("game.round.state.seat"), seat);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
+});
+
+test("a bench without a back is sat on facing the view, and either way that is asked for", { skip, timeout: 60000 }, async () => {
+  const at = (q) => chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&t=14:30&calm&${q}`, "window.game?.frames > 5 && game.mode === 'seat'");
+  const facing = () => h.read("(Math.round(-game.stage.camera.rotation.y * 180 / Math.PI) + 720) % 360"), side = () => h.read("game.round.state.side"), ways = "[...document.querySelectorAll('#ways button')]";
+  const swings = async (go) => { const from = await facing(), was = await side(); await go(); await h.until(`game.round.state.side !== ${was} && game.mode === "seat"`); await wait(150); assert.equal(Math.abs(((await facing()) - from + 540) % 360 - 180), 180); };
+  await at("seat=8");
+  assert.ok(await h.read("document.getElementById('round').hidden"), "a back leaves one way to sit");
+  await at("seat=44&side=0");
+  assert.equal(await side(), 0, "an address may say which side");
+  await at("seat=44");
+  assert.equal(await side(), 1, "and one that does not opens on the view");
+  await swings(() => h.press("#round"));
+  await swings(() => key("o"));
+  assert.ok(await h.drag() > 5, "dragging still looks around");
+
+  await h.getUp();
+  assert.deepEqual(await h.read(`${ways}.map((b) => [b.textContent, b.getAttribute("aria-pressed")])`), [["Face south", "false"], ["Face north", "true"]]);
+  await key("o");
+  await h.until(`${ways}[0].getAttribute("aria-pressed") === "true"`);
+  await h.press("#ways button:first-child");
+  await h.seated();
+  assert.deepEqual([await h.seat(), await side()], [44, 0], "sitting back down the other way round");
+  await h.getUp();
+  const table = (await h.signs()).find((s) => s.clear && [36, 37, 38, 39, 43].includes(s.seat));
+  await chrome.mouse.move(table.x, table.y);
+  await h.until(`document.querySelector("#benches .chosen").dataset.seat === "${table.seat}" && !document.getElementById("ways").hidden`);
+  await h.press("#ways button:first-child");
+  await h.seated();
+  assert.deepEqual([await h.seat(), await side()], [table.seat, 0], "and on another bench, by the way to face");
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("a finger turns a sitter round, and picks the side of a bench from above", { skip, timeout: 60000 }, async () => {
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  const tap = async (selector) => { const [x, y] = await h.read(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await wait(40); await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await wait(400); };
+  try {
+    for (const [w, tall] of [[390, 844], [844, 390]]) {
+      await chrome.size(w, tall, 2, true);
+      await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=37&t=14:30&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+      assert.equal(await h.read("game.round.state.side"), 1);
+      await tap("#round");
+      await h.until("game.round.state.side === 0 && game.mode === 'seat'");
+      await tap("#up");
+      await h.until("game.mode === 'up'");
+      await wait(300);
+      assert.deepEqual(await h.read(`[...document.querySelectorAll("#ways button")].filter((b) => { const r = b.getBoundingClientRect(), p = document.getElementById("print").getBoundingClientRect(); return r.height < 43.5 || r.x < p.x || r.right > p.right || r.y < p.y || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length`), 0, `${w} by ${tall}`);
+      const other = await h.read(`+[...document.querySelectorAll("#benches button:not(.chosen)")].find((b) => { const r = b.getBoundingClientRect(); return [36, 38, 39].includes(+b.dataset.seat) && b.style.visibility !== "hidden" && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).dataset.seat`);
+      await tap(`#benches [data-seat="${other}"]`);
+      assert.deepEqual(await h.read(`[game.mode, document.querySelector("#ways [aria-pressed=true]") === document.querySelector("#ways button:last-child")]`), ["up", true], "the first tap names it, facing the view");
+      await tap("#ways button:first-child");
+      await h.seated();
+      assert.deepEqual(await h.read("[game.round.state.seat, game.round.state.side]"), [other, 0]);
+    }
+    assert.deepEqual(chrome.messages, []);
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
 });
 

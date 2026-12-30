@@ -246,10 +246,10 @@ export function createSeats(world, plate) {
       else things.stand(-Math.sign(end) * 0.36 - 0.12, -0.1, 0.06);
       if (hero !== seat) {
         hero = seat;
-        const [mesh] = slots.get(seat);
+        const own = seat.of ?? seat, [mesh] = slots.get(own);
         heroBench = new THREE.Mesh(mesh.geometry, depthOnly);
         heroBench.matrixAutoUpdate = false;
-        heroBench.matrix.copy(m);
+        heroBench.matrix.copy(place(own));
       }
     },
     /** Enlarges the benches so they can be picked out from above. */

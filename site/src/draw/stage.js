@@ -59,10 +59,10 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   let from = afternoon.start;
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
   function sunBeams(seat) {
-    const index = world.seats.indexOf(seat), beams = [];
+    const index = world.seats.indexOf(seat.of ?? seat), side = seat.turned ? 1 : 0, beams = [];
     for (const end of [0, 1]) for (let t = from; t < afternoon.sunset - 2; t += 2) {
-      if (afternoon.at(index, end, t) !== SUN) continue;
-      const p = sitterAt(seat, ENDS[end]), sun = day.at(t), length = Math.hypot(1, sun.rise);
+      if (afternoon.at(index, end, t, side) !== SUN) continue;
+      const p = sitterAt(seat, side ? -ENDS[end] : ENDS[end]), sun = day.at(t), length = Math.hypot(1, sun.rise);
       beams.push([p.x, p.y, heightAt(world, p.x, p.y) + HEART, sun.x / length, sun.y / length, sun.rise / length]);
     }
     return beams;

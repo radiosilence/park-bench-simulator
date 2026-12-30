@@ -97,7 +97,7 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
   use(() => createPlay({
     renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
-    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, start: options.start }, ...sitting }) : undefined,
+    keep: plain ? (sitting) => remember("sitting", sitting && { place, date, options: { seat: options.seat, end: options.end, side: options.side, start: options.start }, ...sitting }) : undefined,
     onDay: async (day, kept, options) => {
       const next = await lay({ place, date: day, options, again: () => begin({ place, date: day }) }, { plain: true, left: kept });
       if (!next) return;

@@ -166,6 +166,10 @@ export function listed(things) {
   return Object.entries(times).map(([kind, n]) => `${NAMES[kind].toLowerCase()}${n === 1 ? "" : n === 2 ? " twice" : ` ${n} times`}`).join(", ");
 }
 
+/** The way a seat faces, in words. */
+export const compass = (degrees) => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((degrees % 360) + 360) / 45) % 8];
+export const TURNED = (seat) => (seat.kind === "table" ? `You go round to the other side of the table, and face ${compass(seat.f)}.` : `You swing your legs over, and face ${compass(seat.f)}.`);
+
 /** A seat by where it is, since the map gives benches no names. */
 export function seatWords(world, seat) {
   const words = world.place === "catford" ? catford(seat) : park(world, seat);

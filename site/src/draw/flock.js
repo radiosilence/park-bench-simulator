@@ -89,7 +89,7 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
       } else for (const [x, y, z] of trunks.tips) add(x, y, z);
       // Walls, roofs and whatever else the scan found solid, at its edge.
       for (let a = 0; a < 40; a++) { const g = f + (a / 39 - 0.5) * 2.4; for (let d = 6; d < 30; d += 0.5) { const x = seat.x + Math.sin(g) * d, y = seat.y + Math.cos(g) * d; if (x < 3 || y < 3 || x > world.w - 3 || y > world.h - 3) break; const h = heightAt(world, x, y, SOLID) - at(x, y); if (h < 1.6) continue; const px = x + Math.sin(g) * 0.7, py = y + Math.cos(g) * 0.7, top = heightAt(world, px, py, SOLID); if (heightAt(world, px, py, CROWN) - top < 0.5) add(px, py, top + 0.03); break; } }
-      for (const s of world.seats) if (s !== seat && s.back) { const d = Math.hypot(s.x - seat.x, s.y - seat.y); if (d < 26) { const a = s.f * rad; add(s.x - Math.sin(a) * 0.317, s.y - Math.cos(a) * 0.317, at(s.x, s.y) + 0.9); } }
+      for (const s of world.seats) if (s.id !== seat.id && s.back) { const d = Math.hypot(s.x - seat.x, s.y - seat.y); if (d < 26) { const a = s.f * rad; add(s.x - Math.sin(a) * 0.317, s.y - Math.cos(a) * 0.317, at(s.x, s.y) + 0.9); } }
       perches.sort((a, b) => a.score - b.score);
       return {
         height: at, perches: perches.slice(0, 26),

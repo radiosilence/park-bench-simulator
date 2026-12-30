@@ -23,6 +23,7 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 | R | Reckon | plant a twig where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then |
 | hold N | Look ahead | the shade half an hour from now, held or clicked as above; each twig that was right earns one look |
 | S | Shuffle | slide to the other end of the bench |
+| O | Turn round, or Other side at a table | on a bench without a back, or a picnic table, sit facing the other way. From above, such a bench has a button for each way, and the key changes which it would be |
 | W | the lager in the bag, or the can itself | opens a can, and then drinks from it. Once the sun has warmed it, the bag opens another |
 | T | Roll one, or the rollup itself | roll it, smoke it, light it again |
 | F | Feed | the bag of nuts: point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs while it is open |
@@ -42,7 +43,7 @@ There is no build step. The page is plain ES modules with three.js in `site/vend
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
 the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
-right), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
+right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up` or `view=end`, `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `flock` (`new`, `friends` or `army`: who knows you, without touching what is kept), `flockfor`
 (seconds the birds have already had), `with` (`dog-0,stranger-2`: who is beside you),
@@ -54,6 +55,10 @@ finished or another is begun. It holds where and when it was, how far along ever
 and whether its time was set by hand, but not a lit rollup. `checkedRound` in `sim/round.js` drops whatever in it makes no sense, and an afternoon at a place
 whose benches have since changed is begun afresh. So is one begun under other rules: `RULES` in `sim/things.js` goes up
 whenever what is kept stops meaning what it did. One opened from an address is not kept.
+
+A bench without a back and a picnic table can be sat on from both sides. OpenStreetMap gives such a seat one direction or none, so
+`openSide` in `sim/sides.js` begins on the other side where that sees a quarter as far again. The end of the bench stays the
+same whichever way one faces, and the light at a table is that of the side sat on.
 
 ## What counts
 
