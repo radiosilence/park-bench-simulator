@@ -67,19 +67,22 @@ function noiseTexture() {
 export const SHADE_GLSL = /* glsl */ `
 uniform sampler2D uNearA, uNearB, uFarA, uFarB;
 uniform vec4 uNearBox; // corner, extent
+uniform vec3 uNearSpot; // who it is fine for, and how far round them
 uniform vec2 uWorld;
 uniform vec4 uEver; // the crown of a tree that keeps its leaves, and how far it reaches
 uniform float uBlend, uLeaf; // uLeaf: how much leaf the season has left on the trees
 uniform vec3 uSunDir; // towards the sun: east, up, south
 uniform vec3 uAnchor;
+uniform vec2 uCoins; // how far the coins have been moved along with it
 uniform float uClock;
 ${LIGHT_GLSL}
 
 vec4 shadeHeights(vec2 at) {
-  vec2 n = (at - uNearBox.xy) / uNearBox.zw;
-  vec2 rim = min(n, 1.0 - n);
-  if (min(rim.x, rim.y) > 0.01) return mix(texture(uNearA, n), texture(uNearB, n), uBlend);
-  return mix(texture(uFarA, at / uWorld), texture(uFarB, at / uWorld), uBlend);
+  vec2 n = (at - uNearBox.xy) / uNearBox.zw, off = abs(at - uNearSpot.xy);
+  float fine = (uNearSpot.z - max(off.x, off.y)) / 3.0;
+  vec4 s = vec4(0.0);
+  if (fine < 1.0) s = mix(texture(uFarA, at / uWorld), texture(uFarB, at / uWorld), uBlend);
+  return fine > 0.0 ? mix(s, mix(texture(uNearA, n), texture(uNearB, n), uBlend), min(fine, 1.0)) : s;
 }
 
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -97,7 +100,7 @@ float noise2(vec2 p) {
 float coins(vec3 world, float depth, float inLeaf) {
   vec3 side = normalize(vec3(-uSunDir.z, 0.0, uSunDir.x)), up = cross(uSunDir, side);
   vec3 r = world - uAnchor - vec3(0.0, 7.0, 0.0);
-  vec2 q = vec2(dot(r, side), dot(r, up));
+  vec2 q = vec2(dot(r, side), dot(r, up)) + uCoins;
   float n = 0.62 * noise2(q * 2.1) + 0.38 * noise2(q * 5.3 + 7.0);
   float line = mix(0.50, 0.665, smoothstep(0.0, 3.0, depth)) - 0.13 * (1.0 - inLeaf), w = max(fwidth(n), 0.004);
   // Past the size of a pixel the coins average to an even tone.
@@ -122,6 +125,7 @@ float shadeInk(vec3 world, float reach) {
 
 const QUAD = /* glsl */ `in vec3 position; out vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 export const NEAR_SPAN = 96;
+const REACH = NEAR_SPAN / 2 - 1, STEP = 3, AHEAD = 5; // metres: how far the fine window serves, what it moves by, and how far off its middle somebody may be
 const SLICES = 10; // frames over which the next moment is worked out
 
 export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
@@ -137,7 +141,10 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
     type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   });
   // Three moments of each window: the two on show, and the next one, which is worked out a few rows at a time.
-  const slots = Object.fromEntries([["near", near], ["far", far]].map(([which, size]) => [which, Array.from({ length: 3 }, () => ({ target: target(size), key: null, rows: 0 }))]));
+  const three = (size) => Array.from({ length: 3 }, () => ({ target: target(size), key: null, rows: 0 }));
+  const slots = { near: three(near), far: three(far) }, corner = new THREE.Vector2();
+  // Where a walker is going, the same is worked out for the next window, which takes over once it is whole.
+  let coming = null, spare = null;
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader: MARCH, depthTest: false, depthWrite: false,
     uniforms: {
@@ -150,19 +157,25 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   quad.frustumCulled = false;
   scene.add(quad);
 
-  const corner = new THREE.Vector2(), shown = { near: [], far: [] };
+  const shown = { near: [], far: [] };
   const uniforms = {
     uField: { value: field }, uNoise: { value: noise }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null },
     uNearBox: { value: new THREE.Vector4(0, 0, NEAR_SPAN, NEAR_SPAN) }, uWorld: { value: material.uniforms.uWorld.value },
     uBlend: { value: 0 }, uLeaf: { value: 1 }, uEver: { value: new THREE.Vector4(0, -99, 0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
+    uNearSpot: { value: new THREE.Vector3(0, 0, REACH) }, uCoins: { value: new THREE.Vector2() },
   };
 
+  const side = new THREE.Vector3(), up = new THREE.Vector3(), moved = new THREE.Vector3();
+  function nearestEver(x, y) {
+    const near = (e) => Math.hypot(e.at[0] - x, e.at[1] - y), ever = (world.evergreens ?? []).reduce((a, b) => (a && near(a) < near(b) ? a : b), null);
+    if (ever) uniforms.uEver.value.set(ever.at[0], ever.at[2], -ever.at[1], ever.r);
+  }
   /** Works out `rows` more rows of a slot. */
-  function march(which, slot, sun, rows) {
+  function march(which, slot, sun, rows, at = corner) {
     const u = material.uniforms, isNear = which === "near", { target: to } = slot, from = slot.rows;
     const count = Math.min(rows, to.height - from);
     if (count <= 0) return false;
-    if (isNear) { u.uCorner.value.copy(corner); u.uExtent.value.set(NEAR_SPAN, NEAR_SPAN); } else { u.uCorner.value.set(0, 0); u.uExtent.value.set(world.w, world.h); }
+    if (isNear) { u.uCorner.value.copy(at); u.uExtent.value.set(NEAR_SPAN, NEAR_SPAN); } else { u.uCorner.value.set(0, 0); u.uExtent.value.set(world.w, world.h); }
     u.uSun.value.set(sun.x, sun.y, sun.rise);
     const before = renderer.getRenderTarget();
     to.scissor.set(0, from, to.width, count);
@@ -174,8 +187,7 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
     return true;
   }
   /** The slot for a moment, taking over one that holds nothing in `keep` if there is none yet. */
-  function slotFor(which, key, keep) {
-    const list = slots[which];
+  function slotFor(list, key, keep) {
     let slot = list.find((s) => s.key === key);
     if (!slot) { slot = list.find((s) => s.key === null || !keep.includes(s.key)) ?? list[2]; slot.key = key; slot.rows = 0; }
     return slot;
@@ -189,9 +201,31 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
       corner.set(Math.round(x) - NEAR_SPAN / 2, Math.round(y) - NEAR_SPAN / 2);
       uniforms.uNearBox.value.set(corner.x, corner.y, NEAR_SPAN, NEAR_SPAN);
       uniforms.uAnchor.value.set(x, z, -y);
-      const near = (e) => Math.hypot(e.at[0] - x, e.at[1] - y), ever = (world.evergreens ?? []).reduce((a, b) => (a && near(a) < near(b) ? a : b), null);
-      if (ever) uniforms.uEver.value.set(ever.at[0], ever.at[2], -ever.at[1], ever.r);
+      uniforms.uCoins.value.set(0, 0);
+      uniforms.uNearSpot.value.set(x, y, REACH);
+      coming = null;
+      nearestEver(x, y);
       for (const slot of slots.near) slot.key = null;
+    },
+    /** Takes the fine window along with somebody on foot. The next one is worked out ahead of them, a slice in each call of `show`. */
+    follow(x, y, z) {
+      const { uAnchor: { value: anchor }, uCoins: { value: coins }, uNearSpot: { value: spot }, uSunDir: { value: sun } } = uniforms;
+      // The coins turn about a point near by, and stay where they are when it moves.
+      side.set(-sun.z, 0, sun.x).normalize();
+      up.crossVectors(sun, side);
+      moved.set(x, z, -y).sub(anchor);
+      coins.x += moved.dot(side); coins.y += moved.dot(up);
+      anchor.set(x, z, -y);
+      const off = [x - corner.x, y - corner.y].map((v) => v - NEAR_SPAN / 2), far1 = Math.max(...off.map(Math.abs));
+      spot.set(x, y, Math.max(0, Math.min(REACH - far1, spot.z + 0.05)));
+      if (far1 > AHEAD && !coming) {
+        coming = spare ?? { slots: three(near), corner: new THREE.Vector2() };
+        spare = null;
+        // Past the middle, so that somebody who keeps on has further to go before the one after.
+        coming.corner.set(...off.map((v, i) => corner.getComponent(i) + STEP * Math.round((v * 1.7) / STEP)));
+        for (const slot of coming.slots) slot.key = null;
+      }
+      nearestEver(x, y);
     },
 
     /**
@@ -201,11 +235,22 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
     show(day, from, to, blend, next = null) {
       const keep = [from, to, next];
       let drawn = 0;
+      if (coming) {
+        const { slots: list, corner: at } = coming, pair = [from, to].map((t) => [slotFor(list, t, keep), t]), some = Math.ceil(pair[0][0].target.height / SLICES);
+        for (const [slot, t] of pair) march("near", slot, day.at(t), some, at);
+        if (pair.every(([{ rows, target: { height } }]) => rows >= height)) {
+          spare = { slots: slots.near, corner: corner.clone() };
+          slots.near = list;
+          corner.copy(at);
+          uniforms.uNearBox.value.set(at.x, at.y, NEAR_SPAN, NEAR_SPAN);
+          coming = null;
+        }
+      }
       for (const which of ["near", "far"]) {
-        const a = slotFor(which, from, keep), b = slotFor(which, to, keep), all = a.target.height;
+        const list = slots[which], a = slotFor(list, from, keep), b = slotFor(list, to, keep), all = a.target.height;
         drawn += march(which, a, day.at(from), all);
         drawn += march(which, b, day.at(to), all);
-        if (next !== null) march(which, slotFor(which, next, keep), day.at(next), Math.ceil(all / SLICES));
+        if (next !== null) march(which, slotFor(list, next, keep), day.at(next), Math.ceil(all / SLICES));
         shown[which] = [a.target, b.target];
       }
       [uniforms.uNearA.value, uniforms.uNearB.value] = shown.near.map((t) => t.texture);
@@ -227,6 +272,6 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
       return out;
     },
 
-    dispose() { for (const list of Object.values(slots)) for (const s of list) s.target.dispose(); field.dispose(); noise.dispose(); material.dispose(); quad.geometry.dispose(); },
+    dispose() { for (const list of [slots.near, slots.far, coming?.slots ?? [], spare?.slots ?? []]) for (const s of list) s.target.dispose(); field.dispose(); noise.dispose(); material.dispose(); quad.geometry.dispose(); },
   };
 }

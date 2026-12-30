@@ -78,7 +78,7 @@ export function createRailings(world, plate, ground) {
         vWorld.y = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r + 0.012;
         gl_Position = distance(position, cameraPosition) > 130.0 || uSunDir.y < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
       }`,
-    fragmentShader: /* glsl */ `${PLATE_GLSL} ${UNDERFOOT_GLSL} ${carried} uniform sampler2D uFarPlan, uNearPlan; uniform vec4 uPlanBox;
+    fragmentShader: /* glsl */ `${PLATE_GLSL} ${UNDERFOOT_GLSL} ${carried}
       void main() {
         float low = length(uSunDir.xz), s = max(abs(uSunDir.x * vDir.y - uSunDir.z * vDir.x) / low, 0.03), lean = abs(dot(uSunDir.xz, vDir)) / low, blur = 0.0093 * vAt.y / uSunDir.y;
         float a = railing(vAt, vMake, vKind, 1.0 / s, lean / s, 0.012 + 0.03 * uSunDir.y / low * s, 1.0, true, max(fwidth(vAt), vec2(blur / s, blur / low)));
@@ -88,8 +88,8 @@ export function createRailings(world, plate, ground) {
         if (a < 0.004) discard;
         if (uGround.x > 0.0 && d < 160.0) {
           // Standing water and wet paving show the street and not what falls across them.
-          vec2 at = vec2(vWorld.x, -vWorld.z), near = (at - uPlanBox.xy) / uPlanBox.zw;
-          vec3 plan = min(min(near.x, near.y), min(1.0 - near.x, 1.0 - near.y)) > 0.01 ? texture(uNearPlan, near).rgb : texture(uFarPlan, at / max(uWorld.x, uWorld.y)).rgb;
+          vec2 at = vec2(vWorld.x, -vWorld.z);
+          vec3 plan = planOf(at);
           float hard = 1.0 - smoothstep(0.45, 0.55, min(plan.r, plan.g)), graze = pow(1.0 + normalize(vWorld - cameraPosition).y, 3.0);
           float pool = poolOn(at, hard), wet = uGround.x * hard * (1.0 - uGround.z) * max(0.0, 0.72 * graze - 0.03);
           a *= 1.0 - max(pool * (0.62 + 0.35 * graze), wet) * (1.0 - smoothstep(60.0, 160.0, d));
