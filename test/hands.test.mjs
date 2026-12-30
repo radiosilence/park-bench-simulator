@@ -145,9 +145,12 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
 
 test("on a phone, either way up, every button is on the page, uncovered and as big as a finger", { skip, timeout: 60000 }, async () => {
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day")) { if (!b.getClientRects().length || b.closest("#benches")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
+  const wrong = `(() => { const out = []; for (const b of document.querySelectorAll("button, #sweep, #day")) { if (!b.getClientRects().length || b.closest("#benches, #list")) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.x < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint(x, y)) || r.height < 43.5 || r.width < 43.5) out.push([b.id || b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(" ")); } return out; })()`;
   try {
-    for (const [w, tall] of [[390, 844], [390, 664], [844, 390]]) {
+    await chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
+    await h.press("#sit");
+    await h.seated();
+    for (const [w, tall] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
       await chrome.size(w, tall, 2, true);
       await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=tea`, "window.game?.frames > 5 && game.mode === 'seat'");
       assert.ok(await h.read(`matchMedia("(pointer: coarse)").matches`));
@@ -162,9 +165,13 @@ test("on a phone, either way up, every button is on the page, uncovered and as b
       await wait(200);
       assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}, with the clock open`);
       await chrome.go(`http://127.0.0.1:${PORT}/?place=catford`, "window.game?.frames > 3 && game.mode === 'opening' && !document.getElementById('dial').hidden");
+      await chrome.evaluate(`document.getElementById("sweep").value = 640, document.getElementById("sweep").dispatchEvent(new Event("input")), 1`);
+      assert.match(await h.read("document.getElementById('about').textContent"), /best.+gives up the one you left/, "in its longest words");
+      await wait(100);
       assert.deepEqual(await h.read(wrong), [], `${w} by ${tall}, choosing an afternoon`);
+      assert.ok(await h.read("document.getElementById('print').clientHeight - document.getElementById('dial').offsetHeight > 60"), `${w} by ${tall}, with something of the picture to be seen`);
     }
-  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
 });
 
 test("a finger drags the view, and its first tap on a bench names it and its second sits there", { skip, timeout: 60000 }, async () => {
@@ -240,7 +247,7 @@ test("an afternoon is gone on with after the page is opened again, and one can d
   const left = await h.read("(({ t, seat, end, out }) => ({ t, seat, end, done: out.done }))(game.round.state)");
   await open();
   assert.ok(!await hidden("go-on"));
-  assert.match(await h.read("document.querySelector('#cover p').textContent"), /^It's 1\d:\d\d on 1 October, in .+ tea\.$/);
+  assert.match(await h.read("document.querySelector('#cover p').textContent"), /^It's 1\d:\d\d on 1 October, in .+ tea\. Sitting down afresh gives it up\.$/);
   await h.press("#go-on");
   await h.until("game.mode === 'seat'");
   const found = await h.read("(({ t, seat, end, out, units, dog, company }) => ({ t, seat, end, done: out.done, units, dog, who: company.who }))(game.round.state)");
@@ -528,6 +535,49 @@ test("an afternoon can be ended early, on the bench or from above, and has its p
     assert.ok(await h.read("document.getElementById('home').hidden"));
   }
   assert.deepEqual(chrome.messages, []);
+});
+
+test("an afternoon that ends on the walk is over at once, and counts, even if the page goes before the walk does", { skip, timeout: 60000 }, async () => {
+  const cover = () => chrome.go(`http://127.0.0.1:${PORT}/`, "window.game?.frames > 3 && game.screen === 'cover'"), saved = () => h.read("JSON.parse(localStorage['park-bench-simulator'])");
+  await cover();
+  await forget();
+  await cover();
+  await h.press("#sit");
+  await h.seated();
+  await chrome.evaluate("game.round.state.t = game.afternoon.sunset - 3, 1");
+  await h.getUp();
+  const far = await h.read("game.world.seats.map((_, i) => i).reduce((a, b) => (game.afternoon.walk(game.round.state.seat, b) > game.afternoon.walk(game.round.state.seat, a) ? b : a))");
+  await chrome.evaluate(`document.querySelector('#benches [data-seat="${far}"]').click(), 1`);
+  assert.equal(await h.read("game.mode"), "moving");
+  const { sitting, played } = await saved();
+  assert.ok(!sitting && played === 1);
+  await cover();
+  assert.ok(await h.read("document.getElementById('go-on').hidden"));
+  assert.equal((await saved()).played, 1);
+  await forget();
+
+  // An address that fixes a moment is a photograph, and no score. A swig that lands after sunset is nobody's.
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=9&t=18:31&calm`, "window.game?.frames > 3 && game.mode === 'seat'");
+  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.state.t = game.afternoon.sunset - 0.1, 1");
+  await h.press("[data-kind=lager], #swig");
+  await h.until("game.screen === 'ending'");
+  await wait(2500);
+  const { best, played: after } = await saved() ?? {};
+  assert.deepEqual([best ?? {}, after ?? 0], [{}, 0]);
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("beginning another afternoon says that it gives up the one that was left", { skip, timeout: 60000 }, async () => {
+  const cover = () => chrome.go(`http://127.0.0.1:${PORT}/?calm`, "window.game?.frames > 3 && game.screen === 'cover'");
+  await cover();
+  await h.press("#sit");
+  await h.seated();
+  await h.press("#leave");
+  await h.until("game.screen === 'cover'");
+  assert.match(await h.read("document.querySelector('#cover p').textContent"), /Sitting down afresh gives it up\.$/);
+  await h.press("#other-one");
+  await h.until("game.mode === 'opening' && /gives up the one you left at 15:3\\d\\.$/.test(document.getElementById('about').textContent)");
+  await forget();
 });
 
 test("the crossword is clear of the speaker and of a note, at every size", { skip, timeout: 60000 }, async () => {

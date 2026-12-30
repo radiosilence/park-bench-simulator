@@ -11,7 +11,7 @@ import { groundAlong } from "./draw/twig.js";
 import { ICONS } from "./icons.js";
 import { NOVEL, FOOTBALL, KNITTING, DOZE, CLUES, BOOK } from "./reading.js";
 import * as W from "./words.js";
-import { recall, remember } from "./store.js";
+import { recall, remember, latest, joinBirds } from "./store.js";
 import { createFlock, scout, scouts, ESCORT, LONG_WALK, FOODS, OVER_TABLE } from "./sim/flock.js";
 import { byId, CAST } from "./sim/cast.js";
 import * as B from "./birdwords.js";
@@ -32,9 +32,10 @@ const GLIMPSE = 4.5; // seconds a click on Look back or Look ahead lasts
  * One afternoon at one place, from the first bench to the replay. `options` fixes any part of it: the date, the plan of
  * the day, and with `params` one exact moment. `left` is an afternoon broken off, to go on with, and `keep` is given what it
  * takes to go on with this one: now and then as it goes along, and nothing once it is over. `onDay` is given another date
- * and the same, when the date is changed on the bench.
+ * and the same, when the date is changed on the bench. `onScore` hears of the end as soon as it comes, and `onOver` once it
+ * is to be shown.
  */
-export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, hear = () => {}, left = null, keep, onDay, onOver = () => {}, onLeave = () => {} }) {
+export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), calm, phone, sound, hear = () => {}, left = null, keep, onDay, onScore = () => {}, onOver = () => {}, onLeave = () => {} }) {
   const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
   const afternoon = createAfternoon(world, date, { start: options.start }), print = $("print");
   const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
@@ -50,6 +51,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   let mode = "opening", look = { yaw: number("yaw", 0, -180, 180), pitch: number("pitch", -14, -89, 89) }, slide = state.end * 2 - 1, lids = 0, flight = null, hover = options.hover ? { t: afternoon.start, held: null } : null, wanted = null, picture = null;
   // Birds made up for a test or a photograph are not remembered.
   const pretend = oneOf(params, "flock", ["new", "friends", "army"]), birds = pretend ? { known: Object.fromEntries(CAST.filter((b) => b.place === world.place && (pretend === "army" || (pretend === "friends" && b.kind !== "magpie"))).map((b, i) => [b.id, { t: pretend === "army" || i < 2 || b.kind !== "crow" ? 0.9 : 0.35, n: 5, g: 1 }])) } : recall("birds", {});
+  let before = structuredClone(birds);
   const flock = createFlock({ place: world.place, saved: birds, seed: still || pretend ? plan.seed : plan.seed + (Date.now() % 1e6) }), made = [];
   let feeding = null, sent = [], stepped = null, murmured = 0, named = null, march = null;
   const countOf = {};
@@ -154,7 +156,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     things.can(state.can.left / CAN.ml);
     hands.swig("lager", { left: state.can.left / CAN.ml, last }, (what) => {
       if (what === "drunk") {
-        const can = round.swig(), heat = can.heat / CHILL;
+        const can = round.swig(), heat = can?.heat / CHILL;
+        // The afternoon may have ended with the can on its way up.
+        if (!can) return;
         remember("swigged", 1);
         sound?.play("swig");
         const counted = recall("counted");
@@ -338,7 +342,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     print.classList.remove("handy");
     mode = "moving";
     const escort = next !== state.seat && flock.army && walkTo(next) >= LONG_WALK - ESCORT;
-    if (next !== state.seat) { round.walkTo(next, { escort: saved(next) }); slide = state.end * 2 - 1; look = { yaw: 0, pitch: -14 }; sound?.play("walk"); }
+    if (next !== state.seat) { round.walkTo(next, { escort: saved(next) }); ended(); slide = state.end * 2 - 1; look = { yaw: 0, pitch: -14 }; sound?.play("walk"); }
     stage.settle(seat(), !calm);
     stage.seats.enlarge(1);
     const waiting = sent.find((s) => s.seat === state.seat)?.id;
@@ -444,7 +448,13 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     keepBirds();
     drawTin();
   }
-  const keepBirds = () => { if (!pretend && !still) remember("birds", birds); };
+  /** Another tab may have fed them too, so what has changed here is added to what is there now. */
+  function keepBirds() {
+    if (pretend || still) return;
+    joinBirds(before, birds, latest("birds", {}));
+    remember("birds", birds);
+    before = structuredClone(birds);
+  }
   const drawTin = () => { const g = flock.gifts[0]; if (g) $("tag-gift").textContent = `Pick up ${B.giftWords(g.kind)}`; };
   listen($("tag-gift"), "click", pickUp);
   /** What the birds have been doing: the most telling of it in words, and all of it in sound. */
@@ -802,7 +812,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   /** A pencilled note on the map, there next time you look. */
   function jot(at, words) {
-    const all = recall("notes", {}), here = (all[world.place] ??= {});
+    const all = latest("notes", {}), here = (all[world.place] ??= {});
     here[world.seats[at].id] = `${words}, ${W.shortDate(date)}`;
     remember("notes", all);
   }
@@ -913,13 +923,21 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   }
   const stay = () => { going = 0; $("home").classList.remove("sure"); };
   listen($("home"), "click", goHome);
+  let scored = false;
+  /** It is over as soon as the rules say so, whatever is still being shown and whether or not the page lasts that long. */
+  function ended() {
+    if (scored || state.phase !== "over") return;
+    scored = true;
+    keep?.(null);
+    keepBirds();
+    onScore(state);
+  }
   function finish() {
     if (mode === "end") return;
+    ended();
     release();
     const high = mode === "up";
     mode = "end";
-    keep?.(null);
-    keepBirds();
     $("near").textContent = told = "";
     feed(false);
     letGo();

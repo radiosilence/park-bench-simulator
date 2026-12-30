@@ -78,6 +78,8 @@ export const LEFT = {
   none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",
   crossword: "Nobody's filled any of it in for you.", radio: "They've held the match.", chapter: "Your thumb's still in the page.", doze: "You're still asleep on it.",
 };
+/** Said beside the button that begins another. */
+export const GIVES_UP = (time) => `Sitting down gives up the one you left at ${time}.`;
 export const BACK_AGAIN = (place) => `${place}, just as you left it.`;
 export const MOVED = "They've moved the benches about since you were last here. You start again.";
 /** Food and drink that will earn nothing: had already, or on a bench that has had its thing. */
