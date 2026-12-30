@@ -127,7 +127,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     for (let lot = 0; lot < LOTS; lot++) {
       await step("print", lot + 1, LOTS);
       was.length = 0;
-      scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = !o.material; });
+      // What is made of parts has to be there for its parts to be drawn.
+      scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = !o.material || o.children.length > 0; });
       const now = drawn.filter((_, i) => i % LOTS === lot).map(([o, many, key]) => { const n = many?.[key]; o.visible = true; o.frustumCulled = false; if (n === 0) many[key] = 1; return [many, key, n]; });
       casts.draw(renderer, NOON, camera.position.x, camera.position.y, camera.position.z);
       if (!lot) weather.warm(camera);
