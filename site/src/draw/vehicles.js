@@ -42,6 +42,8 @@ export function letter(b, text, size, at, colour, base = 0) {
 }
 const pane = (b, x, y, z, sx, sy, sz, colour = GLASS, base = LIT) => b.box(x, y, z, sx, sy, sz, colour, base);
 
+// Whatever lies on a side stands at least a centimetre and a half off what is behind it. Closer than that, the two
+// trade places from frame to frame a hundred metres off.
 // Vehicles are built driving towards -z with their middles over the origin. Wheels and doors are apart from the bodies, since they move.
 const DOORS = [-3.95, 0.72], INSIDE = c("#7a6a55");
 export const BUS = { axles: [-2.75, 2.9], wheel: 0.5, track: 1.17, axle: 2.8 }, CAR = { axles: [-1.3, 1.28], wheel: 0.32, track: 0.81, axle: 1.3 };
@@ -49,35 +51,35 @@ export const BUS = { axles: [-2.75, 2.9], wheel: 0.5, track: 1.17, axle: 2.8 }, 
 export function wheelParts(b, r) {
   const at = (geometry, colour, y = 0, z = 0) => b.add(geometry.rotateZ(Math.PI / 2), colour, new THREE.Matrix4().makeTranslation(0, y, z)), wide = r * 0.42;
   at(new THREE.CylinderGeometry(r, r, wide, 22), TYRE);
-  at(new THREE.CylinderGeometry(r * 0.56, r * 0.56, wide + 0.02, 16), CREAM);
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; at(new THREE.CylinderGeometry(r * 0.09, r * 0.09, wide + 0.035, 7), DARK, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36); }
-  at(new THREE.CylinderGeometry(r * 0.13, r * 0.13, wide + 0.04, 8), DARK);
+  at(new THREE.CylinderGeometry(r * 0.56, r * 0.56, wide + 0.04, 16), CREAM);
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; at(new THREE.CylinderGeometry(r * 0.09, r * 0.09, wide + 0.075, 7), DARK, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36); }
+  at(new THREE.CylinderGeometry(r * 0.13, r * 0.13, wide + 0.08, 8), DARK);
 }
 /** One leaf of a door, hung by the edge it folds back to. */
-export function leafParts(b) { b.box(0, 0, 0.3, 0.03, 1.88, 0.58, RED); b.box(-0.012, 0.06, 0.3, 0.03, 1.6, 0.46, GLASS, LIT); }
+export function leafParts(b) { b.box(0, 0, 0.3, 0.03, 1.88, 0.58, RED); b.box(-0.02, 0.06, 0.3, 0.03, 1.6, 0.46, GLASS, LIT); }
 export function busParts(b) {
   const L = 10.4, W = 2.5;
   b.box(0, 1.32, 0, W, 1.96, L, RED);
   b.box(0, 3.27, 0.04, W, 1.94, L - 0.08, RED);
   b.box(0, 4.26, 0.1, W - 0.3, 0.1, L - 0.6, CREAM);
-  b.box(0, 2.32, 0, W + 0.03, 0.09, L + 0.03, CREAM);
+  b.box(0, 2.32, 0, W + 0.06, 0.09, L + 0.06, CREAM);
   b.box(0, 0.36, 0, W + 0.02, 0.12, L - 0.4, DARK);
   for (const s of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       const z = -3.85 + i * 1.52;
-      pane(b, s * W / 2, 3.38, z, 0.03, 0.88, 1.36);
-      if (!(s < 0 && (i === 0 || i === 3))) pane(b, s * W / 2, 1.72, z, 0.03, 0.9, 1.36);
+      pane(b, s * W / 2, 3.38, z, 0.06, 0.88, 1.36);
+      if (!(s < 0 && (i === 0 || i === 3))) pane(b, s * W / 2, 1.72, z, 0.06, 0.9, 1.36);
       // Somebody at every other window, looking at their phone.
-      if ((i * 7 + (s > 0 ? 1 : 0)) % 3 !== 1) for (const [y, r] of [[3.22, 0.13], [3.0, 0.2]]) b.add(new THREE.CylinderGeometry(r, r, 0.02, 12).rotateZ(Math.PI / 2), DARK, new THREE.Matrix4().makeTranslation(s * (W / 2 + 0.018), y, z + 0.25));
+      if ((i * 7 + (s > 0 ? 1 : 0)) % 3 !== 1) for (const [y, r] of [[3.22, 0.13], [3.0, 0.2]]) b.add(new THREE.CylinderGeometry(r, r, 0.02, 12).rotateZ(Math.PI / 2), DARK, new THREE.Matrix4().makeTranslation(s * (W / 2 + 0.045), y, z + 0.25));
     }
     // Inside the doors: a lit floor, a yellow pole and the stairs or the ticket machine.
-    if (s < 0) for (const z of DOORS) { b.box(-W / 2 - 0.004, 1.4, z, 0.02, 1.9, 1.22, INSIDE); b.box(-W / 2 - 0.012, 0.5, z, 0.02, 0.1, 1.2, AMBER); b.box(-W / 2 - 0.012, 1.4, z + 0.12, 0.02, 1.7, 0.045, c("#e6b04a")); b.box(-W / 2 - 0.012, 1.0, z - 0.32, 0.02, 0.9, 0.3, DARK); }
+    if (s < 0) for (const z of DOORS) { b.box(-W / 2 - 0.01, 1.35, z, 0.02, 1.8, 1.22, INSIDE); b.box(-W / 2 - 0.026, 0.5, z, 0.02, 0.1, 1.2, AMBER); b.box(-W / 2 - 0.026, 1.4, z + 0.12, 0.02, 1.7, 0.045, c("#e6b04a")); b.box(-W / 2 - 0.026, 1.0, z - 0.32, 0.02, 0.9, 0.3, DARK); }
     // The arch over each wheel.
     for (const z of BUS.axles) b.add(new THREE.CylinderGeometry(0.6, 0.6, 0.02, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI), DARK, new THREE.Matrix4().makeTranslation(s * (W / 2 + 0.002), 0.46, z));
   }
   for (const s of [-1, 1]) {
-    pane(b, 0, 3.42, s * L / 2, 2.2, 0.95, 0.03);
-    if (s < 0) pane(b, 0, 1.6, s * L / 2, 2.25, 1.15, 0.03);
+    pane(b, 0, 3.42, s * L / 2, 2.2, 0.95, 0.06);
+    if (s < 0) pane(b, 0, 1.6, s * L / 2, 2.25, 1.15, 0.06);
     for (const x of [-0.95, 0.95]) {
       b.box(x, 0.78, s * (L / 2 + 0.03), 0.3, 0.2, 0.05, s < 0 ? CREAM : c("#8a2f2f"), s < 0 ? -2 : BRAKE);
       b.box(x * 1.2, 1.04, s * (L / 2 + 0.03), 0.16, 0.18, 0.05, c("#b9773a"), x < 0 ? LEFT : RIGHT);
@@ -108,9 +110,9 @@ export function carParts(b, wheels = true) {
   for (let i = 0; i < side.length; i++) { const p = side[i], q = side[(i + 1) % side.length]; b.quad(at(-W, p), at(W, p), at(W, q), at(-W, q), i === 2 || i === 4 ? GLASS : WHITE); }
   for (const s of [-1, 1]) {
     for (const [i, j, k] of [[0, 1, 7], [1, 6, 7], [1, 2, 6], [2, 5, 6], [2, 3, 5], [3, 4, 5]]) b.tri(at(s * W, side[i]), at(s * W, side[j]), at(s * W, side[k]), WHITE);
-    const o = 1.012;
+    const o = 1.03;
     for (const [z0, z1] of [[-0.98, 0.14], [0.2, 1.42]]) { const slope = (z) => Math.min(1.31, z < -0.6 ? 0.92 + (z + 1.15) * 0.75 : z > 0.85 ? 1.33 - (z - 0.85) * 0.55 : 1.31); const w = (y) => W * o * (y > 1 ? 1 - 0.16 * Math.min(1, (y - 0.9) / 0.48) : 1); b.quad([s * w(0.92), 0.92, z0], [s * w(0.92), 0.92, z1], [s * w(slope(z1)), slope(z1), z1], [s * w(slope(z0)), slope(z0), z0], GLASS); }
-    if (wheels) for (const z of [-1.3, 1.28]) { b.add(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 16).rotateZ(Math.PI / 2), TYRE, new THREE.Matrix4().makeTranslation(s * W, 0.32, z)); b.add(new THREE.CylinderGeometry(0.18, 0.18, 0.07, 10).rotateZ(Math.PI / 2), CREAM, new THREE.Matrix4().makeTranslation(s * W, 0.32, z)); }
+    if (wheels) for (const z of [-1.3, 1.28]) { b.add(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 16).rotateZ(Math.PI / 2), TYRE, new THREE.Matrix4().makeTranslation(s * W, 0.32, z)); b.add(new THREE.CylinderGeometry(0.18, 0.18, 0.1, 10).rotateZ(Math.PI / 2), CREAM, new THREE.Matrix4().makeTranslation(s * W, 0.32, z)); }
     b.box(s * 0.62, 0.66, -2.07, 0.28, 0.12, 0.05, CREAM);
     b.box(s * 0.64, 0.74, 2.07, 0.26, 0.12, 0.05, c("#a63a34"), BRAKE);
   }
@@ -176,7 +178,7 @@ export function createVehicles(traffic, { plate, show, group, calm = false }) {
         // Each leaf swings out on its arm and back along the side.
         if (v.bus) DOORS.forEach((z, d) => [-1, 1].forEach((s, k) => {
           const open = clamp(doors.x, 0, 1.02), out = Math.sin(Math.min(1, open) * Math.PI * 0.5), along = smooth(open, 0.1, 1);
-          leaves.setMatrixAt(i * 4 + d * 2 + k, M.compose(P.set(-1.272 - 0.1 * out, 1.4, z + s * (0.6 + 0.52 * along)), spin.setFromEuler(tip.set(0, (s > 0 ? Math.PI : 0) + s * 0.16 * Math.sin(Math.PI * open), 0)), one).premultiply(HANG));
+          leaves.setMatrixAt(i * 4 + d * 2 + k, M.compose(P.set(-1.303 - 0.1 * out, 1.4, z + s * (0.6 + 0.52 * along)), spin.setFromEuler(tip.set(0, (s > 0 ? Math.PI : 0) + s * 0.16 * Math.sin(Math.PI * open), 0)), one).premultiply(HANG));
         }));
       });
       mesh.instanceMatrix.needsUpdate = wheels.instanceMatrix.needsUpdate = lit.needsUpdate = true;
