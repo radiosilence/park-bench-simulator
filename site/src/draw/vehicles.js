@@ -24,6 +24,11 @@ export const LAMPS = /* glsl */ `
   }
   if (vBase < -0.5 && vBase > -2.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim) * on);
   if (vBase < -6.5 && vBase > -7.5) lamp = vec4(vTint, mix(0.5, 0.94, smoothstep(0.1, 0.4, uDusk)) * mix(0.08, 1.0, dim) * on);
+  if (vBase < -6.5 && vBase > -7.5 && uNight > 0.0 && uCover.w > 0.0 && hash21(floor(vWorld.xz / 13.0) + 3.0) > 0.965) {
+    // A tube that is on its way out, in a shop here and there: it dips now and then, a little and not fast.
+    float bad = smoothstep(0.58, 0.66, noise2(vec2(uTime * 0.21, 4.0))) * smoothstep(0.55, 0.62, noise2(vec2(uTime * 3.1, 9.0)));
+    lamp.a *= 1.0 - 0.45 * bad;
+  }
   if (vBase < -5.5 && vBase > -6.5) lamp = vec4(vTint * 1.06, smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.92, dim) * on);
   if (vBase < -7.5 && vBase > -8.5) lamp = vec4(vTint * vec3(0.92, 0.88, 0.78), uLamps * 0.86 * on);
   if (vBase < -8.5 && vBase > -10.5) { float shows = vBase > -9.5 ? uHeld : 1.0 - uHeld; paper *= 0.4; lamp = vec4(vTint, shows); }`;
