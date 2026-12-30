@@ -868,7 +868,7 @@ test("no part of a bus trades places with another, near or far or from above", {
 
 test("a regular of Catford asks, sits down, drinks your health, and knows you another time", { skip, timeout: 60000 }, async () => {
   const open = async () => { await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&seat=25&t=14:30`, "window.game?.frames > 5 && game.mode === 'seat'"); await chrome.evaluate(`game.round.plan.callers.forEach((c) => { c.t = 1e9; }), game.stage.company.regulars.move = () => {}, 1`); };
-  const perry = (n) => chrome.evaluate(`(() => { const { round } = game, { state, plan } = round; state.used.clear(); state.out = null; state.called = null; state.bag.tea = 1; round.takeOut("tea"); Object.assign(plan.callers[${n}], { type: "stranger", who: 10, t: 0, stays: 1e4 }); return 1; })()`);
+  const perry = (n) => chrome.evaluate(`(() => { const { round } = game, { state, plan } = round; state.out = null; state.called = null; state.settled = 99; round.takeOut("tea"); Object.assign(plan.callers[${n}], { type: "stranger", who: 10, t: 0, stays: 1e4 }); return 1; })()`);
   const guest = "!!game.stage.company.group.getObjectByProperty('isSkinnedMesh', true)";
   await open();
   await chrome.evaluate("localStorage.clear(), 1");
@@ -882,7 +882,7 @@ test("a regular of Catford asks, sits down, drinks your health, and knows you an
   await words("says", "Perry takes his seat");
   await h.until(guest, 1000);
   await wait(5000);
-  await h.press("#swig");
+  await h.press("[data-kind=lager]");
   await h.until(`document.getElementById("says").textContent.startsWith("“Your health,” says Perry")`, 20000);
   await chrome.evaluate("game.round.state.company.until = 0, 1");
   await h.until(`document.getElementById("says").textContent.startsWith("Perry says it's been an honour")`, 12000);

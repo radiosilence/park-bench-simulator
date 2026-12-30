@@ -548,7 +548,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
   // A bird does not wait to be clicked on, so a click counts where one was drawn a moment ago as well as where it is.
-  const MOMENT = 800, REACH = 64; // milliseconds, and how near in pixels is near enough
+  const MOMENT = 800, BY = 64; // milliseconds, and how near in pixels is near enough
   let pointed = null, lately = [];
   function noteBirds() {
     const now = performance.now();
@@ -559,7 +559,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function birdAt(ev, back = false) {
     if (mode !== "seat" || !lately.length) return null;
     const [u, v] = inPrint(ev), last = lately.at(-1).at;
-    let best = null, near = REACH;
+    let best = null, near = BY;
     for (const { id, x, y, at } of lately) { if (at < last && !back) continue; const d = Math.hypot((x - u) * print.clientWidth, (y - v) * print.clientHeight) / 2 + (last - at) * 0.03; if (d < near) { near = d; best = id; } }
     birdAt.far = near;
     return best;
