@@ -4,8 +4,9 @@ import { solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 
 const c = (hex) => new THREE.Color(hex);
+const LYING = 1.32; // radians it is over from upright, which keeps the end of it out of the grass
 
-/** The twig a player stands in the ground, and the ring that shows where it would go. */
+/** The twig that lies by a player's boots until it is stood in the ground, and the ring that shows where it would go. */
 export function createTwig(world, plate) {
   const b = builder(), BARK = c("#7a5a3e"), LEAF = c("#e8a33a");
   b.tube([[0, -0.03, 0, 0.007], [0.008, 0.12, 0.004, 0.006], [0.002, 0.27, 0, 0.004]], BARK, { sides: 6 });
@@ -26,7 +27,16 @@ export function createTwig(world, plate) {
   const group = new THREE.Group();
   group.add(twig, ring);
   const put = (mesh, spot) => { mesh.visible = !!spot; if (spot) mesh.position.set(spot.x, heightAt(world, spot.x, spot.y) + 0.01, -spot.y); };
-  return { group, twig, stand: (spot) => put(twig, spot), point: (spot) => put(ring, spot) };
+  return {
+    group, twig,
+    /** Shows the twig standing at a spot, or with `lying`, a bearing, on its side there; or not at all. */
+    show(spot, lying = null) {
+      put(twig, spot);
+      twig.rotation.set(lying === null ? 0 : LYING, lying === null ? 0 : -lying, 0, "YXZ");
+      if (lying !== null) twig.position.y = spot.z;
+    },
+    point: (spot) => put(ring, spot),
+  };
 }
 
 /** Where a line of sight meets the ground, or null when it goes over everything within reach. */

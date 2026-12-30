@@ -36,7 +36,7 @@ export function checkedRound(kept) {
     can: can && num(can.left, CAN.ml) && num(can.heat, 1e4) ? { left: can.left, heat: can.heat } : null,
     twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
     company: company && whole(company.who, OTHERS + SITTERS.length - 1) && num(company.until) ? { who: company.who, until: company.until } : null,
-    ahead: whole(kept.ahead, 3) ? kept.ahead : 0, units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
+    units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
     called: num(kept.called, 1e5) ? kept.called : null, gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
     ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
     stayed: !!kept.stayed, dog: !!kept.dog, longestAt: bench(kept.longestAt) ? kept.longestAt : null,
@@ -64,7 +64,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     met: [], // everybody who has shared the bench
     get warm() { return Math.floor(state.well + 1e-6); },
     settled: 0, chill: 0, cold: false, cool: HOLD, // how long on this bench, the shade felt there, and the shade a can will still keep off
-    twig: null, ahead: 0, reckoned: [], // the twig in the ground, the looks ahead it has earned, and how each twig did
+    twig: null, reckoned: [], // the twig in the ground, and how each one did
     caller: null, called: null, company: null, dog: false, tips: [], fed: 0, refused: 0, shared: 0, // `called` is how many minutes had gone when somebody last asked
     can: null, cans: 0, units: 0, rollups: 0, // the open can and what is left in it, and what has been had so far
     smoking: false, // a lit rollup, which keeps strangers off the bench
@@ -130,7 +130,6 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     const after = state.t - twig.t, changed = lit(twig.x, twig.y, state.t) !== twig.lit;
     if (!changed && after < TWIG + NEAR_ENOUGH) return;
     const right = changed && Math.abs(after - TWIG) <= NEAR_ENOUGH;
-    if (right) state.ahead = Math.min(3, state.ahead + 1);
     state.reckoned.push({ after: changed ? after : null, right });
     note("reckoned", { after: changed ? after : null, right });
     state.twig = null;
@@ -230,14 +229,6 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
       state.twig = { x, y, t: state.t, lit: lit(x, y, state.t) };
       note("twig");
       return null;
-    },
-
-    /** Spends an earned look at the shade to come. */
-    lookAhead() {
-      if (!state.ahead || state.phase !== "sitting") return false;
-      state.ahead--;
-      note("ahead");
-      return true;
     },
 
     /** A clue solved is a few minutes less crossword. */

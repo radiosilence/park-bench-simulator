@@ -32,7 +32,7 @@ there is better light on it. Whatever is out can be touched in the picture as we
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile |
 | G | the label on it | pick up something a crow has brought |
-| R | Plant a twig, in the bag | plant it where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then. One that is right shows the shade half an hour from now |
+| R | the twig by your boots | pick it up, and plant it where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then. One that is right shows the shade half an hour from now, there and then |
 | L | Speaker, in the bag | puts the little speaker on the bench and starts it, or puts it away. Touching it brings back its buttons |
 | J, K, V | Play, Skip, Turn up | plays and stops, goes on to the next tune, and goes round four levels |
 | hold B | Open one eye, while dozing | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk. A tap shows it for a few seconds |

@@ -19,6 +19,9 @@ export function sideOf(seat, side) {
   return turned.get(seat);
 }
 
+/** The height a seat stands at. A table is level however its ground slopes, so both of its sides are as high as the one it is mapped by. */
+export const footing = (world, seat) => { const { x, y } = seat.of ?? seat; return heightAt(world, x, y); };
+
 /** How far a sitter can see on the whole, in metres, before something solid is in the way. */
 export function outlook(world, seat) {
   const eye = heightAt(world, seat.x, seat.y) + EYES;
