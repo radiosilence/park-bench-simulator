@@ -14,7 +14,8 @@ const CALM = 0.4, STILL = 0.0012, NEARLY = 0.003; // seconds over which it is lo
 export const GRIP = { grass: 0.75, bed: 0.85, path: 0.6, paving: 0.5, road: 0.55, water: 1.2 };
 
 /**
- * `points` are { at, r, weight }, `r` being how thick it is there and `weight` in kilograms. `links` are [a, b, long] for a cord, which keeps two
+ * `points` are { at, r, weight }, `r` being how thick it is there and `weight` in kilograms, and maybe `sail`, how the air takes it, and
+ * `tame`, the share a second of its swinging that a grip on the first point takes away. `links` are [a, b, long] for a cord, which keeps two
  * points that far apart, or [a, b, long, "least"] for one that only keeps them from coming closer. `floor(x, y)` is the height of the ground,
  * `kind(x, y)` what it is made of, and `blocks(x, y)` lists what stands near a place: { shape, low, high, foot }, with a shape
  * as in sim/solid.js that reaches from `low` to `high` above `foot`, or from the ground to the sky if they are not given.
@@ -55,8 +56,9 @@ export function createHang({ points, links, floor = () => 0, kind = () => "pavin
     for (let i = 0; i < n; i++) {
       const o = i * 3, held = holds.get(i);
       if (held) { for (let k = 0; k < 3; k++) { was[o + k] = at[o + k]; at[o + k] = held.from[k] + (held.to[k] - held.from[k]) * part; } continue; }
+      const tame = points[i].tame ?? 0;
       for (let k = 0; k < 3; k++) {
-        const v = (at[o + k] - was[o + k]) / STEP, blown = wind[k] - v, push = blown * Math.abs(blown) * (points[i].sail ?? 0.02) - v * slow;
+        const v = (at[o + k] - was[o + k]) / STEP + tame * (at[k] - was[k] - at[o + k] + was[o + k]), blown = wind[k] - v, push = blown * Math.abs(blown) * (points[i].sail ?? 0.02) - v * slow;
         was[o + k] = at[o + k];
         at[o + k] += (v + (push - (k === 2 ? G : 0)) * STEP) * STEP;
       }

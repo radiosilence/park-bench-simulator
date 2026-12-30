@@ -14,6 +14,7 @@ import { underRoost } from "../sim/pigeons.js";
 import { createUmbrellas } from "./umbrellas.js";
 import { clamp } from "./motion.js";
 import { blocksOf } from "../sim/hang.js";
+import { air } from "./lead.js";
 
 const GROUND = 2.2; // how much harder it blows along the ground than the smoke is let go
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p), rad = Math.PI / 180;
@@ -393,8 +394,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
           go(p, dt, { doing: guest.cheer > 0 ? CHEERS[guest.kind] ?? "beside" : "beside", wet: rain > WET, since: 6.5 - guest.cheer, sit: p.body.seat, to: p.body.seat.stand, look: cross ? [...flat(local(slide * END, -0.3)).toSpliced(1, 0, eyes[1] - 0.6)] : chat ? eyes : null, nod: 0.2 * guest.nod * (music?.nod ?? 0), beat: likes && music.loud > 1 && !music.calm ? { steps: music.steps, much: 0.3 * guest.nod } : null, list: cross ? -0.05 * side : 0 });
         }
       });
-      const [ex, ny] = wind(now);
-      regulars?.move(dt, { t, you: eyes, wind: [ex * GROUND, ny * GROUND, 0], music, can, crows, rain, busy: [call?.kind, guest?.kind, ...benched.keys()].filter(Boolean), quiet: !!call });
+      wind(now).forEach((w, i) => { air[i] = w * GROUND; });
+      regulars?.move(dt, { t, you: eyes, wind: air, music, can, crows, rain, busy: [call?.kind, guest?.kind, ...benched.keys()].filter(Boolean), quiet: !!call });
       if (hound) within(hound.home, () => {
         const { d } = hound, a = seat.f * rad, front = local(0.12 + slide * END * 0.8, -1.62), lap = local(slide * END, -1.05), beatOf = music && hound.who !== 2 ? music : null;
         hound.sings = Math.max(0, hound.sings - dt);

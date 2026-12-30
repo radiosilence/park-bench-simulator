@@ -1,4 +1,4 @@
-import { add, cross, dot, sub, unit } from "./motion.js";
+import { add, ahead, cross, dot, lerp, smooth, sub, unit } from "./motion.js";
 import { cordParts, createHang, leadParts } from "../sim/hang.js";
 
 // A lead as it is drawn: a cord through the points of sim/hang.js, and halfway between them so that it bends without corners.
@@ -62,5 +62,54 @@ export class Lead {
     // The tag is built below the ring, which is where the clasp is.
     const [clasp, , beside, far] = ring.map((k) => scene(hang.point(k))), y = unit(sub(far, clasp)), z = unit(cross(y, sub(beside, far)));
     body.put(i + ALONG, this.at, { x: cross(y, z), y, z });
+  }
+}
+
+/** The air near the ground, in grid metres a second, for what hangs from people. Whoever moves them all says what it is. */
+export const air = [0, 0, 0];
+/** What of somebody a thing that hangs from them comes up against, as shapes that are where they are whenever it asks. */
+const limbs = (body, parts) => { const round = parts.map(([, r]) => ({ x: 0, y: 0, r })); return () => { parts.forEach(([at], i) => { const p = at(body); round[i].x = p[0]; round[i].y = -p[2]; }); return round; }; };
+export const LEGS = [0, 1].map((i) => [(b) => lerp(b.joints.knees[i], b.joints.hips[i], 0.2), 0.065]), TRUNK = [[(b) => (b.trunk ? b.chestAt(0, 0.05, 0) : b.at), 0.105]];
+
+/** Has something hang from a point of somebody: parts as sim/hang.js takes them, over the ground that they are on. */
+function hung(body, parts, against) {
+  const where = limbs(body, against), near = where().map((shape) => ({ shape })), hang = createHang({ ...parts, floor: (x, y) => body.ground(x, -y), blocks: () => near });
+  return { hang, where };
+}
+/**
+ * A bag by its handles: `long` metres from the hand to what is in it, which is `r` metres from the bottom and the sides. It hangs from the hand
+ * without stretching, swings, comes up against the legs, and stands on whatever is under it once the hand has gone low enough.
+ */
+export class Bag {
+  constructor({ long = 0.33, r = 0.12, weight = 3, sail = 0.01, against = LEGS } = {}) { Object.assign(this, { long, r, weight, sail, against }); this.bag = null; }
+  place() { this.bag = null; }
+  /** Hangs it from `top` for `dt` seconds. Gives where the handles are and its axes. */
+  move(body, top, yaw, dt) {
+    if (!this.bag) {
+      const at = grid(top), low = [at[0], at[1], at[2] - this.long];
+      this.bag = hung(body, { points: [{ at, r: 0.006, weight: 1 }, { at: low, r: this.r, weight: this.weight, sail: this.sail, tame: 4 }], links: [[0, 1, this.long]] }, this.against);
+    }
+    const { hang, where } = this.bag;
+    where();
+    hang.hold(0, grid(top));
+    hang.move(dt, air);
+    // Slack handles leave it standing by itself.
+    const at = scene(hang.point(1)), way = sub(top, at), far = Math.hypot(...way) || 1, stands = smooth(1 - far / this.long, 0.02, 0.25), y = unit(lerp(way.map((v) => v / far), [0, 1, 0], stands)), x = unit(cross(ahead(yaw), y));
+    return { at: add(at, y, this.long), axes: { x, y, z: cross(x, y) } };
+  }
+}
+/** The loose end of something tied on, `long` metres of it over three bones. It lies against the back, and flies as far as the air takes it. */
+export class Tail {
+  constructor({ long = 0.5, r = 0.018, weight = 0.02, sail = 0.8, against = TRUNK } = {}) { Object.assign(this, { long, r, weight, sail, against }); this.tail = null; }
+  place() { this.tail = null; }
+  /** Has it hang from `top`, and gives where its middle and its end are. */
+  move(body, top, dt, to = null) {
+    if (!this.tail) { const at = grid(top); this.tail = hung(body, cordParts(at, to ? grid(to) : [at[0], at[1], at[2] - this.long], this.long, { links: 6, r: this.r, weight: this.weight, sail: this.sail }), this.against); }
+    const { hang, where } = this.tail;
+    where();
+    hang.hold(0, grid(top));
+    hang.hold(6, to && grid(to));
+    hang.move(dt, air);
+    return [scene(hang.point(3)), scene(hang.point(6))];
   }
 }

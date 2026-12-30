@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { BONE, Body, proportions, restOf } from "./body.js";
 import { Spring, Springs, TAU, add, ahead, across, axes, clamp, cross, from, lerp, mix, smooth, sub, unit } from "./motion.js";
 import { joint, shade, skinned, skinner } from "./skin.js";
-import { dressLead, Lead, LEAD_BONES } from "./lead.js";
+import { Bag, dressLead, Lead, LEAD_BONES, Tail, TRUNK } from "./lead.js";
 
 // Everybody who is not the sitter, made of the same cut shapes over the same bones, and told apart by what they wear, what
 // they carry and how they go about it. Nobody here is anybody.
@@ -83,7 +83,7 @@ export function createPerson(look, { material, casts, ground, seed = 1, calm = f
   const mesh = casts.add(skinned(known.get(look), material, body.bones)), things = look.things?.(body) ?? {};
   mesh.visible = false;
   /** What they have with them comes along when they turn up somewhere. */
-  const comes = () => { things.place?.(body); for (const one of Object.values(things)) if (one instanceof Lead) one.place(); };
+  const comes = () => { things.place?.(body); for (const one of Object.values(things)) for (const thing of [one].flat()) if (thing instanceof Lead || thing instanceof Bag || thing instanceof Tail) thing.place(); };
   return {
     body, mesh, look, things,
     get at() { return body.at; },
@@ -101,32 +101,10 @@ export function createPerson(look, { material, casts, ground, seed = 1, calm = f
 }
 
 // --- things that hang, roll and trail
-/** Something hung from a point, which it swings under. Gives its axes. */
-export function hang(long, hz = 1.1, damping = 0.18) {
-  const bob = new Springs(hz, damping);
-  let was = null;
-  return (top, yaw, dt, wind = [0, 0, 0]) => {
-    const goal = add(add(top, [0, -long, 0]), wind);
-    if (!was || Math.hypot(...was.map((x, i) => x - top[i])) > 1) bob.set(goal);
-    was = top;
-    const b = bob.to(goal, dt), y = unit(sub(top, b)), x = unit(cross(ahead(yaw), y));
-    return { x, y, z: cross(x, y) };
-  };
-}
 /** Places the three bones of a cord. */
 export function string(body, i, a, m, z) {
   const way = unit(sub(z, a)), x = unit(cross(way, Math.abs(way[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0])), all = { x, y: cross(x, way), z: [0, 0, 0] };
   body.put(i, a, all); body.put(i + 1, m, all); body.put(i + 2, z, all);
-}
-/** The loose end of something tied on, which trails behind. */
-function trail(long, side = 0) {
-  const mid = new Springs(2.2, 0.4), end = new Springs(1.5, 0.35);
-  let set = false;
-  return (body, i, a, dt) => {
-    const f = ahead(body.yaw.x), r = across(body.yaw.x), v = body.speed, w = body.time * (3 + v * 3), fly = Math.min(1.1, v * 0.55), wag = 0.03 + 0.05 * v, at = (k) => [a[0] - f[0] * long * k * fly + r[0] * (side * k + wag * k * Math.sin(w - k * 2)), a[1] - long * k * Math.sqrt(1.15 - fly * 0.85) + 0.05 * v * k * Math.sin(w * 0.8 - k * 2.4), a[2] - f[2] * long * k * fly + r[2] * (side * k + wag * k * Math.sin(w - k * 2))];
-    if (!set) { mid.set(at(0.5)); end.set(at(1)); set = true; }
-    string(body, i, a, mid.to(at(0.5), dt), end.to(at(1), dt));
-  };
 }
 const spokes = (s, bone, x, r, wide, colour, rim = DARK) => { s.disc(bone, x, 0, 0, r, wide, rim, 20); s.disc(bone, x, 0, 0, r * 0.72, wide * 1.25, colour, 16); for (let k = 0; k < 3; k++) s.on(bone, (q) => q.add(new THREE.BoxGeometry(wide * 1.5, r * 1.36, r * 0.12).rotateX((k * Math.PI) / 3), shade(rim, 1.2), new THREE.Matrix4().makeTranslation(x, 0, 0))); };
 /** How far round a wheel is after `far` metres. */
@@ -149,8 +127,8 @@ export const FIGURES = {
   coat: {
     manner: { speed: 1.25, cycle: 1.05, arms: 0.42, lean: 0.03 }, coat: "#c2553f", legs: "#3e4c58", hair: "#3b322e", skirt: 0.46, extra: 3,
     dress(s, p) { const N = p.hip + p.neck; s.tube(BONE.chest, [[0, N - 0.045, -0.004, 0.092], [0, N + 0.005, 0.006, 0.088], [0, N + 0.04, 0.01, 0.07]], "#e6b04a", { sides: 16, squash: 0.92 }); s.cord([X, X + 1, X + 2], 0.02, "#e6b04a", { sides: 8, squash: 2.6 }); },
-    things: () => ({ tail: trail(0.5, 0.05) }),
-    carry(b, dt, want, { tail }) { tail(b, 0, b.chestAt(0.05, b.p.neck - 0.02, -0.07), dt); },
+    things: () => ({ tail: new Tail({ long: 0.5 }) }),
+    carry(b, dt, want, { tail }) { const top = b.chestAt(0.05, b.p.neck - 0.02, -0.085); string(b, 0, top, ...tail.move(b, top, dt)); },
   },
   stick: {
     manner: { speed: 0.6, cycle: 1.3, duty: 0.7, tall: 0.94, lean: 0.2, stoop: 0.9, crouch: 0.035, arms: 0.2, hips: 0.6, lift: 0.035, push: 0.35, strike: 0.12, sway: 0.85, brisk: 0.7, limp: 0.35, curious: 1.3 }, coat: "#8a7a55", legs: "#59646b", hair: "#e8e4d8", skirt: 0.6, head: { draw: flatCap("#5f7360") }, extra: 1,
@@ -243,16 +221,16 @@ export const FIGURES = {
     carry(b, dt, want, t) { const at = potAt(b), top = add(at, [0, 0.4, 0]); if (!t.set) { t.shake.set(top); t.set = true; } const s = t.shake.to(top, dt), a = axes(b.yaw.x, b.pitch.x * 0.3, b.list.x * 0.6), d = sub(s, top); b.put(0, at, a); b.put(1, add(at, d, 1.4), a); },
   },
   bags: {
-    manner: { speed: 1.0, cycle: 1.05, arms: 0.16, build: 1.12, sway: 0.7, crouch: 0.02, bounce: 0.012 }, coat: "#b2455e", legs: "#3e4c58", hair: "#c27a3c", head: { long: 0.06 }, extra: 2,
+    manner: { speed: 1.0, cycle: 1.05, arms: 0.09, build: 1.12, sway: 0.7, crouch: 0.02, bounce: 0.012 }, coat: "#b2455e", legs: "#3e4c58", hair: "#c27a3c", head: { long: 0.06 }, extra: 2,
     dress(s) { for (const [i, c] of ["#6f9a5a", "#e6b04a"].entries()) { for (const z of [-0.07, 0.07]) s.tube(X + i, [[0, 0, 0, 0.007], [0, -0.13, z, 0.007]], STEEL, { sides: 5 }); s.tube(X + i, [[0, -0.12, 0, 0.13], [0, -0.2, 0, 0.142], [0, -0.38, 0, 0.15], [0, -0.44, 0, 0.13], [0, -0.45, 0, 0.02]], c, { sides: 14, squash: 1 }); s.box(X + i, (i ? 1 : -1) * 0.02, -0.29, 0, 0.3, 0.07, 0.12, shade(c, 0.82)); } },
-    things: () => ({ swing: [hang(0.42, 1.5, 0.32), hang(0.42, 1.4, 0.32)] }),
-    carry(b, dt, want, t) { const down = setDown(b); for (const i of [0, 1]) { const h = b.joints.hands[i], a = t.swing[i](h, b.yaw.x + (i ? 0.12 : -0.12), dt), spot = restBeside(b, i, 0.45), at = lerp(add(h, [0, -0.04, 0]), spot, down); at[1] += 0.12 * Math.sin(Math.PI * down); at[1] = Math.max(at[1], b.ground(at[0], at[2]) + 0.452); b.put(i, at, a); } },
+    things: () => ({ swing: [new Bag({ weight: 4 }), new Bag({ weight: 2.5 })] }),
+    carry(b, dt, want, t) { const down = setDown(b); for (const i of [0, 1]) { const top = lerp(add(b.joints.hands[i], [0, -0.04, 0]), restBeside(b, i, 0.45), down); top[1] += 0.12 * Math.sin(Math.PI * down); const { at, axes } = t.swing[i].move(b, top, b.yaw.x + (i ? 0.12 : -0.12), dt); b.put(i, at, axes); } },
   },
   post: {
     manner: { speed: 1.35, cycle: 0.98, arms: 0.7, lean: 0.05, limp: 0.12 }, coat: "#cf4a38", legs: "#4a5560", bare: "#d9a077", hair: "#8a5a34", skirt: 0.8, extra: 1, head: { draw: cap("#33485c") },
     dress(s, p) { s.tube(BONE.chest, [[0.1, p.hip + 0.44, -0.075, 0.016], [0.03, p.hip + 0.3, -0.125, 0.016], [-0.11, p.hip + 0.12, -0.12, 0.016], [-0.17, p.hip + 0.03, -0.02, 0.016]], "#3e4c58", { sides: 6 }); s.tube(BONE.chest, [[0.1, p.hip + 0.44, 0.08, 0.016], [0, p.hip + 0.3, 0.125, 0.016], [-0.17, p.hip + 0.05, 0.05, 0.016]], "#3e4c58", { sides: 6 }); s.box(X, -0.03, -0.16, 0, 0.14, 0.3, 0.4, "#33485c"); s.box(X, -0.105, -0.12, 0, 0.012, 0.2, 0.4, "#263747"); for (const [z, h] of [[-0.09, 0.05], [0.02, 0.08], [0.1, 0.04]]) s.box(X, -0.03, -0.01 + h / 2, z, 0.05, 0.06 + h, 0.1, z ? "#f3e7cb" : "#e9dcb8"); },
-    things: () => ({ swing: hang(0.3, 1.9, 0.4) }),
-    carry(b, dt, want, t) { const lap = setDown(b), top = lerp(b.chestAt(-0.19, 0.06, 0), from(b.hips, b.trunk, -0.24, 0.27, 0.08), lap), a = t.swing(top, b.yaw.x, dt); b.put(0, top, a); },
+    things: () => ({ swing: new Bag({ long: 0.23, r: 0.08, weight: 5, against: TRUNK }) }),
+    carry(b, dt, want, t) { const lap = setDown(b), top = lerp(b.chestAt(-0.19, 0.06, 0), from(b.hips, b.trunk, -0.24, 0.27, 0.08), lap), { at, axes } = t.swing.move(b, top, b.yaw.x, dt); b.put(0, at, axes); },
   },
 };
 /** Where the foot of the stick is, and the hand on top of it. */

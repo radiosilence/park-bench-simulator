@@ -127,3 +127,48 @@ test("Tony's lead goes from his hand to the ground whatever he is about, and he 
   }
   for (const what of ["pats", "tells", "throws", "fetches", "offers", "tidies"]) assert.ok(seen.has(what), what);
 });
+
+test("bags hang from the hand at their length, clear of the legs and the ground, and stand when they are put down", async () => {
+  const { createPerson, FIGURES } = await import("../site/src/draw/people.js"), { REGULARS } = await import("../site/src/draw/regulars.js"), { air } = await import("../site/src/draw/lead.js");
+  const carried = { bags: (t) => t.swing, post: (t) => [t.swing], doreen: (t) => [t.swing] };
+  for (const [kind, of] of Object.entries(carried)) {
+    const ends = [20, 60, 120].map((fps) => {
+      const p = createPerson(FIGURES[kind] ?? REGULARS[kind], { material: new THREE.MeshBasicMaterial(), casts: { add: (m) => m }, ground: () => 0 }), bags = of(p.things), seat = { at: [3, 0.45, -8], yaw: 0, stand: [3, -8.45], lean: 0 };
+      p.place(0, 0, 0);
+      let swung = 0, last = null, most = 0;
+      for (let i = 0; i < 30 * fps; i++) {
+        const t = i / fps, sits = t > 12 && t < 22;
+        air[0] = t > 4 && t < 6 ? 3 : 0;
+        p.move(1 / fps, { doing: "comes", since: t, to: [3, -8.45], ...(sits && { sit: seat }), ...(t > 22 && { to: [3, -9.5] }) });
+        bags.forEach(({ bag, long, r }, k) => {
+          const hand = bag.hang.point(0), at = bag.hang.point(1), far = Math.hypot(...at.map((v, j) => v - hand[j]));
+          assert.ok(far < long * 1.03, `${kind}'s handles are ${far.toFixed(3)} m long at ${t.toFixed(2)}`);
+          assert.ok(at[2] > r - 0.006, `${kind}'s bag is in the ground at ${t.toFixed(2)}: ${at[2].toFixed(3)}`);
+          if (t > 1 && t < 11) for (const leg of bag.where()) most = Math.max(most, r + leg.r - Math.hypot(at[0] - leg.x, at[1] - leg.y));
+          if (t > 1 && t < 5) swung = Math.max(swung, Math.hypot(at[0] - hand[0], at[1] - hand[1]));
+          if (k === 0) { if (last) assert.ok(Math.hypot(...at.map((v, j) => v - last[j])) < 4.5 / fps + 0.02, `${kind}'s bag jumps at ${t.toFixed(2)}`); last = at; }
+        });
+      }
+      assert.ok(swung > 0.01, `${kind}'s bag swings: ${swung}`);
+      assert.ok(most < 0.03, `${kind}'s bag is ${most.toFixed(3)} m into a leg`);
+      return bags[0].bag.hang.point(1).map((v, j) => v - p.at[[0, 2, 1][j]] * [1, -1, 1][j]);
+    });
+    for (const end of ends) assert.ok(Math.hypot(...end.map((v, j) => v - ends[2][j])) < 0.06, `${kind}: ${JSON.stringify(ends)}`);
+  }
+});
+
+test("a scarf lies down the back, stirs with the walking, flies in a wind and comes to rest", async () => {
+  const { createPerson, FIGURES } = await import("../site/src/draw/people.js"), { air } = await import("../site/src/draw/lead.js");
+  const p = createPerson(FIGURES.coat, { material: new THREE.MeshBasicMaterial(), casts: { add: (m) => m }, ground: () => 0 }), behind = () => { const { tail } = p.things.tail, a = tail.hang.point(0), b = tail.hang.point(6); return a[2] - b[2]; };
+  p.place(0, 0, 0);
+  air.fill(0);
+  const go = (seconds, want) => { for (let i = 0; i < seconds * 60; i++) { p.move(1 / 60, want); assert.ok(p.body.bones.every(Number.isFinite)); } };
+  go(5, { to: [0, -20] });
+  assert.ok(behind() > 0.35, `walking, it hangs ${behind().toFixed(2)} m down`);
+  go(4, { to: [p.at[0], p.at[2]] });
+  assert.ok(behind() > 0.45, `standing, it hangs ${behind().toFixed(2)} m down`);
+  air[1] = 6; // from behind, for somebody who looks north
+  go(3, { to: [p.at[0], p.at[2]] });
+  assert.ok(behind() < 0.4, `in the wind, it hangs ${behind().toFixed(2)} m down`);
+  air.fill(0);
+});

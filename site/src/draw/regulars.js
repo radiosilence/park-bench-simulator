@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { BONE } from "./body.js";
-import { add, ahead, across, axes, clamp, cross, from, lerp, mix, part, smooth, sub, turnTo, unit, Spring, Springs, TAU } from "./motion.js";
-import { bobble, both, cap, hang, restBeside, setDown, string } from "./people.js";
-import { dressLead, Lead, LEAD_BONES } from "./lead.js";
+import { add, ahead, across, axes, clamp, cross, from, lerp, mix, part, smooth, sub, turnTo, unit, Spring, TAU } from "./motion.js";
+import { bobble, both, cap, restBeside, setDown, string } from "./people.js";
+import { Bag, dressLead, Lead, LEAD_BONES, Tail } from "./lead.js";
 import { shade } from "./skin.js";
 import { createBird } from "./plumage.js";
 import { createRota, createVisit, DEBTOR, WET } from "../sim/regulars.js";
@@ -117,7 +117,7 @@ export const REGULARS = {
       s.tube(X + 1, [[0, -0.06, 0, 0.0045], [0, 0.07, 0, 0.0045]], "#e6b04a", { sides: 6 });
       for (const k of [-0.06, 0.06]) s.tube(X + 2, [[0, 0, 0, 0.008], [0, -0.17, k, 0.008]], DARK, { sides: 5 }); s.box(X + 2, 0, -0.27, 0, 0.11, 0.2, 0.26, "#4a3a44"); s.box(X + 2, 0, -0.185, 0, 0.115, 0.03, 0.265, "#5c4855"); s.ball(X + 2, 0.06, -0.2, 0, 0.008, 0.012, 0.018, "#e6b04a");
     },
-    things: () => ({ swing: hang(0.3, 1.7, 0.34) }),
+    things: () => ({ swing: new Bag({ long: 0.27, r: 0.1, weight: 2 }) }),
     want(b, { doing, since, wet }) {
       const book = spot(-0.12, 0.2, 0.3), open = b.trunk ? b.chestAt(-0.1, 0.2, 0.34) : b.at;
       if (doing === "minds" || (wet && !["advises", "asks"].includes(doing))) return { hands: [spot(-0.03, 0.27, 0.15, [-0.8, -0.6, -0.2]), spot(0.05, 0.2, 0.17, [0.8, -0.6, -0.2])], lean: 0.12, nod: 0.18 + 0.05 * Math.sin(since * 1.7) };
@@ -132,7 +132,8 @@ export const REGULARS = {
       if (writes) b.put(1, from(r, a, 0, 0.03, 0.03), upright(b.yaw.x, unit([a.front[0] * 0.3 + 0.2, 1, a.front[2] * 0.3]))); else away(b, 1);
       // The bag hangs from the crook of the arm, and goes on the ground when she sits.
       const crook = lerp(b.joints.elbows[0], l, 0.3), down = setDown(b), at = lerp(crook, restBeside(b, 0, 0.375), down);
-      b.put(2, at, t.swing(at, b.yaw.x, dt));
+      const bag = t.swing.move(b, at, b.yaw.x, dt);
+      b.put(2, bag.at, bag.axes);
     },
   },
   perry: {
@@ -155,18 +156,15 @@ export const REGULARS = {
       if (doing === "attends") return { hands: [spot(-0.22, 0.02, 0.02, [-0.6, -0.6, -0.5]), spot(-0.04, 0.36, 0.17)], lean: -0.04, look: false, nod: -0.1, beat: null };
       return { hands: [HOLDS.low(-1), null] };
     },
-    things: () => ({ end: new Springs(2.2, 0.35), set: false }),
+    things: () => ({ ribbon: new Tail({ long: 0.66, r: 0.008, weight: 0.006, sail: 1.5 }) }),
     carry(b, dt, { doing, since }, t) {
       const [l, r] = b.joints.hands, a = b.trunk, front = axes(b.yaw.x), tips = doing === "toasts" ? 0.9 * smooth(since, 3.2, 4) * (1 - smooth(since, 5.6, 6.2)) : 0;
       b.put(0, from(l, a, 0, 0.05, 0.05), axes(b.yaw.x, -tips));
       const out = ["speaks", "snips"].includes(doing), wide = doing === "snips" ? 0.4 * Math.abs(Math.sin(since * 4)) * (since < 1.6 ? 1 : 0) + 0.04 : 0.12;
       if (out) for (const [i, k] of [[1, 1], [2, -1]]) b.put(i, from(r, a, 0, 0.05, 0.03), within(axes(b.yaw.x + Math.PI / 2, doing === "snips" ? 1.2 : 0.2), k * wide)); else for (const i of [1, 2]) away(b, i);
       // A ribbon from hand to hand, until it is cut.
-      if (!out) { t.set = false; for (const i of [3, 4, 5]) away(b, i); return; }
-      const cut = doing === "snips" && since > 1, far = cut ? from(l, front, 0.05, -0.5, 0.02) : from(l, front, 0.62, -0.03, 0.04);
-      if (!t.set) { t.end.set(far); t.set = true; }
-      const z = t.end.to(far, dt), m = lerp(l, z, 0.5);
-      string(b, 3, l, [m[0], m[1] - (cut ? 0 : 0.09), m[2]], z);
+      if (!out) { t.ribbon.place(); for (const i of [3, 4, 5]) away(b, i); return; }
+      string(b, 3, l, ...t.ribbon.move(b, l, dt, doing === "snips" && since > 1 ? null : from(l, front, 0.62, -0.03, 0.04)));
     },
   },
 };
