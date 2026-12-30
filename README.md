@@ -1,6 +1,7 @@
 # Park Bench Simulator
 
-An afternoon in a London park, spent on its benches: the last three hours of sun, or any other hour of any date, and as much of the night as anybody likes. Every minute sat settled
+An afternoon in a London park, spent on its benches: the last three hours of sun, or any other hour of any date, and as much of the night as anybody likes. A minute on
+the bench is a minute outside, and today begins at whatever time it is, under the weather that there is. Every minute sat settled
 and comfortable counts, whatever is done with it. The bag holds the same eight things every afternoon, and any of them can
 come out on any bench, at any time, as often as anybody likes. The shadows are the real ones: a laser scan of the place, and
 the sun where it would be.
@@ -18,6 +19,9 @@ On the bench there is the picture, the clock, a closed bag and a way to get up. 
 the reason for it: a swig while there is a can, room for somebody who would like to sit down, and the other end of the
 bench when there is better light on it. Whatever is out can be touched in the picture as well.
 
+One thing is said at a time. A passing remark waits until the line before it has been read, a question or an instruction that
+is broken into comes back afterwards, and what only a newcomer needs is said once, on the first occasion that it is true.
+
 | Key | Button, or thing | |
 | --- | --- | --- |
 | drag, arrows | | look around |
@@ -34,7 +38,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
 | U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
 | Enter | the label on the door | on foot, go in at a shop with a counter. There 1 to 3, a label or the thing itself asks for something, a drag looks round, and U, Escape or Back outside goes out again |
-| H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. H or Escape goes back to where you were |
+| H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. Sit is there while another bench is marked. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
 | E | the empty itself, or its label | pick up what is finished with: on a bench with a bin in reach, and on foot wherever it lies. Then look at the bin, hold E or the picture, and let go: the longer it is held, the harder it goes. A tap drops it, as Escape does on foot. On a bench, Escape or Never mind puts it back |
@@ -42,12 +46,13 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | L | Speaker, in the bag | puts the little speaker on the bench and starts it, or puts it away. Touching it brings back its buttons |
 | J, K, V | Play, Skip, Turn up | plays and stops, goes on to the next tune, and goes round four levels |
 | hold B | Open one eye, while dozing | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk. A tap shows it for a few seconds |
+| W A S D | | from above, move over the place. The arrow keys go from bench to bench there |
 | Q, E, Shift with left and right | the arrows on the picture | from above, turn it. So does a drag with the right button, or with Shift, Ctrl, Alt or Cmd held, and so do two fingers, which also bring it closer |
 | Home | the needle on the picture | from above, put north at the top |
 | M | Turn sound on | off until asked for |
 | | Pause | leaves the afternoon where it is and goes back to the title |
 | | Go home | ends the afternoon there; it takes two presses |
-| hold Space, or press and hold the picture | | let time go quickly; the first long sit mentions it |
+| hold Space, or press and hold the picture | | let time go quickly, five minutes to a second. The first long sit mentions it. Dozing is the other way to let an hour go by |
 | click a bird | | who it is and what it likes |
 | click your bicycle | | one line about it |
 
@@ -61,6 +66,8 @@ day's own weather; a postcard's link has `sky=clear` if that was chosen), `flock
 (seconds the birds have already had), `pigeons` (`green`, `roof` or `up`: where they are) and `aloft` (for `up`, how many seconds they have flown), `with` (`dog-0,stranger-2`: who is beside you; `stranger-6` to `stranger-10` are regulars),
 `speaker` (0 to 3: out and playing that loud, silently if `still`), `push` (0 to 1, how far its cone is out) and `title` (how far the title's sun has gone).
 A value that makes no sense counts as left out, and a number too large is cut to its limit (`flockfor` stops at 300).
+
+The first afternoon anybody is offered is 1 October, a sunny one, since it shows how the game goes; the cover says so and offers today beside it.
 
 An afternoon that is broken off, by a reload or by Pause, is kept in the browser and offered on the cover until it is
 finished or another is begun. It holds where and when it was, what was had at a shop, how far along everything in the bag is, the can, the twig, the speaker and the
@@ -77,11 +84,16 @@ A bench without a back and a picnic table can be sat on from both sides. OpenStr
 `openSide` in `sim/sides.js` begins on the other side where that sees a quarter as far again. The end of the bench stays the
 same whichever way one faces, and the light at a table is that of the side sat on.
 
-A walk takes as many minutes on foot as it does to a bench that is picked from above, eighty metres to each, however quickly
-the keys get through it (`minutesOn` in `sim/walk.js`). Whoever stands still for a few seconds is back at the clock's usual pace. Being on foot neither
+Time on foot goes by as it does on a bench. It goes by from above too, though nobody comes up to an empty bench. The walk to a bench that is picked from above takes a minute for every eighty metres, all at once. Being on foot neither
 counts as comfortable nor costs anything else. Being at a counter is being on foot at the door of the shop, to the clock and to what is kept. What was in hand goes back in the bag, and the bicycle stays where it is until another bench is sat on.
 
 ## What counts
+
+A sitting of today keeps the time outside, on the bench, on foot and from above, and stands still while it is paused or the page is
+hidden. Once it is more than a minute and a half out, by hurrying, by setting the clock or by coming back to it later, "Back to now"
+beside the clock takes the same bench, with everything on it, to the present time and weather. Nothing counts for the time
+jumped, and a stretch that was sat through before going back (`had` in `sim/round.js`) does not count again. If the present is
+another day, the first one is ended with its card.
 
 An afternoon whose time was set by hand goes on like any other, and its postcard too, but it is never a best score:
 turning the clock shows the shade to come. The first touch counts, even if the clock is put back, and so does a `t` in an
@@ -92,17 +104,19 @@ shuffling along does not. Three minutes of full shade, or six under summer leave
 while they are. A minute in the sun puts it right. A dog on the feet doubles how long it takes. Under the clock are the
 minutes so far, lit while they are counting, and which of these it is.
 
-People and dogs come to somebody who has settled, one at a time. They stand there for six minutes while the afternoon goes
+People and dogs come to somebody who has settled, one at a time. They stand there for two minutes while the afternoon goes
 on, and nobody has to answer. Making room gives the other end away for as long as they stay, and somebody who sits down says
-where there will be sun later. Doing nothing, getting up, turning round or smoking sends them on their way. Time goes at
-its slowest while somebody waits, whatever is out, so that there is long enough to look up.
+where there will be sun later. Doing nothing, getting up, turning round or smoking sends them on their way. Even
+hurried, time gives them ten seconds, so that there is long enough to look up.
 
 A cold can on the bench keeps the shade off for 25 minutes in an afternoon, whether or not anybody drinks it, and further
-cans carry on with whatever is left of them. The sun warms a can in three minutes, and a warm one is only a drink. This is
+cans carry on with whatever is left of them. The sun warms a can in twelve minutes, and a warm one is only a drink. This is
 a help and never a condition: everything in the bag goes on in the shade as well, though the cold wakes a dozer once.
 
 The best afternoon found from the first bench is worked out in `sim/route.js` and shown at the end to whoever asks. Best
-scores are kept under `well`, one for each kind of sky an afternoon has been sat under; those made when finishing things was what counted stay under `best`, where nothing reads them.
+scores are kept under `well`, one for each kind of sky an afternoon has been sat under. They are minutes of the place's own clock,
+so how quickly it is let go by makes no difference to them. A day begun at whatever time it was may have more than three hours in it: its best is kept
+apart, under a name that ends in `now`, and no best route is worked out for it; those made when finishing things was what counted stay under `best`, where nothing reads them.
 
 Units are counted by the swig: a swig is 50 ml, and a 500 ml can
 at 5% holds 500 × 5 / 1000 = 2.5. The running total is beside the date, and the units, cans and rollups go on the postcard;
@@ -189,7 +203,7 @@ hours in `kindOf`, the same for everybody:
   neither of them with reduced motion. Hands that hold nothing are rubbed together during the last minutes before the cold.
 - Mist hides far benches, which cannot be gone to unless somebody has told of one.
 
-The afternoon begins on the same bench under any sky, with the same callers; only cats look for a dry place in the rain. What is
+The afternoon begins on the same bench under any sky, with the same callers, none twice running; only cats look for a dry place in the rain. What is
 said about the sky is in `skywords.js`, apart from the rest, because each line has to be true in the weather it is shown in.
 `mise run players` compares the kinds of day.
 
@@ -328,12 +342,33 @@ Everything is drawn in the metres of the scan, which run to 1,700 each way, so a
 and the projection second. Taking the two together puts depth ten centimetres out at 60 m, and the windows of a bus flicker.
 
 Things that move or were never scanned (people, the bench, buses, lamp posts) cast their shadows from two small depth maps
-drawn from the sun: a sharp one around the seat and a wide one for the street. A new minute of shade is worked out over ten frames,
+drawn from the sun: a sharp one around the bench that is sat on or nearest, and a wide one for the street round about. A new minute of shade is worked out over ten frames,
 because one frame cannot afford it.
 
 The ground costs the most to print, so it goes last, where nothing stands in front of it (`renderOrder`). When more than
 a sixth of the frames come late, `pace.js` has the world printed on a slightly smaller share of the sheet, down to 55% of
 its width and height, and lets it grow back once they are on time. The canvas and the grain of the paper keep their size.
+
+### What is drawn, and how finely
+
+Nothing is left out because a bench cannot see it, since the eye gets up and walks. What is drawn follows from where the
+camera is in that frame:
+
+- Whatever stands still is one mesh from `builder` (`draw/solids.js`) in the metres of the world. `draw/cells.js` cuts the
+  large ones into squares, passes over those behind the eye, and in the rest leaves out pieces too narrow to make a third
+  of a pixel. A piece is one call to `builder`, so a wall and its smallest letter should not be one call.
+- Many copies of one thing go through `crowd` in `draw/cells.js`, which sorts them by distance and draws only shadows for
+  those out of sight. Nothing that stands still needs `frustumCulled = false`.
+- Somebody from `createPerson` (`draw/people.js`) has half as many sides to every round part beyond 15 m, and is not drawn
+  outside the picture. Their things go through `skinner` (`draw/skin.js`), which makes both shapes from the same lines.
+- What is only wanted close by (blades of grass, sprays of leaves, whole twigs, solid railings, the fine plan of the ground,
+  the fine shade, the two shadow maps) is laid out round one place. `stage.settle(seat)` does so all at once for a bench.
+  `stage.follow(x, y)` takes it along with somebody on foot, a little in each frame. A tile, a tree or a blade is the same
+  whichever way it was come to, and thins out before its edge, so that nothing appears.
+
+New work should keep to that: no list of things near a seat, and nothing measured from one except the sitter's own.
+Before the first picture everything is drawn once, seen or not, an eighth of it at a time (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
+ready when it is first used, and that would otherwise hold up a later frame.
 
 The buses are those of TfL's timetable: the 47, 54, 75, 136, 185, 199, 208, N136 and N199, each on the lane, at the stops and with the destination that it has. A minute in the game is a minute outside, and
 while it is, every bus of the timetable is on the road and at each stop in the minute the timetable gives, within what traffic allows: it drives slower or stands a little when it is early. When the clock is
@@ -469,7 +504,7 @@ address in the page is therefore relative, except the preview picture in `index.
 `pipeline/catford.mjs`. Only listed fields are copied, and pubs and shops lose their names; the ones on the shop fronts are made up. Bench inscriptions are
 other people's memorials and are left out of the data as well as the page; a test holds that line.
 
-The names lettered on the view from above are in `names.json`, beside each scene. `pipeline/names.mjs` picks them out of the
+The names written over the view from above, by `draw/names.js`, are in `names.json`, beside each scene. `pipeline/names.mjs` picks them out of the
 raw OpenStreetMap answers that the two sun projects keep, by class for roads and paths and from a list for public places, so
 that no shop, pub or house is named. `site/src/draw/lettering.js` lays them out for the view: along the road, never upside
 down, clear of the benches and their signs, in the sun where it can, and by rank, so that from high up only the main roads

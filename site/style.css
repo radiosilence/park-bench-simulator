@@ -13,7 +13,7 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #print.handy { cursor: pointer; }
 #print canvas { display: block; position: absolute; inset: 0; z-index: -1; }
 :focus-visible { outline: 3px solid var(--red); }
-#print:focus-visible { outline-width: 2px; }
+#print:focus-visible { outline: 2px solid var(--soft); }
 #ending:focus-visible { outline: none; }
 
 /* The print is only as wide as the height left over allows, so the words below keep a width of their own: at the print's they would grow taller and shrink it again. */
@@ -24,6 +24,10 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #moment { grid-area: moment; display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: end; min-width: 216px; }
 /* The clock is a button, and says so by its line. */
 #when { text-align: left; padding: 0; }
+/* The way back to the present stands beside the clock, over the units. */
+#now, #units { grid-column: 2; grid-row: 1; }
+#now { align-self: start; justify-self: start; border: 1.5px solid var(--ink); padding: 3px 8px 4px; font-size: 14px; white-space: nowrap; }
+@media (hover: hover) { #now:hover { background: #f0ead9; } }
 #when #clock { width: max-content; border-bottom: 2px solid var(--ink); padding-bottom: 1px; margin-bottom: 3px; }
 @media (hover: hover) { #when:hover #clock { color: var(--red); border-color: var(--red); } }
 #when[aria-expanded="true"] #clock { background: var(--ink); color: var(--paper); box-shadow: 0 0 0 4px var(--ink); }
@@ -68,7 +72,7 @@ button:disabled { cursor: default; }
 #moves button, .plain, .line { border: 1.5px solid var(--ink); padding: 7px 11px; white-space: nowrap; }
 #moves button { padding: 9px 12px; font-size: 17px; }
 #moves button.held { background: var(--ink); color: var(--paper); }
-@media (hover: hover) { #moves button:not(:disabled):hover, .plain:hover, .line:hover { background: var(--ink); color: var(--paper); } }
+@media (hover: hover) { #moves button:not(:disabled, [aria-pressed="true"], .held):hover, .line:hover { background: #f0ead9; } }
 #moves button:disabled { opacity: 0.35; }
 #moves #high { flex: 0 0 auto; }
 kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
@@ -122,7 +126,7 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #deck p { margin: 0 0 7px; display: flex; gap: 14px; align-items: flex-end; justify-content: space-between; line-height: 1.2; }
 #deck button { border: 1.5px solid var(--ink); padding: 5px 9px; font-size: 15px; margin-right: 5px; }
 #deck button:last-child { margin-right: 0; }
-@media (hover: hover) { #deck button:not(:disabled):hover { background: var(--ink); color: var(--paper); } }
+@media (hover: hover) { #deck button:not(:disabled):hover { background: #f0ead9; } }
 #deck button:disabled { opacity: 0.35; }
 #level { display: flex; gap: 3px; align-items: flex-end; height: 16px; }
 #level i { width: 5px; background: var(--rule); }
@@ -149,6 +153,8 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #letters { box-sizing: content-box; display: block; font: 600 26px/34px ui-monospace, Menlo, monospace; letter-spacing: 0.4em; text-indent: 0.2em; padding: 0; border: 2px solid var(--ink); border-radius: 0; color: var(--ink); text-transform: uppercase; background: repeating-linear-gradient(90deg, #fffaf0 0 calc(1.002em - 2px), var(--ink) calc(1.002em - 2px) 1.002em); }
 #letters::placeholder { color: #9aa4a6; opacity: 1; }
 
+#names { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#names[hidden] { display: none; }
 #benches { position: absolute; inset: 0; isolation: isolate; pointer-events: none; }
 #benches[hidden] { display: none; }
 #benches button { position: absolute; left: 0; top: 0; width: 28px; height: 28px; margin: -14px 0 0 -14px; pointer-events: auto; }
@@ -183,8 +189,8 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 #compass svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 #north svg { width: 40px; height: 40px; stroke: none; }
 #north text { font-size: 11px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
-@media (hover: hover) { #compass button:hover { background: #f0ead9; } #compass button:not(#north):hover { background: var(--ink); color: var(--paper); } }
-@media (hover: hover) { #round:hover { background: var(--ink); color: var(--paper); } }
+@media (hover: hover) { #compass button:hover { background: #f0ead9; } }
+@media (hover: hover) { #round:hover { background: #f0ead9; } }
 #benches button small { display: block; font-weight: 500; font-size: 13px; color: var(--soft); }
 #benches button.chosen { z-index: 9999 !important; }
 #benches button.chosen svg circle { fill: var(--ink); }
@@ -361,6 +367,7 @@ body.bare footer, body.bare #sheet > section { display: none; }
   #moment { display: flex; flex-wrap: wrap; gap: 0 9px; align-items: center; min-width: 0; min-height: 53px; }
   #when { display: flex; gap: 9px; align-items: center; padding: 9px 0; margin: -7px 0; }
   #when #clock { margin: 0; }
+  #now { padding: 9px 11px 10px; margin: -6px 0; }
   #place, #units, #tally { font-size: 14px; }
   #dial { flex-wrap: wrap; gap: 4px 8px; }
   #hours { flex: 1 1 60%; }

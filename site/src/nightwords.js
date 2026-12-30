@@ -10,10 +10,9 @@ export const SUNSET = {
 };
 /** What goes with it the first time that anybody stays for it. */
 export const FROM_HERE = "Nothing stops. From here the minutes are counted on their own, next to the afternoon's.";
-/** The first time that anybody sits down after dark: what there is to it, by whether the place has lamps. */
-export const FIRST_NIGHT = { park: "The sun's done for today. The minutes count for as long as you're not cold, and the bag's good for that.", catford: "The sun's done for today. The minutes count for as long as you're not cold. The bag's good for that, and so's a bench by a lit shop." };
+/** The first time that anybody sits down after dark: what there is to it. */
+export const FIRST_NIGHT = "After dark the minutes count for as long as you're not cold. The bag's good for that.";
 /** The cover and the list, when it is dark out already. Whoever has never been before is sent to an afternoon first. */
-export const FIRST_COVER = "It's dark out, but not on this bench: it's three hours till sunset. Tonight's there to be chosen, if you'd sooner.";
 export const COVER = "It's dark out, and the bench is free.";
 export const NO_SUN = "The sun's gone down for today. There's sitting to be had in the dark, too.";
 export const TONIGHT = { name: "Tonight", words: "Tonight, from this minute, with the weather it's got." };
@@ -33,7 +32,7 @@ export const COLD = {
   none: "The cold's got in. It started at the feet.",
 };
 export const COLD_FIRST = "Nothing counts till you've warmed up.";
-export const FIND = "Tea would do it, or a can, or a bench with a lit shop by it.", FIND_PARK = "Tea would do it, or a can.";
+export const FIND = (can, town) => `Tea would do it${can ? ", or a can" : ""}${town ? ", or a bench with a lit shop by it" : ""}.`;
 export const SPENT = "That's all a can can do about the cold. They're only for drinking now.";
 /** Warm again, by what has done it. */
 export const WARM = {

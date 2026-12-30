@@ -74,7 +74,7 @@ export const MOOD = { settling: () => "settling in", chilly: (n) => `cold in ${n
 export const SETTLED = { first: "That's you settled. Every comfortable minute counts from here.", again: ["Settled.", "That's you in.", "The bench has got used to you."] };
 export const SHADED = { first: (n) => `There goes the sun. ${some(n, "minute")} before you're cold.`, again: (n) => `Shade. ${some(n, "minute")} before you feel it.` };
 /** What there is to be done about the shade, said until each of them is known. */
-export const OTHER_END = "The other end's still got some.", FIND_SUN = "Open a can, or get up and find some more.";
+export const OTHER_END = "The other end's still got some.", FIND_SUN = "Open a can, or get up and find some more.", FIND_MORE = "Get up and find some more.";
 export const COLD_FIRST = "Nothing counts till you've warmed up.";
 export const WARM = ["There it is. You can feel your hands.", "Warm again. You forgive everybody.", "That's better."];
 export const SPENT = "That's all a can can do about the shade. They're only for drinking now.";
@@ -83,6 +83,7 @@ export const STOP = { knitting: "Put down", crossword: "Fold up", radio: "Turn o
 /** Said before an afternoon is ended early, with what it would come to. */
 export const GOING = (minutes) => `Home, with ${some(minutes, "minute")} well spent? Press it again if you mean it.`;
 /** Said once, as soon as somebody moves the clock's hands. */
+export const HAD = (clock) => `You've sat through this bit already. It counts again from ${clock}.`;
 export const BY_HAND = "You've set the clock yourself, so this one won't go down as a best. Nobody minds.";
 export const OTHER_DAY = (date) => `The same bench, on ${shortDate(date)} ${date.y}. Everything's where you left it, except the sun.`;
 export const ANY_DAY = (date) => `${dateWords(date)} ${date.y}, as the sun had it or is going to.`;
@@ -91,9 +92,9 @@ export const SOUP = "The sun's found the can. It's warm now, and no use against 
 export const SUNNY = "You open it in the sun, where it won't stay cold for long. It's the shade it's good for.";
 export const ANOTHER = "Another can. This one's just for drinking.";
 /** Shown until it has been done once. */
-export const HURRY = { finger: "Hold a finger on the picture to make time go quicker.", mouse: "Hold the space bar to make time go quicker." };
+export const HURRY = { finger: "A minute here is a minute out there. Hold a finger on the picture to make it go quicker.", mouse: "A minute here is a minute out there. Hold the space bar to make it go quicker." };
 export const PICK = "Pick a bench in the sun. The walk takes time.";
-export const COVER = "Three hours till sunset. Sit where it's comfortable.";
+export const FIRST_COVER = (day) => `Your first bench is in the sun, on ${day}. Or take today as it comes.`, COVER = "A minute here is a minute out there. Sit where it's comfortable.";
 /** An afternoon broken off, as the cover tells it. */
 export const LEFT = {
   none: "Nobody's taken your seat.", tea: "Nobody's touched your tea.", coffee: "Nobody's touched your coffee.", orange: "Nobody's touched your orange.", lager: "Nobody's touched your can.", knitting: "Nobody's touched your knitting, or offered to.",
@@ -232,7 +233,7 @@ export const VIEW = {
   foot: "The view on foot. W A S D or the up and down arrows walk, the left and right arrows and a drag look around, Shift goes quicker, and Enter sits down on a bench that is near or goes in at a door.",
   counter: "The counter of a shop, from in front of it. The number keys ask for what there is, and U goes back outside.",
   bench: "The view from the bench. Drag or use the arrow keys to look around.",
-  above: "The place from above. Drag to move over it. The arrow keys go from bench to bench, Q and E turn the picture, and Home puts north at the top.",
+  above: "The place from above. Drag or use W A S D to move over it. The arrow keys go from bench to bench, Q and E turn the picture, and Home puts north at the top.",
 };
 
 /** The way a seat faces, in words. */
@@ -276,7 +277,7 @@ export const COUNTER = {
 export const FOOT = {
   sit: "Sit down",
   up: "Walk about", high: "From above", down: "Back down",
-  how: { mouse: "Walk with W A S D or the arrow keys, and click the picture to look round with the mouse. H shows it all from above, to pick a bench by.", finger: "The left thumb walks and the right thumb looks. From above shows every bench, to pick one by." },
+  how: { mouse: "Walk with W A S D or the arrow keys. Click the picture to look round with the mouse.", finger: "The left thumb walks and the right thumb looks." },
   edge: ["There's nothing for you down there.", "That way it's all just more of it, with no benches.", "You've gone far enough for somebody who came to sit down."],
   horn: ["Somebody would like the road back.", "A horn. It's you they mean.", "You're standing in the road. It has been pointed out."],
 };

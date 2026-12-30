@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
 import { heightAt } from "../site/src/sim/world.js";
 import { createSolids, roomFor, gap, FEET, PARTS } from "../site/src/sim/solid.js";
-import { createWalker, minutesOn, upFrom, seatBy, doorBy, WIDE, SPEED } from "../site/src/sim/walk.js";
+import { createWalker, upFrom, seatBy, doorBy, WIDE, SPEED } from "../site/src/sim/walk.js";
 import { crossingsOf } from "../site/src/sim/traffic.js";
 import { streetOf } from "./street.mjs";
 import { sideOf, twoWay } from "../site/src/sim/sides.js";
-import { createAfternoon } from "../site/src/sim/afternoon.js";
+import { createAfternoon, PACES } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { isLit } from "../site/src/sim/hours.js";
-import { SETTLE, PACE, COUNTERS } from "../site/src/sim/things.js";
+import { SETTLE, COUNTERS } from "../site/src/sim/things.js";
 
 const PLACES = ["catford", "park"], worlds = Object.fromEntries(PLACES.map((p) => [p, loadPlace(p)])), solids = Object.fromEntries(PLACES.map((p) => [p, createSolids(worlds[p])]));
 const random = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -87,7 +87,7 @@ for (const place of PLACES) test(`every bench in ${place} can be walked to from 
     ways.set(i, [spot(i), ...way]);
   });
   // Whether a bench is walked to or picked from above, it takes about as long.
-  const { walk } = createAfternoon(world, { y: 2026, m: 10, d: 1 }), costs = [...ways].filter(([i]) => i !== hub).map(([i, way]) => { const p = taut(place, way); return [p.slice(1).reduce((sum, [x, y], k) => sum + minutesOn(Math.hypot(x - p[k][0], y - p[k][1]), 0, 0), 0), walk(i, hub), i]; });
+  const { walk } = createAfternoon(world, { y: 2026, m: 10, d: 1 }), costs = [...ways].filter(([i]) => i !== hub).map(([i, way]) => { const p = taut(place, way); return [p.slice(1).reduce((sum, [x, y], k) => sum + Math.hypot(x - p[k][0], y - p[k][1]) / PACES, 0), walk(i, hub), i]; });
   for (const [foot, above, i] of costs) assert.ok(Math.abs(foot - above) < 3, `bench ${i}: ${foot.toFixed(1)} minutes on foot and ${above} from above`);
   const [foot, above] = [0, 1].map((k) => costs.reduce((sum, c) => sum + c[k], 0));
   assert.ok(Math.abs(foot / above - 1) < 0.15, `${foot.toFixed(0)} minutes on foot and ${above} from above`);
@@ -191,19 +191,6 @@ test("a bench can be sat down on by whoever walks up to it, on the side they com
       if (Math.hypot(p.x - seat.x, p.y - seat.y) < 1) assert.equal(found.seat, i);
     }
   });
-});
-
-test("time on foot goes by the metre, and back at a bench's pace once somebody has stood a while", () => {
-  const me = createWalker(worlds.park, { near: () => [] }, { x: 500, y: 500 });
-  for (const brisk of [false, true]) {
-    let minutes = 0;
-    const from = me.far, tick = (move) => { const was = me.far, step = (me.go(1 / 30, move), minutesOn(me.far - was, me.stood, 1 / 30)); minutes += step; return step * 30; };
-    while (me.far - from < 100) tick({ ahead: 1, yaw: 90, brisk });
-    assert.ok(minutes > 1.2 && minutes < 1.4, `${minutes}`);
-    const paces = Array.from({ length: 300 }, () => tick({ yaw: 90 }));
-    assert.ok(paces[60] < 0.001 && Math.abs(paces.at(-1) - PACE.idle) < 1e-9, `${paces[60]}`);
-    assert.ok(paces.slice(20).every((p, i, all) => !i || (p >= all[i - 1] - 1e-9 && p - all[i - 1] < 0.01)), "and comes to it gently");
-  }
 });
 
 const sitting = () => { const round = createRound(createAfternoon(worlds.park, { y: 2026, m: 10, d: 1 })); round.takeOut("tea"); for (let i = 0; i < 40; i++) round.pass((SETTLE + 6) / 40); return round; };

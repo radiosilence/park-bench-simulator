@@ -101,7 +101,7 @@ function createStack(plate, casts) {
       pushed += (push - pushed) * Math.min(1, dt * (push > pushed ? 60 : 20));
       for (const m of cones) m.position.z = front - 0.022 - 0.02 * pushed;
       // They change on the half beat and hold in between, as printed colours do.
-      const step = beats === null ? null : Math.floor(beats * 2);
+      const step = beats === null ? null : Math.max(0, Math.floor(beats * 2)); // a tune is counted in before it is heard
       if (step === was) return;
       was = step;
       const show = step === null ? 0 : Math.floor(step / 32) % 3, base = step === null ? 0 : Math.floor(step / 8);

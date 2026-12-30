@@ -15,17 +15,22 @@ export const PICKED = [
   { id: "clocks", place: "catford", date: { y: 2026, m: 10, d: 31 }, name: "After the clocks", words: "Sunset at half past four. The shade crosses the road quicker than the people do.", options: { seat: 77, end: 1 } },
 ].map((a) => ({ ...a, options: { ...a.options, sky: "clear" } }));
 
-/** Today, or from sunset until it is light again the night that is going on, which belongs to the day before it. `t` is then what the time is. */
-export function present({ y, m, d, minutes } = today()) {
+/** What the date is and the time, `t`, to the second. Until it is light again a night belongs to the day before it. `night` is whether the sun is down. */
+export function present({ y, m, d, minutes, seconds = 0 } = today()) {
   const date = { y, m, d }, { sunrise, sunset } = sunDay(SPOT, date);
-  if (minutes >= sunrise) return { date, t: minutes < sunset ? null : minutes };
-  const before = dayAfter(date, -1), t = 1440 + minutes;
-  return { date: before, t: t + minutes - sunDay(SPOT, before).wall(t) };
+  if (minutes >= sunrise) return { date, t: minutes + seconds / 60, night: minutes >= sunset };
+  const before = dayAfter(date, -1), t = 1440 + minutes + seconds / 60;
+  return { date: before, t: t + minutes + seconds / 60 - sunDay(SPOT, before).wall(t), night: true };
 }
 export function afternoons() {
-  const { date, t } = present(), daily = (place) => ({ id: `today-${place}`, place, date, name: "Today", daily: true, options: {}, ...(t !== null && { ...TONIGHT, options: { now: t } }) });
+  const { date, t, night } = present(), daily = (place) => ({ id: `today-${place}`, place, date, name: "Today", daily: true, ...(night && TONIGHT), options: { now: Math.floor(t) } });
   return Object.keys(PLACES).flatMap((place) => [daily(place), ...PICKED.filter((a) => a.place === place)]);
 }
 export const FIRST_AFTERNOON = PICKED[0];
-/** The name an afternoon's best score is kept under, with one for each kind of sky it can be sat under. */
-export const scoreKey = (place, { y, m, d }, seat = "", kind = "clear") => `${place} ${y}-${m}-${d}${seat === "" ? "" : ` ${seat}`}${kind === "clear" ? "" : ` ${kind}`}`;
+/** Whether two dates are the same day. */
+export const sameDay = (a, b) => a.y === b.y && a.m === b.m && a.d === b.d;
+/**
+ * The name an afternoon's best score is kept under, with one for each kind of sky it can be sat under. One that was begun at
+ * whatever time it was, `now`, may have had the whole day, and is kept apart from those that begin three hours before sunset.
+ */
+export const scoreKey = (place, { y, m, d }, { seat = "", now } = {}, kind = "clear") => `${place} ${y}-${m}-${d}${seat === "" ? "" : ` ${seat}`}${kind === "clear" ? "" : ` ${kind}`}${now === undefined ? "" : " now"}`;
