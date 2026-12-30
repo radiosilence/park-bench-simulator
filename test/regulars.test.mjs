@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
 import { createAfternoon } from "../site/src/sim/afternoon.js";
 import { about, createRota, createVisit, greets, regular, regularOf, OTHERS, REGULARS, SITTERS } from "../site/src/sim/regulars.js";
-import { planDay } from "../site/src/sim/plan.js";
+import { planDay, keeps, KNOWS } from "../site/src/sim/plan.js";
+import { createRound } from "../site/src/sim/round.js";
 import { NEIGHBOURS } from "../site/src/sim/taste.js";
 import { findWays } from "../site/src/sim/ways.js";
 import { crosses } from "../site/src/sim/gates.js";
@@ -119,6 +120,31 @@ test("what they do is told when there is room, once, and forgotten when it is ov
   const { beside } = WORDS.doreen, who = OTHERS + SITTERS.indexOf("doreen");
   assert.deepEqual(run(70, [], { who }), beside.chat);
   assert.deepEqual(run(10, [], { who, can: true, crow: true, rain: true }), [beside.can, beside.rain, beside.crow]);
+});
+
+test("whoever you have sat with is on a bench that keeps its sun, and budges up for you", () => {
+  let sat = 0;
+  for (const [y, m, d] of [[2026, 4, 2], [2026, 7, 3], [2026, 9, 14], [2026, 12, 30]]) {
+    const afternoon = createAfternoon(catford, { y, m, d }), name = "catford", alone = planDay(afternoon, { name }), plan = planDay(afternoon, { name, known: SITTERS });
+    assert.deepEqual({ ...plan, sitters: [] }, alone, "it is the same afternoon otherwise, and nobody is out whom you have not met");
+    const held = [...plan.naps.flat(), ...plan.sitters];
+    for (const one of plan.sitters) {
+      sat++;
+      assert.ok(one.to - one.from >= 20 && one.to <= afternoon.sunset && one.seat !== plan.seat);
+      for (let t = one.from; t < one.to; t++) assert.ok(keeps(afternoon, one.seat, t) >= KNOWS && about(afternoon.date, t).includes(regularOf(one.who)));
+      for (const other of held) assert.ok(other === one || other.seat !== one.seat || other.to <= one.from || other.from >= one.to, "one to a bench");
+      for (const c of plan.callers) assert.ok(c.type !== "stranger" || c.who !== one.who || one.to < c.t, "nobody asks to sit with you from another bench");
+    }
+    const round = createRound(afternoon, plan), one = round.sitters()[0];
+    if (!one || !round.knows(one.seat) || round.state.t + afternoon.walk(plan.seat, one.seat) >= one.to) continue;
+    round.walkTo(one.seat);
+    assert.equal(round.state.company.who, one.who);
+    assert.equal(round.state.end, 1 - one.end);
+    assert.equal(round.state.shared, 1);
+    round.walkTo(plan.seat);
+    assert.equal(round.sitter(one.seat), null, "they have gone home after that");
+  }
+  assert.ok(sat > 4);
 });
 
 test("there is a way to nearly every bench on foot, clear of walls, railings and other benches", () => {

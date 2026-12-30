@@ -47,7 +47,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   let walks = [];
   let seat = null, lane = null, due = 4, beat = 0, seed = 1, call = null, guest = null, hound = null, turn = Math.floor(Math.random() * PASSERS.length);
 
-  const local = (x, z) => { const a = seat.f * rad; return [seat.x + Math.cos(a) * x - Math.sin(a) * z, seat.y - Math.sin(a) * x - Math.cos(a) * z]; };
+  const local = (x, z, s = seat) => { const a = s.f * rad; return [s.x + Math.cos(a) * x - Math.sin(a) * z, s.y - Math.sin(a) * x - Math.cos(a) * z]; };
   /** The line people take past a seat: along the path in front of it, as far as it is clear each way. */
   function findLane() {
     let best = null, most = 0.42;
@@ -147,9 +147,30 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   /** Where the sitter's face is, for whoever looks at it. */
   const face = (slide) => { const [x, y] = local(slide * END, 0.05); return [x, at(seat.x, seat.y) + 1.2, -y]; };
   /** The free half of the seat: the hips go there, and before that the feet. Nobody can stand where a table is. */
-  function placeBeside(side) {
-    const hips = local(side * END * 1.08, 0.1), table = seat.kind === "table";
-    return { at: [hips[0], at(seat.x, seat.y) + 0.535, -hips[1]], yaw: seat.f * rad, stand: flat(table ? local(side * 1.3, -0.25) : local(side * END * 1.08, -0.42)) };
+  function placeBeside(side, s = seat) {
+    const hips = local(side * END * 1.08, 0.1, s), table = s.kind === "table";
+    return { at: [hips[0], at(s.x, s.y) + 0.535, -hips[1]], yaw: s.f * rad, stand: flat(table ? local(side * 1.3, -0.25, s) : local(side * END * 1.08, -0.42, s)) };
+  }
+
+  // --- those who are on benches of their own, and whoever shares yours while you look at it from above
+  const benched = new Map();
+  let arrived = true;
+  function getsUp(kind) { const one = benched.get(kind); benched.delete(kind); one?.p.mesh.matrix.identity(); one?.p.show(false); return one; }
+  /** Puts them on their benches, as large as the benches are drawn. From the seat nobody comes or goes while they are in the picture. */
+  function occupy(dt, list, high) {
+    const size = seats.size ?? 1, now = new Map(list.map((one) => [callerOf(one.who), one])), sees = (s) => !high && !arrived && seen(s.x, s.y);
+    for (const [kind, { s, key }] of [...benched]) if (now.has(kind) ? key !== `${now.get(kind).seat} ${size}` : !sees(s)) getsUp(kind);
+    for (const [kind, { seat: i, end }] of now) {
+      const s = world.seats[i];
+      if (benched.has(kind) || sees(s)) continue;
+      if (high) { regulars?.release(kind); walks = walks.filter((w) => w.kind !== kind); } else if ([...walks, call, guest].some((o) => o?.kind === kind) || regulars?.here.some((m) => m.id === kind)) continue;
+      const p = person(kind), sit = placeBeside(end ? 1 : -1, s);
+      group.add(p.mesh);
+      p.mesh.matrix.makeScale(size, size, size).setPosition(v3(s.x, at(s.x, s.y), -s.y).multiplyScalar(1 - size));
+      benched.set(kind, { p: p.sitDown(sit), s, sit, key: `${i} ${size}` });
+    }
+    arrived = high;
+    for (const { p, s, sit } of benched.values()) { p.show(); if (high || seen(s.x, s.y)) { p.move(dt, umbrellas.want(p, { doing: "beside", since: 9, sit, to: sit.stand })); umbrellas.follow(p, dt); } }
   }
 
   // --- the cats
@@ -231,6 +252,8 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       lane = findLane();
       for (const p of folk.values()) p.show(false);
       for (const d of kennel.values()) d.show(false);
+      for (const kind of [...benched.keys()]) getsUp(kind);
+      arrived = true;
       walks = [];
       call = guest = hound = null;
       regulars?.settle(to, lane);
@@ -275,6 +298,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
       for (const one of [guest, call]) one?.p?.show(about);
       if (!about) hound?.d.show(false);
       regulars?.show(about);
+      occupy(dt, from === "end" || !where ? [] : [...round.sitters(t), ...(!about && round.state.company ? [{ ...round.state.company, seat: round.state.seat, end: 1 - round.state.end }] : [])], !about);
       if (!about || dt <= 0) return;
 
       const { state } = round, rain = sky()?.rain ?? 0, you = face(slide), side0 = -Math.sign(slide) || 1;
@@ -307,10 +331,10 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
         call.since += dt;
         if (call.new) {
           call.new = false;
-          const met = walks.find((w) => w.kind === call.kind) ?? (regulars?.release(call.kind) ? { p: person(call.kind) } : null), answered = what === "sits";
+          const met = walks.find((w) => w.kind === call.kind) ?? (regulars?.release(call.kind) || getsUp(call.kind) ? { p: person(call.kind) } : null), answered = what === "sits", far = met && Math.hypot(met.p.at[0] - seat.x, met.p.at[2] + seat.y) > 20;
           walks = walks.filter((w) => w !== met);
           call.p = person(call.kind);
-          if (answered) { call.p.sitDown(placeBeside(side)); call.p.show(); } else if (!met || !watched(met.p.at[0], -met.p.at[2])) { const spot = askingSpot(side), from = outside(side, 4.6, 2.35, spot); stand(call.p, ...from, Math.atan2(spot[0] - from[0], spot[1] - from[1])); }
+          if (answered) { call.p.sitDown(placeBeside(side)); call.p.show(); } else if (!met || far || !watched(met.p.at[0], -met.p.at[2])) { const spot = askingSpot(side), from = outside(side, 4.6, 2.35, spot); stand(call.p, ...from, Math.atan2(spot[0] - from[0], spot[1] - from[1])); }
         }
         const { p } = call, walk = (want) => keepOut(p, () => go(p, dt, want)), spot = flat(call.spot ??= askingSpot(side)), there = Math.hypot(p.at[0] - spot[0], p.at[2] - spot[1]) < 0.35, quick = Math.max(1.7, p.look.manner.speed), about = placeOf(p);
         if (what === "goes" && !p.body.seated && regularOf(call.who) && regulars?.leaves(call.kind, p)) call = null;
@@ -344,7 +368,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
           go(p, dt, { doing: guest.cheer > 0 ? CHEERS[guest.kind] ?? "beside" : "beside", wet: rain > WET, since: 6.5 - guest.cheer, sit: p.body.seat, to: p.body.seat.stand, look: cross ? [...flat(local(slide * END, -0.3)).toSpliced(1, 0, you[1] - 0.6)] : chat ? you : null, nod: 0.2 * guest.nod * (music?.nod ?? 0), beat: likes && music.loud > 1 && !music.calm ? { steps: music.steps, much: 0.3 * guest.nod } : null, list: cross ? -0.05 * side : 0 });
         }
       }
-      regulars?.move(dt, { t, you, music, can, crows, rain, busy: [call?.kind, guest?.kind].filter(Boolean), quiet: !!call });
+      regulars?.move(dt, { t, you, music, can, crows, rain, busy: [call?.kind, guest?.kind, ...benched.keys()].filter(Boolean), quiet: !!call });
       if (hound) {
         const { d } = hound, a = seat.f * rad, front = local(0.12 + slide * END * 0.8, -1.62), lap = local(slide * END, -1.05), beatOf = music && hound.who !== 2 ? music : null;
         hound.sings = Math.max(0, hound.sings - dt);

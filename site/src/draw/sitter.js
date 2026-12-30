@@ -309,6 +309,7 @@ export function createSeats(world, plate) {
     },
     /** Enlarges the benches so they can be picked out from above. */
     enlarge(k) {
+      this.size = k;
       for (const [seat, [mesh, i]] of slots) mesh.setMatrixAt(i, place(seat).scale(new THREE.Vector3(k, k, k)));
       for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
     },

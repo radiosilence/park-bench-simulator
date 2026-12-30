@@ -1,11 +1,10 @@
-import { dice } from "./plan.js";
+import { dice, goodFrom } from "./plan.js";
 import { CAST, GIFT_KINDS, TASTES, byId } from "./cast.js";
 import { speakerSpot } from "./things.js";
 
 export const FRIEND = 0.5; // trust at which a bird comes for your company as well as your nuts
 export const ARMY = 5; // friends among the crows that make an army
 export const FOODS = ["peanut", "walnut", "crumb"];
-export const SCOUTED = 45; // minutes of sun at both ends that a crow wants of a bench before it will sit on it
 export const OVER_TABLE = 3.1; // how far off the ground comes back into view from behind a picnic table
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -648,18 +647,13 @@ export function createFlock({ place, saved = {}, seed = 1 }) {
 }
 
 /**
- * Benches that friendly crows have picked out: `n` of those near enough to walk to, all with `SCOUTED` minutes of sun
+ * Benches that friendly crows have picked out: `n` of those near enough to walk to, all with `KNOWS` minutes of sun
  * still to come at both ends when you get there. When no bench has that, the one that is lit last. In the rain it is dry
  * that they want, and where there is neither sun nor rain they stay with you. A crow is never wrong.
  */
 export function scout(afternoon, { seat, t, used, n, roll = Math.random }) {
-  const good = [], wet = afternoon.rains(t), how = { clear: !wet };
+  const wet = afternoon.rains(t), good = goodFrom(afternoon, seat, t).filter(([, s]) => !used.has(s)).map(([walk, s]) => [walk + roll() * 2, s]);
   if (!wet && !afternoon.sunny) return [];
-  for (let s = 0; s < afternoon.seats; s++) {
-    const walk = afternoon.walk(seat, s), at = Math.ceil(t) + walk;
-    if (s === seat || used.has(s) || walk > 9 || at >= afternoon.sunset || !afternoon.sees(seat, s, t) || (wet && [0, 1].some((e) => afternoon.feel(s, e, at) === "rain"))) continue;
-    if (Math.min(afternoon.lasts(s, 0, at, how), afternoon.lasts(s, 1, at, how)) >= SCOUTED) good.push([walk + roll() * 2, s]);
-  }
   if (!good.length) return n && !wet && afternoon.last.seat !== seat && afternoon.sees(seat, afternoon.last.seat, t) ? [afternoon.last.seat] : [];
   return good.sort((a, b) => a[0] - b[0]).slice(0, n).map(([, s]) => s);
 }

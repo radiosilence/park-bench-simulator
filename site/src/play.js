@@ -31,7 +31,7 @@ import { known } from "./skies.js";
 import { numberIn, clockIn, companyIn, oneOf } from "./address.js";
 import { createTalk } from "./regulartalk.js";
 import { lineOf } from "./regularwords.js";
-import { WET } from "./sim/regulars.js";
+import { WET, regular, regularOf } from "./sim/regulars.js";
 
 const $ = (id) => document.getElementById(id);
 const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
@@ -48,7 +48,9 @@ const GLIMPSE = 4.5; // seconds that a tap shows another time for
 export function createPlay({ renderer, world, date, options = {}, params = new URLSearchParams(), sky, calm, phone, sound, hear = () => {}, left = null, keep, onDay, onPicture = () => {}, onScore = () => {}, onOver = () => {}, onLeave = () => {} }) {
   const number = (k, otherwise, least = 0, most = 1) => numberIn(params, k, otherwise, least, most), has = (k) => params.has(k), still = has("still");
   const afternoon = createAfternoon(world, date, { start: options.start, sky }), print = $("print");
-  const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, ...options });
+  // Whoever has shared your bench before is to be found on one of theirs.
+  const met = still ? [] : Object.entries(latest("regulars", {})).filter(([, k]) => k.n).map(([id]) => id);
+  const plan = planDay(afternoon, { name: world.place, avoid: world.avoid, known: met, ...options });
   const asked = number("seat", null, 0, world.seats.length - 1);
   if (asked !== null) { const i = Math.round(asked), side = twoWay(world.seats[i]) ? number("side", afternoon.sides[i]) : 0; Object.assign(plan, { seat: i, end: number("end", 1) > 0 ? 1 : 0, side: side ? 1 : 0 }); }
   const stage = createStage(renderer, afternoon, { phone, seed: plan.seed, sky, calm, still }), { hands, things } = stage.seats, startAt = clockIn(params, "t"), round = createRound(afternoon, plan, left?.round, { byHand: startAt !== null || options.start !== undefined }), { state } = round;
@@ -447,8 +449,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     $("note").hidden = true;
     flock.startle(1.2);
     send();
-    // A bench that somebody has spoken of, or a crow has gone to, is straight ahead and in the picture.
-    const { x, y } = seat(), told = world.seats[state.tips.findLast((t) => t.until > state.t && t.seat !== state.seat)?.seat ?? sent[0]?.seat];
+    // A bench that somebody has spoken of, or that a crow or somebody you know is on, is straight ahead and in the picture.
+    const { x, y } = seat(), told = world.seats[state.tips.findLast((t) => t.until > state.t && t.seat !== state.seat)?.seat ?? sent[0]?.seat ?? round.sitters()[0]?.seat];
     over = { x, y, yaw: told ? Math.atan2(told.x - x, told.y - y) / rad : seat().f + look.yaw, high: 95 };
     if (told) rise([seat(), told], 300);
     look.pitch = clamp(look.pitch, -40, 10);
@@ -465,7 +467,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     letGo();
     release();
     if (next !== state.seat && !round.knows(next)) return say(S.TOO_FAR);
-    const from = above(), t = state.t;
+    const from = above(), t = state.t, seatBefore = state.seat;
     $("benches").hidden = $("ways").hidden = $("note").hidden = true;
     print.classList.remove("handy");
     mode = "moving";
@@ -474,6 +476,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     else if (side !== state.side && round.turn()) { slide = handOf(); look = { yaw: 0, pitch: -14 }; }
     stage.settle(seat(), !calm);
     stage.seats.enlarge(1);
+    const there = next !== seatBefore && state.company ? regular[regularOf(state.company.who)].name : null;
+    if (state.company) { stage.company.called({ type: "stranger", who: state.company.who }); stage.company.answered({ type: "stranger" }, true); }
+    if (there) talk.answered(state.company.who, true);
     const waiting = sent.find((s) => s.seat === state.seat)?.id;
     sent = [];
     const walk = escort && !calm && state.phase === "sitting" && lane();
@@ -481,7 +486,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       mode = "seat";
       settleBirds({ waiting, from: march?.ends });
       march = null;
-      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}${waiting ? ` ${byId[waiting].name} was here first.` : ""}`, 3000);
+      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}${there ? W.JOINED(there) : ""}${waiting ? ` ${byId[waiting].name} was here first.` : ""}`, 3000);
       react();
       drawBag();
     };
@@ -508,6 +513,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   /** Whether the last bench of the day to have the sun is going to have it, and can be seen from here. */
   const lastLit = () => afternoon.sunny && !afternoon.rains(state.t) && afternoon.shines(afternoon.last.seat, afternoon.last.t) && round.knows(afternoon.last.seat);
   function goneAhead() {
+    const [one] = round.sitters();
+    if (!sent.length && one && !recall("knows") && !pretend) { remember("knows", 1); say(W.KNOWS(regular[regularOf(one.who)].name, seatName(one.seat).replace(/^./, (c) => c.toLowerCase()), afternoon.rains(state.t)), READ); }
     if (!sent.length) return;
     const [{ seat: i, id }] = sent;
     say(`${lie()} ${byId[id].name} is on the ${seatName(i).replace(/^./, (c) => c.toLowerCase())}, ${walkTo(i)} min.`);
@@ -1053,10 +1060,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     $("benches").hidden = false;
     const notes = recall("notes", {})[world.place] ?? {}, wet = afternoon.rains(state.t), sign = S.SIGN[wet ? "dry" : afternoon.kind === "clear" ? "sun" : "cloud"], damp = world.seats.map((_, i) => afternoon.damp(i, state.t)), why = Math.max(...damp) > DAMP.felt && afternoon.wetted(state.t);
     benchButtons.forEach((b, i) => {
-      const walk = walkTo(i), here = i === state.seat, sitting = sent.filter((s) => s.seat === i).map((s) => byId[s.id].name), told = state.tips.find((t) => t.seat === i && !!t.dry === wet), note = notes[world.seats[i].id];
+      const walk = walkTo(i), here = i === state.seat, one = here ? null : round.sitter(i), sitting = sent.filter((s) => s.seat === i).map((s) => byId[s.id].name), on = one ? [...sitting, regular[regularOf(one.who)].name] : sitting, told = state.tips.find((t) => t.seat === i && !!t.dry === wet), note = notes[world.seats[i].id];
       b.classList.toggle("told", !!told);
       b.classList.toggle("scouted", !!sitting.length);
-      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${sitting.length ? B.SCOUT.on(sitting.join(" and ")) : ""}`}${told ? `<small>${sign(W.spokenTime(told.until))}</small>` : ""}${why && !here ? `<small>${S.WOOD(damp[i], why)}</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
+      b.querySelector("b").innerHTML = `${here ? "Sit back down" : `${seatName(i)}, ${walk} min${round.cat(i) ? ", with a cat on it" : ""}${on.length ? B.SCOUT.on(on.join(" and ")) : ""}`}${told ? `<small>${sign(W.spokenTime(told.until))}</small>` : ""}${why && !here ? `<small>${S.WOOD(damp[i], why)}</small>` : ""}${note ? `<small>${W.escaped(note)}</small>` : ""}`;
     });
   }
   /** Marks a bench. One the mouse is only passing over is marked until it leaves the picture. */
@@ -1224,6 +1231,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   function ended() {
     if (scored || state.phase !== "over") return;
     scored = true;
+    // An afternoon can be over before anything has been seen of it, and then its last minute has still to be lit.
+    if (!stage.skylight.now) { const t = Math.floor(state.t); aim(seated()); stage.seats.sit(seat(), slide); stage.light(t, t, 0); }
     // Drawn again, because what is on the screen can only be copied as it is drawn.
     stage.draw(performance.now() / 1000, 0);
     onScore({ state, back: written(), spare: photograph() }, afternoon.kind);
