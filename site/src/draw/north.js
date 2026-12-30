@@ -8,6 +8,9 @@ import { face } from "./shopfronts.js";
 import { boards } from "./letters.js";
 import { apart, BARS, BLACK, c, chance, DARKER, DIM, kit, MARKS, mass, mix, PALEST, PANE, SHADED, SPECKLE, STEEL, WHITE, WINDOW } from "./kit.js";
 import { parade } from "./parade.js";
+import { hospital } from "./hospital.js";
+import { memorial } from "./memorial.js";
+import { kerb } from "./kerb.js";
 
 const RED = c("#bd4231"), BROWN = c("#855a3c"), BEIGE = c("#cdbf9c"), PLINTH = c("#4a4745");
 /** One of the towers: 17 floors over a dark ground floor, white fins at the corners with the balconies beside them. */
@@ -215,7 +218,8 @@ function paint(b, { p, wide }, ground) {
     const at = y(s), w = [...wide].reverse().find(([from]) => at > from)?.[1] ?? 13.5;
     if (at > 1144 && at < 1182) continue; // the crossing has its own
     for (const side of [-1, 1]) for (const o of [0.3, 0.52]) strip(s, s + 2, side * (w / 2 - o), side * (w / 2 - o), 0.09, RED_);
-    if (at > 1182) { for (const side of [-1, 1]) if (Math.floor(s / 2) % 3) strip(s, s + 2, side * 1.25, side * 1.25, 0.1, CHALK); if (Math.floor(s / 2) % 2) strip(s, s + 3.2, -1.15, 1.15, 0.13, CHALK); strip(s, s + 2, -4.4, -4.4, 0.13, CHALK); }
+    if (at < 1144 && at > 1108) strip(s, s + 2, 4.4, 4.4, 0.13, CHALK);
+    if (at > 1182 || (at < 1144 && at > 1108)) { for (const side of [-1, 1]) if (Math.floor(s / 2) % 3) strip(s, s + 2, side * 1.25, side * 1.25, 0.1, CHALK); if (Math.floor(s / 2) % 2) strip(s, s + 3.2, -1.15, 1.15, 0.13, CHALK); if (at > 1182) strip(s, s + 2, -4.4, -4.4, 0.13, CHALK); }
     else { if (Math.floor(s / 2) % 3 === 0) strip(s, s + 2, 0, 0, 0.11, CHALK); if (Math.floor(s / 2) % 4 === 0) for (const o of [-3.4, 3.4]) strip(s, s + 1.2, o, o, 0.1, CHALK); }
   }
 }
@@ -228,6 +232,9 @@ export function createNorth(world, plate, casts, ground) {
   station(far, { ...low(fuel), shop: low(fuel.shop), wall: low(fuel.wall) });
   flats(far, low(block));
   { const { parade: row } = world.north; parade(far, { ...low(row), wing: low(row.wing) }, ground); }
+  hospital(far, world.north.hospital, ground);
+  memorial(far, world.north.memorial, ground);
+  kerb(far, world.north.kerb, ground);
   group.add(new THREE.Mesh(far.geometry(), material));
 
   // What somebody on a bench could put a hand on takes the shade of the railings and of the bench.

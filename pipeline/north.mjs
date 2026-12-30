@@ -81,8 +81,45 @@ const FRONTS = [
   { at: [920, 1097], line: [927.4, 1094.9, 928, 1101], trade: "cafe", known: "photo", sign: { on: "#45162f", says: [["GEM'S", "#efe5cd", 0.6], ["CAFE", "#efe5cd", 1.45]], slant: 0.16, tall: 0.95 }, front: "#a42a31", piers: "#5a4a41", open: "shutter", metal: "#b52d33", boards: [{ u: 0.48, up: 2.8, wide: 5.6, high: 0.12, out: 0.42, on: "#e4e1da" }, { u: 0.955, up: 1.35, wide: 0.5, high: 2.7, on: "#7fb23c" }, { u: 0.955, up: 2.45, wide: 0.46, high: 0.17, out: 0.2, says: [["GARDEN", WHITE]] }] },
 ];
 
+/**
+ * The hospital, which has no name here. A `line` is the wall to the road, from its left end as seen from there, and what
+ * is measured along it is in metres from that end. The front has its `gate` in the middle; the wing is three pieces of
+ * one outline on the map, which has it traced from a picture taken at a slant and joined to all that is behind it.
+ */
+const HOSPITAL = {
+  front: { line: [930.5, 1106.8, 938.8, 1163.4], h: 11.9, gate: 28.3, rail: [[-1.2, 18.8], [37.8, 57]], pier: [933.2, 1104.4], stacks: [[2.2, 1.3, 3], [13.5, 1.2, 2], [22.6, 1.3, 3], [24.8, 1, 2], [31, 1.2, 2], [37, 1.2, 3], [39.2, 0.9, 2], [48, 1.3, 2], [55.6, 1.5, 3]] },
+  timber: { road: [941.5, 1169, 945.4, 1186.9], side: [945.4, 1186.9, 918.9, 1192.7], back: [915, 1174.7, 941.5, 1169], deep: 26, hoops: [[947.4, 1172.7, 12], [947.9, 1174.7, 12], [948.8, 1179.2, 12], [949.3, 1181.2, 12]], map: [946.05, 1181.5, 946.35, 1182.9] },
+  wing: {
+    line: [945.9, 1201.7, 955.7, 1241.3], wide: 11, eave: 11, ridge: 14.2, annex: [[935.2, 1204.3], [934.2, 1200.4], [942, 1198.5], [943, 1202.4]], lodge: [[909.5, 1186], [914.5, 1185.2], [917, 1204.6], [912, 1205.4]], link: [[932.5, 1219.5], [938.9, 1217.9], [943.6, 1237], [936.9, 1240]], west: [[919.8, 1221], [931.5, 1218], [938.2, 1246.6], [926.5, 1249.5]],
+    clad: [[940.2, 1246], [949.6, 1243.6], [951.2, 1255.8], [942.2, 1257.9]], pale: [[941.6, 1258.5], [948, 1290.2], [915.1, 1298.6], [907.5, 1268.9]], scaffold: [28, 40.6],
+    fence: { d: 5.2, rails: [[1, 11.2], [12, 21.6], [24.2, 32], [32.8, 41]], piers: [0.5, 11.6, 22.1, 23.8, 32.4, 41.5], hedge: [960.6, 1246, 969, 1284] },
+  },
+  guards: [[[936, 1197.4], [944, 1195.6], [951.6, 1193.9]], [[948.4, 1185.8], [949.8, 1188], [946.4, 1189.2]]],
+  signs: [
+    { line: [945, 1107.4, 947.4, 1107], h: [1.15, 2.35], says: [{ on: "#eeeeea", share: [0.52, 1], words: [["GOODS ENTRANCE", "#3f464c", 0.2]] }, { on: "#2563ab", share: [0, 0.52], words: [["HOSPITAL", "#f3efe4", 0.26]] }] },
+    { one: 1, line: [950.4, 1186.2, 952.1, 1186.7], h: [2.2, 2.85], says: [{ on: "#6a5a78", share: [0.68, 1], words: [["ADMIN ZONE", "#f3efe4", 0.12]] }, { on: "#b9362f", share: [0.26, 0.68], words: [["MAIN ENTRANCE", "#f3efe4", 0.14]] }, { on: "#43484c", share: [0, 0.26], words: [["WAY OUT", "#f3efe4", 0.1]] }] },
+  ],
+  posts: [[938.6, 1105.8], [936.4, 1106], [940, 1127.6], [941.4, 1139.4], [948.6, 1184.4], [951.2, 1184.9], [935.6, 1101.6]],
+};
+/** The obelisk, looking at the road, with the wall behind the footway and the blocks of stone that stand about it. */
+const MEMORIAL = {
+  x: 998.9, y: 1250.3, f: 280, size: 0.84, pillars: [[990.7, 1253.5], [990.3, 1250.1]], wall: [[[984, 1214.5], [990, 1249.4]], [[990.9, 1254.3], [998, 1295.6]]],
+  paving: { slabs: [{ p: [994.4, 1255.2, 996.6, 1255.9], h: 0.55 }, { p: [993.8, 1244.8, 996.8, 1245.6], h: 0.5 }, { p: [997.4, 1244, 999.4, 1244.6], h: 0.65 }] },
+};
+
+/** What stands on the footways, as in site/src/draw/kerb.js. */
+const KERB = [
+  { k: "camera", x: 953.4, y: 1140, f: 190 }, { k: "camera", x: 989.4, y: 1261, f: 10 }, { k: "pillar", x: 960.7, y: 1099.9, f: 100 }, { k: "map", x: 962.6, y: 1220.9, f: 190 }, { k: "cross", x: 995, y: 1241, f: 280 },
+  { k: "cabinet", x: 946.7, y: 1141.3, f: 280, w: 0.75, h: 1.45, d: 0.55, hex: "#33393d" }, { k: "cabinet", x: 941.3, y: 1109.5, f: 100, w: 0.6, h: 1.25, d: 0.4, hex: "#4c5f45" }, { k: "cabinet", x: 957.6, y: 1174.2, f: 280, w: 0.8, h: 1.4, d: 0.5, hex: "#2c3135" },
+  { k: "cabinet", x: 988.9, y: 1265.4, f: 280, w: 0.8, h: 1.4, d: 0.5, hex: "#33393d" }, { k: "cabinet", x: 989.6, y: 1262.4, f: 280, w: 0.75, h: 1.5, d: 0.5, hex: "#33393d" }, { k: "cabinet", x: 989.8, y: 1261.8, f: 280, w: 0.5, h: 0.95, d: 0.4, hex: "#8d979a" },
+  { k: "cabinet", x: 969.6, y: 1128.3, f: 250, w: 0.55, h: 1.5, d: 0.35, hex: "#767f82" }, { k: "cabinet", x: 969.2, y: 1127.4, f: 260, w: 0.75, h: 1.35, d: 0.35, hex: "#a4acae" },
+];
+/** Lamps that the map has not got, as in street.mjs. */
+const LAMPS = [{ k: "lamp", x: 934.9, y: 1107.6, f: 98 }];
+
 /** Buildings that look like others, as in street.mjs. */
 const LOOKS = [
+  { at: [904, 1187], wall: "#a3936c", roof: "#5d6063", style: "plain" }, { at: [922, 1158], wall: "#a3936c", roof: "#6c6a63", style: "plain" }, { at: [887, 1182], wall: "#98875f", roof: "#5d6063", style: "plain" },
   { at: [891, 1053], side: [891.5, 1058.4], wall: "#b19a6e", roof: "#6a5f58", style: "plain", gable: 1, stacks: 2 },
 ];
 
@@ -94,10 +131,10 @@ const ROAD = [[950.6, 1055], [952.2, 1071.2], [956.3, 1099.9], [960.8, 1129.1], 
  * of the lowest branches, spread, kind], with the kinds of greens.mjs and two more: 8 a plane whose trunk has swollen, 9 a cedar.
  */
 const CLEAR = [-27, 12.5], TREES = [
-  [939.5, 1073.5, 9, 2.4, 3.6, 0], [946.4, 1094.8, 11, 2.8, 4.6, 0], [942.4, 1098.3, 7, 2.2, 2.6, 0],
-  [943.4, 1108.8, 6, 2, 2.8, 0], [944.4, 1122, 9.5, 1.7, 4.3, 1], [948.7, 1118.5, 12.5, 3.6, 3.8, 2],
-  [952, 1144.2, 14, 3.4, 6.4, 0], [946.8, 1146.5, 5.5, 1.9, 2.6, 0], [948, 1150, 5.5, 1.9, 2.8, 0], [950.4, 1136.2, 6, 2, 2.4, 0],
-  [955.2, 1181.3, 14, 3.6, 6, 8], [952.8, 1168.5, 6.5, 2.2, 2.6, 0], [958.9, 1201.8, 7, 2.2, 3, 0], [963.9, 1221, 4.9, 1.7, 2.1, 0],
+  [939.5, 1073.5, 9, 2.4, 3.6, 0], [946.4, 1094.8, 11, 3.2, 3.8, 0], [943.6, 1096.5, 6, 2.6, 1.7, 0],
+  [943.4, 1108.8, 6, 2, 2.8, 0], [944.4, 1119.4, 8.7, 1.6, 3.2, 1], [947.2, 1126.6, 7.4, 1.6, 2.7, 1], [948.7, 1118.5, 12.5, 3.6, 3.8, 2],
+  [952.6, 1145.6, 15.5, 4, 9.8, 0], [946.8, 1146.5, 5.5, 1.9, 2.6, 0], [948, 1150, 5.5, 1.9, 2.8, 0], [950.4, 1136.2, 6, 2, 2.4, 0],
+  [957.8, 1181.2, 14, 3.6, 6.6, 8], [952.8, 1168.5, 6.5, 2.2, 2.6, 0], [958.9, 1201.8, 7, 2.2, 3, 0], [963.9, 1221, 4.9, 1.7, 2.1, 0],
   [965.7, 1229.5, 11, 3, 4.2, 0], [967.4, 1245.2, 14.5, 4.2, 6.6, 8], [956.5, 1262, 8.5, 2, 3, 5],
 ];
 /** Trees across the road, beyond what is cleared, that keep their leaves; the rest there are bare. */
@@ -146,6 +183,25 @@ export function landmarks(cut) {
   scene.halts = SHELTERS.map(({ x, y }) => [x, y]);
   for (const point of [[920, 1079], [920, 1085], [920, 1092], [920, 1097], [790, 1150]]) at(point).own = 1;
   { const gone = at([875, 1090]), { p, z, h } = at([790, 1150]); out.parade = { ...PARADE, wing: { ...PARADE.wing, p, z, h } }; scene.buildings = scene.buildings.filter((b) => b !== gone); each(about(gone.p, 2), (q, top) => (inside(q, PARADE.hall.p) ? [PARADE.hall.h + 1] : top && beside(q, gone.p) < 2 || inside(q, gone.p) ? [0] : null)); }
+  {
+    const long = at([925, 1120]), low = at([930, 1180]), old = at([945, 1230]), { wing } = HOSPITAL, [ax, ay, bx, by] = wing.line, l = Math.hypot(bx - ax, by - ay), [u, v] = [(bx - ax) / l, (by - ay) / l], deep = wing.wide;
+    const body = [[ax, ay], [bx, by], [bx - v * deep, by + u * deep], [ax - v * deep, ay + u * deep]].map((p) => p.map(round));
+    Object.assign(out, { hospital: { ...HOSPITAL, front: { ...HOSPITAL.front, p: long.p } }, memorial: MEMORIAL, kerb: KERB });
+    scene.street.push(...LAMPS);
+    // The way in under the building is kept open to its yard.
+    for (const line of scene.lines) if (line.k === "service" && line.p.length === 3 && Math.hypot(line.p[0][0] - 938.9, line.p[0][1] - 1132.6) < 1) line.p = [[922.1, 1136.9], [938.9, 1134.4], [942.5, 1133.7], [949, 1131.1], line.p[2]];
+    // What is behind the wing on the map stays; the wing, what joins it, and what is north of it are put where the scan has them.
+    const rest = old.p.filter(([x]) => x < 922), parts = [[body, 13.3], [wing.annex, 6.7], [wing.lodge, 4.1], [wing.link, 7.9], [wing.west, 12.6], [wing.clad, 3.7], [wing.pale, 7.9]];
+    each(about(old.p, 6), (q, top, leaf) => { const on = parts.filter(([p]) => inside(q, p)); return on.length ? [Math.max(...on.map(([, h]) => h), leaf ? 0 : top)] : inside(q, old.p) || leaf || !top || q[0] < 922 ? null : q[1] < 1262 && beside(q, old.p) < 3 ? [0] : null; });
+    each(about(old.p, 2), (q) => (q[0] > 922 && inside(q, old.p) && !parts.some(([p]) => inside(q, p)) ? [0] : null));
+    old.p = [...rest, [921, 1265], [921, 1212]]; for (const [p, h] of parts) scene.buildings.push({ ...old, p, h, own: 1 });
+    long.own = low.own = 1;
+    each([926, 1189, 951, 1200], (q, top) => (top && !parts.some(([p]) => inside(q, p)) && !inside(q, low.p) ? [0] : null));
+    each([993, 1244, 1005, 1257], (q) => { const d = Math.hypot(q[0] - MEMORIAL.x, q[1] - MEMORIAL.y); return [d < 0.8 ? 7.9 : d < 1.4 ? 2.6 : 0]; });
+    { const { x, y } = MEMORIAL; scene.buildings.push({ t: "shed", p: [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]].map(([u, w]) => [round(x + u), round(y + w)]), h: 7.9, z: 12.2, own: 1 }); }
+    // The lawns across the road are mown, and what the scan has standing on them is people and litter bins.
+    each([984, 1204, 1016, 1300], (q, top, leaf) => (top && top < 3 && !leaf ? [0] : null));
+  }
   dress(scene, LOOKS);
   const from = scene.shops.length;
   shops(scene, [...SHOPS, ...FRONTS]);
