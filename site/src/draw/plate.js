@@ -30,7 +30,7 @@ const SEASONS = {
   },
   december: {
     ink: c("#4b5f86"), sun: c("#ffeed6"), glow: c("#ffc95c"), zenith: c("#9cbccf"), horizon: c("#f7dfc6"), haze: c("#c9cdd0"), cloud: c("#fbe9d8"),
-    lawn: c("#9db058"), lawnDark: c("#86a04e"), rough: c("#b9a871"), floor: c("#a98a5e"), leaves: [c("#8c7a5c"), c("#7e8a58"), c("#9a8465"), c("#b5793f"), c("#5f7a52"), c("#a5643a")], bark: c("#94806a"),
+    lawn: c("#88a94c"), lawnDark: c("#739445"), rough: c("#b9a871"), floor: c("#a98a5e"), leaves: [c("#8c7a5c"), c("#7e8a58"), c("#9a8465"), c("#b5793f"), c("#5f7a52"), c("#a5643a")], bark: c("#776b60"),
   },
 };
 /** The palette of a day, mixed between the two nearest of four printed ones. */
@@ -131,7 +131,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
     vertexShader: /* glsl */ `
       ${bends ? PLATE_GLSL.replaceAll("fwidth", "abs") : ""}
       attribute vec3 tint;
-      ${wall ? "attribute vec4 wall; varying vec4 vWall;" : ""}
+      ${wall ? "attribute vec4 wall, look; varying vec4 vWall, vLook;" : ""}
       ${soaks ? "attribute float soaked; varying float vSoaked;" : ""}
       attribute float base; // height of the ground the thing stands on
       #include <skinning_pars_vertex>
@@ -153,7 +153,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         #endif
         p = modelMatrix * p;
         ${bends ? "p.xyz += bent(p.xyz, max(0.0, p.y - base - 1.5), 0.3);" : ""}
-        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall;" : ""}${soaks ? " vSoaked = soaked;" : ""}
+        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall; vLook = look;" : ""}${soaks ? " vSoaked = soaked;" : ""}
         gl_Position = projectionMatrix * (viewMatrix * p);
       }`,
     fragmentShader: /* glsl */ `

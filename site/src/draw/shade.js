@@ -68,6 +68,7 @@ export const SHADE_GLSL = /* glsl */ `
 uniform sampler2D uNearA, uNearB, uFarA, uFarB;
 uniform vec4 uNearBox; // corner, extent
 uniform vec2 uWorld;
+uniform vec4 uEver; // the crown of a tree that keeps its leaves, and how far it reaches
 uniform float uBlend, uLeaf; // uLeaf: how much leaf the season has left on the trees
 uniform vec3 uSunDir; // towards the sun: east, up, south
 uniform vec3 uAnchor;
@@ -93,14 +94,14 @@ float noise2(vec2 p) {
 
 // Coins of light between the leaves. The pattern lives on a plane square to the sun and turns about a point in the
 // canopy, so it stretches along the ground at a low sun and slides as the sun moves.
-float coins(vec3 world, float depth) {
+float coins(vec3 world, float depth, float inLeaf) {
   vec3 side = normalize(vec3(-uSunDir.z, 0.0, uSunDir.x)), up = cross(uSunDir, side);
   vec3 r = world - uAnchor - vec3(0.0, 7.0, 0.0);
   vec2 q = vec2(dot(r, side), dot(r, up));
   float n = 0.62 * noise2(q * 2.1) + 0.38 * noise2(q * 5.3 + 7.0);
-  float line = mix(0.50, 0.665, smoothstep(0.0, 3.0, depth)) - 0.13 * (1.0 - uLeaf), w = max(fwidth(n), 0.004);
+  float line = mix(0.50, 0.665, smoothstep(0.0, 3.0, depth)) - 0.13 * (1.0 - inLeaf), w = max(fwidth(n), 0.004);
   // Past the size of a pixel the coins average to an even tone.
-  return mix(smoothstep(line - w, line + w, n), mix(0.5, 0.2, uLeaf), smoothstep(0.15, 0.5, w));
+  return mix(smoothstep(line - w, line + w, n), mix(0.5, 0.2, inLeaf), smoothstep(0.15, 0.5, w));
 }
 
 /** Ink laid down by the scanned world: 0 in sun, 1 in shade. Cloud softens its edges to both sides and moves none of them. */
@@ -113,7 +114,9 @@ float shadeInk(vec3 world, float reach) {
   float ink = smoothstep(-w, w, a);
   float b = mix(s.g, s.b, reach / ${HEART.toFixed(1)}), v = max(fwidth(b), 0.002) * 0.75 + loose;
   float leaf = smoothstep(-v, v, b);
-  return max(ink, leaf * (1.0 - mix(coins(world, b), 0.25, cloud * 0.85)) * mix(0.82, 1.0, uLeaf));
+  // The one tree still in leaf in winter shades like a wall, a coin or two aside.
+  vec3 ever = uEver.xyz - world; float on = dot(ever, uSunDir), kept = uLeaf < 0.5 && on > 0.0 && dot(ever, ever) - on * on < uEver.w * uEver.w ? 1.0 : 0.0, inLeaf = max(uLeaf, kept);
+  return max(ink, leaf * (1.0 - mix(coins(world, b, inLeaf) * (1.0 - 0.8 * kept), 0.25, cloud * 0.85)) * mix(0.82, 1.0, inLeaf));
 }`;
 
 const QUAD = /* glsl */ `in vec3 position; out vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -150,7 +153,7 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   const uniforms = {
     uField: { value: field }, uNoise: { value: noise }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null },
     uNearBox: { value: new THREE.Vector4(0, 0, NEAR_SPAN, NEAR_SPAN) }, uWorld: { value: material.uniforms.uWorld.value },
-    uBlend: { value: 0 }, uLeaf: { value: 1 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
+    uBlend: { value: 0 }, uLeaf: { value: 1 }, uEver: { value: new THREE.Vector4(0, -99, 0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
   };
 
   /** Works out `rows` more rows of a slot. */
@@ -185,6 +188,8 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
       corner.set(Math.round(x) - NEAR_SPAN / 2, Math.round(y) - NEAR_SPAN / 2);
       uniforms.uNearBox.value.set(corner.x, corner.y, NEAR_SPAN, NEAR_SPAN);
       uniforms.uAnchor.value.set(x, z, -y);
+      const near = (e) => Math.hypot(e.at[0] - x, e.at[1] - y), ever = (world.evergreens ?? []).reduce((a, b) => (a && near(a) < near(b) ? a : b), null);
+      if (ever) uniforms.uEver.value.set(ever.at[0], ever.at[2], -ever.at[1], ever.r);
       for (const slot of slots.near) slot.key = null;
     },
 
