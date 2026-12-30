@@ -493,7 +493,8 @@ Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
 ### What lies between the photographs
 
 `pipeline/between.mjs` runs last and fills in what no photograph shows, in the manner of what stands next to it. All of it is
-invented from the place it is in, so the same data comes out every time, and is marked `guess`. It gives way to whatever is there already:
+invented from the place it is in, so the same data comes out every time, and is marked `guess`; for the lists of bare numbers `guesses` says from which entry on
+they are invented, and a tree has a 0 for not being mapped. It gives way to whatever is there already:
 a front, a wall or a thing that is added to one of the tables above takes the place of the guess.
 
 - `trunks` puts a tree under every crown of the scan that has none, and takes the small ones out, but not near a bench.

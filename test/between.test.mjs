@@ -52,3 +52,8 @@ test("no lamp of the road stands on a thing beside it", () => {
   assert.ok(posts.length > 150);
   for (const { x, y } of posts) for (const [u, v] of things) assert.ok(Math.hypot(u - x, v - y) > 1, `${u}, ${v}`);
 });
+
+test("the lists of bare numbers say where the guesses begin", () => {
+  for (const [k, from] of Object.entries(world.guesses)) assert.ok(from > 0 && from < world[k].length, `${k} from ${from} of ${world[k].length}`);
+  assert.ok(world.bins.some((b) => b.guess));
+});

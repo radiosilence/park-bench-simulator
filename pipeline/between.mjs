@@ -57,14 +57,14 @@ const BOARDS = [RED, NAVY, GREEN, BLACK, "#5a3a8a", "#2f6f8f", "#7a4a30"];
  */
 const TRADES = [
   { says: ["NEWS & BOOZE", "CORNER NEWS", "THE DAILY PINT", "PAPER ROUND", "SIX TILL TEN", "LAST ORDERS WINES"], sub: "PAPERS  SWEETS  OFF LICENCE", on: RED, goods: ["#c94c3c", "#e6d9b0", "#3f6fa8", "#d9a441"], shelves: 2 },
-  { says: ["WASH & GO", "SOAP OPERA", "SPIN CITY", "THE CLEAN SWEEP", "WARM SOCKS", "TUMBLE TOWN"], sub: "LAUNDERETTE  SERVICE WASHES", on: "#2f78b8", goods: ["#dfe5e8", "#cfd8dc", "#f1ede2"] },
+  { says: ["SUDS LAW", "SOAP OPERA", "ROUND AND ROUND", "THE CLEAN SWEEP", "WARM SOCKS", "TUMBLE TOWN"], sub: "LAUNDERETTE  SERVICE WASHES", on: "#2f78b8", goods: ["#dfe5e8", "#cfd8dc", "#f1ede2"] },
   { says: ["KUTZ BY DESIGN", "SHORT BACK AND SIDES", "FADE AWAY", "THE CLOSE SHAVE", "A CUT ABOVE", "NUMBER ONE BARBERS"], sub: "BARBERS", on: BLACK, goods: ["#e9e4d6", "#33373b", "#c94c3c"] },
   { says: ["HEEL BAR", "SOLE TRADER", "WELL HEELED", "THE COBBLERS", "LAST AND AWL", "COUNTER HEELS"], sub: "SHOE REPAIRS  KEYS CUT", on: "#5a3f2c", ink: GOLD, goods: ["#6a4a34", "#2b2622", "#a8763e"] },
   { says: ["THE CROSSED KEYS", "LOCK STOCK", "THE KEY WORKER", "LATCH AND BOLT", "SECURE DOORS", "SPARE KEYS"], sub: "LOCKSMITH", on: "#e6c42a", ink: BLACK, goods: ["#8d979a", "#c9ced0", "#5f6a6e"] },
   { says: ["NOTHING OVER A FIVER", "POUND FOOLISH", "ALL SORTS", "THE BARGAIN BIN", "HOME AND A BIT", "POTS AND PANS"], sub: "HOUSEHOLD  TOYS  LUGGAGE", on: "#c22a7c", goods: ["#3f7fc4", "#e6c42a", "#4fa23f", "#e9e4d6"], shelves: 3 },
   { says: ["GOLDEN PLAICE", "THE CODFATHER", "FRYER TUCK", "OH MY COD", "THE HAPPY HADDOCK", "SALT AND BATTERY"], sub: "FISH AND CHIPS", on: "#2f6f8f", goods: ["#d9a441", "#efe0c0", "#c94c3c"] },
   { says: ["BEAUTIFUL SOUTH NAILS", "TIPS AND TOES", "NAILED IT", "POLISH EMBASSY", "TEN FINGERS", "THE LASH RESORT"], sub: "NAILS  LASHES  BROWS", on: "#e9d3d1", ink: "#8f2a5a", goods: ["#e8b9c4", "#c94c7c", "#f1ede2"] },
-  { says: ["FONE HOSPITAL", "CRACKED SCREENS", "GOOD RECEPTION", "THE FONE BOX", "CHARGED UP", "SIM CITY"], sub: "REPAIRS  UNLOCKING  CASES", on: "#2b3fc0", goods: ["#3f7fc4", "#e9e4d6", "#d94a3a"], shelves: 2 },
+  { says: ["FONE HOSPITAL", "CRACKED SCREENS", "GOOD RECEPTION", "THE FONE BOX", "CHARGED UP", "BARS AND SIGNAL"], sub: "REPAIRS  UNLOCKING  CASES", on: "#2b3fc0", goods: ["#3f7fc4", "#e9e4d6", "#d94a3a"], shelves: 2 },
   { says: ["CROFT & CROFT", "LADYWELL LAW", "PENNY AND POUND", "ORDER AND ORDER", "MARSH AND SONS", "RUSHEY LEGAL"], sub: "SOLICITORS", on: NAVY, blinds: "#c9c6ba" },
   { says: ["RYE LANE PATTIES", "ISLAND BAKES", "HARD DOUGH", "THE BUN HOUSE", "GINGER AND SPICE", "SUNSHINE BAKERY"], sub: "CARIBBEAN BAKERY", on: "#2f7f4a", ink: "#f0c23a", goods: ["#d9a765", "#efe0c0", "#a8653c"], shelves: 2 },
   { says: ["SPARE ROOM", "LET AND LIVE", "SOUTH OF THE RIVER", "TWO BED FLATS", "KEYS IN HAND", "HOME STRAIGHT"], sub: "LETTINGS", on: "#3f8f8a", goods: ["#f1ede2", "#dfe5e8", "#c9d8c0"], shelves: 3 },
@@ -238,7 +238,7 @@ function footways({ scene, w, h, above, under }) {
       while (wide < 11 && paved(out(wide), 0)) wide += 0.5;
       if (wide < 2.6) continue;
       if (wide < 10.5 && due(key, "band", q) && clear(q, 0.5)) { scene.bands.push([...out(0.1), ...out(wide - 0.1)]); note(key, "band", q); count.bands++; }
-      if (due(key, "bin", q) && bins.every((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) > 38) && clear(q, 2.5)) { scene.bins.push({ k: "liner", x: q[0], y: q[1], f: (faces + 180) % 360 }); things.push({ x: q[0], y: q[1] }); note(key, "bin", q); count.bins++; continue; }
+      if (due(key, "bin", q) && bins.every((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) > 38) && clear(q, 2.5)) { scene.bins.push({ k: "liner", x: q[0], y: q[1], f: (faces + 180) % 360, guess: 1 }); things.push({ x: q[0], y: q[1] }); note(key, "bin", q); count.bins++; continue; }
       if (wide > 3 && due(key, "cabinet", q) && clear(q, 3)) { const two = chance(q[0], q[1], 7) < 0.4 && clear([q[0] + dx * 1.7, q[1] + dy * 1.7], 1.6); add({ k: "cabinet", x: q[0], y: q[1], f: faces, wide: 1.1, on: "#33393d" }); if (two) add({ k: "cabinet", x: round(q[0] + dx * 1.7), y: round(q[1] + dy * 1.7), f: faces, wide: 0.75, tall: 1.2, on: "#4d5c50" }); note(key, "cabinet", q); count.cabinets++; continue; }
       if (due(key, "plate", q) && clear(q, 3)) { add({ k: "sign", x: q[0], y: q[1], f: faces, high: 2.75, panels: [{ y: 2.4, wide: 0.32, high: 0.46, on: "#f1ede2", says: [["P", 0.4], ["30 MINS", 0.2]] }] }); note(key, "plate", q); count.plates++; continue; }
       const t = out(1.1);
@@ -248,7 +248,9 @@ function footways({ scene, w, h, above, under }) {
   return count;
 }
 
-/** Adds all of it to a cut of the map. */
+/** Adds all of it to a cut of the map. Places that are only numbers cannot be marked, so `guesses` says from which one on each of those lists is invented. */
 export function between(cut) {
+  const { scene } = cut;
+  scene.guesses = Object.fromEntries(["lamps", "saplings", "bands"].map((k) => [k, scene[k].length]));
   return { ...trunks(cut), fronts: fronts(cut), sides: sides(cut), lanes: lanes(cut), footways: footways(cut) };
 }
