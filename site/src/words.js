@@ -172,6 +172,10 @@ export const ALONE = "They get up, say “right then”, and go. You can shuffle
 export const CAT = "There's a cat asleep on the other end. You don't move a cat.";
 export const SHUFFLE = "Shuffle along";
 export const TAKEN = "There's somebody sitting there now.";
+/** Sitting down by somebody you have sat with before. */
+export const JOINED = (name) => ` ${name} was here first, and budges up.`;
+/** Said once, of the first of them to be seen on another bench. */
+export const KNOWS = (name, bench, wet) => `${name} is on the ${bench}. Somebody who sits out every day knows which benches ${wet ? "stay dry" : "keep their sun"}.`;
 
 /** Words on their way into a page's markup. */
 export const escaped = (words) => String(words).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

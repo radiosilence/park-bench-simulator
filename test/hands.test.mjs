@@ -129,6 +129,23 @@ test("the bicycle is there to be pointed at, and comes along to the next bench",
   assert.ok(on && far(there, await h.read(seat)) < 15 && far(there, [x, y]) > 10);
 });
 
+test("somebody you have sat with is named on their bench from above, and is beside you when you sit there", { skip, timeout: 60000 }, async () => {
+  const url = `http://127.0.0.1:${PORT}/?place=catford&d=2026-04-02&t=16:40&sky=clear&calm`, ready = "window.game?.frames > 5 && game.mode === 'seat'", key = "park-bench-simulator", kept = `JSON.parse(localStorage.getItem("${key}")).regulars`;
+  await chrome.go(url, ready);
+  assert.deepEqual(await h.read("game.round.sitters()"), []);
+  await chrome.evaluate(`localStorage.setItem("${key}", JSON.stringify({ ...JSON.parse(localStorage.getItem("${key}") ?? "{}"), regulars: Object.fromEntries(["tony", "dennis", "colette", "doreen", "perry"].map((id) => [id, { s: 1, n: 1, no: 0 }])) }))`);
+  await chrome.go(url, ready);
+  await h.getUp();
+  const signs = await h.signs(), one = (await h.read("game.round.sitters()")).find((s) => signs.some((b) => b.clear && b.seat === s.seat)), sign = signs.find((b) => b.seat === one.seat);
+  assert.match(await h.read(`document.querySelectorAll("#benches button b")[${one.seat}].textContent`), /, with (Tony|Dennis|Colette|Doreen|Perry) on it/);
+  await h.click(sign.x, sign.y);
+  await h.until(`game.mode === "seat" && game.round.state.seat === ${one.seat}`, 20000);
+  assert.equal(await h.read("game.round.state.company.who"), one.who);
+  assert.match(await h.read("document.getElementById('says').textContent"), /was here first/);
+  assert.equal(await h.read(`Object.values(${kept}).filter((k) => k.n === 2).length`), 1, "and remembers it");
+  await chrome.evaluate(`localStorage.removeItem("${key}")`);
+});
+
 test("the hole in a can is the lowest part of its lid for as long as it is tipped, and stays at the mouth", { skip, timeout: 60000 }, async () => {
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=lager&still`, "window.game?.frames > 5 && game.mode === 'seat'");
   const lifts = JSON.parse(await chrome.evaluate(`import("./src/draw/lager.js").then(({ LID }) => {
