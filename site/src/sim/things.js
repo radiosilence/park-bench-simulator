@@ -14,6 +14,17 @@ export const THINGS = {
   doze: { minutes: 75 },
 };
 export const KINDS = Object.keys(THINGS);
+/** What is to be had over a counter. Whoever has been given one has it in the bag for the rest of the afternoon, like everything else in there. */
+export const FARE = {
+  wings: { minutes: 16, endless: true },
+  burger: { minutes: 10, endless: true },
+  pop: { minutes: 18, endless: true },
+};
+export const FARES = Object.keys(FARE);
+/** Everything a hand can have out on a bench. */
+export const ALL = { ...THINGS, ...FARE };
+/** What each counter has, by the name its door has in the scene's list `doors`. */
+export const COUNTERS = { chicken: ["wings", "burger", "pop"] };
 export const RULES = 2; // goes up when an afternoon begun under the last rules cannot be gone on with
 export const SETTLE = 5; // minutes on a bench before sitting there counts
 export const CHILL = 3; // minutes of full shade before a sitter is cold

@@ -52,6 +52,7 @@
     <button class="tag" id="tag-empty" type="button" hidden></button>
     <button class="tag" id="tag-gift" type="button" hidden></button>
     <button class="tag" id="tag-foot" type="button" hidden></button>
+    <div id="goods" role="group" aria-label="At the counter"></div>
     <p class="tag" id="tag-you" hidden>You</p>
     <i id="stick" hidden><b></b></i>
     <p class="tag" id="tag-bird" hidden><b></b><small></small></p>
@@ -91,6 +92,7 @@
       <div id="foods" role="group" aria-label="What to throw" hidden></div><button id="done" type="button" hidden></button>
       <button id="back" type="button" title="Hold it to keep the eye open" hidden>Open one eye</button><button id="wake" type="button" hidden>Wake up</button>
       <button id="swig" type="button" hidden>Swig<kbd>W</kbd></button><button id="toke" type="button" hidden><b></b><kbd>T</kbd></button>
+      <button id="outside" type="button" hidden>Back outside<kbd>U</kbd></button>
       <button id="open" type="button" aria-expanded="false" aria-controls="bag">Bag<kbd>O</kbd></button><button id="up" type="button">Walk about<kbd>U</kbd></button>
       <button id="high" type="button" aria-pressed="false" hidden><b>From above</b><kbd>H</kbd></button>
     </div>
@@ -105,6 +107,8 @@
   <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, ODbL. Contains public sector information licensed under the
   <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>: LIDAR © Environment Agency.
   <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+  <a href="https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service">Powered by TfL Open Data</a>. <button type="button" popovertarget="ordnance">OS data ©</button>
+  <span id="ordnance" popover>Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019.</span>
   </p>
 </footer>
 <script type="module" src="src/boot.js"></script>

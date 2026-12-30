@@ -47,14 +47,14 @@ body { background: var(--paper); color: var(--ink); font: 500 16px/1.35 Cabin, s
 #place { white-space: nowrap; }
 #says { grid-area: says; margin: 0; font-size: 18px; }
 #says.gone { opacity: 0; transition: opacity 0.8s; }
-#scrap[hidden], #bag[hidden], #moves [hidden], button[hidden] { display: none; }
+#scrap[hidden], #bag[hidden], #bag [hidden], #moves [hidden], button[hidden] { display: none; }
 #foods { display: contents; }
 #moves button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #back { touch-action: none; }
 button:disabled { cursor: default; }
 /* The bag, open over the foot of the picture. */
-#bag { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--paper); padding: 9px 8px 0; display: grid; grid-template-columns: repeat(12, minmax(0, 100px)); justify-content: center; gap: 2px; cursor: default; }
+#bag { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--paper); padding: 9px 8px 0; display: grid; grid-template-columns: repeat(var(--things, 12), minmax(0, 100px)); justify-content: center; gap: 2px; cursor: default; }
 #bag button { padding: 3px 0 8px; min-height: 73px; text-align: center; font-size: 15px; line-height: 1.15; display: grid; justify-items: center; align-content: start; }
 #bag svg { width: 46px; height: 40px; margin-bottom: 1px; }
 #bag b { font-weight: 600; white-space: nowrap; }
@@ -81,7 +81,8 @@ kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 /* A paper label on what the hand can use. */
 .tag { position: absolute; left: 0; top: 0; z-index: 2; background: var(--paper); padding: 5px 13px 6px; font-weight: 700; font-size: 18px; white-space: nowrap; box-shadow: var(--rim); }
 .tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 22px; background: var(--paper); box-shadow: var(--rim); }
-@media (hover: hover) { button.tag:hover { background: var(--red); color: var(--paper); } }
+.tag:disabled { font-weight: 500; pointer-events: none; }
+@media (hover: hover) { button.tag:not(:disabled):hover { background: var(--red); color: var(--paper); } }
 /* What it names is out of the picture on that side. */
 .tag.left::after, .tag.right::after { top: 50%; width: 24px; height: 2px; }
 .tag.left::after { left: auto; right: 100%; }
@@ -265,6 +266,13 @@ footer nav button { font-size: 14px; color: var(--ink); text-decoration: underli
 footer nav button.sure { background: linear-gradient(var(--ink), var(--ink)) center / 100% 26px no-repeat; color: var(--paper); text-decoration: none; }
 @media (hover: hover) { footer nav button.sure:hover { color: var(--paper); } }
 footer a { color: inherit; }
+/* The longest of the credits is read in full where there is room for it, and from a button where the picture needs the height. */
+footer p button { padding: 8px 4px 0; margin: -8px -4px 0; font-size: inherit; color: inherit; text-decoration: underline; }
+#ordnance:popover-open { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; max-width: 420px; margin: 0 auto; padding: 10px 12px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font-size: 14px; line-height: 1.35; text-align: left; }
+@media (min-width: 1101px) {
+  footer p button { display: none; }
+  #ordnance { display: inline; position: static; margin: 0; padding: 0; border: 0; background: none; color: inherit; }
+}
 body.bare { display: block; }
 body.bare #sheet { padding: 0; height: 100%; display: block; }
 body.bare #print { width: 100%; height: 100%; }

@@ -11,6 +11,15 @@ export function isLit({ open, hours }, t) {
   return (t >= opens && t < shuts) || t - 1440 >= opens || t + 1440 < shuts;
 }
 
+const ROLLS = 3; // minutes that a shutter takes, with whoever is letting it down looking for the key
+/** How far down the shutter of a front is, from 0 to 1. It comes down in the last minutes that the lights are on, and goes up in the first. */
+export function closed({ hours }, t) {
+  if (!hours?.roller) return 0;
+  let down = 1;
+  for (const day of [-1440, 0, 1440]) { const since = t - hours.opens - day, left = hours.shuts + day - t; if (since >= 0 && left > 0) down = Math.min(down, Math.max(0, 1 - since / ROLLS, 1 - left / ROLLS)); }
+  return down;
+}
+
 /** The first minutes that shutting and opening are counted from, and how many ways there are for both. */
 export const PACKED = { shuts: 720, opens: 300, steps: 289 * 32 };
 /** Both hours as one number from 0.05 to 0.42, for a shader: opening to a quarter of an hour, and shutting to five minutes. */
@@ -27,8 +36,9 @@ export function frontsOf(world) {
   });
 }
 
-/** How many people are still up, for the windows over the shops: everybody until ten, and a few all night. */
-export const awake = (t) => { const k = Math.min(1, Math.max(0, (t - 1320) / 200)); return 1 - 0.86 * k * k * (3 - 2 * k); };
+const eased = (t, from, to) => { const k = Math.min(1, Math.max(0, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+/** How many people are in and up, for the windows over the shops: half of them in the afternoon, the most from half past seven until ten, and a few all night until the first are up at five. */
+export const awake = (t) => { const m = t < 300 ? t + 1440 : t >= 1740 ? t - 1440 : t; return 0.14 + 0.36 * eased(m, 300, 450) + 0.6 * eased(m, 930, 1170) - 0.96 * eased(m, 1320, 1520); };
 
 const DEEP = 6.2; // metres a shop front's light reaches over the pavement
 const known = new WeakMap();

@@ -26,7 +26,7 @@ vec4 poolAt(vec2 at) {
   vec2 n = (at - uPoolNearBox.xy) / uPoolNearBox.zw, rim = min(n, 1.0 - n);
   return min(rim.x, rim.y) > 0.01 ? textureLod(uPoolsNear, n, 0.0) : textureLod(uPools, (at - uPoolBox.xy) / uPoolBox.zw, 0.0);
 }
-/** The same paper after dark: \`c\` is how the last of the day leaves it, and lamplight is laid on in flat steps with cut edges. */
+/** The same paper after dark: \`c\`is how the last of the day leaves it, and lamplight is laid on in flat steps with cut edges. */
 vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.86, 0.98, 1.3), 0.42 * uNight);
   // Dark paper is never black, and where there is no lamp whoever sits there has got used to it and makes out what is close by.
@@ -40,8 +40,8 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   vec3 hue = p.rgb / p.a;
   float side = 1.0 - smoothstep(0.35, 0.75, faces.y);
   if (side > 0.0 && dot(faces, faces) > 0.0) {
-    // What stands up is lit from the side the light comes from.
-    vec2 to = vec2(poolAt(at + vec2(0.7, 0.0)).a - poolAt(at - vec2(0.7, 0.0)).a, poolAt(at + vec2(0.0, 0.7)).a - poolAt(at - vec2(0.0, 0.7)).a);
+    // What stands up is lit from the side the light comes from. A front's light ends at its wall, so the look either way is long enough to pass it at any angle.
+    vec2 to = vec2(poolAt(at + vec2(1.25, 0.0)).a - poolAt(at - vec2(1.25, 0.0)).a, poolAt(at + vec2(0.0, 1.25)).a - poolAt(at - vec2(0.0, 1.25)).a);
     level *= mix(1.0, smoothstep(-0.25, 0.1, dot(normalize(to + 1e-5), normalize(vec2(faces.x, -faces.z) + 1e-5))), side * smoothstep(0.01, 0.04, length(to)) * (1.0 - 0.85 * body));
   }
   float s = 0.5 * smoothstep(0.22 - w, 0.22 + w, level) + 0.42 * smoothstep(0.56 - w, 0.56 + w, level);

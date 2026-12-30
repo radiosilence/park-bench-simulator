@@ -480,7 +480,9 @@ export function createHouses(world, plate, palette) {
       const at = (along) => [along, l, eave - z, front ? front + own : 0];
       const own4 = look;
       if (other) look = [...own4.slice(0, 3), STYLES.indexOf(drawn.around)];
-      face([[x, low, -y], [u, low, -v], [u, eave, -v], [x, eave, -y]], out, drawn?.flank && k !== ahead ? new THREE.Color(drawn.flank) : colour, z, [at(0), at(l), at(l), at(0)]);
+      // Where a shop can be gone into there is a hole behind its front.
+      const opens = (world.shops ?? []).some(({ room, wall: [a, b, c, d] }) => room && [[a, b, c, d], [c, d, a, b]].some((w) => Math.hypot(w[0] - x, w[1] - y) + Math.hypot(w[2] - u, w[3] - v) < 0.3));
+      for (const [from, to] of opens ? [[low, z], [z + 3.4, eave]] : [[low, eave]]) face([[x, from, -y], [u, from, -v], [u, to, -v], [x, to, -y]], out, drawn?.flank && k !== ahead ? new THREE.Color(drawn.flank) : colour, z, [at(0), at(l), at(l), at(0)]);
       look = own4;
       const dx = (u - x) / l, dy = (v - y) / l, over = (s, reach, h) => [x + dx * s + dy * reach, h, -(y + dy * s - dx * reach)];
       if (front === SHOP) {
