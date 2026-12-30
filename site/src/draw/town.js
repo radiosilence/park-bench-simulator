@@ -76,7 +76,7 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   carParts(car);
   stand(car, parked.map(at), parked.map(({ paint }) => PAINTS[Math.floor(paint * 7.99)]));
 
-  if (world.street?.length) group.add(createStreet(world, material, casts, ground));
+  if (world.street?.length) group.add(createStreet(world, material, casts, ground, plate));
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
   const glow = world.shops && createGlow(world, plate, ground);
   if (glow) group.add(glow);
