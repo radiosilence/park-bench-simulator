@@ -78,7 +78,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   const hash = (a, b, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   const hue = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
   // Hollies, ivies and pines keep theirs all year.
-  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1 || kind(tree) === 9), green = new THREE.Color("#5b8050"), DARK = new THREE.Color("#323d31"), DEEP = new THREE.Color("#1f2823"), LIGHT = new THREE.Color("#6a7d6e"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
+  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1 || kind(tree) === 9), green = new THREE.Color("#5b8050"), RUST = new THREE.Color("#5f4331"), DARK = new THREE.Color("#323d31"), DEEP = new THREE.Color("#1f2823"), LIGHT = new THREE.Color("#6a7d6e"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
 
   const material = (isNear) => new THREE.ShaderMaterial({
     uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,
@@ -159,13 +159,13 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   for (let k = 0; k < 256; k++) (Math.floor((((k / 255) * 17.3) % 1) * 4) === 3 ? seeds : plain).push(k);
   function fill(target, sprays) {
     // Twigs are finer than leaves, and there is sky between them.
-    sprays = sprays.filter(([, , , , tree], i) => tree < 0 || evergreen(tree) || hash(i, 5) <= leaf || hash(i, 9) > 0.76);
+    sprays = sprays.filter(([, , , , tree], i) => tree < 0 || evergreen(tree) || kind(tree) === 12 || hash(i, 5) <= leaf || hash(i, 9) > 0.76);
     const place = new Float32Array(sprays.length * 4), paper = new Uint8Array(sprays.length * 4);
     sprays.forEach(([x, y, z, size, tree, r, tone], i) => {
-      const own = tree >= 0 && evergreen(tree), bare = tree >= 0 && !own && hash(i, 5) > leaf;
+      const held = kind(tree) === 12, own = tree >= 0 && (held || evergreen(tree)), bare = tree >= 0 && !own && hash(i, 5) > leaf;
       place.set([x, z, -y, bare ? -size : size], i * 4);
       const jitter = 0.86 + 0.24 * hash(i, r);
-      colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : bare ? TWIG : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
+      colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : bare ? TWIG : held ? (leaf < 0.6 ? RUST : hue(tree)) : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), bare ? (kind(tree) === 4 ? seeds : plain)[Math.floor(r * 0.999 * (kind(tree) === 4 ? seeds : plain).length)] : r * 255], i * 4);
     });
     // Frees the last bench's leaves, whose number would otherwise be the most that could ever be drawn.
