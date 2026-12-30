@@ -111,7 +111,8 @@ that off, and reduced motion never has it.
 An empty can or cup, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
 Nothing depends on it and nothing is counted. `sim/lob.js` has the flight, with half of the day's wind in it, and the rim, and says
 which bins can be reached from which end of a bench (`binFor`): within the hardest throw of that thing, no further round
-than a head turns, and with nothing tall in the way. The furthest wants about three quarters
+than a head turns, and with nothing tall in the way. What misses rolls to rest by its shape and the slope, so a can goes further than
+a cup or a peel, and a strong wind moves what is empty until something stops it. The furthest wants about three quarters
 of the strength there is, let go within a tenth of a second.
 What misses lies where it stops, and a crow may walk over to look at it. A neighbour has one line for the first that goes
 in and one for the first that does not. A bin marked as a `guess` in `pipeline/bins.mjs` is drawn but not thrown at, so
@@ -146,7 +147,7 @@ hours in `kindOf`, the same for everybody:
   above. A wet one chills whoever sits on it until it has dried under them, about 20 minutes at the most. Taking out the
   crossword puts the rest of the paper underneath, and a cold can holds it off. It is there so that the choice of bench
   matters on a winter day without sun. The cold itself shows as breath, and as shivering in the hands and the picture,
-  neither of them with reduced motion.
+  neither of them with reduced motion. Hands that hold nothing are rubbed together during the last minutes before the cold.
 - Mist hides far benches, which cannot be gone to unless somebody has told of one.
 
 The afternoon begins on the same bench under any sky, with the same callers; only cats look for a dry place in the rain. What is
@@ -356,7 +357,8 @@ three.js, apart from the dog's, and `test/motion.test.mjs` holds them to planted
 
 What hangs or is dragged is worked out in `sim/hang.js`: points with a weight, links of a fixed length, and friction with the
 ground and with what stands on it, in steps of 1/240 s whatever the frame rate. Tony's lead and the leads of real dogs are made of
-it (`draw/lead.js`), and lie on the ground and against the legs of a bench as `sim/benches.js` has them. Once nothing has moved
+it (`draw/lead.js`), and lie on the ground and against the legs of a bench as `sim/benches.js` has them. So are bags, which swing from
+the hand, come up against the legs and stand where they are put down, and scarves and ribbons. Once nothing has moved
 for a while it sleeps, and costs nothing until its holder moves or a strong wind stirs it. `test/hang.test.mjs` holds it to links that do
 not stretch, to nothing ending under the ground or in anything solid, and to the same end at any frame rate.
 
@@ -383,9 +385,10 @@ Postcards are kept in the browser's own storage and go nowhere unless they are s
 
 The player comes on a bicycle, which is near whichever bench they are on: `sim/bike.js` chooses the place and
 `draw/bike.js` draws it, with its stickers and its rear guard from `draw/bikeart.js`. It is locked to a bicycle stand, if there is one in sight or on
-the way, or to a railing within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. Against
-a bench it goes over until some part of it touches, whatever the slope of the ground there, and `test/bike.test.mjs` holds the triangles of
-the two to that at every seat and on the title. It is never in a gate, a flowerbed or the road, nor between a sitter and the shade. It changes no walking time and no rule,
+the way, or to a railing within a few steps, and otherwise leans on a lamp post, a tree or the end of the bench, or lies on the grass. It
+goes over until some part of it touches what it leans on, and `test/bike.test.mjs` holds the triangles of a bench, a railing or a tree and of
+the bicycle to that at every seat, and those of a bench on the title. By a railing its front is turned away, or the bars would keep the
+frame out of the lock's reach. It is never in a gate, a flowerbed or the road, nor between a sitter and the shade. It changes no walking time and no rule,
 and nobody takes it. A crow or a robin may sit on the saddle.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
@@ -544,6 +547,10 @@ a front, a wall or a thing that is added to one of the tables above takes the pl
 - `fronts` gives a shop to every front that has none, from the table `TRADES`.
 - `sides` becomes `sides` in the scene: windows, pipes, doors and vents on the walls that would be bare. `draw/sides.js` draws them.
 - `lanes` has the garden walls, fences, bins and lamps of the side roads, and `footways` what stands on the paving south of the bookshop.
+
+`strolls` in the scene are the lines people walk along on the two footways. `pipeline/strolls.mjs` finds them last of all, from everything that
+stands in the way, so a new thing on the paving only needs the data made again. `sim/strollers.js` moves people along them
+and round each other, and `draw/passers.js` keeps up to seven about, fewer after dark and in the rain.
 
 `beyond` in the scene is not a guess. It is the buildings of the map for 180 m past the eastern edge, which show between the towers.
 

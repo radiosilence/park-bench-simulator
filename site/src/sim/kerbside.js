@@ -10,7 +10,7 @@ const made = new WeakMap();
  */
 export function kerbside(world) {
   if (made.has(world)) return made.get(world);
-  const posts = [], parked = [], lamps = [], street = world.street ?? [], things = [...street, ...(world.bins ?? [])].map(({ x, y }) => [x, y]).concat(world.saplings ?? []);
+  const posts = [], parked = [], lamps = [], street = world.street ?? [], things = [...street, ...(world.bins ?? [])].map(({ x, y }) => [x, y, 1.3]).concat((world.saplings ?? []).map(([x, y]) => [x, y, 2.4]));
   const clearOfSeats = (x, y, room) => world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > room), open = (x, y) => heightAt(world, x, y, SOLID) - heightAt(world, x, y) < 0.5;
   const inTown = (x, y) => x > 4 && y > 4 && x < world.w - 4 && y < world.h - 4;
   const ways = (world.lines ?? []).filter(({ k }) => k === "road" || k === "service").map(({ p, w }) => ({ p, w, box: [0, 1].map((n) => Math.min(...p.map((q) => q[n])) - w / 2 - 5).concat([0, 1].map((n) => Math.max(...p.map((q) => q[n])) + w / 2 + 5)) }));
@@ -26,9 +26,9 @@ export function kerbside(world) {
         if (line.main) {
           // One that would stand on top of something else in the street goes a little further along.
           const s = posts.length % 2 ? 1 : -1;
-          for (const slide of [0, 2, -2, 4]) {
+          for (const slide of [0, 2, -2, 4, -4]) {
             const px = x + dx * slide - dy * s * (line.w / 2 + 0.9), py = y + dy * slide + dx * s * (line.w / 2 + 0.9);
-            if (things.some(([u, v]) => Math.hypot(u - px, v - py) < 1.3)) continue;
+            if (things.some(([u, v, room]) => Math.hypot(u - px, v - py) < room)) continue;
             if (inTown(px, py) && open(px, py) && Math.hypot(px - world.cat[0], py - world.cat[1]) > 16 && clearOfSeats(px, py, 2.2) && world.lamps.every(([u, v]) => Math.hypot(u - px, v - py) > 30)) posts.push({ x: px, y: py, yaw: yaw + (s * Math.PI) / 2 });
             break;
           }

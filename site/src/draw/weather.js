@@ -3,6 +3,7 @@ import { PLATE_GLSL, solidMaterial } from "./plate.js";
 import { builder } from "./solids.js";
 import { createSkylight, gustNow } from "./skylight.js";
 import { heightAt, CROWN, UNDER } from "../sim/world.js";
+import { gap, solidsOf } from "../sim/solid.js";
 
 const { clamp } = THREE.MathUtils, smooth = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const BOX = [26, 15, 26]; // metres of falling rain or snow kept round the viewer
@@ -143,6 +144,16 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   bits.forEach((_, i) => blown.setColorAt(i, palette.leaves[[3, 5, 1, 5, 0][i % 5]]));
   group.add(blown);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1);
+  /** Keeps a leaf out of what it is blown against, along which it goes on. It goes through railings, and under benches. */
+  function against(b) {
+    for (const s of solidsOf(world).near(b.p.x, -b.p.z)) {
+      if (s.bench || s.high || (s.bin && b.p.y - at(b.p.x, -b.p.z) > 1.1)) continue;
+      const [d, east, north] = gap(s, b.p.x, -b.p.z), into = b.v.x * east - b.v.z * north;
+      if (d > 0.05) continue;
+      b.p.x += east * (0.05 - d); b.p.z -= north * (0.05 - d);
+      if (into < 0) { b.v.x -= into * east; b.v.z += into * north; }
+    }
+  }
   function blow(dt, now, seat) {
     // In summer only a gale has anything to throw about.
     const hard = now.gust - now.wind, many = Math.round(BLOWN * clamp(litter + smooth(now.gust, 17, 28) * 0.6, 0, 1) * smooth(now.gust, 6, 12) * (1 - smooth(now.lying, 0.5, 2)) * (calm ? 0 : 1) * (phone ? 0.5 : 1));
@@ -163,6 +174,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
         b.v.z += (-now.north * speed * 1.3 - now.east * eddy - b.v.z) * pull;
         b.v.y += ((speed > 1.9 ? 0.9 * Math.sin(seconds * 2.1 + i * 1.7) + 0.3 : -0.9) - b.v.y) * Math.min(1, dt * 1.8);
         b.p.addScaledVector(b.v, dt);
+        against(b);
         b.spin += dt * (3 + speed * 2);
         if (b.p.y < low) { b.p.y = low; if (speed * b.light < 1.9) b.up = false; else b.v.y = 0.25 + Math.random() * 0.7; }
       } else b.p.y = low;

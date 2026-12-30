@@ -82,7 +82,7 @@ const THINGS = [
   { k: "board", x: 918.9, y: 850.6, f: 20, frame: "#5a6b61", on: "#5a6b61", says: [["SMOOTHIES", "#e9e6dc"], ["MATCHA", "#e9e6dc"], ["COFFEE", "#e9e6dc"]] },
   ...["#2c3135", "#2c3135", "#30363a", "#2c3135", "#2f4a3a", "#2c3135", "#2f4a3a", "#34543f", "#2f4a3a"].map((on, i) => ({ k: "wheelie", x: 925 + i * 0.78, y: 824.3 + (i % 3) * 0.08, f: (i * 37) % 11 - 5, on })),
   { k: "cabinet", x: 932.9, y: 836.2, f: 90, wide: 1.25, on: "#33393d" }, { k: "camera", x: 934.7, y: 862.2, f: 0 },
-  { k: "cabinet", x: 936.2, y: 873.4, f: 90, wide: 1.3 }, { k: "cabinet", x: 913.4, y: 935.2, f: 90, wide: 0.8 },
+  { k: "cabinet", x: 936.2, y: 873.4, f: 90, wide: 1.3 }, { k: "cabinet", x: 913.4, y: 930.2, f: 90, wide: 0.8 },
   { k: "bin", x: 936.6, y: 899.2, f: 0 }, { k: "bin", x: 936.5, y: 886.4, f: 0 }, { k: "cabinet", x: 930.3, y: 999.3, f: 0, wide: 0.55, tall: 1.65, on: "#33393d" }, { k: "bin", x: 936.9, y: 960.4, f: 0 },
   { k: "lights", x: 942.3, y: 1003.4, f: 180, walk: -1 }, { k: "lights", x: 942.4, y: 1006.6, f: 0, walk: 1 }, { k: "lights", x: 952.9, y: 1003.2, f: 180, walk: 1 }, { k: "lights", x: 953.1, y: 1006.8, f: 0, walk: -1 },
   { k: "lamp", x: 939.6, y: 1013.4, f: 90, lean: -0.11 },
