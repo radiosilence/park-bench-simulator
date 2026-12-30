@@ -48,10 +48,13 @@ function spraySheet() {
   return t;
 }
 
+const heapOf = (world, x, y) => (world.heaps ?? []).find(({ at }) => Math.hypot(at[0] - x - 0.5, at[1] - y - 0.5) < 1);
+
 /** Which tree each patch of canopy belongs to, so that a crown keeps one colour. */
 function treeFinder(world) {
   const cell = 12, grid = new Map();
   world.trees.forEach(([x, y, , spread], i) => {
+    if (heapOf(world, x, y)) return; // drawn by itself, and its neighbours keep the rest
     const k = `${(x / cell) | 0},${(y / cell) | 0}`;
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push([x + 0.5, y + 0.5, Math.max(1, spread), i]);
@@ -75,7 +78,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   const hash = (a, b, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   const hue = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
   // Hollies, ivies and pines keep theirs all year.
-  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1 || kind(tree) === 9), green = new THREE.Color("#5b8050"), DARK = new THREE.Color("#323d31"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
+  const kind = (tree) => world.trees[tree]?.[5], evergreen = (tree) => (kind(tree) === undefined ? hash(tree, 8) < 0.13 : kind(tree) === 1 || kind(tree) === 9), green = new THREE.Color("#5b8050"), DARK = new THREE.Color("#323d31"), DEEP = new THREE.Color("#1f2823"), LIGHT = new THREE.Color("#6a7d6e"), TWIG = palette.bark.clone().lerp(new THREE.Color("#3f362f"), 0.55);
 
   const material = (isNear) => new THREE.ShaderMaterial({
     uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,
@@ -150,7 +153,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     m.frustumCulled = false;
     return m;
   }
-  const colour = new THREE.Color();
+  const colour = new THREE.Color(), shaded = new THREE.Color();
   // The number of a spray picks its picture, so a bare one is given a number that picks the right sort.
   const plain = [], seeds = [];
   for (let k = 0; k < 256; k++) (Math.floor((((k / 255) * 17.3) % 1) * 4) === 3 ? seeds : plain).push(k);
@@ -158,11 +161,11 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
     // Twigs are finer than leaves, and there is sky between them.
     sprays = sprays.filter(([, , , , tree], i) => tree < 0 || evergreen(tree) || hash(i, 5) <= leaf || hash(i, 9) > 0.76);
     const place = new Float32Array(sprays.length * 4), paper = new Uint8Array(sprays.length * 4);
-    sprays.forEach(([x, y, z, size, tree, r], i) => {
+    sprays.forEach(([x, y, z, size, tree, r, tone], i) => {
       const own = tree >= 0 && evergreen(tree), bare = tree >= 0 && !own && hash(i, 5) > leaf;
       place.set([x, z, -y, bare ? -size : size], i * 4);
       const jitter = 0.86 + 0.24 * hash(i, r);
-      colour.copy(bare ? TWIG : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
+      colour.copy(tone !== undefined ? shaded.copy(DEEP).lerp(LIGHT, tone) : bare ? TWIG : own && kind(tree) ? DARK : own && leaf < 0.9 ? green : hue(tree)).multiplyScalar(jitter);
       paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), bare ? (kind(tree) === 4 ? seeds : plain)[Math.floor(r * 0.999 * (kind(tree) === 4 ? seeds : plain).length)] : r * 255], i * 4);
     });
     // Frees the last bench's leaves, whose number would otherwise be the most that could ever be drawn.
@@ -194,9 +197,31 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   }
   const scrub = (c, r) => (built[r * w + c] ? 0 : at(c, r, SOLID) - at(c, r, GROUND));
 
+  /** Heaps of leaves in rounded masses: light on their shoulders, dark underneath and in the clefts between them, and thin at the rim. */
+  const heaps = (world.heaps ?? []).map(({ at: [tx, ty], masses }) => {
+    const tree = world.trees.findIndex(([x, y]) => heapOf({ heaps: [{ at: [tx, ty] }] }, x, y)), out = [], high = at(tx | 0, ty | 0, GROUND);
+    masses.forEach(([x, y, z, r], m) => {
+      const n = Math.round(r * r * 24), own = hash(m, 5);
+      for (let i = 0; i < n; i++) {
+        const v = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + m, flat = Math.sqrt(1 - v * v), reach = r * (0.8 + 0.24 * hash(i, m, 1) + (hash(i, m, 2) > 0.93 ? 0.14 : 0));
+        const p = [x + Math.cos(a) * flat * reach, y + Math.sin(a) * flat * reach, z + v * reach];
+        // How far it is into the next mass, or from it.
+        const cleft = Math.min(...masses.map(([u, w1, q, s], k) => (k === m ? 9 : Math.hypot(p[0] - u, p[1] - w1, p[2] - q) - s)));
+        if (cleft < -0.5) continue;
+        if (own > 0.3 && hash(Math.round(p[0] * 1.1), Math.round(p[1] * 1.1), Math.round(p[2] * 1.1)) < 0.13) continue;
+        const lit = 0.36 + 0.3 * v + 0.3 * (own - 0.5) + 0.6 * (hash(i, m, 3) - 0.5) - 0.5 * Math.max(0, 0.6 - cleft);
+        out.push([p[0], p[1], high + p[2], 0.95 + 0.5 * hash(i, m, 4), tree, hash(i, m, 6), Math.min(1, Math.max(0, lit))]);
+      }
+      // The dark inside, which stops short of the rim, where the sky comes through.
+      if (r > 2.35) for (let i = 0; i < r * r * 3; i++) { const a = i * 2.39996, d = r * 0.55 * Math.sqrt(hash(i, m, 7)); out.push([x + Math.cos(a) * d, y + Math.sin(a) * d, high + z + (hash(i, m, 8) - 0.4) * r * 0.9, 1.7, tree, hash(i, m, 9), 0.04 * hash(i, m, 3)]); }
+    });
+    return { tree, masses, sprays: out };
+  });
+  const heaped = (x, y) => heaps.find(({ masses }) => masses.some(([u, v, , r]) => Math.hypot(u - x, v - y) < r));
+
   /** Sprays over the canopy around a point, from every scanned cell. */
   function closeSprays(x, y) {
-    const out = [];
+    const out = heaps.flatMap(({ sprays }) => sprays.filter((s) => Math.hypot(s[0] - x, s[1] - y) < NEAR).map((s) => [...s]));
     for (let r = Math.floor(y - NEAR); r <= y + NEAR; r++) for (let c = Math.floor(x - NEAR); c <= x + NEAR; c++) {
       if (c < 0 || r < 0 || c >= w || r >= h || Math.hypot(c + 0.5 - x, r + 0.5 - y) > NEAR) continue;
       const bush = scrub(c, r);
@@ -210,7 +235,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
         }
       } else if (bush > 0.3) for (let z = Math.min(0.25, bush / 2), k = 0; z < bush; z += Math.max(0.4, bush / 9), k++) for (let j = 0; j < 3; j++)
         out.push([c + 0.5 + (1.1 - 0.7 * z / bush) * (hash(c, r, k * 9 + j) - 0.5), r + 0.5 + (1.1 - 0.7 * z / bush) * (hash(r, c, k * 9 + j) - 0.5), at(c, r, GROUND) + z, (0.95 - 0.35 * z / bush) * (0.8 + 0.4 * hash(c, r, j)), -1 - c * 7 - r, hash(c, k + r, j)]);
-      if (thick(c, r) < 0.6) continue;
+      if (thick(c, r) < 0.6 || heaped(c + 0.5, r + 0.5)) continue;
       const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = treeAt(c + 0.5, r + 0.5);
       if (kind(tree) === 9) {
         // A cedar's leaves lie along its boughs, with daylight between one tier and the next.
@@ -255,7 +280,7 @@ export function createLeaves(world, plate, palette, { far = 2.6, leaf = 1 } = {}
   for (let y = far / 2; y < h; y += far) for (let x = far / 2; x < w; x += far) {
     const px = x + (hash(x, y, 1) - 0.5) * far, py = y + (hash(x, y, 2) - 0.5) * far, c = px | 0, r = py | 0;
     if (thick(c, r) < 0.8) continue;
-    const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = treeAt(px, py);
+    const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = heaped(px, py)?.tree ?? treeAt(px, py);
     sprays.push([px, py, crown - 0.9, far * 1.75, tree, hash(x, y, 3)]);
     let open = false;
     for (const [dc, dr] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) open ||= thick(c + dc, r + dr) < 0.6;
