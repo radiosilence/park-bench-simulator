@@ -130,6 +130,13 @@ roost before dark, except for a robin where there is a lamp, and an owl can be h
 place (`sim/fox.js`): it stops to look, eats what is thrown to it or carries it off, and runs from a dog, loud music or anybody who
 walks at it. It is never one of the friends that are made. Everything that is said after dark is in `nightwords.js`.
 
+Four friends bring a big speaker to a cafe in Catford on most evenings when it neither pours nor freezes, until half past
+eleven or so, and one in the morning at the end of a week. `sim/friends.js` has when they are out, where they stand and how far
+off they can be heard. The cafe is looked up as the one with an awning that has most late shops around it, so they move with the shops' data. From
+within 19 metres their music keeps the cold off as a sitter's own does. Nobody appears or leaves while they are being looked at, so the
+goodbyes may go on for a while. `draw/friends.js` draws them; `music/street.js` has their two tunes, whose `turns` are the bars in which the
+echo is worked by hand (`feed` in `music/band.js`), and that is when one of them is seen to do it.
+
 An empty can or cup, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
 Nothing depends on it and nothing is counted. `sim/lob.js` has the flight, with half of the day's wind in it, and the rim, and says
 which bins can be reached from which end of a bench (`binFor`): within the hardest throw of that thing, no further round
