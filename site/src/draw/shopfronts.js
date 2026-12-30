@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { boards } from "./letters.js";
 import { bird, menu, painter } from "./takeaway.js";
-import { PRINT } from "./vehicles.js";
+import { INDOORS, PRINT } from "./vehicles.js";
 
-const c = (hex) => new THREE.Color(hex), GLASS = c("#5f7480"), DIM = c("#46545e"), INK = c("#2b3238"), STEEL = c("#a9b0ae"), LIT = -1;
+const c = (hex) => new THREE.Color(hex), GLASS = c("#5f7480"), DIM = c("#46545e"), INK = c("#2b3238"), STEEL = c("#a9b0ae"), LIT = -1, WALLS = c("#b7a47c"), CEILING = c("#e2cf9f"), TUBE = c("#fff6dc"), FLOOR = c("#7d705c"), SHELF = c("#8d7a5e");
 export const TOP = 3.7; // metres from the pavement to the ledge over the signs, which belongs to the wall
 const SIGN = 0.72, STRIP = 0.34, DEEP = { wall: 0.03, wood: 0.06, glass: 0.085, goods: 0.115, bar: 0.145, pier: 0.165, sign: 0.185 };
 
@@ -124,11 +124,16 @@ function front(b, shop, ground) {
       const { panes, sill = 0.5, goods, blinds, tints } = shop, door = shop.door?.pane ?? shop.door, w = (s1 - s0) / panes, bar = 0.055, top = head - 0.1, transom = Math.min(2.35, top - 0.4);
       for (let i = 0; i < panes; i++) {
         const p0 = s0 + i * w + bar, p1 = s0 + (i + 1) * w - bar, way = i === door, low = way ? 0.1 : sill;
-        const pane = blinds && !way ? c(blinds) : tints ? c(tints[(i * 5 + 1) % tints.length]) : way ? DIM : GLASS;
-        quad(p0, p1, low, transom - bar, DEEP.glass, pane, LIT);
-        quad(p0, p1, transom + bar, top, DEEP.glass, tints ? c(tints[(i * 3 + 2) % tints.length]) : GLASS, LIT);
+        const pane = blinds && !way ? c(blinds) : tints ? c(tints[(i * 5 + 1) % tints.length]) : way ? DIM : GLASS, open = !blinds && !tints;
+        quad(p0, p1, low, transom - bar, DEEP.glass, open ? WALLS : pane, open ? INDOORS : LIT);
+        quad(p0, p1, transom + bar, top, DEEP.glass, tints ? c(tints[(i * 3 + 2) % tints.length]) : open ? CEILING : GLASS, open ? INDOORS : LIT);
+        if (open) {
+          // The lights are on inside: a tube on the ceiling, the far wall getting darker towards the floor, and whatever stands against it.
+          quad(p0 + (p1 - p0) * 0.12, p1 - (p1 - p0) * 0.2, transom + bar + 0.1, transom + bar + 0.16, DEEP.glass + 0.006, TUBE, INDOORS); quad(p0, p1, low, low + (transom - low) * 0.36, DEEP.glass + 0.004, FLOOR, INDOORS);
+          const a = (((shop.wall[0] * 7 + i * 3.1) % 1) + 1) % 1; quad(p0 + (p1 - p0) * (0.1 + a * 0.3), p0 + (p1 - p0) * (0.42 + a * 0.4), low, transom - 0.32 - a * 0.5, DEEP.glass + 0.007, SHELF, INDOORS);
+        }
         // A broad streak of the sky in each.
-        if (!blinds && !tints) b.quad(at(p0 + (p1 - p0) * 0.12, transom - bar, DEEP.goods - 0.012), at(p0 + (p1 - p0) * 0.42, transom - bar, DEEP.goods - 0.012), at(p0 + (p1 - p0) * 0.2, low + (transom - low) * 0.42, DEEP.goods - 0.012), at(p0, low + (transom - low) * 0.42, DEEP.goods - 0.012), GLASS.clone().lerp(c("#dfe9ea"), 0.3), LIT);
+        if (open) b.quad(at(p0 + (p1 - p0) * 0.12, transom - bar, DEEP.goods - 0.012), at(p0 + (p1 - p0) * 0.42, transom - bar, DEEP.goods - 0.012), at(p0 + (p1 - p0) * 0.2, low + (transom - low) * 0.42, DEEP.goods - 0.012), at(p0, low + (transom - low) * 0.42, DEEP.goods - 0.012), GLASS.clone().lerp(c("#dfe9ea"), 0.3), LIT);
         if (way) {
           slab(p0, p0 + 0.09, 0, transom, DEEP.bar, light); slab(p1 - 0.09, p1, 0, transom, DEEP.bar, light);
           quad(p0, p1, 0, 0.24, DEEP.bar, light); quad(p1 - 0.2, p1 - 0.15, 0.85, 1.35, DEEP.bar + 0.05, STEEL);
@@ -141,7 +146,7 @@ function front(b, shop, ground) {
         } else if (goods && !way) {
           // Whatever they sell, in rows behind the glass.
           const many = Math.max(2, Math.round((p1 - p0) / 0.26)), each = (p1 - p0 - 0.1) / many, shelves = shop.shelves ?? 1, apart = (transom - low - 0.1) / shelves;
-          for (let j = 0; j < shelves; j++) for (let k = 0; k < many; k++) { const r = (n) => { const v = Math.sin((shop.wall[1] + i * 7.3 + k + j * 3.7) * n) * 43758.5; return v - Math.floor(v); }, x = p0 + 0.05 + k * each; quad(x, x + each * (0.6 + r(3) * 0.32), low + 0.03 + j * apart, low + j * apart + (shelves > 1 ? apart * (0.5 + r(5) * 0.35) : 0.16 + r(5) * 0.3), DEEP.goods, c(goods[Math.floor(r(9) * goods.length)])); }
+          for (let j = 0; j < shelves; j++) for (let k = 0; k < many; k++) { const r = (n) => { const v = Math.sin((shop.wall[1] + i * 7.3 + k + j * 3.7) * n) * 43758.5; return v - Math.floor(v); }, x = p0 + 0.05 + k * each; quad(x, x + each * (0.6 + r(3) * 0.32), low + 0.03 + j * apart, low + j * apart + (shelves > 1 ? apart * (0.5 + r(5) * 0.35) : 0.16 + r(5) * 0.3), DEEP.goods, c(goods[Math.floor(r(9) * goods.length)]), open ? INDOORS : 0); }
         }
       }
       for (let i = 0; i <= panes; i++) quad(s0 + i * w - bar, s0 + i * w + bar, 0, head, DEEP.bar - 0.012, light);

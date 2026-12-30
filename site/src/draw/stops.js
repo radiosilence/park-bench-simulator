@@ -6,6 +6,7 @@ import { shade } from "./skin.js";
 import { BONE } from "./body.js";
 import { clamp, smooth } from "./motion.js";
 import { fenced, heightAt, SOLID } from "../sim/world.js";
+import { roomFor, solidsOf } from "../sim/solid.js";
 
 const FRONT = 3.95, MIDDLE = -0.72, SIDE = 1.25; // doors, in metres ahead of the middle of a bus, and its left side
 const NEAR = 80; // metres from a seat to the furthest road that a stop for it may be on
@@ -18,14 +19,23 @@ export const RIDERS = [
   { manner: { speed: 0.8, cycle: 1.25, tall: 0.93, stoop: 0.5, lean: 0.12, hips: 0.8, brisk: 0.8 }, coat: "#b79a6a", legs: "#59646b", hair: "#d8d2c4", skirt: 0.5 },
   { manner: { speed: 1.35, tall: 0.86, arms: 0.7, bounce: 0.014, curious: 1.5 }, coat: "#33485c", legs: "#3e4c58", skin: "#a8714e", hair: "#2f2622", skirt: 0.8, dress: pack("#b8453a") },
   { manner: { speed: 1.2, build: 0.92 }, coat: "#d9b04a", legs: "#3e5a78", hair: "#8a5a34", skirt: 0.7, head: { long: 0.08 } },
+  { manner: { speed: 1.25, tall: 1.08, build: 1.1, arms: 0.45 }, coat: "#2f3438", legs: "#454a50", skin: "#6b4430", hair: "#1f1b19", skirt: 0.55 },
+  { manner: { speed: 0.95, tall: 0.95, build: 1.2, hips: 0.9 }, coat: "#7d6a8f", legs: "#3a3f4a", hair: "#b9b0a2", skirt: 0.85, collar: "#d8cfe0" },
+  { manner: { speed: 1.45, arms: 0.7, build: 0.94 }, coat: "#a8452f", legs: "#2c3640", skin: "#c99a78", hair: "#3a2a20", skirt: 0.4, dress: pack("#3f4a52") },
+  { manner: { speed: 1.15, tall: 0.97 }, coat: "#3f6a68", legs: "#59525c", skin: "#8b5a3d", hair: "#241d1a", skirt: 0.95, head: { bun: true } },
+  { manner: { speed: 1.2, tall: 1.03, build: 1.05 }, coat: "#8b8478", legs: "#33404c", hair: "#6f6862", skirt: 0.5 },
+  { manner: { speed: 1.3, tall: 0.9, arms: 0.6 }, coat: "#c9c2b0", legs: "#51606b", skin: "#e0b090", hair: "#a8542c", skirt: 0.75, head: { long: 0.1 } },
+  { manner: { speed: 0.85, cycle: 1.2, stoop: 0.35, lean: 0.08 }, coat: "#4d5640", legs: "#6a6258", skin: "#7a4f38", hair: "#c9c4ba", skirt: 0.6 },
+  { manner: { speed: 1.4, tall: 1.02, build: 0.96, bounce: 0.01 }, coat: "#35507a", legs: "#23282d", hair: "#2a2522", skirt: 0.45, dress: pack("#5a5148") },
 ];
+const MOST = 6; // people at both stops together
 
 /**
  * The stop on each side of the road nearest the seat, and whoever gets on and off there. It picks a place with room to
  * stand on the pavement, tells the lane how far in to pull, and keeps a bus from leaving while somebody is at the door.
  */
 export function createStops({ world, traffic, material, casts, group, ground, calm }) {
-  const { lanes } = traffic, eye = new THREE.Vector3(), free = [], people = [];
+  const { lanes } = traffic, eye = new THREE.Vector3(), free = [], people = [], looks = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look), solids = solidsOf(world);
   const sign = builder(), POST = shade("#5d6b6c", 1), RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1);
   sign.tube([[0, -0.2, 0, 0.045], [0, 2.75, 0, 0.04]], POST, { sides: 8 });
   sign.box(0.3, 2.42, 0, 0.52, 0.52, 0.04, RED);
@@ -38,12 +48,12 @@ export function createStops({ world, traffic, material, casts, group, ground, ca
   const off = ([ax, ay, dx, dy], x, y) => { const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), u = ax + dx * t - x, v = ay + dy * t - y; return u * u + v * v; };
   /** A place `s` along a lane and `left` of it, and the way the lane runs there. */
   function beside(lane, s, left) { const [x, y] = traffic.on(lane, s), [ax, ay] = traffic.on(lane, s - 1), [bx, by] = traffic.on(lane, s + 1), l = Math.hypot(bx - ax, by - ay) || 1, u = (bx - ax) / l, v = (by - ay) / l; return { x: x - v * left, y: y + u * left, yaw: Math.atan2(u, v) }; }
-  const stands = (x, y) => x > 3 && y > 3 && x < world.w - 3 && y < world.h - 3 && heightAt(world, x, y, SOLID) - heightAt(world, x, y) < 0.45 && !fenced(world, x, y, 0.35) && world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > 1.3);
+  const stands = (x, y) => x > 3 && y > 3 && x < world.w - 3 && y < world.h - 3 && heightAt(world, x, y, SOLID) - heightAt(world, x, y) < 0.45 && !fenced(world, x, y, 0.35) && roomFor(solids, x, y, 0.3) && world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > 1.3);
 
   function hire() {
     const body = free.length ? free.splice(Math.floor(Math.random() * free.length), 1)[0] : null;
-    if (body || people.length + free.length >= RIDERS.length) return body;
-    const one = { stop: null, floor: null }, look = RIDERS[people.length + free.length];
+    if (body || people.length + free.length >= MOST) return body;
+    const one = { stop: null, floor: null }, look = looks[people.length + free.length];
     one.p = createPerson(look, { material, casts, seed: 40 + people.length * 7, calm, ground: (x, z) => ground(x, -z) + (one.floor?.(x, z) ?? 0) });
     group.add(one.p.mesh);
     return one;
