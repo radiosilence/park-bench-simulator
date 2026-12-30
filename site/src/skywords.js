@@ -65,6 +65,7 @@ export const PAPER = "The sports pages go under you, where they'll do some good.
 export const DAMP_COLD = {
   orange: "The wet's got through your trousers. The orange isn't helping.",
   tea: "The wet's got through your trousers. The tea's warming the wrong end.",
+  coffee: "The wet's got through your trousers. The coffee's no help, but you're wide awake for it.",
   knitting: "The wet's got through your trousers. You look at the scarf, and think about it.",
   radio: "The wet's got through your trousers. It's half time at both ends.",
   chapter: "The wet's got through your trousers. It's all right for them in the book.",

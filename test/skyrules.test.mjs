@@ -83,6 +83,7 @@ test("a coffee fares in the rain and on a wet bench as a tea does", () => {
   assert.ok(coffee.wet.length > 0 && !coffee.left && !tea.left);
   assert.deepEqual(coffee.wet.slice(0, tea.wet.length), tea.wet);
   assert.deepEqual(Object.keys(S.WET).sort(), Object.keys(COLD).sort(), "whatever is said of in the cold is said of in the wet");
+  assert.deepEqual([...Object.keys(S.DAMP_COLD), "crossword"].sort(), Object.keys(COLD).sort(), "and on a wet bench, where the paper is sat on");
   assert.ok(S.DONE_WET.tea && S.DONE_WET.coffee);
 });
 
