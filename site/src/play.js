@@ -74,25 +74,45 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   const edges = (t = state.t) => (mode === "up" ? share(sky.sky.at(t)) > 0.12 : afternoon.shines(state.seat, t));
   const seat = () => sideOf(world.seats[state.seat], state.side), seatName = (i) => W.seatWords(world, world.seats[i]);
   // What is worth reading is held for a while. Remarks in passing wait for it, and what cannot wait gives it back after.
-  const READ = 7000;
-  let said = "", saidAt = 0, until = 0, later = null;
-  const holding = () => performance.now() < until;
-  const say = (words, hold = 0, next = null) => { said = words; saidAt = state.t; murmured = performance.now(); until = murmured + hold; later = next; $("says").textContent = words; $("says").classList.remove("gone"); };
-  const mutter = (words) => { if (!holding()) say(words); else if (!later) later = { words, by: performance.now() + 12000 }; };
-  const cut = (words) => { const owed = later?.owed ? later : holding() ? { words: said, by: performance.now() + 25000, owed: true } : null; say(words, owed ? 5000 : 0, owed); };
+  // What was asked for, by pressing something, is always held for as long as it takes to read, and nothing the game has
+  // to say of its own accord cuts that short.
+  const READ = 7000, reading = (words) => 2500 + words.length * 45;
+  let said = "", saidAt = 0, until = 0, later = null, bidden = false, unbidden = false, passing = false; // `unbidden` while the afternoon itself is what is talking, `passing` for a line that broke in on another
+  const holding = () => performance.now() < until, waits = () => unbidden && bidden && holding();
+  const show = (words, hold, next) => { passing = false; said = words; saidAt = state.t; murmured = performance.now(); until = murmured + hold; later = next; $("says").textContent = words; $("says").classList.remove("gone"); };
+  const owing = () => (later?.owed ? later : null);
+  /** Lines wait in the order they came, except that somebody who is standing there goes first. */
+  const behind = (line, one) => ({ ...line, next: line.next ? behind(line.next, one) : one });
+  /** Of the lines that wait, those that have never been shown. Pressing something does away with the rest. */
+  const unseen = (line) => line && (line.fresh ? { ...line, next: unseen(line.next) } : unseen(line.next));
+  const queue = (words, hold = READ, asks = false) => { const first = owing(), one = { words, hold, by: performance.now() + 25000, owed: true, fresh: true, asks, next: asks ? first : null }; later = first && !asks ? behind(first, one) : one; };
+  const say = (words, hold = 0, next = null) => {
+    if (waits()) return queue(words, hold || READ);
+    bidden = !unbidden;
+    show(words, bidden && words ? Math.max(hold, reading(words)) : hold, next ?? (mode !== "seat" ? null : bidden ? unseen(owing()) ?? null : owing()));
+  };
+  const mutter = (words) => { if (!holding() && !owing()) { bidden = false; show(words, 0, null); } else if (!later) later = { words, by: performance.now() + 12000 }; };
+  const cut = (words, asks = false) => {
+    if (waits()) return queue(words, READ, asks);
+    const owed = holding() && !passing ? { words: said, by: performance.now() + 25000, owed: true, next: owing() } : owing();
+    say(words, owed ? 5000 : 0, owed);
+    passing = true;
+  };
   /** Takes a line away once there has been time to read it, or sooner if the afternoon has left it behind. One that is still the thing to do stays. */
   function hush() {
     if (!said || holding() || still || state.caller || aiming || feeding || held || setting || mode !== "seat") return;
-    const old = performance.now() - murmured, needs = 2500 + said.length * 45;
+    const old = performance.now() - murmured, needs = reading(said);
     if (old < (Math.abs(state.t - saidAt) > 12 ? needs : needs + 4000)) return;
     said = "";
     $("says").classList.add("gone");
   }
   function sayLater() {
-    if (!later || holding() || state.caller || mode !== "seat") return;
-    const { words, by, owed, next } = later;
+    // Whoever is standing there has been asking since before the line that they are waiting for was read.
+    if (!later || holding() || (state.caller && !later.asks) || mode !== "seat") return;
+    const { words, by, owed, asks, hold = READ, next } = later;
     later = null;
-    if (performance.now() < by) say(words, owed ? READ : 0, next);
+    if ((asks && !state.caller) || performance.now() >= by) later = next ?? null;
+    else { bidden = false; show(words, owed ? hold : 0, next); }
   }
 
   // --- the camera
@@ -135,7 +155,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     round.takeOut(kind);
     line = -1;
     sound?.play(kind);
-    const words = state.log.slice(noted).some((e) => e.type === "paper") ? S.PAPER : begun ? W.GO_ON[kind] : (W.OUT[kind] ?? "");
+    const words = state.log.slice(noted).some((e) => e.type === "paper") ? S.PAPER : begun ? W.GO_ON[kind] : kind === "coffee" && W.byCafe(seat()) ? any(W.CORNER) : (W.OUT[kind] ?? "");
     say(words, words ? 2500 : 0);
     snap(THINGS[kind].minutes * 0.6);
     solving = null;
@@ -157,11 +177,23 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     say(!state.cool ? (S.CAN[is] ? S.ANOTHER : W.ANOTHER) : is === "sun" ? W.SUNNY : S.CAN[is] ?? W.OUT.lager, 2500);
     drawBag();
   }
+  const temp = () => stage.skylight.now?.temp ?? 12, chilly = () => temp() < 11;
+  /** How much a hot drink steams: more the colder it is, and less as the coffee cools. A flask keeps tea as it was. */
+  const steaming = () => clamp((17 - temp()) / 14, 0, 1) * (state.out?.kind === "tea" ? 1 : round.heat(temp()) ?? 0);
   /** A sip or a bite, from the bench beside you or straight out of the bag. */
   function nip(kind) {
     if (!handsFree() || hands.drinking) return;
     const { out } = state, mine = out?.kind === kind;
-    hands.swig(kind, { left: mine ? 1 - out.done / out.minutes : 0.8, loose: !mine }, (what) => { if (what === "drunk") { sound?.play(kind === "orange" ? "bite" : "swig"); say(any(kind === "tea" ? W.SIPS : W.BITS)); } });
+    const cup = kind === "coffee" ? (mine ? out : state.bag.coffee) : null, left = cup ? 1 - cup.done / cup.minutes : mine ? 1 - out.done / out.minutes : kind === "coffee" ? 1 : 0.8;
+    hands.swig(kind, { left, loose: !mine, cosy: kind === "coffee" && chilly() }, (what) => {
+      if (what !== "drunk") return;
+      sound?.play(kind === "orange" ? "bite" : "swig");
+      if (kind !== "coffee") return say(any(kind === "tea" ? W.SIPS : W.BITS));
+      const hot = round.heat(temp()) ?? 1;
+      // The last of it has its own words, which come with the end of anything.
+      if (round.sip() && round.heat(temp()) !== null) { say(any(hot > 0.5 && chilly() ? W.COFFEE.cold : hot > 0.7 ? W.COFFEE.hot : hot > 0.4 ? W.COFFEE.warm : W.COFFEE.luke)); heard = state.log.length; }
+      drawBag();
+    });
     sound?.play("lift");
   }
   /** A pull at the can, which is opened first if it has to be. */
@@ -223,7 +255,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   // --- the speaker. It is good for nothing but listening to, and nobody is any worse off for having it on.
   const HALVED = { jungle: 2, daft: 3 }; // beats to a nod, where the tune goes too quickly for a neck
   const box = { out: false, on: false, loud: recall("loud", 1), where: null, listener: null, who: null, heard: 0, told: new Set(), title: "", wants: 0 };
-  const tunes = sound?.speaker, playing = () => box.out && box.on && (still || tunes.playing), begins = () => { box.title = tunes.title; say(`${tunes.title}. ${L.STARTS[tunes.mood] ?? ""}`); };
+  const tunes = sound?.speaker, playing = () => box.out && box.on && (still || tunes.playing), begins = (tell = say) => { box.title = tunes.title; tell(`${tunes.title}. ${L.STARTS[tunes.mood] ?? ""}`); };
   /** Where it stands, or where you are if you have it under your arm. */
   function boxAt(to) { const [x, z, h] = speakerSpot({ back: armed(seat()), table: seat().kind === "table" }, Math.sign(slide) || 1), a = seat().f * rad; return to.set(seat().x + Math.cos(a) * x - Math.sin(a) * z, footing(world, seat()) + h + 0.07, -(seat().y - Math.sin(a) * x - Math.cos(a) * z)); }
   async function listen1(on = !(playing() && sound.on), hush = false) {
@@ -300,8 +332,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (!tunes) return;
     const passed = stage.company.events.splice(0);
     if (!music || mode !== "seat") { box.listener = null; return; }
-    if (music.title !== box.title && !still && !holding()) begins();
-    const once = (key, words, after) => { if (!words || box.told.has(key) || !room()) return false; box.told.add(key); say(words); after?.(); return true; };
+    if (music.title !== box.title && !still && !holding()) begins(mutter);
+    const once = (key, words, after) => { if (!words || box.told.has(key) || !room()) return false; box.told.add(key); mutter(words); after?.(); return true; };
     for (const { kind, what } of passed) if (what !== "thanks" || box.told.has(`${kind} asks`)) once(`${kind} ${what}`, kind === "coat" && what === "waits" && !edges() ? S.COAT_WAITS : L.PASSING[kind]?.[what]);
     if (state.company && box.who !== state.company) { box.who = state.company; box.listener = createListener(state.company.who); }
     if (!state.company) box.who = box.listener = null;
@@ -608,7 +640,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; mutter(B.ARMY.roost); }
     stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat, still ? 0 : dt);
   }
-  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
+  const birdsKnow = (t) => ({ minute: t, can: !!state.can?.left, cup: state.out?.kind === "tea" || state.out?.kind === "coffee", busy: hands.drinking, dog: state.dog || state.caller?.type === "dog", roosting: afternoon.sunset - t < 3.5, speaker: box.out, music: music1, quiet: afternoon.kind === "grey", air: airNow() });
   /** The weather as it is near the ground, where the wind is less than half of what it is up above. */
   function airNow() {
     const { now, gust: most } = stage.skylight, gust = calm ? 0 : most;
@@ -654,10 +686,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     stage.company?.answered(told.caller, yes);
     sound?.play(yes ? type : "no");
     const owed = later?.owed ? { ...later, by: performance.now() + 25000 } : null;
-    if (!yes) { const words = guarded ? B.ARMY.refuse : known ?? W.NO[type]; return owed ? say(words, 5000, owed) : mutter(words); }
+    if (!yes) { const words = guarded ? B.ARMY.refuse : known ?? W.NO[type]; if (unbidden && !owed) return mutter(words); say(words, owed ? 5000 : 0, owed); passing = !!owed; return; }
     const where = told.tip && (told.tip.dry ? S.TOLD_DRY : W.TOLD)(seatName(told.tip.seat), W.spokenTime(told.tip.until));
     // Somebody you know sits down first, and then says where the sun will be, or where it is dry.
-    if (where && known && !guarded) say(known, 3200, { words: where, by: performance.now() + 25000, owed: true, next: owed });
+    if (where && known && !guarded) say(known, 3200, { words: where, by: performance.now() + 25000, owed: true, fresh: true, next: owed });
     else say(guarded && !told.tip ? B.ARMY.accept : type === "dog" ? W.FED : told.tip ? where : known ?? "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
     heard = state.log.length;
     snap(30);
@@ -963,7 +995,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         sound?.play("done");
       }
       if (e.type === "packed" && e.why === "early") cut(W.PACKED[e.kind]);
-      if (e.type === "settled") { if (recall("settled")) mutter(S.SETTLED[{ rain: "rain", dry: "dry" }[round.feel()] ?? (round.damp ? "damp" : afternoon.sunny || afternoon.kind === "wet" ? "" : "still")] ?? any(W.SETTLED.again)); else { remember("settled", 1); say(W.SETTLED.first, READ); } }
+      if (e.type === "settled") { if (recall("settled")) mutter(S.SETTLED[{ rain: "rain", dry: "dry" }[round.feel()] ?? (round.damp ? "damp" : afternoon.sunny || afternoon.kind === "wet" ? "" : "still")] ?? any(W.SETTLED.again)); else { remember("settled", 1); (holding() || owing() ? queue : say)(W.SETTLED.first, READ); } }
       if (e.type === "cold") {
         const words = state.log[heard - 1]?.type === "spent" ? (e.wet ? S.SPENT_WET : e.damp ? S.SPENT_DAMP : W.SPENT) : (e.wet ? S.WET : e.damp ? S.DAMP_COLD : W.COLD)[e.kind ?? "none"], knows = e.wet ? "soaked" : "cold";
         if (recall(knows)) cut(words); else { remember(knows, 1); say(`${words} ${e.wet ? S.WET_FIRST : W.COLD_FIRST} ${e.damp ? S.DRIES : wayOut(e.wet)}`, READ); }
@@ -974,7 +1006,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       if (e.type === "warm") mutter(any(warmWords(e)));
       if (e.type === "spent" && state.log[heard + 1]?.type !== "cold") cut(round.feel() === "rain" ? S.SPENT_WET : round.mood().damp ? S.SPENT_DAMP : W.SPENT);
       if (e.type === "soup") mutter(W.SOUP);
-      if (e.type === "caller") { cut((e.who === "stranger" && talk.asks(state.caller.who)) || W.ASK[e.who].words(state.caller)); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); unhurried(); }
+      if (e.type === "caller") { cut((e.who === "stranger" && talk.asks(state.caller.who)) || W.ASK[e.who].words(state.caller), true); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); unhurried(); }
       if (e.type === "answer" && !e.yes) answer(false, { caller: e.caller });
       if (e.type === "putoff") { if (e.caller) stage.company?.answered(e.caller, false); mutter(W.ROLLUP.putoff); }
       if (e.type === "alone") { mutter(lineOf(e.company, "leaves") ?? (e.told && e.told < STORY.parts ? CUT_SHORT : W.ALONE)); stage.company?.left(); }
@@ -1307,12 +1339,12 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (mode === "up" && key === "Home") { ev.preventDefault(); return face(0); }
     if (ARROWS[key]) { ev.preventDefault(); if (mode === "up") choose(nearestTo(ARROWS[key])); else pressed.add(key); return; }
     if (ev.repeat) return void (key === " " && ev.preventDefault());
-    if (setting && key.length === 1 && "12345678owtsrfljkvgpbux ".includes(key) && !onButton) letGo();
+    if (setting && key.length === 1 && "123456789owtsrfljkvgpbux ".includes(key) && !onButton) letGo();
     if (flight?.path && (key === " " || key === "Enter" || key === "Escape")) { ev.preventDefault(); flight.k = 1; return; }
     if (key === "o") return bag(undefined, true);
     if (!$("bag").hidden && key.length === 1 && key !== " ") bag(false);
     if (feeding && key >= "1" && key <= "3") choose1(FOODS[key - 1]);
-    else if (key >= "1" && key <= "8") takeOut(KINDS[key - 1]);
+    else if (key >= "1" && key <= String(KINDS.length)) takeOut(KINDS[key - 1]);
     else if (key === "w") takeOut("lager");
     else if (key === "t") smoke();
     else if (key === "s") shuffle();
@@ -1439,6 +1471,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       slide += clamp(handOf() - slide, -dt * 4, dt * 4);
       const looking = held === "back" || held === "ahead" || (held === null && back > 0.02);
       if (!still && !looking && !aiming && !setting) {
+        unbidden = true;
         const rush = hurry || (drag && !drag.spent && drag.far < 6 && performance.now() - drag.since > 350);
         tellHurry(dt, rush);
         round.pass(dt * (rush ? PACE.hurry : PACE[state.caller && state.out?.kind !== "doze" ? "idle" : state.out?.kind ?? (state.can?.left ? "lager" : "idle")]), { peeking: held === "peek" });
@@ -1453,6 +1486,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
         if (!low && afternoon.sunset - state.t < 8 && round.light() === SUN) { low = true; snap(45); }
         readOn();
         hint();
+        unbidden = false;
         if (now - storedAt > 2000) { storedAt = now; store(); }
       }
       t = shownAt();
@@ -1517,7 +1551,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     moveBirds(clock, t, dt);
     movePigeons(dt, t);
     shiver(dt, clock);
-    stage.fidget(still ? 0 : dt);
+    stage.fidget(still ? 0 : dt, steaming());
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
     if (wanted !== null && mode === "seat" && !flight && !setting && lids < 0.02 && !hands.drinking) {
@@ -1552,7 +1586,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (round.takeOut(thing) && state.out) state.out.done = number("done", 0) * state.out.minutes;
     if (state.can) state.can.left = Math.round((1 - number("done", 0)) * 10) * CAN.swig;
     heard = state.log.length;
-    say(options.says ?? W.OUT[thing] ?? "");
+    say(options.says ?? (thing === "coffee" && W.byCafe(seat()) ? W.CORNER[0] : W.OUT[thing]) ?? "");
     if (thing === "crossword") nextClue();
     snap(1);
   } else if (round.resumed) say(left.moved === "sky" ? (options.sky ? S.CLEARED : S.PUT_BACK) : left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
@@ -1581,13 +1615,14 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       drawBag();
       settleBirds();
       until = performance.now() + 5500;
+      bidden = false; // nobody asked for what an afternoon opens with
       store();
       // Birds that have been there for a while already, for a photograph; `fed` throws them something as well.
       if (pretend) for (let i = 0; i < number("flockfor", 14, 0, 300) * 12; i++) { if (has("fed") && i % 60 === 30) { const f = seat().f * rad + Math.sin(i) * 0.5, d = 2.2 + (i % 7) * 0.25; flock.toss(FOODS[Math.floor(number("fed", 0, 0, FOODS.length - 1))], seat().x + Math.sin(f) * d, seat().y + Math.cos(f) * d, { x: seat().x, y: seat().y, z: heightAt(world, seat().x, seat().y) + 1 }); } flock.step(1 / 12, birdsKnow(state.t)); }
       if (pretend) flock.events.length = 0;
       // One moment of the arms and the smoke, for a photograph.
       if (has("lit")) { round.roll(); hands.smoking = { burnt: number("lit", 0.2), lit: true, act: null }; stage.seats.sit(seat(), slide); aim(seated()); for (let i = 0; i < 160; i++) { if (i === 90 && has("puff")) stage.smoke.breathe(hands.mouth(new THREE.Vector3()), new THREE.Vector3(Math.sin(seat().f * rad), 0.05, -Math.cos(seat().f * rad))); stage.fidget(0.033); } }
-      if (has("swig") && (state.can?.left || W.HANDS[state.out?.kind])) { stage.seats.sit(seat(), slide); hands.swig(state.out?.kind ?? "lager", { left: 1 - number("done", 0) }); for (let k = 0; k < number("swig", 0.5) * 2.7; k += 0.05) stage.fidget(0.05); }
+      if (has("swig") && (state.can?.left || W.HANDS[state.out?.kind])) { stage.seats.sit(seat(), slide); const cosy = state.out?.kind === "coffee" && chilly(); hands.swig(state.out?.kind ?? "lager", { left: 1 - number("done", 0), cosy }); for (let k = 0; k < number("swig", 0.5) * (cosy ? 5.4 : 2.7); k += 0.05) stage.fidget(0.05, steaming()); }
       for (const { type, who } of companyIn(params, "with", { dog: W.DOGS.length, stranger: W.STRANGERS.length })) { stage.company.called({ type, who }); if (type === "dog") state.dog = true; else state.company = { until: 1e9, who }; if (!has("asking")) stage.company.answered({ type }, true); }
       if (has("with")) for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
       if (has("speaker")) { box.out = box.on = true; showDeck(); box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }

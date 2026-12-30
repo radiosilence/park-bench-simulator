@@ -6,7 +6,7 @@ import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, sitterAt, SUN, SHADE } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
-import { KINDS, THINGS, RULES, SETTLE, CHILL, HOLD, HELD, WAITS, unitsIn } from "../site/src/sim/things.js";
+import { KINDS, THINGS, RULES, SETTLE, CHILL, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { tallyWords } from "../site/src/words.js";
 import { message } from "../site/src/cards.js";
@@ -99,6 +99,26 @@ test("getting up settles somebody afresh, and shuffling does not", () => {
   assert.equal(round.state.settled, SETTLE);
   round.walkTo(31);
   assert.deepEqual([round.state.settled, round.state.chill, round.state.here, round.state.longest], [0, 0, 0, 20 - SETTLE]);
+});
+
+test("a coffee is drunk a sip at a time, out or in the bag, and cools by the minute whether or not it is drunk", () => {
+  const round = sit(8), { state } = round;
+  assert.equal(round.heat(10), null, "there is none yet");
+  round.takeOut("chapter");
+  round.sip();
+  assert.deepEqual([state.out.kind, state.bag.coffee.done, round.heat(10)], ["chapter", SIP, 1]);
+  wait(round, 10);
+  assert.equal(state.bag.coffee.done, SIP, "nobody drinks it in the bag");
+  assert.ok(Math.abs(round.heat(10) - heatOf(10, 10)) < 1e-9 && round.heat(0) < round.heat(10) && round.heat(10) < 0.6);
+  round.takeOut("coffee");
+  const again = createRound(october, round.plan, checkedRound(JSON.parse(JSON.stringify(round.keep()))));
+  assert.equal(again.heat(10), round.heat(10), "it is no hotter for having been left");
+  round.setClock(october.start + 5);
+  assert.ok(Math.abs(round.heat(10) - heatOf(10, 10)) < 1e-9, "nor for moving the hands of the clock");
+  round.takeOut("chapter");
+  for (let i = 1; i < THINGS.coffee.minutes / SIP; i++) round.sip();
+  assert.deepEqual([state.bag.coffee, state.finished.at(-1).kind, state.out.kind, round.heat(10)], [undefined, "coffee", "chapter", null]);
+  assert.ok(round.takeOut("coffee") && round.heat(10) === 1, "and there is always another");
 });
 
 test("anything can be done on any bench, at any time, as often as anybody likes, and is left where it was", () => {
