@@ -1,4 +1,4 @@
-import { dayAfter } from "./sun.js";
+import { clocksOf, dayAfter } from "./sun.js";
 
 // The buses of TfL's timetable, from pipeline/buses.mjs. Times are minutes after the midnight before the afternoon, as everywhere.
 
@@ -40,18 +40,21 @@ export function kindOf(date) {
   return schoolHoliday(date) ? (w === 5 ? "g" : "n") : w === 5 ? "f" : "m";
 }
 
-/** The timetable round an afternoon. A journey is { id, route, at }: which of `routes`, and the minute it is at the first of its stops. */
+/**
+ * The timetable round an afternoon. A journey is { id, route, at }: which of `routes`, and the minute it is at the first of its stops. When the clocks
+ * change in the night, those of an hour that is left out do not go, and those of one that comes round again go twice.
+ */
 export function createTimetable({ stops, routes }, date) {
-  const all = [], times = new Map();
+  const all = [], times = new Map(), { clock, when } = clocksOf(date);
   const lists = routes.map(({ days }) => (kind) => { const key = kind && Object.keys(days).find((k) => k.includes(kind)); if (!key) return []; if (!times.has(days[key])) times.set(days[key], unpack(days[key])); return times.get(days[key]); });
   // A day's buses run on after its midnight, so the day before has some of the first. On Christmas Eve they stop there.
-  for (const day of [-1, 0, 1]) { const kind = kindOf(dayAfter(date, day)), eve = !kindOf(dayAfter(date, day + 1)); lists.forEach((list, route) => { for (const t of list(kind)) if (t < 1440 || !eve) all.push({ id: `${route}/${day * 1440 + t}`, route, at: day * 1440 + t }); }); }
+  for (const day of [-1, 0, 1]) { const kind = kindOf(dayAfter(date, day)), eve = !kindOf(dayAfter(date, day + 1)); lists.forEach((list, route) => { for (const t of list(kind)) if (t < 1440 || !eve) for (const at of when(day * 1440 + t)) all.push({ id: `${route}/${at}`, route, at }); }); }
   all.sort((a, b) => a.at - b.at || a.route - b.route);
   /** The place in the list of the first journey at or after a minute. */
   const after = (t) => { let lo = 0, hi = all.length; while (lo < hi) { const k = (lo + hi) >> 1; if (all[k].at < t) lo = k + 1; else hi = k; } return lo; };
   const LONG = Math.max(...routes.flatMap(({ calls }) => calls.map(([, on]) => on)));
   return {
-    stops, routes,
+    stops, routes, clock,
     /** The journeys that are at their first stop from one minute up to another. */
     between: (from, to) => all.slice(after(from), after(to)),
     /** The next `n` buses at a stop, soonest first: { journey, route, at }. */

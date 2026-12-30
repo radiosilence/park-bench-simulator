@@ -7,7 +7,7 @@ import { createSound } from "./sound.js";
 import { createTape } from "./music/tape.js";
 import { STREET } from "./music/street.js";
 import { showEnding } from "./ending.js";
-import { afternoons, present, PLACES, PICKED, FIRST_AFTERNOON, sameDay, scoreKey } from "./afternoons.js";
+import { afternoons, present, PLACES, PICKED, FIRST_AFTERNOON, sameDay, scoreKey, saysOf } from "./afternoons.js";
 import { putAside, post, shoebox, tallyOf } from "./cards.js";
 import { openShoebox } from "./shoebox.js";
 import { recall, remember, latest } from "./store.js";
@@ -116,13 +116,13 @@ let news = "", sunless = ""; // what the cover says first, and what it says of a
 function offer(words, act, how = "line") { $("sunny").className = how; $("sunny").textContent = words ?? ""; $("sunny").hidden = !words; $("sunny").onclick = act; }
 /** What the cover says and offers, by what is on the device now. */
 function cover() {
-  const left = sittings.find(), played = latest("played", 0);
+  const left = sittings.find(), played = latest("played", 0), then = left && saysOf(left.date, left.round.t);
   $("go-on").hidden = !left;
   // There is nothing to open the shoebox for on a first visit.
   if (($("box").hidden = !played && !latest("birds"))) shoebox().then((cards) => { $("box").hidden = !cards.length; });
   $("sit").className = left ? "line" : "plain";
   $("sit").firstChild.textContent = left ? "Sit down afresh" : played ? "Sit down" : `Sit down on ${shortDate(FIRST_AFTERNOON.date)}`;
-  const how = !left ? (news || sunless ? "" : played ? (present().night ? N.COVER : COVER) : FIRST_COVER(shortDate(FIRST_AFTERNOON.date))) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(left.round.t)} on ${shortDate(left.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
+  const how = !left ? (news || sunless ? "" : played ? (present().night ? N.COVER : COVER) : FIRST_COVER(shortDate(FIRST_AFTERNOON.date))) : left.round.rules !== RULES ? LEFT_BEFORE(shortDate(left.date), PLACES[left.place]) : `It's ${clockWords(then.clock)} on ${shortDate(then.date)}, in ${PLACES[left.place]}. ${LEFT[left.round.out?.kind ?? "none"]} Sitting down afresh ends it.`;
   // Somebody's first bench is on a day that shows how it goes, and today is there as well.
   if (!played) offer(left ? null : present().night ? "Sit down tonight" : "Sit down today", () => begin(todayIn(recall("place", "park"))), "plain");
   $("cover").querySelector("p").textContent = [news, how, sunless].filter(Boolean).join(" ");
@@ -322,9 +322,9 @@ function setStart(start) {
   picked = { ...picked, options: { ...picked.options, start } };
   if (start === undefined) delete picked.options.start;
   const at = start ?? usually;
-  $("begin").textContent = at === null ? "Sit down" : `Sit down at ${clockWords(at)}`;
+  $("begin").textContent = at === null ? "Sit down" : `Sit down at ${clockWords(saysOf(picked.date, at).clock)}`;
   const left = sittings.find();
-  $("about").textContent = `${start === undefined ? picked.words : BY_HAND}${left ? ` ${GIVES_UP(clockWords(left.round.t))}` : ""}`;
+  $("about").textContent = `${start === undefined ? picked.words : BY_HAND}${left ? ` ${GIVES_UP(clockWords(saysOf(left.date, left.round.t).clock))}` : ""}`;
 }
 $("list").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && (b.dataset.id !== picked?.id || picked.options.start !== undefined || picked.options.sky !== offered.find((a) => a.id === picked.id)?.options.sky)) pick(offered.find((a) => a.id === b.dataset.id)); });
 /** Today in a place, from this minute. */

@@ -40,14 +40,26 @@ export function isDate(date) {
   const at = new Date(Date.UTC(y, m - 1, d));
   return at.getUTCMonth() === m - 1 && at.getUTCDate() === d;
 }
-export const today = () => london(Date.now());
+/** What a clock and a calendar in London say now, and `at`, the moment itself: in the autumn there are two of every minute from one until two. */
+export const today = () => { const at = Date.now(); return { ...london(at), at }; };
 /** The date so many days after another. */
 export const dayAfter = ({ y, m, d }, days = 1) => { const at = new Date(Date.UTC(y, m - 1, d + days)); return { y: at.getUTCFullYear(), m: at.getUTCMonth() + 1, d: at.getUTCDate() }; };
 
 /**
+ * What the clocks say in a day and the night after it. Minutes are counted from the midnight that the day begins with, as they go by; `clock` gives what
+ * is on the clocks at one of them, counted from there as well, so that 1500 is one in the morning. The two part when the clocks go on or
+ * back. `when` lists the minutes at which the clocks say something: none for an hour that is left out, and two for one that comes round again.
+ */
+export function clocksOf(date) {
+  const start = dayStart(date), next = dayAfter(date), put = (dayStart(next) - start) / 60000 - 1440, changes = (Date.UTC(next.y, next.m - 1, next.d, 1) - start) / 60000;
+  const clock = (t) => (t < 1440 || t < changes ? t : t - put);
+  return { clock, when: (says) => (put ? [says - 60, says, says + 60].filter((t) => clock(t) === says) : [says]) };
+}
+
+/**
  * The sun over a place on one date: `at(minutes)` takes London wall-clock minutes and may be fractional. It is up from `sunrise` until
- * `sunset`, and again from `dawn`, which is after the midnight and so more than 1440. `wall` is what a clock says at any of
- * those minutes: it goes round at midnight, and is put on or back in the night when the others are.
+ * `sunset`, and again from `dawn`, which is after the midnight and so more than 1440. `clock` and `when` are those of clocksOf, and
+ * `wall` is the same as `clock` but goes round at midnight.
  */
 export function sunDay(place, date) {
   const start = dayStart(date), turn = place.convergence * rad;
@@ -59,9 +71,9 @@ export function sunDay(place, date) {
   let sunset = 12 * 60, sunrise = sunset;
   while (sunset < 24 * 60 && at(sunset).altitude > 0) sunset++;
   while (sunrise > 0 && at(sunrise - 1).altitude > 0) sunrise--;
-  const next = dayAfter(date), changes = Date.UTC(next.y, next.m - 1, next.d, 1), put = (dayStart(next) - start) / 60000 - 1440;
+  const next = dayAfter(date), { clock, when } = clocksOf(date);
   let dawn = 1440;
   while (dawn < 2160 && !(at(dawn).altitude > 0)) dawn++;
-  const wall = (minutes) => (minutes < 1440 ? minutes : minutes - 1440 - (start + minutes * 60000 >= changes ? put : 0));
-  return { date, at, sunrise, sunset, dawn, next, wall };
+  const wall = (minutes) => (minutes < 1440 ? minutes : clock(minutes) - 1440);
+  return { date, at, sunrise, sunset, dawn, next, clock, when, wall };
 }

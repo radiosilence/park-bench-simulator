@@ -1,7 +1,7 @@
 import { kerbside } from "./kerbside.js";
 
-// What is lit after dark, and when the street goes to bed. A shop's `hours` come from pipeline/hours.mjs and are guesses: minutes after the midnight before
-// the afternoon, so that 1500 is one in the morning, and `always` for one that never shuts.
+// What is lit after dark, and when the street goes to bed. A shop's `hours` come from pipeline/hours.mjs and are guesses: what the clocks say, counted from the midnight before
+// the afternoon as in `clocksOf`, so that 1500 is one in the morning, and `always` for one that never shuts.
 
 /** Whether a front has its lights on at a minute, of the day, the night after it or the next day. A shutter that is down has none at all. */
 export function isLit({ open, hours }, t) {

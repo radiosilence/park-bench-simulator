@@ -169,7 +169,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
 
   // Where everything drawn closely has got to, and whether somebody came there on foot.
   const HOP = 4, here = { x: Infinity, y: Infinity, f: 0, on: false }, away = (a, x, y) => Math.hypot(a.x - x, a.y - y), facing = new THREE.Vector3();
-  let settled = null, before = 0, chores = [], soaked = {};
+  let settled = null, before = 0, minute = 0, chores = [], soaked = {};
   /** Has the bins, the bicycle and what is lying about in the sharp shadow of a bench, if they are beside it. */
   function sharpen(seat) { bins.settle(seat); bike.by(seat); empties.settle(seat); }
   /** Draws a place closely, all at once: for whoever has not walked there. */
@@ -255,7 +255,8 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     },
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {
-      const drawn = shade.show(aloft, from, to, blend, next), now = from + (to - from) * blend, sun = day.at(now), { altitude } = sun;
+      const drawn = shade.show(aloft, from, to, blend, next), now = from + (to - from) * blend, sun = day.at(now), { altitude } = sun, hour = day.clock(now);
+      minute = now;
       plate.uSunTint.value.copy(palette.sun).lerp(amber, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
       skylight.show(now, altitude);
       // Benches are looked at every other minute, and again when there is another sky. The title has none that can be wet.
@@ -267,9 +268,9 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       }
       // Lamps are lit as the light goes, whether the sun is setting or the sky has shut.
       plate.uDusk.value = Math.max(1 - THREE.MathUtils.smoothstep(altitude, 0.01, 0.24), 0.75 * THREE.MathUtils.smoothstep(skylight.now.dark, 0.3, 0.9));
-      plate.uAwake.value = plate.uDusk.value * awake(now);
-      plate.uHour.value = now;
-      night.light(sun, now, altitude < MOONLIT ? moon.at(now) : null);
+      plate.uAwake.value = plate.uDusk.value * awake(hour);
+      plate.uHour.value = hour;
+      night.light(sun, hour, altitude < MOONLIT ? moon.at(now) : null);
       return drawn;
     },
     resize(width, height, dpr) {
@@ -308,7 +309,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       trunks.watch(camera.position);
       bins.watch(camera.position);
       pigeons?.watch();
-      if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now); town.watch(camera, world.seats[afternoon.last.seat]); }
+      if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now, minute); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       // Behind closed eyes everything goes on, and nothing is drawn.
       if (press.shut) {

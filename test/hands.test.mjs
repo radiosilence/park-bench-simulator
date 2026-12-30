@@ -1352,6 +1352,29 @@ test("the clock's hands count as moved if the page goes straight after they were
   assert.deepEqual(chrome.messages, []);
 });
 
+test("the cover and the list say what the clocks do on the nights that they change", { skip, timeout: 60000 }, async () => {
+  await coverOf();
+  await forget();
+  await coverOf();
+  await h.press("#sit");
+  await h.seated();
+  await coverOf();
+  const { sitting } = await kept(), cover = "document.querySelector('#cover p').textContent";
+  for (const [date, t, says] of [[{ y: 2026, m: 3, d: 28 }, 1515, /^It's 02:15 on 29 March/], [{ y: 2026, m: 10, d: 24 }, 1575, /^It's 01:15 on 25 October/]]) {
+    await chrome.evaluate(`(() => { const k = "park-bench-simulator", s = JSON.parse(localStorage[k]); s.sitting = ${JSON.stringify({ ...sitting, date, round: { ...sitting.round, t } })}; localStorage[k] = JSON.stringify(s); dispatchEvent(new StorageEvent("storage", { key: k })); return 1; })()`);
+    assert.match(await h.read(cover), says);
+  }
+  await h.press("#other-one");
+  await h.until("!document.getElementById('dial').hidden", 20000);
+  assert.match(await h.read("document.getElementById('about').textContent"), /01:15/);
+  await chrome.evaluate(`(() => { const d = document.getElementById("day"); d.value = "2026-03-28"; d.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
+  await h.until("game.afternoon?.date.m === 3 && !document.getElementById('dial').hidden", 20000);
+  await chrome.evaluate(`(() => { const s = document.getElementById("sweep"); s.value = 1515; s.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
+  assert.deepEqual(await h.read("[document.getElementById('hour').textContent, document.getElementById('begin').textContent]"), ["02:15", "Sit down at 02:15"]);
+  await forget();
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("opened after dark, it is tonight, at the time that it is", { skip, timeout: 60000 }, async () => {
   await hour(22.5);
   try {

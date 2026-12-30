@@ -5,12 +5,14 @@ import { createAfternoon } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound } from "../site/src/sim/round.js";
 import { planDay } from "../site/src/sim/plan.js";
 import { isLit } from "../site/src/sim/hours.js";
-import { sunDay, dayAfter } from "../site/src/sim/sun.js";
+import { sunDay, dayAfter, clocksOf } from "../site/src/sim/sun.js";
 import { nip, CHILL, DARK, LAMP } from "../site/src/sim/things.js";
 import { about, regularOf } from "../site/src/sim/regulars.js";
 import { clockWords } from "../site/src/words.js";
 import { message } from "../site/src/cards.js";
-import { present } from "../site/src/afternoons.js";
+import { present, saysOf } from "../site/src/afternoons.js";
+import { createSky, HOUR } from "../site/src/sim/weather.js";
+import { createTimetable, pack } from "../site/src/sim/buses.js";
 
 const park = loadPlace("park"), catford = loadPlace("catford"), date = { y: 2026, m: 10, d: 1 };
 /** An afternoon at one temperature, from so many minutes before sunset, and a sitting with nobody about. */
@@ -211,4 +213,42 @@ test("the last light by a bench is one that is on until then, and the card says 
   const till = afternoon.litTill(last) - afternoon.sunset + 10;
   assert.match(back(last, till + 30), /last window went dark at .+, and nobody minded/);
   assert.doesNotMatch(back(last, till - 20), /last window/, "not while it is lit");
+});
+
+const spring = { y: 2026, m: 3, d: 28 }, autumn = { y: 2026, m: 10, d: 24 };
+test("on the nights that the clocks change, everything goes by what is on them", () => {
+  const says = (day, t) => { const { date, clock } = saysOf(day, t); return `${date.d} ${clockWords(clock)}`; };
+  assert.deepEqual([1439, 1499, 1500, 1515].map((t) => says(spring, t)), ["28 23:59", "29 00:59", "29 02:00", "29 02:15"]);
+  assert.deepEqual([1515, 1559, 1560, 1575, 1620].map((t) => says(autumn, t)), ["25 01:15", "25 01:59", "25 01:00", "25 01:15", "25 02:00"]);
+  for (const day of [spring, autumn, date]) { const { clock, when } = clocksOf(day); for (let t = 1300; t < 1800; t += 7) assert.ok(when(clock(t)).includes(t)); }
+  assert.deepEqual([clocksOf(spring).when(1530), clocksOf(autumn).when(1530)], [[], [1530, 1590]]);
+
+  // The weather of each hour, which here is its number.
+  for (const day of [spring, autumn]) {
+    const hours = Object.fromEntries(Object.keys(HOUR).map((k) => [k, Array.from({ length: 48 }, (_, h) => (k === "temp" ? h : HOUR[k]))])), sky = createSky(day, { hours }), { clock } = clocksOf(day);
+    for (const t of [900, 1440, 1510, 1590, 1700]) assert.ok(Math.abs(sky.at(t).temp - clock(t) / 60) < 0.05, `${t}: ${sky.at(t).temp}`);
+  }
+
+  // A shop that shuts at two shuts an hour sooner on the one night and an hour later on the other.
+  for (const [day, till] of [[spring, 1500], [autumn, 1620], [date, 1560]]) {
+    const late = { ...catford, shops: catford.shops.map((s) => (s.hours && !s.hours.always ? { ...s, hours: { ...s.hours, shuts: 1560 } } : { ...s, open: null })) }, afternoon = createAfternoon(late, day), seat = [...late.seats.keys()].find((s) => afternoon.front(s, 0, 1300));
+    assert.ok(afternoon.front(seat, 0, till - 1) && !afternoon.front(seat, 0, till), `${till}`);
+    assert.equal(afternoon.litTill(seat), till);
+  }
+});
+
+test("on those nights a bus of the hour that is left out does not go, and one of the hour that comes round again goes twice", () => {
+  const table = (day) => createTimetable({ stops: [{}], routes: [{ number: "N1", calls: [[0, 0]], days: { mfngsu: pack([30, 75, 105, 135, 600]) } }] }, day).between(1440, 1700).map(({ at }) => at);
+  assert.deepEqual(table(date), [1470, 1515, 1545, 1575]);
+  assert.deepEqual(table(spring), [1470, 1515], "the quarter past one is not there, and the quarter past two is an hour sooner");
+  assert.deepEqual(table(autumn), [1470, 1515, 1545, 1575, 1605, 1635]);
+});
+
+test("the time that it is on those nights is the time that has gone by", () => {
+  const { Date: Clock } = globalThis, now = (...utc) => { const ms = Clock.UTC(...utc); globalThis.Date = class extends Clock { constructor(...a) { if (a.length) super(...a); else super(ms); } static now() { return ms; } }; try { return present(); } finally { globalThis.Date = Clock; } };
+  assert.deepEqual(now(2026, 2, 29, 0, 59, 30), { date: spring, t: 1499.5, night: true });
+  assert.deepEqual(now(2026, 2, 29, 1, 15), { date: spring, t: 1515, night: true });
+  assert.deepEqual(now(2026, 9, 25, 0, 15), { date: autumn, t: 1515, night: true });
+  assert.deepEqual(now(2026, 9, 25, 1, 15), { date: autumn, t: 1575, night: true }, "a quarter past one for the second time");
+  assert.deepEqual(now(2026, 9, 25, 2, 15), { date: autumn, t: 1635, night: true });
 });

@@ -93,8 +93,8 @@ counts as comfortable nor costs anything else. Being at a counter is being on fo
 A sitting of today keeps the time outside, on the bench, on foot and from above, and stands still while it is paused or the page is
 hidden. What slow frames lose is made up by a clock that goes a quarter quicker until it is right. Once it is more than a minute and a half out, by hurrying, by setting the clock or by coming back to it later, "Back to now"
 beside the clock takes the same bench, with everything on it, to the present time and weather. Nothing counts for the time
-jumped, and a stretch that was sat through before going back (`had` in `sim/round.js`) does not count again. If the present is
-another day, the first one is ended with its card.
+jumped, and a stretch that was sat through before going back (`had` in `sim/round.js`) does not count again, whether the present was gone back to
+or the clock was turned back by hand. If the present is another day, the first one is ended with its card.
 
 An afternoon whose time was set by hand goes on like any other, and its postcard too, but it is never a best score:
 turning the clock shows the shade to come. The first touch counts, even if the clock is put back, and so does a `t` in an
@@ -127,7 +127,8 @@ that off, and reduced motion never has it.
 ### After sunset
 
 The sun goes down on whoever is there, and nothing stops. The afternoon is settled at that minute (`well` in
-`sim/round.js`), which is when its best is kept, so staying on never beats it; the minutes after it are counted apart, as `late`. The sitting is over when somebody goes home.
+`sim/round.js`), which is when its best is kept, so staying on never beats it; the minutes after it are counted apart, as `late`. What it was settled as, and
+under which sky, is kept with the sitting (`settled` in `main.js`), so that going on with it under another forecast does not settle it again. The sitting is over when somebody goes home.
 
 There is no sun to be out of at night, so what makes a sitter cold is the temperature of the hour (`nip` in
 `sim/things.js`): never on a warm night, after about 40 minutes at ten degrees and after 10 at freezing. Any one of these keeps it
@@ -136,9 +137,13 @@ that is out, music, or a shop front with its lights on within twelve metres. A c
 for whatever is left of its 25 minutes. `sim/hours.js` says which fronts are lit.
 
 `state.t` goes on past 1440 at midnight, in the minutes of the day that the afternoon belongs to, until `afternoon.dawn`.
-`afternoon.wall` is what a clock says at such a minute, which on two nights of the year is an hour out from that, and
-`afternoon.dateAt` the date. At dawn the card is posted and the next day begins on the same bench with everything on it
-(`tomorrow`). A page opened between sunset and sunrise offers the night that is going on, at the time that it is (`present` in `afternoons.js`).
+They are minutes that go by, and on two nights of the year the clocks part from them. `clocksOf` in `sim/sun.js` turns one into the other:
+`afternoon.wall` is what a clock says at such a minute, `afternoon.clock` the same counted on past 1440, as the hours of shops and of the weather are, and
+`afternoon.dateAt` the date. The buses of the hour that is left out in March do not go, and those of the hour that comes round again in October go twice.
+
+At dawn the card is posted and the next day begins on the same bench with everything on it
+(`tomorrow`). It is on the device before it is drawn, so a page that goes meanwhile has it to go on with. A walk that it gets light on is
+yesterday's until then and today's after it. A page opened between sunset and sunrise offers the night that is going on, at the time that it is (`present` in `afternoons.js`).
 
 Regulars keep their own hours and go home at them. Somebody else comes by now and then, until eleven at night in the park and half past two
 in the town (`planDay`), and tells a sitter which bench has the last light by it (`litTill` in `sim/afternoon.js`). The birds
@@ -160,7 +165,7 @@ An empty can, cup or box, a wrapper, orange peel and the end of a rollup stay on
 Nothing depends on it and nothing is counted. `sim/lob.js` has the flight, with half of the day's wind in it, and the rim, and says
 which bins can be reached from which end of a bench (`binFor`): within the hardest throw of that thing, no further round
 than a head turns, and with nothing tall in the way. What misses rolls to rest by its shape and the slope, so a can goes further than
-a cup or a peel, and a strong wind moves what is empty until something stops it. The furthest wants about three quarters
+a cup or a peel, and a strong wind moves what is empty until something stops it, a bin like anything else. The furthest wants about three quarters
 of the strength there is, let go within a tenth of a second.
 What misses lies where it stops, and a crow may walk over to look at it. A neighbour has one line for the first that goes
 in and one for the first that does not. A bin marked as a `guess` in `pipeline/bins.mjs` is drawn, but no bench offers to have
@@ -698,7 +703,7 @@ a front, a wall or a thing that is added to one of the tables above takes the pl
 
 `strolls` in the scene are the lines people walk along on the two footways. `pipeline/strolls.mjs` finds them last of all, from everything that
 stands in the way, so a new thing on the paving only needs the data made again. `sim/strollers.js` moves people along them
-and round each other, and `draw/passers.js` keeps up to seven about, fewer after dark and in the rain.
+and round each other, by a way that has room for them at every step, and `draw/passers.js` keeps up to seven about, fewer after dark and in the rain.
 
 `beyond` in the scene is not a guess. It is the buildings of the map for 180 m past the eastern edge, which show between the towers.
 

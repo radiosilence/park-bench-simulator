@@ -127,19 +127,19 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
   function front(seat, e, t, side = sides[seat]) {
     if (t < sunset) return null;
     const near = (fronts[seat][spot(seat, e, side)] ??= (({ x, y }) => frontsOf(world).map((f) => ({ ...f, far: Math.hypot(f.x - x, f.y - y) })).filter((f) => f.far < CLOSE).sort((a, b) => a.far - b.far))(spots[seat][apart[seat] ? side : 0][e]));
-    return near.find((f) => isLit(f.shop, t)) ?? null;
+    return near.find((f) => isLit(f.shop, day.clock(t))) ?? null;
   }
   /** By when the last light close to a bench is out, at whichever end of it: `dawn` for one that never is, and 0 where there is none. */
   function litTill(seat) {
     let last = 0;
-    for (const e of [0, 1]) { front(seat, e, sunset); for (const { shop } of fronts[seat][spot(seat, e, sides[seat])]) { const till = shop.hours?.always ? dawn : shop.hours?.shuts ?? 1080; if (isLit(shop, till - 1)) last = Math.max(last, till); } }
+    for (const e of [0, 1]) { front(seat, e, sunset); for (const { shop } of fronts[seat][spot(seat, e, sides[seat])]) { const shuts = shop.hours?.shuts ?? 1080, till = shop.hours?.always ? dawn : day.when(shuts)[0] ?? shuts; if (isLit(shop, day.clock(till - 1))) last = Math.max(last, till); } }
     return Math.min(dawn, last);
   }
   /** Whether a lamp or a shop has its light on somebody there. */
   function lamplit(seat, e, t, side = sides[seat]) {
     if (t < sunset) return false;
     const { x, y } = spots[seat][apart[seat] ? side : 0][e], here = (lamps[seat * 4 + spot(seat, e, side)] ??= lightsAt(world, x, y));
-    return here.some((l) => !l.shop || isLit(l.shop, t));
+    return here.some((l) => !l.shop || isLit(l.shop, day.clock(t)));
   }
   const DRY = 0.85; // as good as a roof
   /** What it is like to sit there: `sun`, `leaves` or `shade` while the sun is out, `cloud`, `dark` once it has set, or `rain` and `dry` for out in it and under something. */
@@ -185,8 +185,8 @@ export function createAfternoon(world, date, { start, minutes: length = LENGTH, 
   for (let s = 0; s < n; s++) for (let e = 0; e < 2; e++) for (let t = sunset; t > last.t; t--) if (at(s, e, t) === SUN) { last = { seat: s, end: e, t }; break; }
   return {
     world, day, date, leaf, start: from, sunrise, sunset, dawn, minutes: Math.max(0, sunset - from), seats: n,
-    /** What a clock says at a minute, and the date it is by then. */
-    wall: day.wall, dateAt: (t) => (t < 1440 ? date : day.next),
+    /** What a clock says at a minute, round from midnight and as the hours of shops are counted, and the date it is by then. */
+    wall: day.wall, clock: day.clock, dateAt: (t) => (t < 1440 ? date : day.next),
     front, lamplit, litTill, dark: (t) => t >= sunset,
     /** The weather at a minute, or null where none is known. */
     air: (t) => now(t) ?? null,

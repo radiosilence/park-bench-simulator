@@ -81,8 +81,8 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
     for (let h = 24; h < 48; h++) { const v = hours[k]?.[h]; line.push(Number.isFinite(v) ? v : line[23] === null ? null : line[23] - (k === "temp" ? Math.min(COOLS.most, (h - 23) * COOLS.hour) : 0)); }
     return [k, line];
   }));
-  /** A value between two hours. Sums and means belong to the middle of the hour before. */
-  const read = (k, t, late = 0) => { const h = clamp(t / 60 + late, 0, 47), i = Math.min(46, h | 0), a = list[k][i], b = list[k][i + 1]; return a === null || b === null ? a ?? b : mix(a, b, h - i); };
+  /** A value between two hours, which are those of the clock. Sums and means belong to the middle of the hour before. */
+  const read = (k, t, late = 0) => { const h = clamp(day.clock(t) / 60 + late, 0, 47), i = Math.min(46, h | 0), a = list[k][i], b = list[k][i + 1]; return a === null || b === null ? a ?? b : mix(a, b, h - i); };
   // Showers come and go within an hour, by the same dice for everybody.
   const knots = Array.from({ length: 200 }, rnd), wave = (u) => { const i = Math.floor(u); return mix(knots[i % 200], knots[(i + 1) % 200], smooth(0, 1, u - i)); };
 
@@ -98,7 +98,7 @@ export function createSky(date, { hours, before = {}, fixed = {} }, name = `${da
     if (wet) cover = Math.max(cover, mix(0.8, 1, smooth(0.1, 1.5, rain + snow * 2)));
     const temp = read("temp", t), humid = read("humid", t), wind = read("wind", t) / 3.6, gust = Math.max(wind * 1.25, (read("gust", t, 0.5) ?? read("wind", t) * 1.8) / 3.6);
     // The way it blows, turned the short way round from hour to hour.
-    const i = Math.min(46, (t / 60) | 0), a = list.from[i], turn = ((((list.from[i + 1] - a) % 360) + 540) % 360) - 180, to = ((a + turn * (t / 60 - i) + 180) * Math.PI) / 180;
+    const hour = day.clock(t) / 60, i = Math.min(46, hour | 0), a = list.from[i], turn = ((((list.from[i + 1] - a) % 360) + 540) % 360) - 180, to = ((a + turn * (hour - i) + 180) * Math.PI) / 180;
     const sight = read("sight", t), damp = smooth(91, 100, humid) * smooth(5.5, 1.5, wind) * 0.75;
     // A still, damp night lays mist along the ground until the sun is well up, and so does a shower once it is over.
     const still = smooth(3.6, 0.8, wind), layer = Math.max(still * smooth(88, 98, humid) * (1 - 0.6 * low) * smooth(0.24, 0.06, middle), 0.6 * still * smooth(84, 95, humid) * smooth(150, 30, lastRain) * smooth(0, 15, lastRain));

@@ -133,11 +133,11 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
       stops.settle(seat, bustle(plate.uHour.value).waiting, walked);
       walked = false;
     },
-    /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere, `others` gives everybody else on foot, and `air` is how dark and how wet it is. */
-    drive(dt, camera, others, air) {
+    /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere, `others` gives everybody else on foot, `air` is how dark and how wet it is, and `minute` which of the day it is, whatever the clocks say. */
+    drive(dt, camera, others, air, minute) {
       const about = bustle(plate.uHour.value);
       shutters.show(plate.uHour.value, counters.find((c) => c.group.visible)?.shop);
-      traffic.clock(plate.uHour.value, ({ x, y, z }, reach = Infinity) => {
+      traffic.clock(minute, ({ x, y, z }, reach = Infinity) => {
         const away = Math.hypot(x - camera.position.x, y + camera.position.z);
         return away > reach || (away > 60 && !frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, z + 2, -y), 8)));
       });

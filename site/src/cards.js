@@ -3,9 +3,9 @@ import { SUN, DAPPLE } from "./sim/shade.js";
 import { HELD, CLOUD, RAIN, DARK, LAMP } from "./sim/things.js";
 import { CARD } from "./skywords.js";
 import { CARD as NIGHT, DOZED_CARD } from "./nightwords.js";
-import { PLACES } from "./afternoons.js";
+import { PLACES, saysOf } from "./afternoons.js";
 import { cardLine } from "./birdwords.js";
-import { isDate, dayAfter } from "./sim/sun.js";
+import { isDate } from "./sim/sun.js";
 import { clockWords, dateWords, spokenTime, seatWords, listed, tallyWords, MET } from "./words.js";
 
 const W = 1500, H = 1000, INK = "#24384c", PAPER = "#fbf7ec", SOFT = "#6d7b86";
@@ -61,7 +61,8 @@ export function paintFront({ place, date, t, picture }) {
   paintWord(ctx, PLACES[place], edge, 930, 62);
   ctx.textAlign = "right";
   ctx.font = face(30, 600);
-  ctx.fillText(`${dateWords(t < 1440 ? date : dayAfter(date))}, ${clockWords(t)}`, W - edge, 892);
+  const says = saysOf(date, t);
+  ctx.fillText(`${dateWords(says.date)}, ${clockWords(says.clock)}`, W - edge, 892);
   ctx.font = face(17);
   ctx.fillStyle = SOFT;
   ctx.textAlign = "left";
