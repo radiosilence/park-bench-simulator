@@ -1,0 +1,190 @@
+import * as THREE from "three";
+import { PLATE_GLSL } from "./plate.js";
+import { GROUND, SOLID, CROWN, UNDER } from "../sim/world.js";
+
+const NEAR = 62; // metres of closely drawn leaves around the seat
+
+/** Four cut-paper sprays of leaves on one sheet. */
+function spraySheet() {
+  const size = 1024, half = size / 2, canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
+  const ctx = canvas.getContext("2d");
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let v = 0; v < 4; v++) {
+    const ox = (v % 2) * half + half / 2, oy = (v >> 1) * half + half / 2, count = [150, 120, 170, 100][v];
+    for (let i = 0; i < count; i++) {
+      const a = rnd() * 6.283, r = Math.sqrt(rnd()) * half * 0.4, x = ox + Math.cos(a) * r, y = oy + Math.sin(a) * r * 0.86;
+      const len = half * (0.062 + rnd() * 0.035), wide = len * (0.36 + rnd() * 0.16);
+      ctx.fillStyle = ["#200", "#800", "#800", "#f00"][Math.floor(rnd() * 4)];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a + (rnd() - 0.5) * 1.9);
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.5, 0);
+      ctx.bezierCurveTo(-len * 0.2, -wide, len * 0.35, -wide * 0.8, len * 0.62, 0);
+      ctx.bezierCurveTo(len * 0.35, wide * 0.8, -len * 0.2, wide, -len * 0.5, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Which tree each patch of canopy belongs to, so that a crown keeps one colour. */
+function treeFinder(world) {
+  const cell = 12, grid = new Map();
+  world.trees.forEach(([x, y, , spread], i) => {
+    const k = `${(x / cell) | 0},${(y / cell) | 0}`;
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push([x + 0.5, y + 0.5, Math.max(1, spread), i]);
+  });
+  return (x, y) => {
+    let best = 0, near = Infinity;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [tx, ty, s, i] of grid.get(`${((x / cell) | 0) + a},${((y / cell) | 0) + b}`) ?? []) {
+      const d = Math.hypot(tx - x, ty - y) / s;
+      if (d < near) [near, best] = [d, i];
+    }
+    return best;
+  };
+}
+
+/**
+ * The crowns are not modelled. Every spray of leaves sits on the scanned canopy itself, on its top, its underside and
+ * its open sides, so what a sitter sees against the sky is what the shade is calculated from.
+ */
+export function createLeaves(world, plate, palette, { far = 2.6 } = {}) {
+  const { field, w, h } = world, treeAt = treeFinder(world), sheet = spraySheet();
+  const hash = (a, b, k = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const hue = (tree) => { const r = hash(tree, 3); return palette.leaves[r < 0.3 ? 0 : r < 0.52 ? 1 : r < 0.74 ? 2 : r < 0.83 ? 3 : r < 0.95 ? 4 : 5]; };
+
+  const material = (isNear) => new THREE.ShaderMaterial({
+    uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      ${PLATE_GLSL.replaceAll("fwidth", "abs")}
+      attribute vec4 spray; // position and size
+      attribute vec4 paper; // colour and a random number
+      uniform float uKeep;
+      varying vec2 vCell; varying vec3 vColour; varying float vTone;
+      void main() {
+        vec3 at = spray.xyz;
+        float d = distance(at, cameraPosition), size = spray.w, r = paper.a;
+        ${isNear ? "bool drop = d < 1.7;" : `
+        float fromSeat = distance(at.xz, uSeat.xz), keep = clamp(150.0 / d, 0.16, 1.0);
+        bool drop = (uSeat.y > 0.0 && fromSeat < ${NEAR.toFixed(1)}) || fract(r * 91.7) > keep;
+        size *= mix(1.0, 1.0 / sqrt(keep), 0.85);`}
+        float angle = r * 6.283;
+        vec2 corner = position.xy * size;
+        corner = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * corner;
+        vec4 eye = viewMatrix * vec4(at, 1.0);
+        eye.xy += corner;
+        gl_Position = drop ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;
+        float v = floor(fract(r * 17.3) * 4.0);
+        vCell = (position.xy + 0.5) * 0.5 + 0.5 * vec2(mod(v, 2.0), floor(v / 2.0));
+
+        vec2 plan = vec2(at.x, -at.z);
+        vec4 s = shadeHeights(plan);
+        float reach = at.y - texture2D(uField, plan / uWorld).r;
+        float deep = max(s.a, s.r) - reach;
+        // One sheet of paper is all sun, half, or all shade.
+        float ink = deep < 0.05 ? 0.0 : deep < 0.9 ? 0.55 : 1.0;
+        ink = mix(ink, smoothstep(-0.3, 1.3, deep), 0.35);
+        vec3 c = paper.rgb;
+        float through = max(dot(normalize(at - cameraPosition), uSunDir), 0.0);
+        c = mix(c, uGlow, (1.0 - ink) * (0.12 + 0.45 * through * through));
+        vec3 printed = plate(c, ink, hazeStep(d));
+        vTone = 0.17 * (1.0 - hazeStep(d));
+        // Deep inside, the ink has been over it twice.
+        printed *= mix(vec3(1.0), uInk * 1.45, smoothstep(2.0, 5.0, deep) * 0.62 * (1.0 - hazeStep(d)));
+        vColour = printed;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uSheet;
+      varying vec2 vCell; varying vec3 vColour; varying float vTone;
+      void main() {
+        vec4 leaf = texture2D(uSheet, vCell);
+        float a = leaf.a;
+        a = clamp((a - 0.42) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0);
+        if (a < 0.08) discard;
+        gl_FragColor = vec4(vColour * (1.0 + (leaf.r / max(leaf.a, 0.1) - 0.5) * vTone * 2.0), a);
+      }`,
+  });
+
+  function mesh(isNear) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.instanceCount = 0;
+    const m = new THREE.Mesh(g, material(isNear));
+    m.frustumCulled = false;
+    return m;
+  }
+  const colour = new THREE.Color();
+  function fill(target, sprays) {
+    const place = new Float32Array(sprays.length * 4), paper = new Uint8Array(sprays.length * 4);
+    sprays.forEach(([x, y, z, size, tree, r], i) => {
+      place.set([x, z, -y, size], i * 4);
+      const jitter = 0.86 + 0.24 * hash(i, r);
+      colour.copy(hue(tree)).multiplyScalar(jitter);
+      paper.set([Math.min(255, colour.r * 255), Math.min(255, colour.g * 255), Math.min(255, colour.b * 255), r * 255], i * 4);
+    });
+    target.geometry.setAttribute("spray", new THREE.InstancedBufferAttribute(place, 4));
+    target.geometry.setAttribute("paper", new THREE.InstancedBufferAttribute(paper, 4, true));
+    target.geometry.instanceCount = sprays.length;
+  }
+
+  const at = (c, r, layer) => field[(Math.min(h - 1, Math.max(0, r)) * w + Math.min(w - 1, Math.max(0, c))) * 4 + layer];
+  const thick = (c, r) => at(c, r, CROWN) - at(c, r, UNDER);
+
+  // Whatever is solid but no building is a hedge, a bush or a bin, and casts a shade that needs something to cast it.
+  const built = new Uint8Array(w * h);
+  for (const { p } of world.buildings) {
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+    for (let r = Math.max(0, Math.floor(Math.min(...ys)) - 1); r <= Math.min(h - 1, Math.max(...ys) + 1); r++)
+      for (let c = Math.max(0, Math.floor(Math.min(...xs)) - 1); c <= Math.min(w - 1, Math.max(...xs) + 1); c++) built[r * w + c] = 1;
+  }
+  const scrub = (c, r) => (built[r * w + c] ? 0 : at(c, r, SOLID) - at(c, r, GROUND));
+
+  /** Sprays over the canopy around a point, from every scanned cell. */
+  function closeSprays(x, y) {
+    const out = [];
+    for (let r = Math.floor(y - NEAR); r <= y + NEAR; r++) for (let c = Math.floor(x - NEAR); c <= x + NEAR; c++) {
+      if (c < 0 || r < 0 || c >= w || r >= h || Math.hypot(c + 0.5 - x, r + 0.5 - y) > NEAR) continue;
+      const bush = scrub(c, r);
+      if (bush > 0.3) for (let z = Math.min(0.25, bush / 2), k = 0; z < bush && k < 6; z += 0.4, k++) for (let j = 0; j < 3; j++)
+        out.push([c + 0.5 + (1.1 - 0.7 * z / bush) * (hash(c, r, k * 9 + j) - 0.5), r + 0.5 + (1.1 - 0.7 * z / bush) * (hash(r, c, k * 9 + j) - 0.5), at(c, r, GROUND) + z, (0.95 - 0.35 * z / bush) * (0.8 + 0.4 * hash(c, r, j)), c * 7 + r, hash(c, k + r, j)]);
+      if (thick(c, r) < 0.6) continue;
+      const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = treeAt(c + 0.5, r + 0.5);
+      let low = crown, rim = false;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (thick(c + dc, r + dr) < 0.6) { rim = true; low = under; } else low = Math.min(low, at(c + dc, r + dr, CROWN));
+      }
+      const put = (z, k, size) => out.push([c + hash(c, r, k) * 1.1, r + hash(r, c, k) * 1.1, z + (hash(c + r, c - r, k) - 0.5) * 0.7, size * (0.8 + 0.5 * hash(c, r, k + 9)), tree, hash(c * 3, r * 5, k)]);
+      put(crown - 0.35, 1, 1.9);
+      for (let z = crown - 1.4; z > low; z -= 1.25) put(z, z, 1.8);
+      // The ceiling hangs lower between the limbs and lifts at its edge.
+      const lift = rim ? 0.9 : 0;
+      put(under + lift + 0.5 * hash(c, r, 21), 2, 1.7);
+      put(under + lift + 1.1 + 0.8 * hash(c, r, 22), 3, 1.9);
+    }
+    return out;
+  }
+
+  const close = mesh(true), distant = mesh(false);
+  const sprays = [];
+  for (let y = far / 2; y < h; y += far) for (let x = far / 2; x < w; x += far) {
+    const px = x + (hash(x, y, 1) - 0.5) * far, py = y + (hash(x, y, 2) - 0.5) * far, c = px | 0, r = py | 0;
+    if (thick(c, r) < 0.8) continue;
+    const crown = at(c, r, CROWN), under = at(c, r, UNDER), tree = treeAt(px, py);
+    sprays.push([px, py, crown - 0.9, far * 1.75, tree, hash(x, y, 3)]);
+    let open = false;
+    for (const [dc, dr] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) open ||= thick(c + dc, r + dr) < 0.6;
+    if (open) sprays.push([px, py, (crown + under) / 2 + 0.4, far * 1.6, tree, hash(x, y, 4)]);
+  }
+  fill(distant, sprays);
+
+  const group = new THREE.Group();
+  group.add(close, distant);
+  return { group, settle(x, y) { fill(close, closeSprays(x, y)); }, counts: () => [close.geometry.instanceCount, distant.geometry.instanceCount] };
+}

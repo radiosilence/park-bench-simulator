@@ -1,0 +1,216 @@
+import * as THREE from "three";
+import { PLATE_GLSL } from "./plate.js";
+import { heightAt, isLeafy } from "../sim/world.js";
+
+/** Paths in red, water in green, tarmac in blue; the shader cuts each at half strength, so edges stay sharp up close. */
+function drawPlan(world, canvas, x0, y0, span) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: false }), k = canvas.width / span;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const trace = (pts, close) => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"]((x - x0) * k, canvas.height - (y - y0) * k));
+    if (close) ctx.closePath();
+  };
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.globalCompositeOperation = "lighten";
+  const widths = { road: ["#00f", 7], service: ["#00f", 4], rail: ["#00f", 5], path: ["#f00", 2.4] };
+  for (const line of world.lines) {
+    const [colour, width] = widths[line.k];
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = Math.max(1.2, width * k);
+    trace(line.p);
+    ctx.stroke();
+  }
+  for (const area of world.areas) if (area.k === "parking" || area.k === "sand") { trace(area.p, true); ctx.fillStyle = area.k === "sand" ? "#f00" : "#00f"; ctx.fill(); }
+  ctx.fillStyle = "#0f0";
+  for (const pond of world.water) { trace(pond, true); ctx.fill(); }
+}
+
+const planTexture = (canvas) => {
+  const t = new THREE.CanvasTexture(canvas);
+  t.anisotropy = 8;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
+};
+const canvasOf = (size) => Object.assign(document.createElement("canvas"), { width: size, height: size });
+export const PLAN_SPAN = 140;
+
+export function createGround(world, plate, palette, { cells = 200 } = {}) {
+  const farPlan = canvasOf(2048), nearPlan = canvasOf(2048);
+  drawPlan(world, farPlan, 0, 0, Math.max(world.w, world.h));
+  const uniforms = {
+    ...plate,
+    uFarPlan: { value: planTexture(farPlan) }, uNearPlan: { value: planTexture(nearPlan) }, uPlanBox: { value: new THREE.Vector4(0, 0, PLAN_SPAN, PLAN_SPAN) },
+    uCentre: { value: new THREE.Vector2() }, uReach: { value: 1500 },
+    uLawn: { value: palette.lawn }, uLawnDark: { value: palette.lawnDark }, uRough: { value: palette.rough }, uFloor: { value: palette.floor },
+    uPath: { value: palette.path }, uRoad: { value: palette.road }, uWater: { value: palette.water },
+    uLeafA: { value: palette.leaves[3] }, uLeafB: { value: palette.leaves[5] },
+  };
+
+  // One square sheet whose cells grow with distance from the viewer, lifted to the scan on the graphics card.
+  const sheet = new THREE.PlaneGeometry(2, 2, cells, cells);
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      uniform sampler2D uField; uniform vec2 uCentre, uWorld; uniform float uReach;
+      varying vec3 vWorld;
+      void main() {
+        vec2 s = position.xy;
+        vec2 at = uCentre + sign(s) * (abs(s) * 26.0 + pow(abs(s), vec2(4.0)) * (uReach - 26.0));
+        float y = texture2D(uField, clamp(at, vec2(0.5), uWorld - 0.5) / uWorld).r;
+        vWorld = vec3(at.x, y, -at.y);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      ${PLATE_GLSL}
+      uniform sampler2D uFarPlan, uNearPlan;
+      uniform vec4 uPlanBox;
+      uniform vec3 uLawn, uLawnDark, uRough, uFloor, uPath, uRoad, uWater, uLeafA, uLeafB;
+      varying vec3 vWorld;
+      float cut(float v) { float w = max(fwidth(v), 0.004) * 0.8; return smoothstep(0.5 - w, 0.5 + w, v); }
+
+      vec3 mirror(vec3 from, vec3 dir) {
+        vec3 c = skyColour(dir);
+        float t = 2.0;
+        for (int i = 0; i < 30; i++) {
+          vec3 p = from + dir * t;
+          vec4 f = texture(uField, vec2(p.x, -p.z) / uWorld);
+          if (f.b - f.a > 0.5 && p.y < f.b) {
+            float lit = step(p.y - f.r, shadeHeights(vec2(p.x, -p.z)).a);
+            return plate(mix(uLawnDark, uLeafA, 0.25 * hash21(floor(p.xz * 0.2))), 0.55 + 0.4 * lit, hazeStep(t) * 0.8);
+          }
+          if (p.y < max(f.g, f.r)) return plate(uLawn, 0.35, hazeStep(t));
+          t *= 1.17;
+        }
+        return c;
+      }
+
+      void main() {
+        vec2 at = vec2(vWorld.x, -vWorld.z);
+        float d = distance(vWorld, cameraPosition);
+        // A cutter's hand wanders a few centimetres.
+        vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35 + (vec2(noise2(at * 7.0), noise2(at * 7.0 + 9.0)) - 0.5) * 0.08;
+        vec2 near = (at - uPlanBox.xy) / uPlanBox.zw;
+        bool close = min(min(near.x, near.y), min(1.0 - near.x, 1.0 - near.y)) > 0.01;
+        vec3 plan = close ? texture(uNearPlan, near + wander / uPlanBox.zw).rgb : texture(uFarPlan, (at + wander) / max(uWorld.x, uWorld.y)).rgb;
+        vec4 f = texture(uField, at / uWorld);
+        float path = cut(plan.r), water = cut(plan.g), road = cut(plan.b);
+        float wood = f.b - f.a;
+        float fine = 1.0 - smoothstep(18.0, 45.0, d);
+
+        vec3 paper = mix(uLawn, uLawnDark, smoothstep(0.49, 0.51, noise2(at * 0.21) * 0.65 + noise2(at * 0.9) * 0.35));
+        float litter = noise2(at * 0.23 + 5.0) * 0.6 + noise2(at * 1.3) * 0.25 + noise2(at * 6.0) * 0.06 + min(wood, 8.0) * 0.034 - 0.05, lw = max(fwidth(litter), 0.004);
+        litter = smoothstep(0.62 - lw, 0.62 + lw, litter);
+        paper = mix(paper, uFloor, litter);
+        // Short strokes for grass, gone before they could shimmer.
+        vec2 g = at * vec2(9.0, 5.0); vec2 cell = floor(g); vec2 in1 = fract(g) - 0.5;
+        float stroke = step(abs(in1.x + (hash21(cell) - 0.5) * 0.6), 0.07) * step(abs(in1.y), 0.36) * step(0.45, hash21(cell + 3.0));
+        paper = mix(paper, paper * 0.86, stroke * fine * smoothstep(3.0, 7.0, d) * (1.0 - litter));
+        paper = mix(paper, uPath, path);
+        paper = mix(paper, uRoad, road);
+        // Grit on the path, and fallen leaves over everything.
+        vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
+        paper = mix(paper, paper * 0.86, path * fine * step(0.955, hash21(grit)) * step(length(gf), 0.14 + 0.3 * hash21(grit + 4.0)));
+        vec2 lc = floor(at * 3.2); vec2 lf = fract(at * 3.2) - 0.5; float lr = hash21(lc + 17.0);
+        vec2 off = vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 - 0.3; float turn = lr * 6.283;
+        vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - off);
+        float leaf = step(length(lp * vec2(1.0, 2.1)), 0.17) * step(1.0 - (0.12 + 0.35 * smoothstep(0.0, 3.0, wood)), hash21(lc + 5.0)) * (1.0 - smoothstep(14.0, 30.0, d));
+        paper = mix(paper, lr > 0.5 ? uLeafA : uLeafB, leaf);
+
+        float ink = max(shadeInk(vWorld, 0.0), d < 25.0 ? smallInk(vWorld) : 0.0);
+        vec3 c = plate(paper, ink, hazeSmooth(d));
+
+        if (water > 0.0) {
+          vec3 v = normalize(vWorld - cameraPosition);
+          // Ripples are flat cuts, level with the horizon wherever you look from.
+          vec2 r = vec2(atan(v.x, -v.z) * 14.0, length(vWorld.xz - cameraPosition.xz));
+          float ripple = noise2(vec2(r.x * 0.55 + uClock * 0.05, r.y * 1.5 - uClock * 0.13)) - 0.5;
+          float chop = noise2(vec2(r.x * 1.9 - uClock * 0.08, r.y * 4.2)) - 0.5;
+          float calm = 1.0 - smoothstep(0.0, 0.7, fwidth(r.y) * 2.0);
+          vec3 m = reflect(v, vec3(0.0, 1.0, 0.0));
+          m.x += ripple * 0.10; m.y = abs(m.y + ripple * 0.10 + chop * 0.09 * calm) + 0.012;
+          m = normalize(m);
+          vec3 w = mix(mirror(vWorld + vec3(0.0, 0.05, 0.0), m), uWater * uSunTint, 0.2);
+          float s = dot(normalize(vec3(m.x, 0.0, m.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z)));
+          float dash = noise2(vec2(r.x * 2.6 + uClock * 0.1, r.y * 3.6 - uClock * 0.35)) * 0.7 + noise2(vec2(r.x * 7.0, r.y * 6.0 + uClock * 0.2)) * 0.3;
+          float line = mix(0.74, 0.42, smoothstep(0.9, 0.998, s)), sw = max(fwidth(dash), 0.02);
+          float sparkle = smoothstep(line - sw, line + sw, dash) * smoothstep(0.82, 0.96, s + (noise2(r * vec2(0.4, 2.0)) - 0.5) * 0.12);
+          w = mix(w, mix(uGlow, vec3(1.0), 0.6), sparkle * (1.0 - ink) * 0.95);
+          c = mix(c, w, water);
+        }
+
+        // Look back: the present edge stays behind in chalk.
+        if (uChalk > 0.0) {
+          vec2 n = (at - uNearBox.xy) / uNearBox.zw;
+          vec4 e = texture(uNearB, n);
+          float a = max(e.r, e.g), w = fwidth(a);
+          float line = 1.0 - smoothstep(1.2, 2.2, abs(a) / max(w, 1e-4));
+          c = mix(c, vec3(1.0, 0.98, 0.92), line * uChalk * step(w, 0.6) * step(0.25, noise2(at * 9.0)) * (1.0 - smoothstep(20.0, 45.0, d)));
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(sheet, material);
+  mesh.frustumCulled = false;
+
+  // Tufts near the seat, each one wholly in sun or in shade, so the edge of the shade is made of grass.
+  const TUFTS = 15000, blade = [];
+  for (let b = 0; b < 4; b++) {
+    const a = b * 1.7, lean = 0.05 + 0.03 * b, hgt = 0.1 + 0.035 * ((b * 7) % 4), bx = Math.cos(a) * 0.03, bz = Math.sin(a) * 0.03;
+    blade.push(bx - 0.008, 0, bz, bx + 0.008, 0, bz, bx + Math.cos(a) * lean, hgt, bz + Math.sin(a) * lean);
+  }
+  const tuftGeometry = new THREE.InstancedBufferGeometry();
+  tuftGeometry.setAttribute("position", new THREE.Float32BufferAttribute(blade, 3));
+  const roots = new THREE.InstancedBufferAttribute(new Float32Array(TUFTS * 4), 4);
+  tuftGeometry.setAttribute("root", roots);
+  const tufts = new THREE.Mesh(tuftGeometry, new THREE.ShaderMaterial({
+    uniforms, side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec4 root;
+      varying vec3 vRoot; varying float vTip, vKind;
+      void main() {
+        float a = root.w * 40.0, s = 0.55 + fract(root.w * 7.0) * 0.6;
+        vec3 p = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a)) * s;
+        vRoot = root.xyz; vTip = position.y; vKind = root.w;
+        gl_Position = projectionMatrix * viewMatrix * vec4(root.xyz + p, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      ${PLATE_GLSL}
+      uniform vec3 uLawn, uLawnDark, uRough;
+      varying vec3 vRoot; varying float vTip, vKind;
+      void main() {
+        float ink = max(shadeInk(vRoot, 0.05), smallInk(vRoot + vec3(0.0, 0.04, 0.0)));
+        vec3 paper = vKind > 0.8 ? uRough : vKind > 0.4 ? uLawn * 1.06 : uLawnDark * 0.93;
+        gl_FragColor = vec4(plate(paper, ink, hazeSmooth(distance(vRoot, cameraPosition))), 1.0);
+      }`,
+  }));
+  tufts.frustumCulled = false;
+
+  const group = new THREE.Group();
+  group.add(mesh, tufts);
+  return {
+    group, uniforms,
+    centre(x, y) { uniforms.uCentre.value.set(x, y); },
+    /** Redraws the fine plan and regrows the grass around a seat. */
+    settle(x, y) {
+      const x0 = x - PLAN_SPAN / 2, y0 = y - PLAN_SPAN / 2;
+      drawPlan(world, nearPlan, x0, y0, PLAN_SPAN);
+      uniforms.uNearPlan.value.needsUpdate = true;
+      uniforms.uPlanBox.value.set(x0, y0, PLAN_SPAN, PLAN_SPAN);
+      const px = nearPlan.getContext("2d").getImageData(0, 0, nearPlan.width, nearPlan.height).data, k = nearPlan.width / PLAN_SPAN;
+      let seed = 1 + Math.round(x * 13 + y * 7), n = 0;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let tries = 0; tries < TUFTS * 3 && n < TUFTS; tries++) {
+        const r = 0.5 + 21 * rnd() ** 0.8, a = rnd() * 6.283, tx = x + Math.cos(a) * r, ty = y + Math.sin(a) * r;
+        const i = ((nearPlan.height - 1 - Math.floor((ty - y0) * k)) * nearPlan.width + Math.floor((tx - x0) * k)) * 4;
+        if (px[i] + px[i + 1] + px[i + 2] > 90 || (isLeafy(world, tx, ty) && rnd() < 0.72)) continue;
+        roots.setXYZW(n++, tx, heightAt(world, tx, ty) - 0.01, -ty, rnd());
+      }
+      tuftGeometry.instanceCount = n;
+      roots.needsUpdate = true;
+    },
+  };
+}

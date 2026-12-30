@@ -1,0 +1,159 @@
+import * as THREE from "three";
+import { solidMaterial } from "./plate.js";
+import { heightAt } from "../sim/world.js";
+
+/** Collects triangles with one flat colour each; `base` is the ground a thing stands on. */
+export function builder() {
+  const position = [], normal = [], tint = [], base = [];
+  const api = {
+    tri(a, b, c, colour, ground = 0, na, nb, nc) {
+      if (!na) {
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
+        na = nb = nc = n.map((k) => k / l);
+      }
+      position.push(...a, ...b, ...c);
+      normal.push(...na, ...nb, ...nc);
+      for (let i = 0; i < 3; i++) { tint.push(colour.r, colour.g, colour.b); base.push(ground); }
+    },
+    quad(a, b, c, d, colour, ground, n) { api.tri(a, b, c, colour, ground, n, n, n); api.tri(a, c, d, colour, ground, n, n, n); },
+    /** A round limb through `points`, each [x, y, z, radius]. */
+    tube(points, colour, { sides = 10, ground = 0, squash = 1 } = {}) {
+      const rings = points.map((p, i) => {
+        const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+        const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+        const side = new THREE.Vector3().crossVectors(Math.abs(dir.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0), dir).normalize();
+        const up = new THREE.Vector3().crossVectors(dir, side);
+        return Array.from({ length: sides + 1 }, (_, k) => {
+          const t = (k / sides) * Math.PI * 2, n = side.clone().multiplyScalar(Math.cos(t)).addScaledVector(up, Math.sin(t) * squash);
+          return { p: [p[0] + n.x * p[3], p[1] + n.y * p[3], p[2] + n.z * p[3]], n: n.normalize().toArray() };
+        });
+      });
+      for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < sides; k++) {
+        const [a, b, c, d] = [rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]];
+        api.tri(a.p, b.p, c.p, colour, ground, a.n, b.n, c.n);
+        api.tri(a.p, c.p, d.p, colour, ground, a.n, c.n, d.n);
+      }
+    },
+    box(x, y, z, sx, sy, sz, colour, ground = 0) {
+      const g = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed(), p = g.attributes.position.array, n = g.attributes.normal.array;
+      for (let i = 0; i < p.length; i += 9) {
+        const at = (k) => [p[i + k] + x, p[i + k + 1] + y, p[i + k + 2] + z], m = [n[i], n[i + 1], n[i + 2]];
+        api.tri(at(0), at(3), at(6), colour, ground, m, m, m);
+      }
+    },
+    add(geometry, colour, matrix = new THREE.Matrix4()) {
+      const g = (geometry.index ? geometry.toNonIndexed() : geometry).applyMatrix4(matrix), p = g.attributes.position.array, n = g.attributes.normal.array;
+      for (let i = 0; i < p.length; i += 9) {
+        const at = (a, k) => [a[i + k], a[i + k + 1], a[i + k + 2]];
+        api.tri(at(p, 0), at(p, 3), at(p, 6), colour, 0, at(n, 0), at(n, 3), at(n, 6));
+      }
+    },
+    geometry() {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+      g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+      g.setAttribute("tint", new THREE.Float32BufferAttribute(tint, 3));
+      g.setAttribute("base", new THREE.Float32BufferAttribute(base, 1));
+      return g;
+    },
+  };
+  return api;
+}
+
+const WINDOWS = /* glsl */ `
+  if (abs(n.y) < 0.2 && vBase > 0.0) {
+    vec3 along = normalize(vec3(-n.z, 0.0, n.x));
+    vec2 q = vec2(dot(vWorld, along) / 3.1, (vWorld.y - ground) / 3.3), f = fract(q);
+    float pane = step(0.32, f.x) * step(f.x, 0.68) * step(0.3, f.y) * step(f.y, 0.78);
+    paper = mix(paper, vec3(0.52, 0.56, 0.58), pane * (1.0 - smoothstep(150.0, 400.0, d)));
+  }`;
+
+export function createBuildings(world, plate, palette) {
+  const b = builder();
+  world.buildings.forEach((house, i) => {
+    let ring = house.p.slice();
+    let area = 0;
+    ring.forEach(([x, y], k) => { const [u, v] = ring[(k + 1) % ring.length]; area += x * v - u * y; });
+    if (area < 0) ring.reverse();
+    if (Math.abs(area) < 16) return;
+    const mansion = house.name?.includes("Mansion"), z = house.z - world.minH, wall = mansion ? palette.mansion : i % 3 ? palette.wall : palette.roof.clone().lerp(palette.wall, 0.45);
+    // The scan's height is to the ridge, so the eaves sit a little lower.
+    const pitched = !mansion && house.h > 4, eave = z + house.h * (pitched ? 0.7 : 1), low = z - 1.5;
+    ring.forEach(([x, y], k) => {
+      const [u, v] = ring[(k + 1) % ring.length], l = Math.hypot(u - x, v - y) || 1, n = [(v - y) / l, 0, (u - x) / l];
+      b.quad([x, low, -y], [u, low, -v], [u, eave, -v], [x, eave, -y], wall, z + 1e-3, n);
+    });
+    const cap = THREE.ShapeUtils.triangulateShape(ring.map(([x, y]) => new THREE.Vector2(x, y)), []);
+    if (pitched && ring.length <= 8) {
+      // A ridge along the longer axis of the footprint.
+      let long = [1, 0], best = 0;
+      ring.forEach(([x, y], k) => { const [u, v] = ring[(k + 1) % ring.length], l = Math.hypot(u - x, v - y); if (l > best) { best = l; long = [(u - x) / l, (v - y) / l]; } });
+      const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length, cy = ring.reduce((a, p) => a + p[1], 0) / ring.length;
+      const s = ring.map(([x, y]) => (x - cx) * long[0] + (y - cy) * long[1]), t = ring.map(([x, y]) => -(x - cx) * long[1] + (y - cy) * long[0]);
+      const [s0, s1, t0, t1] = [Math.min(...s), Math.max(...s), Math.min(...t), Math.max(...t)], o = 0.3, top = z + house.h * 1.08, tm = (t0 + t1) / 2;
+      const at = (a, c, height) => [cx + a * long[0] - c * long[1], height, -(cy + a * long[1] + c * long[0])];
+      const colour = i % 4 ? palette.roof : palette.slate, e = eave - 0.1;
+      b.quad(at(s0 - o, t0 - o, e), at(s1 + o, t0 - o, e), at(s1 + o, tm, top), at(s0 - o, tm, top), colour, 0);
+      b.quad(at(s1 + o, t1 + o, e), at(s0 - o, t1 + o, e), at(s0 - o, tm, top), at(s1 + o, tm, top), colour, 0);
+      b.tri(at(s0, t1, e), at(s0, t0, e), at(s0, tm, top - 0.1), wall, 0);
+      b.tri(at(s1, t0, e), at(s1, t1, e), at(s1, tm, top - 0.1), wall, 0);
+    } else for (const [p, q, r] of cap) {
+      const at = (k) => [ring[k][0], eave, -ring[k][1]];
+      b.tri(at(p), at(q), at(r), palette.slate, 0, [0, 1, 0], [0, 1, 0], [0, 1, 0]);
+    }
+  });
+  const mesh = new THREE.Mesh(b.geometry(), solidMaterial(plate, { marks: WINDOWS }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+const BARK = /* glsl */ `
+  float ridge = noise2(vec2(atan(n.x, n.z) * 6.0 + vWorld.y * 0.35, vWorld.y * 1.3));
+  paper *= mix(1.0, 0.82, step(0.56, ridge) * (1.0 - smoothstep(12.0, 40.0, d)));
+  ink = mix(ink, max(ink, 0.5 * step(0.62, ridge)), 1.0 - smoothstep(8.0, 30.0, d));`;
+
+/** Trunks: forked near the seat, plain posts further off. */
+export function createTrunks(world, plate, palette) {
+  const material = solidMaterial(plate, { marks: BARK });
+  const close = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  close.frustumCulled = false;
+  const posts = builder();
+  // Trunks are guessed from the highest point of each crown. One that would stand on somebody's feet is a wrong guess.
+  const trees = world.trees.filter(([x, y]) => world.seats.every((s) => Math.hypot(s.x - x - 0.5, s.y - y - 0.5) > 3.6));
+  for (const [x, y, height] of trees) {
+    const g = heightAt(world, x + 0.5, y + 0.5), r = Math.max(0.14, Math.min(0.55, height / 42));
+    posts.tube([[x + 0.5, g - 0.5, -(y + 0.5), r * 1.2], [x + 0.5, g + height * 0.6, -(y + 0.5), r * 0.6]], palette.bark, { sides: 4, ground: g });
+  }
+  const far = new THREE.Mesh(posts.geometry(), solidMaterial(plate, {}));
+  far.material.fragmentShader = far.material.fragmentShader.replace("void main() {", "void main() { if (uSeat.y > 0.0 && distance(vWorld.xz, uSeat.xz) < 62.0) discard;");
+  far.frustumCulled = false;
+
+  const group = new THREE.Group();
+  group.add(close, far);
+  return {
+    group,
+    settle(sx, sy) {
+      const b = builder();
+      for (const [x, y, height, spread] of trees) {
+        const cx = x + 0.5, cy = y + 0.5;
+        if (Math.hypot(cx - sx, cy - sy) > 63) continue;
+        let seed = 1 + x * 31 + y * 17;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        rnd();
+        const g = heightAt(world, cx, cy), r = Math.max(0.13, Math.min(0.55, height / 40)), fork = height * (0.3 + 0.1 * rnd());
+        const lean = [(rnd() - 0.5) * 0.09 * height, (rnd() - 0.5) * 0.09 * height], p = (t) => [cx + lean[0] * t * t, g + fork * t, -cy + lean[1] * t * t];
+        b.tube([[cx, g - 0.4, -cy, r * 1.9], [cx, g + 0.12, -cy, r * 1.45], [...p(0.16), r * 1.05], [...p(0.55), r * 0.92], [...p(1), r * 0.86]], palette.bark, { ground: g });
+        const limbs = 3 + Math.floor(rnd() * 3), turn = rnd() * 6.283, top = p(1);
+        for (let k = 0; k < limbs; k++) {
+          const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.7, out = Math.min(8, spread) * (0.45 + 0.35 * rnd()), up = height * (0.28 + 0.22 * rnd()) * (k ? 1 : 1.25);
+          const at = (t, bend) => [top[0] + Math.cos(a) * out * t ** 1.25 + bend, top[1] - 0.1 + up * t, top[2] + Math.sin(a) * out * t ** 1.25 - bend];
+          const bend = (rnd() - 0.5) * 0.9;
+          b.tube([[...at(0, 0), r * 0.62], [...at(0.3, bend * 0.6), r * 0.44], [...at(0.65, bend), r * 0.27], [...at(1, 0), r * 0.08]], palette.bark, { sides: 7, ground: g });
+        }
+      }
+      close.geometry.dispose();
+      close.geometry = b.geometry();
+    },
+  };
+}

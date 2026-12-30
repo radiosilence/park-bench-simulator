@@ -1,0 +1,226 @@
+import * as THREE from "three";
+import { builder } from "./solids.js";
+import { solidMaterial } from "./plate.js";
+import { heightAt } from "../sim/world.js";
+
+const c = (hex) => new THREE.Color(hex);
+const PAINT = c("#7f9a6a"), IRON = c("#8a7f78"), TROUSER = c("#d9b56c"), BOOT = c("#d56a45"), SOLE = c("#f3e3c0"), LACE = c("#f6ead0"), SOCK = c("#d64a3a");
+export const END = 0.42; // metres from the middle of the bench to where each end's sitter sits
+
+// Everything here is built facing -z with the seat's middle at the origin on the ground; x runs to the sitter's right.
+
+function benchParts(b, back) {
+  for (let i = 0; i < 4; i++) b.box(0, 0.45 - 0.012 * (3 - i), -0.2 + i * 0.125, 1.8, 0.035, 0.105, PAINT);
+  if (back) for (let i = 0; i < 3; i++) b.box(0, 0.58 + i * 0.135, 0.255 + i * 0.03, 1.8, 0.1, 0.03, PAINT);
+  for (const x of [-0.82, 0.82]) {
+    b.box(x, 0.21, -0.2, 0.055, 0.43, 0.055, IRON);
+    b.box(x, 0.21, 0.22, 0.055, 0.43, 0.055, IRON);
+    b.box(x, 0.405, 0.0, 0.05, 0.05, 0.5, IRON);
+    if (!back) continue;
+    b.box(x, 0.68, 0.29, 0.05, 0.56, 0.045, IRON);
+    b.tube([[x, 0.43, -0.22, 0.02], [x, 0.58, -0.25, 0.02], [x, 0.655, -0.23, 0.02]], IRON, { sides: 8 });
+    b.box(x, 0.668, 0.01, 0.085, 0.026, 0.56, PAINT);
+  }
+}
+function tableParts(b) {
+  for (let i = 0; i < 5; i++) b.box(0, 0.74, -0.72 + (i - 2) * 0.15, 1.8, 0.04, 0.135, PAINT);
+  for (const z of [0, -1.44]) for (let i = 0; i < 2; i++) b.box(0, 0.45, z + (i - 0.5) * 0.15, 1.8, 0.04, 0.135, PAINT);
+  for (const x of [-0.65, 0.65]) { b.box(x, 0.4, -0.72, 0.08, 0.06, 1.7, PAINT); b.box(x, 0.37, -0.45, 0.08, 0.74, 0.08, PAINT); b.box(x, 0.37, -1.0, 0.08, 0.74, 0.08, PAINT); }
+}
+
+const GRAIN = /* glsl */ `
+  if (vTint.g > vTint.r && vTint.g > vTint.b) {
+    float along = vLocal.x * 3.0, across = (vLocal.z + vLocal.y) * 46.0;
+    float g = noise2(vec2(along, across)) * 0.6 + noise2(vec2(along * 4.0, across * 2.3)) * 0.4;
+    float close = 1.0 - smoothstep(2.0, 9.0, d);
+    paper = mix(paper, paper * 0.8, step(0.58, g) * close);
+    float worn = noise2(vec2(vLocal.x * 5.0 + 3.0, across * 0.35)) * 0.7 + noise2(vLocal.xz * 40.0) * 0.3;
+    paper = mix(paper, vec3(0.86, 0.72, 0.5), step(0.655, worn) * close);
+  }`;
+
+const CLOTH = /* glsl */ `
+  if (vTint.r > 0.82 && vTint.b < 0.5) paper *= mix(1.0, 0.87, step(0.62, fract(vLocal.x * 62.0)));`;
+
+function boot(b, x, ankle, out) {
+  // Sections from heel to toe: distance along the foot, half width, height, lift of the toe.
+  const pitch = 0.42, turn = out, at = (along, side, up) => {
+    const f = along * Math.cos(pitch) - up * Math.sin(pitch), y = along * Math.sin(pitch) + up * Math.cos(pitch);
+    return [x + side * Math.cos(turn) + f * Math.sin(turn), ankle[1] + y, ankle[2] - f * Math.cos(turn) + side * Math.sin(turn)];
+  };
+  const sections = [[-0.085, 0.026, 0.15], [-0.07, 0.04, 0.16], [-0.03, 0.045, 0.165], [0.02, 0.046, 0.15], [0.07, 0.047, 0.108], [0.12, 0.052, 0.082], [0.165, 0.052, 0.072], [0.2, 0.04, 0.056], [0.216, 0.018, 0.03]];
+  const low = -0.075, K = 12, ring = ([s, hw, hh]) => Array.from({ length: K + 1 }, (_, k) => {
+    const t = (k / K) * Math.PI, cx = Math.cos(t), sy = Math.sin(t) ** 0.7;
+    return at(s, cx * hw, low + sy * hh);
+  });
+  const normals = (p, q) => { const n = new THREE.Vector3().subVectors(new THREE.Vector3(...p), new THREE.Vector3(...q)); return n.normalize().toArray(); };
+  const rings = sections.map(ring), cores = sections.map(([s, , hh]) => at(s, 0, low + hh * 0.35));
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < K; k++) {
+    const [p, q, r, s] = [rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]];
+    const [np, nq, nr, ns] = [normals(p, cores[i]), normals(q, cores[i]), normals(r, cores[i + 1]), normals(s, cores[i + 1])];
+    b.tri(p, q, r, BOOT, 0, np, nq, nr);
+    b.tri(p, r, s, BOOT, 0, np, nr, ns);
+  }
+  for (let i = 0; i + 1 < sections.length; i++) {
+    const [[s, hw], [s2, hw2]] = [sections[i], sections[i + 1]], e = 0.007, t = low - 0.026;
+    b.quad(at(s, hw + e, low), at(s2, hw2 + e, low), at(s2, hw2 + e, t), at(s, hw + e, t), SOLE);
+    b.quad(at(s, -hw - e, low), at(s, -hw - e, t), at(s2, -hw2 - e, t), at(s2, -hw2 - e, low), SOLE);
+    b.quad(at(s, hw + e, t), at(s2, hw2 + e, t), at(s2, -hw2 - e, t), at(s, -hw - e, t), SOLE);
+    b.quad(at(s, hw + e, low), at(s, -hw - e, low), at(s2, -hw2 - e, low), at(s2, hw2 + e, low), SOLE);
+  }
+  const [ls, lh, lt] = sections.at(-1), toe = [at(ls, lh + 0.007, low), at(ls, -lh - 0.007, low), at(ls, -lh - 0.007, low - 0.026), at(ls, lh + 0.007, low - 0.026)];
+  b.quad(...toe, SOLE);
+  for (let i = 0; i < 4; i++) {
+    const s = 0.035 + i * 0.024, hh = [0.142, 0.122, 0.106, 0.095][i];
+    b.tube([[...at(s, -0.026, low + hh * 0.97), 0.0035], [...at(s + 0.004, 0, low + hh * 1.03), 0.004], [...at(s + 0.008, 0.026, low + hh * 0.97), 0.0035]], LACE, { sides: 5 });
+  }
+  for (const side of [-1, 1]) b.tube([[...at(0.03, 0, low + 0.15), 0.0035], [...at(0.035, side * 0.035, low + 0.162), 0.004], [...at(0.06, side * 0.05, low + 0.13), 0.0035], [...at(0.05, side * 0.02, low + 0.135), 0.003]], LACE, { sides: 5 });
+}
+
+function legs(b) {
+  const pairs = [{ hip: [-0.09, 0.53, 0.12], knee: [-0.13, 0.515, -0.4], ankle: [-0.135, 0.155, -1.04], out: -0.2 }, { hip: [0.09, 0.53, 0.12], knee: [0.13, 0.53, -0.38], ankle: [0.1, 0.155, -0.99], out: 0.24 }];
+  for (const { hip, knee, ankle, out } of pairs) {
+    const mix = (p, q, t, up = 0) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t + up, p[2] + (q[2] - p[2]) * t];
+    b.tube([[...hip, 0.085], [...mix(hip, knee, 0.5), 0.078], [...mix(hip, knee, 0.86, 0.004), 0.066], [...mix(hip, knee, 1.0, -0.006), 0.064], [...mix(knee, ankle, 0.12, -0.002), 0.061],
+      [...mix(knee, ankle, 0.35), 0.06], [...mix(knee, ankle, 0.7), 0.054], [...mix(knee, ankle, 0.86), 0.06]], TROUSER, { sides: 18 });
+    b.tube([[...mix(knee, ankle, 0.8), 0.042], [...ankle, 0.044]], SOCK, { sides: 12 });
+    boot(b, ankle[0], ankle, out);
+  }
+}
+
+/** The things from the bag, standing on the slats beside the sitter. Each has a `set(progress)`. */
+function createThings(material) {
+  const make = (build) => { const b = builder(); build(b); const m = new THREE.Mesh(b.geometry(), material); m.visible = false; return m; };
+  const S = 0.47; // top of the slats
+  const orange = new THREE.Group(), tea = new THREE.Group(), paper = new THREE.Group(), book = new THREE.Group(), hat = new THREE.Group();
+  const fruit = make((b) => b.add(new THREE.SphereGeometry(0.043, 18, 14), c("#f08a24"), new THREE.Matrix4().makeTranslation(0, S + 0.043, 0)));
+  const peel = make((b) => { for (let i = 0; i < 5; i++) b.add(new THREE.CylinderGeometry(0.018, 0.021, 0.004, 7), c(i % 2 ? "#f6dba8" : "#f08a24"), new THREE.Matrix4().makeTranslation(0.09 + 0.02 * Math.cos(i * 2.2), S + 0.003 + i * 0.002, 0.02 + 0.028 * Math.sin(i * 2.2))); });
+  orange.add(fruit, peel);
+  const flask = make((b) => { b.add(new THREE.CylinderGeometry(0.041, 0.041, 0.2, 20), c("#c9473a"), new THREE.Matrix4().makeTranslation(0, S + 0.1, 0.13)); b.add(new THREE.CylinderGeometry(0.03, 0.041, 0.035, 20), c("#efe2c4"), new THREE.Matrix4().makeTranslation(0, S + 0.217, 0.13)); b.add(new THREE.CylinderGeometry(0.024, 0.024, 0.03, 16), c("#3f4a50"), new THREE.Matrix4().makeTranslation(0, S + 0.245, 0.13)); });
+  const cup = make((b) => b.add(new THREE.CylinderGeometry(0.038, 0.03, 0.062, 20, 1, true), c("#efe2c4"), new THREE.Matrix4().makeTranslation(0, S + 0.031, 0)));
+  const brew = make((b) => b.add(new THREE.CircleGeometry(0.035, 20).rotateX(-Math.PI / 2), c("#b9722f")));
+  brew.position.set(0, S + 0.055, 0);
+  tea.add(flask, cup, brew);
+  const sheet = make((b) => {
+    b.box(0, S + 0.006, 0, 0.21, 0.01, 0.27, c("#f5ecd6"));
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) if ((i * 3 + j * 5) % 7 < 2 || (i % 2 && j % 2)) b.box(-0.063 + i * 0.021, S + 0.012, -0.095 + j * 0.021, 0.019, 0.001, 0.019, c("#39424a"));
+    for (let i = 0; i < 6; i++) b.box(0, S + 0.012, 0.068 + i * 0.01, 0.16 - (i % 3) * 0.03, 0.001, 0.003, c("#8a8a80"));
+    b.tube([[0.03, S + 0.017, 0.1, 0.004], [0.085, S + 0.017, -0.03, 0.004]], c("#e0a32e"), { sides: 6 });
+  });
+  const letters = make((b) => { for (let i = 0; i < 49; i++) { const x = i % 7, y = (i / 7) | 0; if ((x * 3 + y * 5) % 7 < 2 || (x % 2 && y % 2)) continue; b.box(-0.063 + x * 0.021, S + 0.0125, -0.095 + y * 0.021, 0.009, 0.001, 0.011, c("#5b6f8c")); } });
+  paper.add(sheet, letters);
+  const covers = make((b) => { b.box(-0.07, S + 0.012, 0, 0.135, 0.02, 0.2, c("#f5ecd6")); b.box(0.07, S + 0.012, 0, 0.135, 0.02, 0.2, c("#f5ecd6")); b.box(0, S + 0.001, 0, 0.292, 0.004, 0.212, c("#3f7f86")); for (let i = 0; i < 9; i++) for (const s of [-0.07, 0.07]) b.box(s, S + 0.0225, -0.075 + i * 0.018, 0.1 - ((i * 5) % 3) * 0.012, 0.001, 0.004, c("#a79f8c")); });
+  const leaf = make((b) => b.box(0.068, 0, 0, 0.13, 0.0015, 0.195, c("#fffaf0")));
+  leaf.position.set(0, S + 0.024, 0);
+  book.add(covers, leaf);
+  hat.add(make((b) => { b.add(new THREE.CylinderGeometry(0.15, 0.155, 0.008, 28), c("#dfc48a"), new THREE.Matrix4().makeTranslation(0, S + 0.006, 0)); b.add(new THREE.CylinderGeometry(0.072, 0.09, 0.095, 24), c("#dfc48a"), new THREE.Matrix4().makeTranslation(0, S + 0.055, 0)); b.add(new THREE.CylinderGeometry(0.091, 0.092, 0.024, 24, 1, true), c("#a8483a"), new THREE.Matrix4().makeTranslation(0, S + 0.024, 0)); }));
+
+  const all = { orange, tea, crossword: paper, chapter: book, doze: hat }, group = new THREE.Group();
+  for (const g of Object.values(all)) { group.add(g); g.children.forEach((m) => { m.visible = true; }); g.visible = false; }
+  const step = letters.geometry.attributes.position.count;
+  return {
+    group, onLap: false,
+    /** The flask needs something flat to stand on. */
+    stand(flat) { flask.visible = flat; },
+    show(kind, progress = 0) {
+      this.onLap = kind === "chapter" || kind === "crossword";
+      for (const [k, g] of Object.entries(all)) g.visible = k === kind;
+      this.kind = kind;
+      if (kind === "orange") { fruit.scale.setScalar(1); fruit.visible = progress < 0.97; peel.visible = progress > 0.12; }
+      if (kind === "tea") { brew.position.y = S + 0.055 - 0.045 * progress; brew.visible = progress < 0.97; }
+      if (kind === "crossword") letters.geometry.setDrawRange(0, Math.floor((step / 36) * progress) * 36);
+      if (kind === "chapter") leaf.rotation.z = ((progress * 9) % 1) * Math.PI;
+    },
+  };
+}
+
+const SMALL = 2048, SMALL_REACH = 7;
+
+export function createSeats(world, plate) {
+  const place = (seat) => new THREE.Matrix4().compose(new THREE.Vector3(seat.x, heightAt(world, seat.x, seat.y), -seat.y),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(seat.f * Math.PI) / 180), new THREE.Vector3(1, 1, 1));
+  const parts = { bench: builder(), stool: builder(), table: builder() };
+  benchParts(parts.bench, true);
+  benchParts(parts.stool, false);
+  tableParts(parts.table);
+  const kindOf = (seat) => (seat.kind === "table" ? "table" : seat.back ? "bench" : "stool");
+  const group = new THREE.Group(), slots = new Map(), meshes = {};
+  for (const [kind, b] of Object.entries(parts)) {
+    const seats = world.seats.filter((s) => kindOf(s) === kind);
+    if (!seats.length) continue;
+    const mesh = new THREE.InstancedMesh(b.geometry(), solidMaterial(plate, { near: true, marks: GRAIN }), seats.length);
+    mesh.frustumCulled = false;
+    seats.forEach((s, i) => { mesh.setMatrixAt(i, place(s)); slots.set(s, [mesh, i]); });
+    group.add(mesh);
+    meshes[kind] = mesh;
+  }
+
+  const sitterMaterial = solidMaterial(plate, { near: true, marks: CLOTH });
+  const body = builder();
+  legs(body);
+  const sitter = new THREE.Group(), legMesh = new THREE.Mesh(body.geometry(), sitterMaterial), things = createThings(sitterMaterial);
+  sitter.add(legMesh, things.group);
+  sitter.visible = false;
+  group.add(sitter);
+
+  // The bench and sitter are too small for the scan, so their own shadow is drawn from the sun into a small depth map.
+  const target = new THREE.WebGLRenderTarget(SMALL, SMALL, { depthTexture: new THREE.DepthTexture(SMALL, SMALL, THREE.UnsignedIntType) });
+  target.depthTexture.minFilter = target.depthTexture.magFilter = THREE.NearestFilter;
+  plate.uSmall.value = target.depthTexture;
+  const eye = new THREE.OrthographicCamera(-SMALL_REACH * 0.4, SMALL_REACH * 0.4, SMALL_REACH * 0.4, -SMALL_REACH * 0.4, 0.1, 40);
+  const depthOnly = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
+  const smallScene = new THREE.Scene();
+  let hero = null, heroBench = null;
+
+  return {
+    group, sitter, things,
+    /** Puts the sitter on a seat; `end` is -1 or 1, and may be anything between while shuffling. */
+    sit(seat, end) {
+      sitter.visible = !!seat;
+      if (!seat) return;
+      const m = place(seat), offset = new THREE.Matrix4().makeTranslation(end * END, 0, 0);
+      sitter.matrixAutoUpdate = false;
+      sitter.matrix.multiplyMatrices(m, offset);
+      legMesh.visible = seat.kind !== "table";
+      const lap = things.onLap, table = seat.kind === "table", arm = seat.back && !table && !lap;
+      // A cup goes on the arm of the bench; anything to read goes across the knees.
+      things.group.position.set(arm ? Math.sign(end) * (0.82 - END) : table ? -0.1 : lap ? 0 : 0.12, table ? 0.29 : arm ? 0.211 : lap ? 0.135 : 0.1, table ? -0.5 : arm ? -0.13 : lap ? -0.3 : -0.27);
+      things.group.rotation.x = lap && !table ? 0.3 : 0;
+      things.stand(arm || table);
+      if (hero !== seat) {
+        hero = seat;
+        const [mesh] = slots.get(seat);
+        heroBench = new THREE.Mesh(mesh.geometry, depthOnly);
+        heroBench.matrixAutoUpdate = false;
+        heroBench.matrix.copy(m);
+      }
+    },
+    /** Enlarges the benches so they can be picked out from above. */
+    enlarge(k) {
+      for (const [seat, [mesh, i]] of slots) mesh.setMatrixAt(i, place(seat).scale(new THREE.Vector3(k, k, k)));
+      for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
+    },
+    /** The sitter's eyes, a little behind where they would be so that knees and boots are in the picture. */
+    eye(seat, end) {
+      const f = (seat.f * Math.PI) / 180, back = 0.5, right = [Math.cos(f), Math.sin(f)], ahead = [Math.sin(f), Math.cos(f)];
+      const x = seat.x + right[0] * end * END - ahead[0] * back, y = seat.y - right[1] * end * END - ahead[1] * back;
+      return new THREE.Vector3(x, heightAt(world, seat.x, seat.y) + 1.32, -y);
+    },
+    drawSmall(renderer, sun) {
+      if (!hero || !sitter.visible) return;
+      const mid = new THREE.Vector3(hero.x, heightAt(world, hero.x, hero.y) + 0.4, -hero.y);
+      eye.position.copy(mid).addScaledVector(sun, 20);
+      eye.lookAt(mid);
+      eye.updateMatrixWorld();
+      plate.uSmallMatrix.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
+      const parent = sitter.parent;
+      smallScene.overrideMaterial = depthOnly;
+      smallScene.add(heroBench, sitter);
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(smallScene, eye);
+      renderer.setRenderTarget(before);
+      parent.add(sitter);
+    },
+  };
+}

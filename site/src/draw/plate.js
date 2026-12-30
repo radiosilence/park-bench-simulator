@@ -1,0 +1,144 @@
+import * as THREE from "three";
+import { SHADE_GLSL } from "./shade.js";
+
+THREE.ColorManagement.enabled = false; // Colours are mixed as inks on paper, in the numbers written here.
+const c = (hex) => new THREE.Color(hex);
+
+/** The two plates for early October: what each thing is in the sun, and the one ink printed over it in the shade. */
+export const OCTOBER = {
+  ink: c("#3d5672"), sun: c("#fff6e0"), glow: c("#ffd23e"),
+  zenith: c("#7fb6c9"), horizon: c("#f6e3bd"), haze: c("#c9d3c4"), cloud: c("#fbeed3"),
+  lawn: c("#b4bd4a"), lawnDark: c("#a1b044"), rough: c("#c0b356"), floor: c("#bfa050"), path: c("#ecd2a0"), road: c("#b3aca0"),
+  water: c("#8fbfc6"),
+  leaves: [c("#8fa53c"), c("#a4ae3f"), c("#7c9a43"), c("#c9a93a"), c("#6f9048"), c("#d08a34")],
+  bark: c("#a5835c"), wall: c("#e8d9b8"), roof: c("#b0664a"), slate: c("#8b93a0"), mansion: c("#f7efdc"),
+};
+
+/** Uniforms every printed thing shares, so changing one changes the whole sheet. */
+export function createPlate(shade, palette) {
+  return {
+    ...shade.uniforms,
+    uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow }, uHaze: { value: palette.haze },
+    uZenith: { value: palette.zenith }, uHorizon: { value: palette.horizon }, uCloud: { value: palette.cloud },
+    uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uChalk: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
+    uGoldenness: { value: 0 },
+  };
+}
+
+export const PLATE_GLSL = /* glsl */ `
+${SHADE_GLSL}
+uniform sampler2D uField;
+uniform vec3 uInk, uSunTint, uGlow, uHaze, uZenith, uHorizon, uCloud, uSeat;
+uniform sampler2D uSmall; // the bench and whatever is on it, seen from the sun
+uniform mat4 uSmallMatrix;
+uniform float uChalk, uClock, uGoldenness;
+
+float smallInk(vec3 world) {
+  vec4 s = uSmallMatrix * vec4(world, 1.0);
+  vec3 q = s.xyz * 0.5 + 0.5;
+  if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
+  vec2 texel = 1.0 / vec2(textureSize(uSmall, 0));
+  float sum = 0.0;
+  for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) sum += step(texture(uSmall, q.xy + vec2(i, j) * texel * 1.3).r, q.z - 0.0008);
+  return smoothstep(0.3, 0.7, sum / 25.0);
+}
+
+// Distance is printed in flat steps, paler each time, the way a print stacks its hills.
+float hazeStep(float d) {
+  return d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74;
+}
+float hazeSmooth(float d) { return 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
+
+vec3 plate(vec3 paper, float ink, float haze) {
+  vec3 c = paper * mix(uSunTint, uInk, ink);
+  return mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink), haze);
+}
+
+vec3 skyColour(vec3 dir) {
+  float up = max(dir.y, 0.0);
+  vec3 c = mix(uHorizon, uZenith, smoothstep(0.02, 0.62, up));
+  // Long flat clouds with one cut edge.
+  vec2 p = dir.xz / (up + 0.22);
+  float n = noise2(p * vec2(1.1, 2.6) + 3.0) * 0.6 + noise2(p * vec2(2.7, 6.0) + 11.0) * 0.3 + noise2(p * 13.0) * 0.1;
+  float w = max(fwidth(n), 0.003);
+  float cloud = smoothstep(0.6 - w, 0.6 + w, n) * smoothstep(0.03, 0.12, up);
+  c = mix(c, uCloud, cloud * 0.85);
+  float toward = dot(normalize(dir), uSunDir);
+  c = mix(c, mix(uGlow, vec3(1.0), 0.45), 0.55 * smoothstep(0.93, 0.999, toward));
+  float disc = smoothstep(0.99955, 0.99965, toward);
+  return mix(c, mix(uGlow, vec3(1.0), 0.6), disc);
+}
+`;
+
+/** A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun. */
+export function solidMaterial(plate, { near = false, marks = "", instanced = false } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: plate, side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec3 tint;
+      attribute float base; // height of the ground the thing stands on
+      varying vec3 vWorld, vNormal, vTint, vLocal;
+      varying float vBase;
+      void main() {
+        vec4 p = vec4(position, 1.0);
+        vec3 n = normal;
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+        #endif
+        p = modelMatrix * p;
+        vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vTint = tint; vLocal = position; vBase = base;
+        gl_Position = projectionMatrix * viewMatrix * p;
+      }`,
+    fragmentShader: /* glsl */ `
+      ${PLATE_GLSL}
+      varying vec3 vWorld, vNormal, vTint, vLocal;
+      varying float vBase;
+      void main() {
+        vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
+        float d = distance(vWorld, cameraPosition), facing = dot(n, uSunDir);
+        float ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
+        float ink = max(shadeInk(vWorld + n * 0.03, vWorld.y - ground), smoothstep(0.03, -0.03, facing));
+        ${near ? "ink = max(ink, smallInk(vWorld + n * 0.006));" : ""}
+        vec3 paper = vTint;
+        ${marks}
+        gl_FragColor = vec4(plate(paper, ink, hazeSmooth(d)), 1.0);
+      }`,
+  });
+}
+
+/** Paper grain and the slightly starved look of ink rolled over it. */
+export function createPress(renderer) {
+  const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType });
+  const material = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uDpr: { value: 1 } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uSheet; uniform vec2 uSize; uniform float uDpr; varying vec2 vUv;
+      float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        vec2 px = vUv * uSize / uDpr;
+        vec3 c = texture2D(uSheet, vUv).rgb;
+        float dark = 1.0 - dot(c, vec3(0.3, 0.59, 0.11));
+        float tooth = 0.55 * n(px * 0.9) + 0.45 * n(px * vec2(0.23, 0.31) + 9.0);
+        c += (tooth - 0.5) * mix(0.018, 0.075, smoothstep(0.35, 0.85, dark));
+        c = mix(c, vec3(0.97, 0.93, 0.84), 0.28 * smoothstep(0.84, 0.93, tooth) * smoothstep(0.4, 0.8, dark));
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  const scene = new THREE.Scene(), camera = new THREE.Camera();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  scene.add(quad);
+  return {
+    resize(width, height, dpr) { target.setSize(width, height); material.uniforms.uSize.value.set(width, height); material.uniforms.uDpr.value = dpr; },
+    print(world, view) {
+      renderer.setRenderTarget(target);
+      renderer.render(world, view);
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+    },
+  };
+}

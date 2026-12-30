@@ -1,0 +1,70 @@
+import * as THREE from "three";
+import { createShade } from "./shade.js";
+import { createPlate, createPress, OCTOBER, PLATE_GLSL } from "./plate.js";
+import { createGround } from "./ground.js";
+import { createLeaves } from "./leaves.js";
+import { createBuildings, createTrunks } from "./solids.js";
+import { createSeats } from "./sitter.js";
+import { heightAt } from "../sim/world.js";
+
+/** Draws the park at a moment from a seat or from above. It reads the simulation and never changes it. */
+export function createStage(container, world, day, { phone = false, palette = OCTOBER } = {}) {
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // Colours are already what the screen should show.
+  renderer.autoClear = true;
+  container.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1.5, 0.08, 6000);
+
+  const shade = createShade(renderer, world, phone ? { near: 384, far: 512 } : {});
+  const plate = createPlate(shade, palette), press = createPress(renderer);
+  const ground = createGround(world, plate, palette, { cells: phone ? 120 : 200 });
+  const leaves = createLeaves(world, plate, palette, { far: phone ? 4 : 2.6 });
+  const trunks = createTrunks(world, plate, palette);
+  const seats = createSeats(world, plate);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
+    uniforms: plate, side: THREE.BackSide, depthWrite: false,
+    vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }",
+    fragmentShader: `${PLATE_GLSL} varying vec3 vDir; void main() { gl_FragColor = vec4(skyColour(normalize(vDir)), 1.0); }`,
+  }));
+  sky.frustumCulled = false;
+  sky.renderOrder = 10;
+  scene.add(ground.group, leaves.group, trunks.group, createBuildings(world, plate, palette), seats.group, sky);
+
+  const warm = new THREE.Color("#ffc98f");
+  let settled = null;
+  return {
+    renderer, scene, camera, shade, seats, plate, leaves, ground,
+    /** Draws the surroundings of a seat closely; null when the view leaves the ground. */
+    settle(seat) {
+      plate.uSeat.value.y = seat ? 1 : 0;
+      if (!seat || settled === seat) return;
+      settled = seat;
+      const z = heightAt(world, seat.x, seat.y);
+      plate.uSeat.value.set(seat.x, 1, -seat.y);
+      shade.centre(seat.x, seat.y, z);
+      ground.settle(seat.x, seat.y);
+      leaves.settle(seat.x, seat.y);
+      trunks.settle(seat.x, seat.y);
+    },
+    /** Shows the shade part way between two whole moments. */
+    light(from, to, blend) {
+      const drawn = shade.show(day, from, to, blend), now = from + (to - from) * blend, altitude = day.at(now).altitude;
+      plate.uSunTint.value.copy(palette.sun).lerp(warm, THREE.MathUtils.smoothstep(0.3 - altitude, 0, 0.3) * 0.8);
+      return drawn;
+    },
+    resize(width, height, dpr) {
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(width, height);
+      press.resize(Math.round(width * dpr), Math.round(height * dpr), dpr);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    },
+    draw(clock = 0) {
+      plate.uClock.value = clock;
+      ground.centre(camera.position.x, -camera.position.z);
+      camera.updateMatrixWorld();
+      seats.drawSmall(renderer, plate.uSunDir.value);
+      press.print(scene, camera);
+    },
+  };
+}
