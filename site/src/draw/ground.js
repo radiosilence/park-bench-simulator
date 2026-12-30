@@ -181,9 +181,9 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
           slab.x += 0.5 * mod(floor(slab.y), 2.0);
           vec2 joint = abs(fract(slab) - 0.5), jw = fwidth(slab) + 0.012;
           float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
-          // Some are the colour of sand and some of slate, all of them trodden, and moss keeps to the joints.
+          // A cool grey, some a little lighter than others, all of them trodden, and moss keeps to the joints.
           float whose = hash21(floor(slab)), other = hash21(floor(slab) + 31.0), nigh = 1.0 - smoothstep(10.0, 26.0, d);
-          vec3 paving = uPaving * mix(vec3(0.755, 0.73, 0.70), mix(vec3(0.73, 0.71, 0.685), vec3(0.78, 0.75, 0.71), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.05 * fine);
+          vec3 paving = uPaving * mix(vec3(0.765, 0.81, 0.885), mix(vec3(0.74, 0.788, 0.866), vec3(0.79, 0.832, 0.90), smoothstep(0.2, 0.8, whose)), 0.2 + 0.8 * fine) * (1.0 + (other - 0.5) * 0.05 * fine);
           paving *= 1.0 - 0.09 * smoothstep(0.52, 0.56, noise2(at * 1.9 + whose * 40.0) * 0.6 + noise2(at * 7.0) * 0.4) * nigh;
           paving *= 1.0 + 0.10 * (step(0.82, hash21(floor(at * 70.0))) - step(hash21(floor(at * 70.0) + 5.0), 0.16)) * (1.0 - smoothstep(2.0, 6.0, d));
           paving = mix(paving, mix(paving * 0.66, vec3(0.42, 0.47, 0.30), 0.5 * step(0.62, noise2(at * 2.3 + 9.0))), line * nigh * 0.8);
@@ -192,21 +192,21 @@ export function createGround(world, plate, palette, { cells = 200, fallen = 1, u
         paper = mix(paper, uPath, path);
         #ifdef TOWN
           if (brick > 0.0) {
-            // Red bricks in a herringbone, which far off are one red.
+            // Bricks in a herringbone, a dull pink that far off is all one.
             vec2 b = vec2(at.x + at.y, at.y - at.x) * 0.7071 / 0.105, c = floor(b);
             float turn = mod(c.x - c.y, 4.0), up = step(1.5, turn);
             vec2 one = up > 0.5 ? vec2(c.x, c.y - (turn - 2.0)) : vec2(c.x - turn, c.y), in2 = b - one, size = up > 0.5 ? vec2(1.0, 2.0) : vec2(2.0, 1.0);
             vec2 rim = min(in2, size - in2), bw = fwidth(b) + 0.05;
             float gap = 1.0 - min(smoothstep(0.0, bw.x, rim.x), smoothstep(0.0, bw.y, rim.y));
-            vec3 red = mix(vec3(0.74, 0.58, 0.49), vec3(0.64, 0.48, 0.41), hash21(one) * fine) * (1.0 - 0.2 * gap * (1.0 - smoothstep(6.0, 16.0, d)));
+            vec3 red = mix(vec3(0.70, 0.59, 0.525), vec3(0.62, 0.51, 0.455), hash21(one) * fine) * (1.0 - 0.2 * gap * (1.0 - smoothstep(6.0, 16.0, d)));
             paper = mix(paper, red, brick * (1.0 - setts));
             if (setts > 0.0) {
               vec2 q = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.2, 0.145);
               q.x += 0.5 * mod(floor(q.y), 2.0);
               vec2 e = abs(fract(q) - 0.5), ew = fwidth(q) + 0.05;
               float pick = hash21(floor(q) + 3.0), seam = max(smoothstep(0.5 - ew.x, 0.5, e.x), smoothstep(0.5 - ew.y, 0.5, e.y));
-              vec3 row = mix(vec3(0.70, 0.55, 0.46), pick < 0.4 ? vec3(0.72, 0.51, 0.41) : pick < 0.75 ? vec3(0.80, 0.68, 0.51) : vec3(0.55, 0.50, 0.51), fine);
-              paper = mix(paper, row * (1.0 - 0.3 * seam * nigh), setts);
+              vec3 row = vec3(0.755, 0.62, 0.55) * (1.0 + (pick - 0.5) * 0.09 * fine);
+              paper = mix(paper, row * (1.0 - 0.2 * seam * nigh), setts);
             }
           }
           paper = mix(paper, uKerb, kerb);

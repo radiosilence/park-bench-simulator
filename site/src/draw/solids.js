@@ -158,7 +158,7 @@ export function createTrunks(world, plate, palette) {
         /** A bough from one point to another, sagging or lifting by `bend`, with lesser ones off it. */
         const bough = (from, a, out, up, thick, deep, bend = 0, [far1, high] = [0.9, 1.25]) => {
           const at = (t) => [from[0] + Math.cos(a) * out * t ** far1 - Math.sin(a) * bend * Math.sin(t * 3.14), from[1] + up * t ** high, from[2] + Math.sin(a) * out * t ** far1 + Math.cos(a) * bend * Math.sin(t * 3.14)];
-          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.8 * t))]), bark, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
+          b.tube([0, 0.35, 0.7, 1].map((t) => [...at(t), Math.max(0.006, thick * (1 - 0.9 * t))]), bark, { sides: thick > 0.09 ? 7 : thick > 0.03 ? 4 : 3, ground: g });
           if (deep) for (let k = 0, n = deep > 1 ? 3 : 2 + (thick < 0.03); k < n; k++) { const t = 0.32 + (0.5 * (k + rnd() * 0.6)) / n, turn = (k % 2 ? 1 : -1) * (0.45 + 0.5 * rnd()), l = (1 - t * 0.55) * (0.6 + 0.3 * rnd()); bough(at(t), a + turn, out * l * 0.75, up * l * 0.8, thick * (1 - 0.8 * t) * 0.62, deep - 1, (rnd() - 0.5) * out * 0.16); }
           return at(1);
         };
@@ -190,10 +190,36 @@ export function createTrunks(world, plate, palette) {
           b.add(new THREE.SphereGeometry(1, 6, 4), bark, new THREE.Matrix4().makeScale(size, size * 1.3, size).setPosition(...c), g);
           for (let q = 0; q < 2; q++) { const s = a + (rnd() - 0.5) * 1.6, l = 0.15 + 0.3 * rnd(); b.tube([[...c, 0.012], [c[0] + Math.cos(s) * l, c[1] + l * 0.9, c[2] + Math.sin(s) * l, 0.004]], bark, { sides: 3, ground: g }); }
         }
-        const limbs = vase ? 6 : old ? 4 : 3 + Math.floor(rnd() * 3), turn = rnd() * 6.283, top = p(1);
+        // The limbs climb, wander and divide, each part as thick as what it carries, and turn back where the crown ends:
+        // `wide` metres from the trunk, and round.
+        const top = p(1), wide = Math.max(1.2, spread * (lime ? 0.72 : 1)), low = g + fork * 0.8, tall = g + height - low;
+        const out = ([u, v, q]) => Math.hypot((u - top[0]) / wide, (q - top[2]) / wide, (v - low - tall * 0.49) / (tall * 0.47));
+        const wander = vase ? 0.12 : 0.24, turnBy = ([u, v, q], a, e) => { const flat = Math.hypot(u, q) || 1e-3, side = [-q / flat, 0, u / flat], over = [-u * v / flat, flat, -q * v / flat]; return [u, v, q].map((n, i) => n * Math.cos(e) + (side[i] * Math.cos(a) + over[i] * Math.sin(a)) * Math.sin(e)); };
+        const grow = (from, way, thick, long, deep) => {
+          const line = [[...from, thick]], steps = deep > 2 ? 5 : 3;
+          let at = from, dir = way;
+          for (let i = 1; i <= steps; i++) {
+            const past = Math.max(0, out(at) - 0.75) * 1.1, pull = [top[0] - at[0], low + tall * 0.5 - at[1], top[2] - at[2]], far1 = Math.hypot(...pull) || 1;
+            dir = dir.map((n, k) => n + (rnd() - 0.5) * 2 * wander + (pull[k] / far1) * past + (k === 1 ? 0.07 : 0));
+            const l = Math.hypot(...dir); dir = dir.map((n) => n / l);
+            at = at.map((n, k) => n + (dir[k] * long) / steps);
+            line.push([...at, Math.max(0.005, thick * (1 - 0.32 * (i / steps)))]);
+            if (out(at) > 0.96) { deep = 0; break; }
+          }
+          b.tube(line, bark, { sides: thick > 0.1 ? 8 : thick > 0.035 ? 5 : 3, ground: g });
+          if (deep && thick > 0.008) {
+            const a = rnd() * 6.283, end = thick * 0.68;
+            grow(at, turnBy(dir, a, 0.25 + 0.25 * rnd()), end * 0.86, long * (0.72 + 0.14 * rnd()), deep - 1);
+            grow(at, turnBy(dir, a + 3.14 + (rnd() - 0.5), 0.45 + 0.4 * rnd()), end * 0.68, long * (0.6 + 0.16 * rnd()), deep - 1);
+            const k = 1 + Math.floor(rnd() * (steps - 1)), [u, v, q, thin] = line[k];
+            if (rnd() < 0.75) grow([u, v, q], turnBy(way, rnd() * 6.283, 0.7 + 0.4 * rnd()), thin * 0.42, long * 0.55, deep - 1);
+          }
+          return at;
+        };
+        const limbs = vase ? 6 : old ? 4 : 3 + Math.floor(rnd() * 2), turn = rnd() * 6.283, stem = old ? 0.46 : r * 0.86, deep = far < 30 ? 5 : far < 45 ? 4 : 2;
         for (let k = 0; k < limbs; k++) {
-          const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.7, out = Math.min(8, spread) * (0.45 + 0.35 * rnd()) * (lime ? 0.62 : 1), up = height * (0.28 + 0.22 * rnd()) * (k ? 1 : 1.25) * (lime ? 1.25 : 1);
-          const [tx, ty, tz] = bough([top[0], top[1] - 0.1, top[2]], a, out * (vase ? 1.35 : 1), vase ? (height - 2.3) * (0.45 + 0.5 * rnd()) : up, (old ? 0.42 : r) * (vase ? 0.6 : 0.62), far < 30 ? 3 : far < 45 ? 2 : 1, (rnd() - 0.5) * (vase ? 0.9 : 1.6));
+          const a = turn + (k / limbs) * 6.283 + (rnd() - 0.5) * 0.8, rise = vase ? 1.15 : k ? 0.6 + 0.35 * rnd() : 1.2, reach = Math.min(wide / Math.cos(rise) , tall / Math.sin(rise)) * (deep > 2 ? 0.4 : 0.62) * (0.85 + 0.3 * rnd());
+          const [tx, ty, tz] = grow([top[0], top[1] - 0.12, top[2]], [Math.cos(a) * Math.cos(rise), Math.sin(rise), Math.sin(a) * Math.cos(rise)], stem * (vase ? 0.5 : k ? 0.62 : 0.74), reach, deep);
           tips.push([tx, -tz, ty]);
         }
       }

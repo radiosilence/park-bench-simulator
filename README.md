@@ -326,7 +326,7 @@ address in the page is therefore relative, except the preview picture in `index.
 ## Data
 
 `site/data/park` is repacked from bpp-sun by `pipeline/park.mjs`, and `site/data/catford` is cut from the rushey-sun scan by
-`pipeline/catford.mjs`. Only listed fields are copied, and pubs and shops lose their names. Bench inscriptions are
+`pipeline/catford.mjs`. Only listed fields are copied, and pubs and shops lose their names; the ones on the shop fronts are made up. Bench inscriptions are
 other people's memorials and are left out of the data as well as the page; a test holds that line.
 
 ### The greens along Rushey Green
@@ -337,7 +337,8 @@ known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into t
 - Confirmed by first-hand photographs, December 2026, from about y 825 to 1290: a railing right round each green; a
   paved bay let into it from the footway, with one open gate, one bin with a blue liner, a short black post and two
   plank benches face to face; and the pigeons' green, which has a winding path of red brick, two benches side by side
-  with a bin between them, shrubs and a young tree between stakes. They are not in the repository.
+  with a bin between them, shrubs and a young tree between stakes; one bench under the big evergreen; and three in a row
+  before the bus shelter at y 1040. The photographs are not in the repository.
 - Confirmed by the map: the shape and place of all 26, 26 trees, 25 lamps, five flowerbeds, and the railings
   by the kerb and the crossing at Brownhill Road.
 - Confirmed by openly licensed photographs: black railings round the greens by the almshouses, opposite Davenport Road,
@@ -357,6 +358,23 @@ whoever comes to a bench takes, dogs included.
 `pipeline/north.mjs` has what stands north of y 1050 and is like nothing else: the three towers, the petrol station, the
 telephone box, the shelters, and the trees by the road, whose heights and places it corrects in the scan as well, so that
 the shade agrees. `draw/north.js` draws them. Heights are from the scan, shapes and colours from the photographs.
+
+A single bench goes under `spots`. `TREES` has every tree on the photographed greens, by kind, where its trunk stands; a kind
+is a shape and a bark in `draw/solids.js`. `GROWN` gives a tree a crown that the scan has not got, and its shade with it.
+
+### The street
+
+Between y 825 and 1050 the main road is drawn from first-hand photographs, December 2026, which are not in the repository.
+
+`pipeline/shops.mjs` is a table of the shop fronts: where each is, its trade, its colours, sign, window or shutter, and how
+that is known, `photo` or `map`. A name that belongs to somebody is changed for one of the same length and shape, and kindly;
+words that only say what a place is stay. There are no logos, telephone numbers or web addresses, and a painted shutter gets a
+new picture. `draw/shopfronts.js` makes the fronts and `draw/letters.js` the letters, both as shapes with no pictures, so that
+a sign can be read from any bench for little.
+
+`pipeline/street.mjs` has the rest: `LOOKS` for how each building is laid out, coloured and roofed (`draw/houses.js` prints
+them), `BUILT` for what the map lacks, `THINGS` that stand on the pavement, the `YARDS`, `WALLS` and `BUSHES` before the
+buildings, and `LITTER` for where leaves lie in winter. Everybody walks round the walls. A stretch of the road may have lists of its own in another file, for `dress()` and `shops()`.
 
 The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
 to places and tags. The photographs were looked at and are not in the game: Geograph
