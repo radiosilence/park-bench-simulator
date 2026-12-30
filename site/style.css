@@ -70,7 +70,6 @@ button:disabled { cursor: default; }
 #moves button.held { background: var(--ink); color: var(--paper); }
 @media (hover: hover) { #moves button:not(:disabled):hover, .plain:hover, .line:hover { background: var(--ink); color: var(--paper); } }
 #moves button:disabled { opacity: 0.35; }
-#moves #high svg { margin: -6px 0 -7px; }
 #moves #high { flex: 0 0 auto; }
 kbd { font: inherit; font-size: 12px; opacity: 0.6; margin-left: 7px; }
 @media (pointer: coarse), (hover: none), (max-width: 600px), (max-height: 480px) and (orientation: landscape) { kbd { display: none; } }
@@ -300,6 +299,9 @@ body.bare footer, body.bare #sheet > section, body.bare #panel { display: none; 
   #margin { grid-template-columns: 1fr; grid-template-areas: "says" "moment" "moves"; gap: 5px; }
   #moves button { flex: 1 1 auto; }
   #moves svg { width: 24px; margin-right: 4px; }
+  #moves:has(#swig:not([hidden]), #toke:not([hidden])) #high b { display: none; }
+  #moves:has(#swig:not([hidden])):has(#toke:not([hidden])) button { padding: 8px 4px; font-size: 15px; }
+  #moves:has(#swig:not([hidden])):has(#toke:not([hidden])) svg { width: 20px; margin: -6px 2px -7px 0; }
   #moves:has(#foods:not([hidden])) button { padding: 8px 4px; font-size: 15px; }
   #moves:has(#foods:not([hidden])) svg { width: 20px; margin: -6px 2px -7px 0; }
   #bag { padding: 6px 4px 0; grid-template-columns: repeat(4, 1fr); }

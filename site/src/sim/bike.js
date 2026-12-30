@@ -21,12 +21,14 @@ const within = ([...p], x, y) => { let odd = false; for (let i = 0, j = p.length
 export function parkBike(world, from, { kind = () => "paving", trunks = [] } = {}) {
   const seat = from.of ?? from, both = twoWay(seat), inRoad = kind(seat.x, seat.y) === "road"; // turning round on a bench moves nothing beside it
   const a = seat.f * rad, ahead = [Math.sin(a), Math.cos(a)], right = [Math.cos(a), -Math.sin(a)], local = (u, d) => [seat.x + right[0] * u + ahead[0] * d, seat.y + right[1] * u + ahead[1] * d];
+  // Whether the way from there to the bench keeps off the road.
+  const beside = (o) => Array.from({ length: 12 }, (_, i) => (i + 1) / 13).every((k) => kind(o.x + (seat.x - o.x) * k, o.y + (seat.y - o.y) * k) !== "road");
   const near = (list, far) => (list ?? []).filter((o) => Math.hypot((o.x ?? o[0]) - seat.x, (o.y ?? o[1]) - seat.y) < far), point = (o) => [o.x ?? o[0], o.y ?? o[1]];
   const stands = (world.street ?? []).filter((o) => o.k === "stand");
   const beds = [...(world.beds ?? []).map((b) => b.p), ...(world.flowers ?? [])].filter((p) => p.some(([x, y]) => Math.hypot(x - seat.x, y - seat.y) < 30));
-  const about = [[near(world.bins, 16), 0.42], [near(world.lamps, 16), 0.25], [near(stands, 16), 0.3], [near(world.street?.filter((o) => o.k !== "stand"), 16), 1.1], [near(world.shrubs, 16), 0.9], [near(world.saplings, 16), 0.4], [near(world.seats.filter((s) => s !== seat && s !== seat.of && s.id !== seat.id), 16), 1.25]];
-  const gates = (world.gates ?? []).flatMap((g) => [...g.p, ...(g.leaves ?? []).map(([, tip]) => tip)]).filter((p) => Math.hypot(p[0] - seat.x, p[1] - seat.y) < 20);
-  const fences = { fences: (world.fences ?? []).flatMap(({ p }) => p.slice(1).map((b, i) => ({ p: [p[i], b] }))).filter(({ p: [a, b] }) => Math.min(a[0], b[0]) < seat.x + 14 && Math.max(a[0], b[0]) > seat.x - 14 && Math.min(a[1], b[1]) < seat.y + 14 && Math.max(a[1], b[1]) > seat.y - 14) };
+  const about = [[near(world.bins, 27), 0.42], [near(world.lamps, 27), 0.25], [near(stands, 27), 0.3], [near(world.street?.filter((o) => o.k !== "stand"), 27), 1.1], [near(world.shrubs, 27), 0.9], [near(world.saplings, 27), 0.4], [near(world.seats.filter((s) => s !== seat && s !== seat.of && s.id !== seat.id), 27), 1.25]];
+  const gates = (world.gates ?? []).flatMap((g) => [...g.p, ...(g.leaves ?? []).map(([, tip]) => tip)]).filter((p) => Math.hypot(p[0] - seat.x, p[1] - seat.y) < 28);
+  const fences = { fences: (world.fences ?? []).flatMap(({ p }) => p.slice(1).map((b, i) => ({ p: [p[i], b] }))).filter(({ p: [a, b] }) => Math.min(a[0], b[0]) < seat.x + 27 && Math.max(a[0], b[0]) > seat.x - 27 && Math.min(a[1], b[1]) < seat.y + 27 && Math.max(a[1], b[1]) > seat.y - 27) };
   /** Whether a bicycle can stand there without being on or in anything. `past` is whatever it is leaning on, which it may touch. */
   const fits = (x, y, f, { soft = false, past = null, wide = 0.2, room = 0.1 } = {}) => {
     const s = Math.sin(f * rad), c = Math.cos(f * rad);
@@ -52,7 +54,8 @@ export function parkBike(world, from, { kind = () => "paving", trunks = [] } = {
   };
 
   // A stand for bicycles is what it is for: beside the hoop, which runs the way `f` says, where nobody else's is.
-  for (const o of near(stands, 14)) for (const side of [-1, 1].filter((s) => !o.bikes?.some((b) => b.side === s))) for (const way of [0, 180]) {
+  // One in sight of the bench comes first, and then one that is walked past on the way.
+  for (const far of [14, 25]) for (const o of found ? [] : near(stands, far).filter(beside)) for (const side of [-1, 1].filter((s) => !o.bikes?.some((b) => b.side === s))) for (const way of [0, 180]) {
     const x = o.x + Math.cos(o.f * rad) * side * 0.2, y = o.y - Math.sin(o.f * rad) * side * 0.2, spot = against(x, y, o.f + way, [o.x, o.y], 0.09, { on: "stand" });
     if (fits(x, y, spot.f, { past: o, wide: 0.12 })) consider(score(x, y), spot);
   }
