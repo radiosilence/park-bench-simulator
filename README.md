@@ -324,8 +324,13 @@ The ground costs the most to print, so it goes last, where nothing stands in fro
 a sixth of the frames come late, `pace.js` has the world printed on a slightly smaller share of the sheet, down to 55% of
 its width and height, and lets it grow back once they are on time. The canvas and the grain of the paper keep their size.
 
-The buses are the ones TfL runs along the whole of the drawn road by day, each showing where it goes in that direction
-(`ROUTES` in `draw/vehicles.js`). The 75 and 185 turn off along Catford Road and are left out.
+The buses are the ones TfL runs along the whole of the drawn road, each showing where it goes in that direction. `ROUTES` in
+`sim/routes.js` has the first and last of each past The Catford Centre, from the timetables of December 2026: five routes by day, and
+the 47, N136 and N199 in the small hours. The 75 and 185 turn off along Catford Road and are left out.
+
+`bustle()` in the same file says how much of the traffic is out at an hour, how many people walk by and how readily somebody turns
+up at a stop. A vehicle that the hour has no use for goes at the end of its lane, or out of sight and at least 60 metres off, and joins again at the start of it.
+Between one and five in the morning that leaves two buses and a car or two on each side of a road that has 19 vehicles by day.
 
 Traffic, people and birds live in real seconds, so hurrying the afternoon does not hurry them. The rules of the street
 and the birds run twelve times a second, and whatever travels is moved between them in every frame. Leaves and grass
@@ -503,6 +508,8 @@ the light up for each pixel and prints it in two flat steps, so the number of la
 
 Each front opens and shuts at its own hour, and its panes, sign and light on the pavement go with it. Nobody has looked those hours up: `pipeline/hours.mjs` has usual ones
 for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts. `isLit()` is the one question to ask of a front.
+No two within forty metres of each other shut in the same five minutes, so that a row of them can be watched going out from a bench. Those marked `roller` have a shutter,
+which comes down in the last three minutes that the lights are on (`closed()`, and `draw/shutters.js`). Windows upstairs come on until half past seven and go out from ten (`awake()`).
 Minutes go on past midnight, so that 1500 is one in the morning. The signals show green or red with the traffic, and the red or green figure with them.
 
 Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw

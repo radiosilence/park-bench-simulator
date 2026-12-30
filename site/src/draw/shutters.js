@@ -18,7 +18,7 @@ export function createShutters(world, plate, ground) {
   // A square metre hung by its upper edge, for the slats, and again for the rail under them.
   shape.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 0]), 3));
   shape.setAttribute("normal", new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
-  shape.setAttribute("color", new THREE.BufferAttribute(new Float32Array(18).fill(1), 3));
+  shape.setAttribute("tint", new THREE.BufferAttribute(new Float32Array(18).fill(1), 3));
   shape.setAttribute("base", new THREE.BufferAttribute(new Float32Array(6), 1));
   const mesh = new THREE.InstancedMesh(shape, solidMaterial(plate, { marks: SLATS }), Math.max(1, list.length * 2));
   mesh.frustumCulled = mesh.visible = false;
