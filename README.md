@@ -369,8 +369,8 @@ by Bill Boaden and [7456130](https://www.geograph.org.uk/photo/7456130) by Jim O
 
 `pipeline/south.mjs` has the buildings and shops of the main road from y 825 down to the cat and what is seen beyond it, in the form that
 `pipeline/street.mjs` and `pipeline/shops.mjs` use further north. Nobody has photographed this stretch for the game yet, so
-every entry says how its look is known: `old` is from openly licensed photographs of 2007 to 2022, and `map` is a guess
-that goes into the data as `guess`. The place, width, height and trade of each are from the map and the scan in both cases,
+every entry says how its look is known: `old` is from openly licensed photographs of 2007 to 2022, `photo` from first-hand
+ones that have it in the distance, and `map` is a guess that goes into the data as `guess`. The place, width, height and trade of each are from the map and the scan in both cases,
 and the names on the signs are changed. To replace a guess, look for its `at`, which is a point just behind the middle of
 the front, and correct the line.
 

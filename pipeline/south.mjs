@@ -1,6 +1,7 @@
 // The road from y 825 down to the cat, both sides, and the tall buildings behind it. The map has the outlines, the trades
 // and the places of the shops, and the scan the heights. `known` says where the look comes from: "old" is openly licensed
-// photographs of 2007 to 2013, credited in the README, and "map" a guess, to be replaced when somebody has been to look.
+// photographs of 2007 to 2022, credited in the README, "photo" first-hand ones of December 2026, from further up the road,
+// and "map" a guess, to be replaced when somebody has been to look.
 // The form of both lists is that of street.mjs and shops.mjs, with these differences: `at` is a point just behind the
 // middle of the front, so it says which wall that is as well, and `part` is how much of the wall a shop has, from 0 at the
 // left to 1, where several share one.
@@ -38,9 +39,9 @@ export const LOOKS = [
   { at: [881.7, 636.3], known: "old", wall: "#b0553c", style: "plain", flat: 1, sign: "#c8302a", cope: "#d8d2c4" },
   { at: [874.7, 625.1], known: "old", wall: "#b0553c", style: "plain", flat: 1, sign: "#c8302a", cope: "#d8d2c4" },
   { at: [871, 619.4], known: "old", wall: PAINT, style: "plain", flat: 1, sign: "#c8302a" },
-  { at: [858.5, 600.6], known: "old", wall: RED, roof: TILE, style: "band", gable: 1, sign: BLACK, stacks: 1 },
-  { at: [855.7, 595], known: "old", wall: "#9c4a38", roof: TILE, style: "band", gable: 1, sign: "#3a3f45" },
-  { at: [852.9, 589.5], known: "old", wall: RED, roof: TILE, style: "band", gable: 1, sign: "#2b4a94", stacks: 1 },
+  { at: [858.5, 600.6], known: "old", wall: RED, roof: TILE, style: "band", flat: 1, eave: 9.9, gablet: "shaped", sign: BLACK },
+  { at: [855.7, 595], known: "old", wall: "#9c4a38", roof: TILE, style: "band", flat: 1, eave: 9.9, gablet: "shaped", sign: "#3a3f45" },
+  { at: [852.9, 589.5], known: "old", wall: RED, roof: TILE, style: "band", flat: 1, eave: 9.9, gablet: "shaped", sign: "#2b4a94" },
   { at: [847, 579.2], known: "old", wall: "#eceae5", style: "plain", flat: 1, eave: 10.2, top: "#cfd4d4", sign: "#2b3f9c" },
   { at: [838.1, 564.7], known: "map", wall: "#c9b28c", style: "plain", flat: 1, eave: 12.8, top: "#8f989c", sign: "#5f6a6e" },
   { at: [834.2, 553.8], known: "map", wall: "#d8cdb8", style: "plain", flat: 1, eave: 14, top: "#8f989c", sign: "#5f6a6e" },
@@ -72,7 +73,7 @@ export const LOOKS = [
   { at: [752.7, 356.4], known: "old", wall: "#e9dfc6", style: "plain", flat: 1, sign: "#e9dfc6", cope: "#f3ecd8" },
 
   // --- the east side, from the north
-  ...[[960.9, 805.2], [959.9, 796.3], [959.3, 789.1], [958.4, 779.9], [957.7, 772.8], [956.2, 763.1], [955.5, 756]].map((at, i) => ({ at, known: "map", wall: i % 2 ? "#99604a" : "#a56a50", roof: SLATE, style: "plain", stacks: 1 })),
+  ...[[960.9, 805.2], [959.9, 796.3], [959.3, 789.1], [958.4, 779.9], [957.7, 772.8], [956.2, 763.1], [955.5, 756]].map((at, i) => ({ at, known: "photo", wall: i % 2 ? "#99604a" : "#a56a50", roof: SLATE, style: "plain", eave: 6.7, bays: [i % 2 ? 0.27 : 0.73], stacks: 1 })),
   { at: [953.4, 741.8], known: "map", wall: BUFF, style: "plain", flat: 1, sign: "#5f6a6e" },
   { at: [919.4, 657.5], known: "old", wall: "#ded6c2", style: "plain", flat: 1, sign: "#2b4a94" },
   { at: [912.8, 642.4], known: "old", wall: "#4f4540", style: "plain", flat: 1, sign: "#3a3f45", cope: "#d8d2c4" },
@@ -106,7 +107,8 @@ export const LOOKS = [
   { at: [865.4, 471.4], known: "map", wall: RED, roof: SLATE, style: "arch", sign: "#8f2a2a" },
   { at: [870.3, 470.8], known: "map", wall: RED, roof: SLATE, style: "arch", sign: "#33383d", stacks: 1 },
   // Beyond the cat: a row in red brick, and an inn in cream and gold with a spire.
-  ...[[794.6, 368.8, "#eceae6"], [791.6, 363.4, "#5f6a6e"], [789.2, 359.1, "#3a3f45"], [786.7, 354.3, "#c22a7c"], [784.3, 349.1, "#5f6a6e"], [781.6, 343.2, "#d9cda8"], [778.8, 337.3, "#3a3f45"], [775.6, 327.6, "#d9cda8"]].map(([x, y, sign], i) => ({ at: [x, y], known: "old", wall: i % 2 ? "#8f4634" : RED, roof: TILE, style: "band", gable: i % 2, sign, stacks: 1 })),
+  ...[[794.6, 368.8, "#eceae6"], [791.6, 363.4, "#5f6a6e"], [789.2, 359.1, "#3a3f45"], [786.7, 354.3, "#c22a7c"], [784.3, 349.1, "#5f6a6e"], [781.6, 343.2, "#d9cda8"], [778.8, 337.3, "#3a3f45"], [775.6, 327.6, "#d9cda8"]].map(([x, y, sign], i) => ({ at: [x, y], known: "old", wall: i % 2 ? "#8f4634" : RED, roof: TILE, style: "band", flat: 1, eave: 9.8, gablet: i % 2 ? "shaped" : 1, sign })),
+  { at: [773.6, 322.1], known: "map", wall: RED, style: "plain", flat: 1, eave: 9.8, sign: "#5f6a6e" },
   { at: INN, known: "old", wall: "#efe3bd", style: "band", flat: 1, eave: 10.8, peak: 3, top: [0.2, 0.42], sign: "#8f2a2a", cope: "#c9a55c" },
 ];
 
@@ -179,6 +181,7 @@ export const SHOPS = [
   { at: [870.3, 470.8], trade: "barber", known: "map", sign: { on: "#33383d", says: [["ON TIME BARBERS", WHITE]] }, front: "#2b3036", open: "glass", panes: 3, door: 1, sill: 0.45, goods: ["#e9e4d6", "#c94c3c", "#3f6fa8"] },
   { at: [794.6, 368.8], trade: "bank", known: "map", sign: { on: "#eceae6", says: [["HSBEE", "#24272b", 1.2]] }, front: "#cfc8b8", open: "glass", panes: 4, door: 1, sill: 0.9, blinds: "#c8302a" },
   { at: [786.7, 354.3], trade: "beauty", known: "map", sign: { on: "#c22a7c", says: [["HOUSE OF BEAUTY", WHITE]] }, front: "#2b2630", open: "glass", panes: 3, door: 1, sill: 0.4, goods: G.hair },
+  { at: INN, trade: "inn", known: "old", sign: { on: "#8f2a2a", says: [["THE GANDER", GOLD, 1.15]], serif: 1 }, front: "#24272b", open: "glass", panes: 9, door: 5, sill: 0.95, blinds: "#c9a35c" },
   // Under the flats on the corner of Brownhill Road.
   { at: [822, 382.9], part: [0.33, 0.47], trade: "cafe", known: "map", sign: { on: "#2b2630", says: [["CUPID BISTRO BAR", "#e88ab0"]] }, front: "#2b2630", open: "glass", panes: 4, door: 1, sill: 0.4, goods: G.food },
   { at: [822, 382.9], part: [0.56, 0.7], trade: "restaurant", known: "map", sign: { on: "#a83028", says: [["TASTIER", WHITE, 1.2]] }, front: "#7a2424", open: "glass", panes: 4, door: 2, sill: 0.4, goods: G.food },

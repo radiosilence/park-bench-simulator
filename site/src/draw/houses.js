@@ -311,6 +311,17 @@ export function createHouses(world, plate, palette) {
       }
     } else if (pitched) for (let n = 0; n < (own.stacks ?? 0); n++) chimney(n ? 0.35 : l - 0.35, Math.abs(roof.box[3] - roof.box[2]) / 2, top, 1.1, 4);
     // A gable of white stone on the edge of the roof, over the middle of the front, with a window in it.
+    // A white bay two storeys high, at each of these parts of the way along.
+    for (const part of own.bays ?? []) {
+      const m = part * l, front = 0.75, half = 0.85, foot = 1.35, plan = [[m - foot, 0], [m - half, front], [m + half, front], [m + foot, 0]], tall = Math.min(eave - z - 0.25, 6.2);
+      for (let k = 0; k < 3; k++) {
+        const [[s0, o0], [s1, o1]] = [plan[k], plan[k + 1]], wide = Math.hypot(s1 - s0, o1 - o0), nx = (o1 - o0) / wide, ny = (s1 - s0) / wide, at = (t, h, d = 0) => on(s0 + (s1 - s0) * t - nx * d, z + h, o0 + (o1 - o0) * t + ny * d);
+        flat([at(0, -0.4), at(1, -0.4), at(1, tall), at(0, tall)], TRIM);
+        const lights = k === 1 ? 2 : 1;
+        for (const up of [0.85, 3.75]) for (let q = 0; q < lights; q++) { const a = q / lights + 0.11 / wide, b = (q + 1) / lights - 0.11 / wide; flat([at(a, up, 0.02), at(b, up, 0.02), at(b, up + 1.65, 0.02), at(a, up + 1.65, 0.02)], GLASS); flat([at(a, up + 0.8, 0.03), at(b, up + 0.8, 0.03), at(b, up + 0.87, 0.03), at(a, up + 0.87, 0.03)], TRIM); }
+      }
+      flat(plan.map(([s, o]) => on(s, z + tall, o * 1.08)), new THREE.Color(own.roof ?? "#6f7580"));
+    }
     if (own.gablet === "shaped") {
       // The same taller, with shoulders, and as wide as the house will have it.
       const s = l / 2, w = Math.min(1.75, l / 2 - 0.35), out = 0.06, foot = eave - 0.1, shape = [[1, 0], [1, 1.3], [0.93, 1.75], [0.7, 2.1], [0.64, 2.6], [0.42, 2.95], [0, 3.1]], edge = [...shape, ...shape.slice(0, -1).reverse().map(([u, v]) => [-u, v])];
