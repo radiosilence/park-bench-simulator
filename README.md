@@ -18,6 +18,9 @@ On the bench there is the picture, the clock, a closed bag and a way to get up. 
 the reason for it: a swig while there is a can, room for somebody who would like to sit down, and the other end of the
 bench when there is better light on it. Whatever is out can be touched in the picture as well.
 
+One thing is said at a time. A passing remark waits until the line before it has been read, a question or an instruction that
+is broken into comes back afterwards, and what only a newcomer needs is said once, on the first occasion that it is true.
+
 | Key | Button, or thing | |
 | --- | --- | --- |
 | drag, arrows | | look around |
@@ -33,7 +36,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | W A S D, arrows | the left thumb, on a phone | on foot, walk. The left and right arrows turn, and Page Up and Page Down look up and down. Shift goes quicker, and so does pushing the thumb further |
 | the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
 | U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
-| H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. H or Escape goes back to where you were |
+| H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. Sit is there while another bench is marked. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
 | E | the empty itself, or its label | pick up what is finished with: on a bench with a bin in reach, and on foot wherever it lies. Then look at the bin, hold E or the picture, and let go: the longer it is held, the harder it goes. A tap drops it, as Escape does on foot. On a bench, Escape or Never mind puts it back |
@@ -185,7 +188,8 @@ hours in `kindOf`, the same for everybody:
   neither of them with reduced motion. Hands that hold nothing are rubbed together during the last minutes before the cold.
 - Mist hides far benches, which cannot be gone to unless somebody has told of one.
 
-The afternoon begins on the same bench under any sky, with the same callers; only cats look for a dry place in the rain. What is
+The afternoon begins on the same bench under any sky, with the same callers, none of them within two minutes of settling and
+none twice running; only cats look for a dry place in the rain. What is
 said about the sky is in `skywords.js`, apart from the rest, because each line has to be true in the weather it is shown in.
 `mise run players` compares the kinds of day.
 
