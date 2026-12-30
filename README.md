@@ -306,6 +306,8 @@ camera is in that frame:
   of a pixel. A piece is one call to `builder`, so a wall and its smallest letter should not be one call.
 - Many copies of one thing go through `crowd` in `draw/cells.js`, which sorts them by distance and draws only shadows for
   those out of sight. Nothing that stands still needs `frustumCulled = false`.
+- Somebody from `createPerson` (`draw/people.js`) has half as many sides to every round part beyond 15 m, and is not drawn
+  outside the picture. Their things go through `skinner` (`draw/skin.js`), which makes both shapes from the same lines.
 - What is only wanted close by (blades of grass, sprays of leaves, whole twigs, solid railings, the fine plan of the ground,
   the fine shade, the two shadow maps) is laid out round one place. `stage.settle(seat)` does so all at once for a bench.
   `stage.follow(x, y)` takes it along with somebody on foot, a little in each frame. A tile, a tree or a blade is the same
