@@ -1,6 +1,6 @@
 # Park Bench Simulator
 
-An afternoon in a London park, spent on its benches: the last three hours of sun, or any other daylight on any date. Every minute sat settled
+An afternoon in a London park, spent on its benches: the last three hours of sun, or any other hour of any date, and as much of the night as anybody likes. Every minute sat settled
 and comfortable counts, whatever is done with it. The bag holds the same eight things every afternoon, and any of them can
 come out on any bench, at any time, as often as anybody likes. The shadows are the real ones: a laser scan of the place, and
 the sun where it would be.
@@ -52,7 +52,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 
 `?place=catford&d=2026-09-05` opens one afternoon, which is what a postcard's link does. An address can also name one
 exact moment. `?seat=26&end=0&t=15:44&thing=tea&done=0.3&yaw=19&pitch=-18&fov=74&still&bare` is
-the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to sunset, fractions of a minute allowed), `seat`, `end` (0 left, 1
+the lake at 15:44. The parameters are `place` (`park` or `catford`), `d` (date), `t` (time, any from sunrise to the next one, fractions of a minute allowed; after midnight it goes on past 24, so that `25:05` is five past one), `seat`, `end` (0 left, 1
 right, as the bench is mapped), `side` (0 as it is mapped, 1 facing the other way, for a seat that has two; left out, the one with the view), `yaw`, `pitch`, `fov`, `thing`, `done` (0 to 1), `back`, `view=up`, `view=end` or `view=foot` (with `x` and `y` in metres of the scan, beside the bench if left out), `still` (the clock stops),
 `bare` (the picture alone), `calm` (as for reduced motion), `lit` (a rollup, burnt that far), `puff`, `swig` (0 to 1, how
 far through the lift), `sky` (`clear`, `broken`, `veiled`, `grey`, `rain`, `storm`, `after`, `mist`, `snow`, `frozen`, `damp` or `gale`: made up in place of the
@@ -107,6 +107,22 @@ Units are counted by the swig: a swig is 50 ml, and a 500 ml can
 at 5% holds 500 × 5 / 1000 = 2.5. The running total is beside the date, and the units, cans and rollups go on the postcard;
 cards kept before they were counted leave the line out. From one unit up the picture swims a little. The footer turns
 that off, and reduced motion never has it.
+
+### After sunset
+
+The sun goes down on whoever is there, and nothing stops. The afternoon is settled at that minute (`well` in
+`sim/round.js`), which is when its best is kept, so staying on never beats it; the minutes after it are counted apart, as `late`. The sitting is over when somebody goes home.
+
+There is no sun to be out of at night, so what makes a sitter cold is the temperature of the hour (`nip` in
+`sim/things.js`): never on a warm night, after about 40 minutes at ten degrees and after 10 at freezing. Any one of these keeps it
+off for as long as it is there (`warmth` in `sim/round.js`): somebody on the bench, a dog on the feet, a tea or a coffee
+that is out, music, or a shop front with its lights on within twelve metres. A cold can does what it does in the shade,
+for whatever is left of its 25 minutes. `sim/hours.js` says which fronts are lit.
+
+`state.t` goes on past 1440 at midnight, in the minutes of the day that the afternoon belongs to, until `afternoon.dawn`.
+`afternoon.wall` is what a clock says at such a minute, which on two nights of the year is an hour out from that, and
+`afternoon.dateAt` the date. At dawn the card is posted and the next day begins on the same bench with everything on it
+(`tomorrow`). A page opened between sunset and sunrise offers the night that is going on, at the time that it is (`present` in `afternoons.js`).
 
 An empty can or cup, orange peel and the end of a rollup stay on the bench, or can be thrown at a bin that is near enough.
 Nothing depends on it and nothing is counted. `sim/lob.js` has the flight, with half of the day's wind in it, and the rim, and says
@@ -363,8 +379,8 @@ railing is lower than a sitter's heart, so the rules ignore it; it does stop any
 
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 The park's own sounds and the title's tune are made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
-noise and plain waves; there are no recordings. Every afternoon that ends leaves a postcard: at sunset, on
-the way to another bench, by going home, or by beginning another over it once there has been time to settle. The best
+noise and plain waves; there are no recordings. Every afternoon that ends leaves a postcard: by going home, at
+the next sunrise, or by beginning another over it once there has been time to settle. The best
 picture so far is put aside as the afternoon goes on, with its front already printed, and what goes on the back is kept
 with the afternoon, so that a page that goes before the end still leaves one (`putAside` and `post` in `site/src/cards.js`).
 Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
