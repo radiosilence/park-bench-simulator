@@ -66,7 +66,7 @@ uniform float uMidFar; // and how far from the eye it is still looked for
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk, uAwake; // how much has a light on by now, and how many windows of those who may have gone to bed
 uniform float uHour, uHeld; // the minute of the day it is, and whether the traffic is being held at the lights
-uniform float uChalkFar, uAir, uHazy; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
+uniform float uChalkFar, uAir, uHazy, uFar; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
 
 float smallInk(vec3 world) {
   vec4 s = uSmallMatrix * vec4(world, 1.0);
@@ -96,9 +96,10 @@ ${BARS_GLSL}
 
 // Distance is printed in flat steps, paler each time, the way a print stacks its hills.
 float hazeStep(float d) {
-  return uAir * uHazy * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
+  d *= 1.0 + 1.8 * uFar;
+  return min(1.25, uAir * uHazy * (1.0 + 0.75 * uFar)) * (d < 45.0 ? 0.0 : d < 90.0 ? 0.13 : d < 170.0 ? 0.28 : d < 320.0 ? 0.44 : d < 600.0 ? 0.6 : 0.74);
 }
-float hazeSmooth(float d) { return uAir * uHazy * 0.76 * (1.0 - exp(-max(0.0, d - 30.0) / 330.0)); }
+float hazeSmooth(float d) { return min(0.93, uAir * uHazy * (1.0 + 0.75 * uFar) * 0.76) * (1.0 - exp(-max(0.0, d - 30.0) * (1.0 + 1.8 * uFar) / 330.0)); }
 
 ${AIR_GLSL}
 `;

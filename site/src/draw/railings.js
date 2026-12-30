@@ -84,7 +84,7 @@ export function createRailings(world, plate, ground) {
         float a = railing(vAt, vMake, vKind, 1.0 / s, lean / s, 0.012 + 0.03 * uSunDir.y / low * s, 1.0, true, max(fwidth(vAt), vec2(blur / s, blur / low)));
         if (a < 0.004) discard;
         float d = distance(vWorld, cameraPosition);
-        a *= (1.0 - max(shadeInk(vWorld, 0.0), max(midInk(vWorld), smallInk(vWorld)))) * (1.0 - hazeSmooth(d)) * (1.0 - mistTo(vWorld)) * mix(0.1, 1.0, sunned) * mix(0.55, 1.0, sunned);
+        a *= (1.0 - max(shadeInk(vWorld, 0.0), max(midInk(vWorld), smallInk(vWorld)))) * (1.0 - hazeSmooth(d)) * (1.0 - airTo(vWorld).a) * mix(0.1, 1.0, sunned) * mix(0.55, 1.0, sunned);
         if (a < 0.004) discard;
         if (uGround.x > 0.0 && d < 160.0) {
           // Standing water and wet paving show the street and not what falls across them.

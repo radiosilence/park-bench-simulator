@@ -287,6 +287,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       chores.shift()?.();
       plate.uClock.value = clock;
       const { x, y, z } = camera.position, up = y - heightAt(world, Math.min(world.w - 2, Math.max(1, x)), Math.min(world.h - 2, Math.max(1, -z)));
+      plate.uEyeUp.value = Math.max(0, up);
       // On the bench a hand comes up to the face. From above nothing is near, and depth is finer for not allowing for it.
       const nearest = Math.max(0.08, (up - 14) * 0.05);
       if (camera.near !== nearest) { camera.near = nearest; camera.updateProjectionMatrix(); }

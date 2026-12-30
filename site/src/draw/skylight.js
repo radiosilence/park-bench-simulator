@@ -53,13 +53,16 @@ vec3 flown(vec3 world, vec3 fly) {
 }`;
 
 /** The sky itself, the air between here and there, and what the weather leaves on things. It goes in after the shade. */
+const LAYER = "0.95"; // metres up within which most of the mist lies that is on the ground
 export const AIR_GLSL = /* glsl */ `
 uniform vec3 uGrey, uGreyInk, uCloudShade, uEmber, uFog;
-uniform float uMist, uLow, uGloom, uFlash; // uLow: how far the sun has sunk
+uniform float uMist, uLies, uEyeUp, uLow, uGloom, uFlash; // uLies: how much mist lies along the ground; uEyeUp: how high over it the eye is; uLow: how far the sun has sunk
 uniform vec4 uGround; // how wet it is, how full the puddles are, how much of the ground is under snow, and how deep
 
 const vec3 SNOW = vec3(0.985, 0.985, 0.99);
 
+/** Laid on in washes: the steps show, and their edges are soft. */
+float washed(float m) { float s = m * 7.0; return mix(m, (floor(s) + smoothstep(0.3, 0.7, fract(s))) / 7.0, 0.5); }
 /** Mist lies along the ground, thicker further off, in banks that drift. */
 float mistTo(vec3 world) {
   if (uMist < 0.004) return 0.0;
@@ -67,12 +70,43 @@ float mistTo(vec3 world) {
   float bank = noise2(world.xz * 0.021 + uBlow.xy * uTime * 0.02) * 0.62 + noise2(world.xz * 0.06 - uTime * 0.009) * 0.38;
   float thick = uMist * (0.35 + 1.1 * bank) * mix(exp(-up / 5.0), 1.0, 0.35 + 0.4 * uMist) * uAir;
   float m = 1.0 - exp(-max(0.0, d - 5.0) * 0.026 * thick);
-  // Laid on in washes: the steps show, and their edges are soft.
-  float s = m * 7.0, f = fract(s);
-  return min(0.965, mix(m, (floor(s) + smoothstep(0.3, 0.7, f)) / 7.0, 0.5));
+  return min(0.965, washed(m));
 }
 
 ${NIGHT_GLSL}
+
+/** The mist that lies along the ground, which somebody sitting looks out over the top of. */
+float layerTo(vec3 world, float d, float up) {
+  float a = uEyeUp / ${LAYER}, b = up / ${LAYER}, mean = abs(a - b) < 0.01 ? exp(-a) : (exp(-min(a, b)) - exp(-max(a, b))) / abs(a - b);
+  float bank = noise2(world.xz * 0.043 + uBlow.xy * uTime * 0.03 + 5.0) * 0.6 + noise2(world.xz * vec2(0.11, 0.17) - uTime * 0.012) * 0.4;
+  return uLies * uAir * smoothstep(0.18, 0.62, bank) * mean * max(0.0, d - 4.0) * 0.085;
+}
+/** What stands in the air between the eye and a place: its colour, and how much it hides. The sun comes through it in shafts where nothing keeps it off, and a lamp lights what is round it. */
+vec4 airTo(vec3 world) {
+  if (uMist < 0.004 && uLies < 0.004) return vec4(uFog, 0.0);
+  float d = distance(world, cameraPosition), up = max(0.0, world.y - texture(uField, vec2(world.x, -world.z) / uWorld).r);
+  float m = 1.0 - (1.0 - mistTo(world)) * (1.0 - washed(1.0 - exp(-(uLies > 0.004 ? layerTo(world, d, up) : 0.0))));
+  if (m < 0.01) return vec4(uFog, 0.0);
+  vec3 air = uFog, way = (world - cameraPosition) / d;
+  float beam = 0.0, sun = uStrong * (1.0 - uGloom), reach = min(d, 90.0);
+  vec4 lamp = vec4(0.0);
+  bool shafts = sun > 0.05 && uSunDir.y > 0.0, lamps = uLamps > 0.0;
+  if (shafts || lamps) for (int i = 0; i < 5; i++) {
+    float k = (float(i) + 0.6) / 5.0;
+    vec3 p = cameraPosition + way * reach * k * k;
+    vec2 at = vec2(p.x, -p.z);
+    float h = p.y - texture(uField, at / uWorld).r;
+    if (shafts) { vec4 s = texture(uFarA, at / uWorld); beam += smoothstep(-0.35, 0.35, h - s.r) * (1.0 - 0.7 * mix(0.35, 1.0, uLeaf) * smoothstep(-0.4, 0.4, min(s.g + h, s.a - h))) / 5.0; }
+    if (lamps && h < 7.0) { vec4 q = textureLod(uPools, (at - uPoolBox.xy) / uPoolBox.zw, 0.0); lamp += q * smoothstep(7.0, 3.0, h) / 5.0; }
+  }
+  if (shafts) {
+    float ahead = 0.5 + 0.5 * dot(way, uSunDir);
+    air = mix(uFog * mix(vec3(0.80, 0.86, 0.94), vec3(1.0), 1.0 - sun), mix(uFog * 1.03, mix(uGlow, uEmber, 0.6 * uLow), (0.18 + 0.62 * pow(ahead, 6.0)) * sun), washed(beam));
+    m *= mix(1.0, 0.72 + 0.4 * beam, sun);
+  }
+  if (lamps) air = mix(air, max(air, lamp.rgb), 0.75 * uLamps);
+  return vec4(air, min(m, 0.965));
+}
 
 /** One flat piece of paper printed with the light on it, \`ink\` where the sun is kept off. */
 vec3 plate(vec3 paper, float ink, float haze) {
@@ -82,7 +116,8 @@ vec3 plate(vec3 paper, float ink, float haze) {
   vec3 c = paper * mix(mix(uGrey, uSunTint, lit), mix(uGreyInk, uInk, lit), ink * mix(0.26, 1.0, lit)) * (1.0 + uFlash * 0.5);
   if (uNight > 0.0) c = afterDark(paper, c, stands);
   c = mix(c, mix(uHaze, uHaze * mix(vec3(1.0), uInk, 0.42), ink * lit), haze);
-  return mix(c, uFog, mistTo(stands));
+  vec4 air = airTo(stands);
+  return mix(c, air.rgb, air.a);
 }
 
 /** What rain and snow do to the top of a thing. \`settles\` is 0 for whatever shakes it off. */
@@ -183,7 +218,7 @@ export function createSkylight(palette, holder, { calm = false, still = false } 
   Object.assign(texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
   const colour = (from) => ({ value: from.clone() }), uniforms = {
     uClouds: { value: texture }, uGone: { value: new THREE.Vector2() }, uCover: { value: new THREE.Vector4(0, 0, 0, 1) }, uStrong: { value: 1 }, uBlow: { value: new THREE.Vector4(1, 0, 0, 0) }, uTime: { value: 40 },
-    uGrey: colour(GREY.light), uGreyInk: colour(GREY.ink), uCloudShade: colour(FAIR.shade), uEmber: colour(FAIR.ember), uFog: colour(FAIR.fog), uMist: { value: 0 }, uLow: { value: 0 }, uGloom: { value: 0 }, uFlash: { value: 0 }, uGround: { value: new THREE.Vector4() },
+    uGrey: colour(GREY.light), uGreyInk: colour(GREY.ink), uCloudShade: colour(FAIR.shade), uEmber: colour(FAIR.ember), uFog: colour(FAIR.fog), uMist: { value: 0 }, uLies: { value: 0 }, uEyeUp: { value: 1.3 }, uFar: { value: 0 }, uLow: { value: 0 }, uGloom: { value: 0 }, uFlash: { value: 0 }, uGround: { value: new THREE.Vector4() },
     uZenith: colour(palette.zenith), uHorizon: colour(palette.horizon), uCloud: colour(palette.cloud), uHaze: colour(palette.haze),
   };
   const u = uniforms, put = (to, from, ...steps) => { to.value.copy(from); for (const [towards, k] of steps) to.value.lerp(towards, k); };
@@ -221,6 +256,8 @@ export function createSkylight(palette, holder, { calm = false, still = false } 
       u.uStrong.value = sun;
       u.uGone.value.set(now.goneEast, -now.goneNorth);
       u.uMist.value = clamp(mist + 0.1 * smoothstep(rain, 0.2, 6) + 0.1 * smoothstep(snow, 0.05, 1.5), 0, 1);
+      u.uLies.value = clamp(now.lies ?? 0, 0, 1);
+      u.uFar.value = clamp((now.haze ?? 0) + 0.5 * smoothstep(rain, 0.1, 4), 0, 1.3);
       u.uLow.value = sinks * (1 - closed * 0.8) * (0.35 + 0.65 * Math.max(sun, 0.4));
       u.uGloom.value = dark;
       u.uGround.value.set(smoothstep(now.wet, 0.03, 0.75), now.pools * (1 - smoothstep(lying, 0.3, 2)), smoothstep(lying, 0.05, 3.2), clamp(lying / 14, 0, 1));
