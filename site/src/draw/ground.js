@@ -313,10 +313,11 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           float px = max(length(fwidth(at)) * 0.6, 1e-4), graze = pow(1.0 + v.y, 3.0), far = 1.0 - smoothstep(60.0, 160.0, d);
           vec3 drops = uRain > 0.0 && hard > 0.0 && d < 20.0 ? rings(at, uRain, px) * smoothstep(20.0, 10.0, d) : vec3(0.0);
           float shows = uPuddleAt.y > 0.5 ? damp * hard * (1.0 - pool) * (1.0 - white) * max(0.0, 0.72 * graze - 0.03) * far : 0.0;
+          float away = smoothstep(4.0, 20.0, d); // far off, the grain of what is wet runs together all that lies in it
           float shake = pool > 0.0 ? (noise2(at * 2.2 + uClock * 0.6 * uBlow.xy) - 0.5) * (0.010 + 0.012 * uBlow.z) : 0.0;
           if (pool > 0.0) {
             #ifdef UPSIDE
-              vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0) : uLawnDark * 0.6;
+              vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0, 3.5 * away) : uLawnDark * 0.6;
             #else
               vec3 seen = mirror(vWorld + vec3(0.0, 0.05, 0.0), normalize(reflect(v, vec3(0.0, 1.0, 0.0)) + vec3(drops.x * 0.22 + shake, abs(shake), drops.y * 0.22)));
             #endif
@@ -335,12 +336,12 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
               // Seen along, tarmac draws a light out towards whoever looks, and its grain breaks that up from top to bottom.
               // The strokes keep to the way the eye looks, or they would lie across the road like waves.
               vec2 r = vec2(atan(v.x, -v.z) * 46.0, -v.y * 9.0);
-              float strand = hash21(vec2(floor(r.x * 4.0), 3.0)) - 0.5, gaps = noise2(vec2(r.x * 2.3, r.y * 2.0) + 7.0), reach = (0.035 + 0.05 * graze) * (1.0 + uLamps);
+              float strand = (hash21(vec2(floor(r.x * 4.0), 3.0)) - 0.5) * (1.0 - away), gaps = mix(smoothstep(0.3, 0.5, noise2(vec2(r.x * 2.3, r.y * 2.0) + 7.0)), 0.6, away), reach = (0.035 + 0.05 * graze) * (1.0 + uLamps);
               vec3 smear = vec3(0.0), best = vec3(0.0);
-              for (int i = 0; i < 4; i++) { vec3 s = upsideDown(vWorld, vec2(strand * 0.004, 0.0), (float(i) - 0.5 + strand) * reach); smear += s / 4.0; best = max(best, s); }
-              c = mix(c, mix(smear, best, 0.5) * mix(0.86, 1.0, smoothstep(0.3, 0.5, gaps)), shows * mix(1.0, 0.45, painted) * mix(1.0, mix(0.6, 0.82, smoothstep(0.3, 0.5, gaps)), road));
+              for (int i = 0; i < 4; i++) { vec3 s = upsideDown(vWorld, vec2(strand * 0.004, 0.0), (float(i) - 0.5 + strand) * reach, 1.0 + 4.0 * away); smear += s / 4.0; best = max(best, s); }
+              c = mix(c, mix(smear, best, 0.5 * (1.0 - away)) * mix(0.86, 1.0, gaps), shows * mix(1.0, 0.45, painted) * mix(1.0, mix(0.6, 0.82, gaps), max(road, away)) * (1.0 - 0.36 * away));
               // After dark whatever is lit lies in the wet as a stroke of its own light.
-              shine = best * smoothstep(0.12, 0.45, best.r) * uLamps * shows * mix(0.35, 0.9, smoothstep(0.3, 0.5, gaps));
+              shine = mix(best, smear, away) * smoothstep(mix(0.12, 0.05, away), mix(0.45, 0.26, away), mix(best.r, smear.r, away)) * uLamps * shows * mix(0.35, 0.9, gaps);
             }
           } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far);
           if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);
