@@ -70,7 +70,10 @@ export function paintLabel(ctx, w, h) {
   ctx.fillRect(0, h * 0.03, w, h * 0.014);
 }
 
+const made = new WeakMap(); // the label is a big picture, so every can of an afternoon has the same one
+
 export function createCan(plate) {
+  if (made.has(plate)) return made.get(plate).clone();
   const canvas = Object.assign(document.createElement("canvas"), { width: 1024, height: 820 });
   paintLabel(canvas.getContext("2d"), canvas.width, canvas.height);
   const label = new THREE.CanvasTexture(canvas);
@@ -97,5 +100,6 @@ export function createCan(plate) {
       paper = mix(paper, vec3(1.0, 0.99, 0.94), step(0.955, shine) * 0.75 * (1.0 - ink));`,
   });
   const mesh = new THREE.Mesh(b.geometry(), material);
-  return mesh;
+  made.set(plate, mesh);
+  return mesh.clone();
 }
