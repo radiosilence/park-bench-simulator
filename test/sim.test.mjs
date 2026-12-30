@@ -9,6 +9,7 @@ import { planDay, catOn } from "../site/src/sim/plan.js";
 import { KINDS, THINGS, RULES, SETTLE, CHILL, HOLD, HELD, unitsIn } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { tallyWords } from "../site/src/words.js";
+import { message } from "../site/src/cards.js";
 import { PICKED } from "../site/src/afternoons.js";
 import { sunDay } from "../site/src/sim/sun.js";
 import { lightAt } from "../site/src/sim/shade.js";
@@ -28,7 +29,7 @@ function find(test) {
 
 test("the data carries no inscriptions and no names of people", () => {
   for (const place of fs.readdirSync(DATA)) {
-    const scene = JSON.parse(fs.readFileSync(path.join(DATA, place, "scene.json"), "utf8")), allowed = new Set(["id", "kind", "x", "y", "f", "material", "back", "near"]);
+    const scene = JSON.parse(fs.readFileSync(path.join(DATA, place, "scene.json"), "utf8")), allowed = new Set(["id", "kind", "x", "y", "f", "material", "make", "back", "near"]);
     for (const seat of scene.seats) for (const key of Object.keys(seat)) assert.ok(allowed.has(key), `${place} seat field ${key}`);
     assert.doesNotMatch(JSON.stringify(scene), /inscription|memory of|memorial/i);
   }
@@ -162,7 +163,8 @@ test("an afternoon broken off goes on as if it had not been", () => {
   assert.equal(two.units, one.units);
   assert.equal(two.fed, one.fed);
   assert.equal(two.strip.length, one.strip.length);
-  assert.equal(createRound(october, plan, { ...kept, seats: 5 }).resumed, false, "a place with other benches is begun afresh");
+  assert.equal(createRound(october, plan, { ...kept, seats: october.seats + 1 }).resumed, false, "a place that has lost a bench is begun afresh");
+  assert.equal(createRound(october, plan, { ...kept, seats: october.seats - 1 }).resumed, true, "and one that has gained a bench is not");
   assert.equal(createRound(october, plan, { ...kept, t: 5 }).resumed, false);
   const old = checkedRound({ ...kept, rules: undefined, bag: { tea: 0 }, used: [8] });
   assert.notEqual(old.rules, RULES);
@@ -316,6 +318,25 @@ test("the clock waits for an answer, a stranger takes the other end and tells th
   assert.ok(round.state.dog);
   wait(round, 6);
   assert.equal(round.state.caller, null, "one dog is enough, so the second keeps walking");
+});
+
+test("the back of a card tells the longest sit, who came and how the light went, and goes on being true after a break", () => {
+  const words = ({ state }) => message({ state, afternoon: october, world }).lines.join(" "), { seat, end, t } = find((s, e, t) => october.lasts(s, e, t) > 40);
+  const round = sit(seat, { end, naps: [{ seat, end: 1 - end, from: 0, to: 2000 }] });
+  assert.match(words(round), /^Sat down\. Got up again\./);
+  round.state.t = t;
+  wait(round, 30);
+  assert.equal(round.state.longestAt, seat);
+  assert.match(words(round), /^2\d minutes on the .+, without moving\. Shared it with a cat\. Went home at \d\d:\d\d/);
+  round.state.caller = { type: "dog", who: 1 };
+  round.answer(true);
+  round.state.longest = 61;
+  const later = createRound(october, round.plan, checkedRound(JSON.parse(JSON.stringify(round.keep()))));
+  assert.equal(words(later), words(round));
+  assert.match(words(later), /^An hour and 1 minute on .+ Shared it with a cat and a small white dog\./);
+  later.state.t = october.sunset - 1;
+  wait(later, 2);
+  assert.match(words(later), /Saw the sun off at \d\d:\d\d\.|last of the sun/);
 });
 
 test("a cat is never wrong", () => {

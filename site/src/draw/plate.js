@@ -30,7 +30,7 @@ const SEASONS = {
   },
   december: {
     ink: c("#4b5f86"), sun: c("#ffeed6"), glow: c("#ffc95c"), zenith: c("#9cbccf"), horizon: c("#f7dfc6"), haze: c("#c9cdd0"), cloud: c("#fbe9d8"),
-    lawn: c("#a9ad68"), lawnDark: c("#97a260"), rough: c("#b9a871"), floor: c("#a98a5e"), leaves: [c("#8c7a5c"), c("#7e8a58"), c("#9a8465"), c("#b5793f"), c("#5f7a52"), c("#a5643a")], bark: c("#94806a"),
+    lawn: c("#9db058"), lawnDark: c("#86a04e"), rough: c("#b9a871"), floor: c("#a98a5e"), leaves: [c("#8c7a5c"), c("#7e8a58"), c("#9a8465"), c("#b5793f"), c("#5f7a52"), c("#a5643a")], bark: c("#94806a"),
   },
 };
 /** The palette of a day, mixed between the two nearest of four printed ones. */

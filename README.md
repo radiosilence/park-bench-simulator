@@ -14,31 +14,33 @@ Each has the afternoon of today's date, the same for everybody, and a few picked
 
 There is no build step. The page is plain ES modules with three.js in `site/vendor`.
 
-| Key | Button | |
+On the bench there is the picture, the clock, a closed bag and a way to get up. Whatever else there is to do turns up with
+the reason for it: a swig while there is a can, an answer while somebody is asking, and the other end of the bench when
+there is better light on it. Whatever is out can be touched in the picture as well.
+
+| Key | Button, or thing | |
 | --- | --- | --- |
 | drag, arrows | | look around |
 | C | the clock | opens a slider for the time and a box for the date. Arrows move it a minute, Page Up and Page Down further; Escape puts it back |
-| 1 to 8 | the bag | take something out, or go on with it from where it was left. Tea and oranges are had alongside whatever is out, and again for a sip or a bite; anything else takes its place. Knitting, the crossword, the football, a book or a doze again puts it away, as does clicking the thing itself |
-| hold B | Look back | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk. A click or a tap of the key shows it for a few seconds |
-| R | Reckon | plant a twig where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then |
-| hold N | Look ahead | the shade half an hour from now, held or clicked as above; each twig that was right earns one look |
-| S | Shuffle | slide to the other end of the bench |
-| O | Turn round, or Other side at a table | on a bench without a back, or a picnic table, sit facing the other way. From above, such a bench has a button for each way, and the key changes which it would be |
-| W | the lager in the bag, or the can itself | opens a can, and then drinks from it. Once the sun has warmed it, the bag opens another |
-| T | Roll one, or the rollup itself | roll it, smoke it, light it again |
-| F | Feed | the bag of nuts: point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs while it is open |
-| G | the label on it | pick up something a crow has brought |
-| L | Speaker | puts the little speaker on the bench and starts it, or puts it away |
-| J | Play, or the speaker itself | plays and stops |
-| K | Skip | the next tune |
-| V | Turn up | four levels, and round again |
-| P | Pack up | put away what is out, to go on with later |
+| O | Bag | everything there is to take out. It shuts once something is chosen, or when the picture is touched |
+| 1 to 8 | in the bag | take a thing out, or go on with it from where it was left. Tea and oranges are had alongside whatever is out, and again for a sip or a bite; anything else takes its place. Knitting, the crossword, the football, a book or a doze again puts it away |
+| P | the thing itself | put away what is out, to go on with later |
+| W | Swig, or the can itself | opens a can, and then drinks from it. Once the sun has warmed it, the bag opens another |
+| T | Roll one in the bag, then Toke, or the rollup itself | roll it, smoke it, light it again |
+| S | the empty end of the bench | slide along to it. Its label is out while the light there is better, and otherwise appears under the mouse or the keyboard |
+| X | Turn round, or Other side at a table | on a bench without a back, or a picnic table, sit facing the other way. From above, such a bench has a button for each way, and the key changes which it would be |
 | U | Get up | see the place from above and click the next bench or its sign; walking costs daylight |
+| F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile |
+| G | the label on it | pick up something a crow has brought |
+| R | Plant a twig, in the bag | plant it where the edge of the shade will be in ten minutes. Only offered with an edge within reach, now or by then. One that is right shows the shade half an hour from now |
+| L | Speaker, in the bag | puts the little speaker on the bench and starts it, or puts it away. Touching it brings back its buttons |
+| J, K, V | Play, Skip, Turn up | plays and stops, goes on to the next tune, and goes round four levels |
+| hold B | Open one eye, while dozing | the shade as it was ten minutes ago, or half an hour from above, with the present edge in chalk. A tap shows it for a few seconds |
 | Q, E, Shift with left and right | the arrows on the picture | from above, turn it. So does a drag with the right button, or with Shift, Ctrl, Alt or Cmd held, and so do two fingers, which also bring it closer |
 | Home | the needle on the picture | from above, put north at the top |
-| M | Sound | off until asked for |
+| M | Turn sound on | off until asked for |
 | | Pause | leaves the afternoon where it is and goes back to the title |
-| | Go home | ends the afternoon there, with its postcard; it takes two presses |
+| | Go home | ends the afternoon there; it takes two presses |
 | hold Space, or press and hold the picture | | let time go quickly; the first long sit mentions it |
 | click a bird | | who it is and what it likes |
 
@@ -71,8 +73,8 @@ address. No best route is offered for one either.
 
 The score is minutes well spent. They begin to count five minutes after sitting down, and getting up starts that again;
 shuffling along does not. Three minutes of full shade, or six under summer leaves, make a sitter cold, and nothing counts
-while they are. A minute in the sun puts it right. A dog on the feet doubles how long it takes. Next to the minutes the
-margin says which of these it is and how long until it changes.
+while they are. A minute in the sun puts it right. A dog on the feet doubles how long it takes. Under the clock are the
+minutes so far, lit while they are counting, and which of these it is.
 
 A cold can on the bench keeps the shade off for 25 minutes in an afternoon, whether or not anybody drinks it, and further
 cans carry on with whatever is left of them. The sun warms a can in three minutes, and a warm one is only a drink. This is
@@ -82,7 +84,7 @@ The best afternoon found from the first bench is worked out in `sim/route.js` an
 scores are kept under `well`; those made when finishing things was what counted stay under `best`, where nothing reads them.
 
 Units are counted by the swig: a swig is 50 ml, and a 500 ml can
-at 5% holds 500 × 5 / 1000 = 2.5. The running total is under the date, and the units, cans and rollups go on the postcard;
+at 5% holds 500 × 5 / 1000 = 2.5. The running total is beside the date, and the units, cans and rollups go on the postcard;
 cards kept before they were counted leave the line out. From one unit up the picture swims a little. The footer turns
 that off, and reduced motion never has it.
 
@@ -248,8 +250,11 @@ railing is lower than a sitter's heart, so the rules ignore it; it does stop any
 
 The title is a small made-up park drawn by the same code, so the name on the path is the sun coming through the bench.
 The park's own sounds and the title's tune are made in `site/src/sound.js`, and the speaker's in `site/src/music`, out of
-noise and plain waves; there are no recordings. Postcards are kept in the browser's own storage and go nowhere
-unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
+noise and plain waves; there are no recordings. Every afternoon that ends leaves a postcard: at sunset, on
+the way to another bench, by going home, or by beginning another over it once there has been time to settle. The best
+picture so far is put aside as the afternoon goes on, with its front already printed, and what goes on the back is kept
+with the afternoon, so that a page that goes before the end still leaves one (`putAside` and `post` in `site/src/cards.js`).
+Postcards are kept in the browser's own storage and go nowhere unless they are saved or sent. What is kept there is checked once, as it is read (`checked` in `site/src/store.js` and
 `checkedCard` in `site/src/cards.js`): whatever is damaged is left out and the rest is trusted.
 
 Known liberties: the scan has no trunks, so they are guessed from the peaks of the crowns and cast no shade; leaf shade is
@@ -294,14 +299,25 @@ other people's memorials and are left out of the data as well as the page; a tes
 `pipeline/greens.mjs` lists the small greens on the A21 from north to south with what stands round each and how that is
 known: a photograph, the scan, the map, or a guess. Guesses carry `guess` into the data.
 
-- Confirmed by the map: the shape and place of all 26, their benches, 26 trees, 25 lamps, five flowerbeds, and the railings
+- Confirmed by first-hand photographs, December 2026, from about y 825 to 1025: a railing right round each green; a
+  paved bay let into it from the footway, with one open gate, one bin with a blue liner, a short black post and two
+  plank benches face to face; and the pigeons' green, which has a winding path of red brick, two benches side by side
+  with a bin between them, shrubs and a young tree between stakes. They are not in the repository.
+- Confirmed by the map: the shape and place of all 26, 26 trees, 25 lamps, five flowerbeds, and the railings
   by the kerb and the crossing at Brownhill Road.
 - Confirmed by openly licensed photographs: black railings round the greens by the almshouses, opposite Davenport Road,
   opposite Lewisham Park and by the cat; the two facing benches, their paving and the garden wall at Thackeray's
   Almshouses; and the two raised brick beds by Davenport Road. The scan shows a third bed, and the garden wall.
-- Seen on the spot in December 2026: which green the pigeons live on, where they are fed, which roof they go to and its shape.
-- Guessed: railings round the other greens, every way in, the height of the railings (0.95 m), and which way three pairs of
-  benches face.
+- Seen on the spot, December 2026: which green the pigeons live on, where they are fed, and which roof they go to.
+- Guessed: the railings of the other greens, and that their benches have bays like the ones photographed. The pairs by the
+  brick beds are left as they were.
+
+A bay is a line under `bays` of its green: the side it is on, a point beside its middle, its two benches, and which of
+them has the bin. Its measurements are in `BAY`, from the photographs, and a line may change any of them. `rows` are
+benches side by side, `walk` is a brick path, and `ways` are ways in without a bay. A bench keeps its number wherever it
+is moved to, because saved afternoons and links use the numbers; new benches go at the end of the list. `node
+pipeline/catford.mjs <rushey-sun>` cuts it into the railing. `sim/gates.js` finds the way on foot through them, which
+whoever comes to a bench takes, dogs included.
 
 The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
 to places and tags. The photographs were looked at and are not in the game: Geograph

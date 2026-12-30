@@ -11,31 +11,51 @@ const osm = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "rushey-gr
 /**
  * North to south, by OpenStreetMap way. `edge` is "rail" (black, upright bars with a finial) or "brick" (a raised bed),
  * and `why` how that is known: "photo", "scan", "map", or "guess" where it is only what the neighbours have.
+ *
+ * `ways` are the ways through a railing. `side` is the side it is on, by the compass; `at` how far along that side, from 0 to
+ * 1 going anticlockwise; `kind` a "gate" of `leaves` one or two, standing `open` by so many degrees, or a "gap" between two
+ * taller posts; `wide` its metres, WAY_IN unless given; and `why` as above. Nobody has recorded any of them, so each is a
+ * provisional guess, at the end nearest the benches. A green with benches needs one that is not shut.
+ *
+ * `bays` are paved bays let into the grass from the footway, each with its gate, its bin and two benches face to face. One
+ * is laid out from its line here: `side` as above, `pair` the benches, the first of them looking north or east, `by` a
+ * point beside its middle (else `at`, as above, or the middle of the pair as mapped), and `bin` which bench has it by its
+ * end. BAY has the measurements, any of which a line may change. `rows` are benches side by side with a bin between them,
+ * the middle of them `by` a point and looking `f`, on brick if `patch`. `walk` is a path of red brick, `shrubs` and
+ * `sapling` are planted, and `lamps` are ones the map has not got. The numbers of the seats stay as they were, whatever moves.
  */
+const WALK = "first-hand photographs, December 2026";
 export const GREENS = [
   { way: 753958764, edge: "rail", why: "photo", source: "Geograph 315855, 2007" },
-  { way: 753958763, edge: "rail", why: "guess" },
-  { way: 753958762, edge: "rail", why: "guess", pair: [11388830291, 11388830292] },
-  { way: 753958761, edge: "rail", why: "guess" },
-  { way: 580349399, edge: "rail", why: "guess", pair: [11388830294, 11388830293] },
-  { way: 580349398, edge: "rail", why: "guess", pair: [11388830295, 11388830296] },
+  { way: 753958763, edge: "rail", why: "guess", bays: [{ side: "west", at: 0.5, pair: [4000000000032, 4000000000033], bin: 0, why: "guess" }] },
+  { way: 753958762, edge: "rail", why: "guess", bays: [{ side: "west", pair: [11388830291, 11388830292], bin: 0, why: "guess" }] },
+  { way: 753958761, edge: "rail", why: "guess", bays: [{ side: "west", at: 0.5, pair: [4000000000030, 4000000000031], bin: 0, why: "guess" }], rows: [{ by: [950.4, 1138], f: 270, pair: [4000000000024, 4000000000025], bin: true, why: "guess" }] },
+  { way: 580349399, edge: "rail", why: "guess", bays: [{ side: "west", pair: [11388830294, 11388830293], bin: 0, why: "guess" }] },
+  { way: 580349398, edge: "rail", why: "guess", bays: [{ side: "west", pair: [11388830295, 11388830296], bin: 0, why: "guess" }], rows: [{ by: [944, 1096], f: 270, pair: [4000000000022, 4000000000023], bin: true, why: "guess" }] },
   { way: 584182703, edge: "rail", why: "guess" },
-  { way: 580349397, edge: "rail", why: "guess" },
-  { way: 580349396, edge: "rail", why: "guess" },
-  // Before the almshouses: paving let into the grass along the west rail, with two benches face to face on it.
-  { way: 580349394, edge: "rail", why: "photo", source: "Commons 9178131632, 2013; Geograph 7456130, 2023", add: [{ id: 5000000000000, x: 923.4, y: 914.2, f: 0 }, { id: 5000000000001, x: 923.4, y: 917, f: 180 }], pad: [[922.4, 913.4], [925.2, 913.4], [925.2, 917.8], [922.4, 917.8]] },
-  { way: 580349393, edge: "rail", why: "guess" },
-  { way: 580349390, edge: "rail", why: "guess" },
-  { way: 580349391, edge: "rail", why: "guess" },
+  // The second pair is under a big evergreen.
+  { way: 580349397, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [929, 1013], pair: [4000000000020, 4000000000021], bin: 0, why: "photo" }], rows: [{ by: [930.6, 993.6], f: 180, pair: [4000000000018, 4000000000019], bin: true, why: "guess" }] },
+  // The pigeons' green, which has a winding path in place of a bay.
+  { way: 580349396, edge: "rail", why: "photo", source: WALK, add: [{ id: 5000000000002, x: 926, y: 978, f: 90, near: "on Lewisham High Street by Roxley Road" }, { id: 5000000000003, x: 926, y: 975, f: 90, near: "on Lewisham High Street by Roxley Road" }],
+    ways: [{ side: "west", by: [921.5, 943.9], kind: "gate", leaves: 1, open: 75, hinge: 1, wide: 1.5, why: "photo" }, { side: "north", by: [927.2, 983], kind: "gap", why: "guess" }],
+    walk: { wide: 1.7, p: [[927.2, 983.4], [927.1, 976], [927.6, 966], [927.1, 957], [927.7, 949.6], [929.2, 945.8], [927.6, 943.8], [924.6, 943.6], [921.1, 943.9]] },
+    rows: [{ by: [925.8, 976.5], f: 90, pair: [5000000000002, 5000000000003], bin: true, patch: true, why: "photo" }, { by: [925.7, 957], f: 90, pair: [4000000000017, 4000000000016], bin: true, patch: true, why: "photo" }],
+    shrubs: [[929.6, 954.2], [931, 957.3], [931.2, 968], [930.4, 970.6]], sapling: [923.2, 947.3] },
+  // Before the almshouses.
+  { way: 580349394, edge: "rail", why: "photo", source: "Commons 9178131632, 2013; Geograph 7456130, 2023", add: [{ id: 5000000000000, x: 923.4, y: 914.2, f: 0, near: "in front of the almshouses" }, { id: 5000000000001, x: 923.4, y: 917, f: 180, near: "in front of the almshouses" }], bays: [{ side: "west", pair: [5000000000000, 5000000000001], bin: 0, why: "photo" }] },
+  // Three alike, with traffic going through between them.
+  { way: 580349393, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [923, 888.5], pair: [4000000000014, 4000000000015], bin: 0, why: "photo" }] },
+  { way: 580349390, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [923, 862.2], pair: [4000000000012, 4000000000013], bin: 0, why: "photo" }] },
+  { way: 580349391, edge: "rail", why: "photo", source: WALK, bays: [{ side: "west", by: [923, 839.8], pair: [4000000000011, 4000000000010], bin: 0, why: "photo" }], lamps: [[923.4, 846]] },
   { way: 580976326, edge: "brick", why: "photo", source: "Geograph 349178, 2007" },
   { way: 580349388, edge: "rail", why: "photo", source: "Geograph 349178, 2007" },
   { way: 580976325, edge: "brick", why: "photo", source: "Geograph 349178, 2007" },
   // The scan has a flat top half a metre up here, two metres west of the mapped shape.
   { way: 580976324, edge: "brick", why: "scan", source: "Environment Agency LIDAR", move: [-2, 0] },
   { way: 580325248, edge: "rail", why: "guess" },
-  { way: 580349387, edge: "rail", why: "guess" },
-  { way: 580349386, edge: "rail", why: "guess" },
-  { way: 580349385, edge: "rail", why: "guess" },
+  { way: 580349387, edge: "rail", why: "guess", bays: [{ side: "east", at: 0.5, pair: [4000000000001, 4000000000000], bin: 0, why: "guess" }] },
+  { way: 580349386, edge: "rail", why: "guess", bays: [{ side: "east", at: 0.5, pair: [4000000000008, 4000000000009], bin: 0, why: "guess" }] },
+  { way: 580349385, edge: "rail", why: "guess", bays: [{ side: "east", at: 0.7, pair: [4000000000006, 4000000000007], bin: 0, why: "guess" }] },
   { way: 580349384, edge: "rail", why: "photo", source: "OpenStreetMap way 767079331; Geograph 3850906, 2014", fence: 767079331 },
   { way: 580333632, edge: "rail", why: "photo", source: "OpenStreetMap way 767079331; Geograph 3850906, 2014", fence: 767079331 },
   { way: 580333630, edge: "rail", why: "photo", source: "Geograph 4209050, 2014" },
@@ -43,11 +63,15 @@ export const GREENS = [
   { way: 580333631, edge: "rail", why: "guess" },
 ];
 /** Where the pigeons live: the green and the roof that hold these points, and where on the green somebody puts seed down. */
-export const PIGEONS = { green: { at: [927, 962], feed: [930.5, 946.5] }, roof: { at: [913.5, 1028] } };
+export const PIGEONS = { green: { at: [927, 962], feed: [930, 945] }, roof: { at: [913.5, 1028] } };
 // The house under them: two storeys of red brick with a wing at each end and a hipped roof, and something lower behind it.
 // The footprint and the scan say where it is and how high, and photographs what shape. See sim/roofs.js.
 const HIPPED = { a: [916.9, 1019.5], b: [918.8, 1037], deep: 8.6, wing: 5.6, out: 0.6, eave: 6.2, ridge: 9.1 }, BEHIND = 4.4;
 const RAIL = 0.95, BRICK = 0.45, GUARD = 1.05, WAY_IN = 1.7; // metres
+/** Measured in the photographs from the height of the railing: the paving, how far the benches are from each other and from the railing, and the gate, `up` from the middle towards the second bench. */
+const BAY = { wide: 4.7, deep: 4.5, apart: 3.2, off: 2.6, gate: { kind: "gate", leaves: 1, open: 74, wide: 1.35, up: 0.72 } }, ROW = { apart: 3.1 };
+/** The stretch in the photographs, and the one tree in it that keeps its leaves in winter. */
+const SEEN = [915, 820, 945, 1050], EVERGREEN = [[930.6, 997.3]];
 const GUARDS = [767079328, 767079329, 767079330, 767079332, 767079333]; // pedestrian barrier at the Brownhill Road lights
 
 // Thackeray's Almshouses, behind the railings: homes of yellow brick, with a garden wall two metres high and a gate in
@@ -68,12 +92,31 @@ function inset(p, by) {
     return [b[0] + (u[0] + v[0]) * k, b[1] + (u[1] + v[1]) * k];
   });
 }
-/** A ring of railing with a way in at the point of it nearest `door`, or none. */
-function railing(ring, door) {
-  if (!door) return [[...ring, ring[0]]];
-  const at = ring.map((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.max(0, Math.min(1, ((door[0] - a[0]) * (b[0] - a[0]) + (door[1] - a[1]) * (b[1] - a[1])) / l ** 2)); return { i, l, t, d: Math.hypot(a[0] + (b[0] - a[0]) * t - door[0], a[1] + (b[1] - a[1]) * t - door[1]) }; });
-  const { i, l, t } = at.filter((e) => e.l > WAY_IN + 1).sort((p, q) => p.d - q.d)[0], a = ring[i], b = ring[(i + 1) % ring.length], half = WAY_IN / 2 / l, k = Math.max(half + 0.3 / l, Math.min(1 - half - 0.3 / l, t)), on = (u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-  return [[on(k + half), ...ring.slice(i + 1), ...ring.slice(0, i + 1), on(k - half)]];
+const SIDES = { north: [0, 1], south: [0, -1], east: [1, 0], west: [-1, 0] };
+/** A ring of railing going anticlockwise, cut open at each of its `ways`: what is left of it, and what stands in the gaps. */
+export function railing(ring, ways) {
+  const edges = ring.map((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, l, d: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }; }), on = ({ a, d }, u) => [a[0] + d[0] * u, a[1] + d[1] * u];
+  const cuts = ways.map((way) => {
+    const { side, at, wide = WAY_IN } = way, [x, y] = SIDES[side], faces = ({ d }) => d[1] * x - d[0] * y;
+    const fit = edges.filter((e) => e.l > wide + 0.6 && faces(e) > 0.7), along = ({ a, d }) => (way.by ? (way.by[0] - a[0]) * d[0] + (way.by[1] - a[1]) * d[1] : 0);
+    // On the longest edge of that side, or on the one that has the point it is to be `by`.
+    const edge = way.by ? fit.sort((p, q) => Math.max(-along(p), along(p) - p.l) - Math.max(-along(q), along(q) - q.l))[0] : fit.sort((p, q) => q.l - p.l)[0];
+    if (!edge) throw new Error(`No room for a way in on the ${side} side`);
+    return { way, i: edges.indexOf(edge), edge, wide, u: Math.max(0.3, Math.min(edge.l - wide - 0.3, (way.by ? along(edge) : edge.l * at) - wide / 2)) };
+  }).sort((p, q) => p.i - q.i || p.u - q.u);
+  if (!cuts.length) return { lines: [[...ring, ring[0]]], gates: [] };
+  const lines = cuts.map((c, n) => {
+    const next = cuts[(n + 1) % cuts.length], line = [on(c.edge, c.u + c.wide)], turns = next.i === c.i && next.u > c.u ? 0 : (next.i - c.i + ring.length) % ring.length || ring.length;
+    for (let k = 1; k <= turns; k++) line.push(ring[(c.i + k) % ring.length]);
+    return [...line, on(next.edge, next.u)];
+  });
+  const gates = cuts.map(({ way, edge, u, wide }) => {
+    const p = [on(edge, u), on(edge, u + wide)], [dx, dy] = edge.d, mid = on(edge, u + wide / 2), beyond = (by) => [mid[0] - dy * by, mid[1] + dx * by], turn = ((way.open ?? 0) * Math.PI) / 180, long = wide / (way.leaves ?? 1) - 0.1;
+    // A leaf hangs from its post and swings into the green.
+    const leaf = (from, s) => { const hinge = [from[0] + dx * s * 0.07, from[1] + dy * s * 0.07]; return [hinge, [hinge[0] + (dx * s * Math.cos(turn) - dy * Math.sin(turn)) * long, hinge[1] + (dy * s * Math.cos(turn) + dx * Math.sin(turn)) * long]]; };
+    return { k: way.kind, h: RAIL, p, in: beyond(1), out: beyond(-1), leaves: way.kind === "gate" ? [way.hinge ? leaf(p[1], -1) : leaf(p[0], 1), ...(way.leaves === 2 ? [leaf(p[1], -1)] : [])].slice(0, way.leaves) : [], ...(way.kind === "gate" && !(way.open > 60) ? { shut: 1 } : {}), ...(way.why === "guess" ? { guess: 1 } : {}) };
+  });
+  return { lines, gates };
 }
 
 /** Says where the pigeons live, and gives the house they settle on its shape. */
@@ -91,33 +134,52 @@ export function greens({ local, scene, w, h, ground, above, under }) {
   const point = ([lat, lon]) => local({ lat, lon }), all = (test) => osm.filter((e) => test(e.tags)).map((e) => ({ ...e, p: (e.line ?? [e.at]).map(point) }));
   const grass = new Map(all((t) => t.landuse === "grass").map((e) => [e.id, e.p])), seat = (id) => scene.seats.find((s) => s.id === id);
   const fences = new Map(all((t) => t.barrier === "fence").map((e) => [e.id, e.p])), off = ([x, y], [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y); };
-  const rails = [], beds = [], pads = [];
+  const rails = [], gates = [], fine = (q) => q.map((v) => Math.round(v * 100) / 100), beds = [], pads = [];
   // The areas already hold these greens as they were mapped, or nearly so; the ones here take their place.
   const mine = GREENS.map((g) => ({ ...g, p: grass.get(g.way).map(([x, y]) => [round(x + (g.move?.[0] ?? 0)), round(y + (g.move?.[1] ?? 0))]) }));
   scene.areas = scene.areas.filter((a) => a.k !== "grass" || !mine.some((g) => { const [x, y] = middle(a.p), [u, v] = middle(g.p); return Math.hypot(x - u, y - v) < 7; }));
+  const edging = [], drifts = [], stubs = [], bricks = [], shrubs = [], saplings = [], lamps = [];
+  // A seat is known by its place in the list, so one that is found later goes at the end.
+  for (const s of mine.flatMap((g) => g.add ?? []).sort((a, b) => a.id - b.id)) scene.avoid.push(scene.seats.length), scene.seats.push({ kind: "bench", back: true, ...s });
   for (const g of mine) {
-    scene.areas.push({ k: "grass", p: g.p });
-    for (const s of g.add ?? []) scene.avoid.push(scene.seats.length), scene.seats.push({ kind: "bench", back: true, near: "in front of the almshouses", ...s });
-    if (g.pad) pads.push(g.pad);
-    // Two benches three metres apart on a green look at each other, as the ones before the almshouses do.
-    if (g.pair) {
-      const [a, b] = g.pair.map(seat), f = bearing([a.x, a.y], [b.x, b.y]), rad = (f * Math.PI) / 180, m = [(a.x + b.x) / 2, (a.y + b.y) / 2], at = (u, v) => [round(m[0] + Math.sin(rad) * u + Math.cos(rad) * v), round(m[1] + Math.cos(rad) * u - Math.sin(rad) * v)];
-      a.f = round(f); b.f = round((f + 180) % 360);
-      pads.push([at(-2.3, -1.4), at(2.3, -1.4), at(2.3, 1.4), at(-2.3, 1.4)]);
+    const ring = inset(g.p, 0.2), ways = [...(g.ways ?? [])], sat = (ids) => ids.map(seat);
+    for (const { side, at: along, by, bin, why, pair, ...own } of g.bays ?? []) {
+      const { wide, deep, apart, off: inwards, gate: { up, ...gate } } = { ...BAY, ...own, gate: { ...BAY.gate, ...own.gate } }, [a, b] = sat(pair);
+      const point = by ?? (along === undefined ? middle([[a.x, a.y], [b.x, b.y]]) : null), [{ p: [from, to] }] = railing(ring, [{ side, at: along, by: point, kind: "gap", wide: 0.5 }]).gates, l = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const d = [(to[0] - from[0]) / l, (to[1] - from[1]) / l], m = middle([from, to]), into = (x, on) => [m[0] - d[1] * x + d[0] * on, m[1] + d[0] * x + d[1] * on];
+      // `k` is which way along the railing the first bench is from the middle: behind it, as it looks.
+      const f = bearing([0, 0], d), k = Math.cos(((a.f - f) * Math.PI) / 180) > 0 ? -1 : 1;
+      ways.push({ ...gate, side, by: into(0, -k * up), hinge: k > 0 ? 0 : 1, why });
+      [a, b].forEach((s, i) => { const on = i ? -k : k, [x, y] = into(inwards, (on * apart) / 2); Object.assign(s, { x: round(x), y: round(y), f: round((f + (on > 0 ? 180 : 0)) % 360), make: "plank" }); });
+      pads.push([into(-0.2, -wide / 2), into(deep, -wide / 2), into(deep, wide / 2), into(-0.2, wide / 2)].map(fine));
+      edging.push([into(0.1, -wide / 2), into(deep, -wide / 2), into(deep, wide / 2), into(0.1, wide / 2)].map(fine));
+      stubs.push(fine(into(1.25, -k * 1.45)));
+      const [x, y] = fine(into(0.62, (bin ? -k : k) * (apart / 2 - 0.15)));
+      scene.bins.push({ k: "liner", x, y, f: round((f + 90) % 360), ...(why === "guess" && { guess: 1 }) });
     }
+    for (const { by: [x, y], f, pair, bin, patch, why, apart = ROW.apart } of g.rows ?? []) {
+      const t = (f * Math.PI) / 180, on = (right, ahead) => [x + Math.cos(t) * right + Math.sin(t) * ahead, y - Math.sin(t) * right + Math.cos(t) * ahead];
+      sat(pair).forEach((s, i) => { const [u, v] = on(((i ? 1 : -1) * apart) / 2, 0); Object.assign(s, { x: round(u), y: round(v), f, make: "plank" }); });
+      if (bin) { const [u, v] = fine(on(0, 0.05)); scene.bins.push({ k: "liner", x: u, y: v, f, ...(why === "guess" && { guess: 1 }) }); }
+      if (patch) bricks.push({ p: [on(-3, -0.75), on(3.4, -0.75), on(3.4, 1.2), on(-3, 1.2)].map(fine) });
+    }
+    if (g.walk) bricks.push({ p: g.walk.p, w: g.walk.wide });
+    shrubs.push(...(g.shrubs ?? []));
+    if (g.sapling) saplings.push(g.sapling);
+    lamps.push(...(g.lamps ?? []));
+    if (g.source === WALK) drifts.push(ring.map(fine));
+    scene.areas.push({ k: "grass", p: g.p });
     if (g.edge === "brick") {
       beds.push({ p: g.p, h: BRICK });
       // The soil is raised too, clear of the wall, and whatever leans over it stays where it was.
       const ring = inset(g.p, 1.0), lift = Math.round((BRICK - 0.06) / 0.05), xs = ring.map((q) => q[0]), ys = ring.map((q) => q[1]);
       for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.max(...xs); x++) if (inside([x + 0.5, y + 0.5], ring)) { const i = (h - 1 - y) * w + x; ground[i] += lift; above[i] = above[i] > 10 ? above[i] - Math.round(lift / 2) : 0; if (under[i] > 3) under[i] -= Math.round(lift / 5); }
     } else {
-      // Nobody has recorded where the ways in are. A green with benches must have one, and the end nearest them is likely.
-      const own = scene.seats.filter((s) => inside([s.x, s.y], g.p)), centre = middle(g.p);
-      const ends = g.p.slice(0, -1).map((a, i) => [a, g.p[i + 1]]).sort((p, q) => Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) - Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1])).slice(0, 2).map(middle), to = own.length ? middle(own.map((s) => [s.x, s.y])) : centre;
-      const door = own.length ? ends.sort((p, q) => Math.hypot(p[0] - to[0], p[1] - to[1]) - Math.hypot(q[0] - to[0], q[1] - to[1]))[0] : null;
+      const { lines, gates: through } = railing(ring, ways);
+      gates.push(...through.map((q) => ({ ...q, p: q.p.map(fine), in: fine(q.in), out: fine(q.out), leaves: q.leaves.map((l) => l.map(fine)) })));
       // Where the railing by the kerb is mapped, the green has no other on that side.
-      const line = g.fence && fences.get(g.fence), sides = railing(inset(g.p, 0.2), door).flatMap((p) => { if (!line) return [p]; const runs = [[]]; for (let i = 0; i + 1 < p.length; i++) { const [x, y] = middle([p[i], p[i + 1]]); if (Math.min(...line.slice(1).map((b, k) => off([x, y], line[k], b))) < 6) { if (runs.at(-1).length) runs.push([]); } else { if (!runs.at(-1).length) runs.at(-1).push(p[i]); runs.at(-1).push(p[i + 1]); } } return runs.filter((r) => r.length); });
-      for (const p of sides) rails.push({ k: "rail", h: RAIL, p: p.map((q) => q.map(round)), ...(g.why === "guess" ? { guess: 1 } : {}) });
+      const line = g.fence && fences.get(g.fence), sides = lines.flatMap((p) => { if (!line) return [p]; const runs = [[]]; for (let i = 0; i + 1 < p.length; i++) { const [x, y] = middle([p[i], p[i + 1]]); if (Math.min(...line.slice(1).map((b, k) => off([x, y], line[k], b))) < 6) { if (runs.at(-1).length) runs.push([]); } else { if (!runs.at(-1).length) runs.at(-1).push(p[i]); runs.at(-1).push(p[i + 1]); } } return runs.filter((r) => r.length); });
+      for (const p of sides) rails.push({ k: "rail", h: RAIL, p: p.map(fine), ...(g.why === "guess" ? { guess: 1 } : {}) });
     }
   }
   for (const id of new Set(mine.map((g) => g.fence).filter(Boolean))) rails.push({ k: "rail", h: RAIL, p: fences.get(id) });
@@ -130,14 +192,20 @@ export function greens({ local, scene, w, h, ground, above, under }) {
     kept.push([round(x - 0.5), round(y - 0.5), Math.max(top, ...mates.map((t) => t[2])), Math.max(2, ...mates.map((t) => t[3])), 1]);
   }
   scene.trees = [...scene.trees.filter(([u, v]) => !planted.some(([x, y]) => Math.hypot(u + 0.5 - x, v + 0.5 - y) < 4.5)), ...kept];
+  // Whether a tree is an evergreen comes sixth, where somebody has looked.
+  for (const t of scene.trees) if (t[0] > SEEN[0] && t[1] > SEEN[1] && t[0] < SEEN[2] && t[1] < SEEN[3]) t[4] ??= 0, t[5] = EVERGREEN.some(([x, y]) => Math.hypot(t[0] + 0.5 - x, t[1] + 0.5 - y) < 1.5) ? 1 : 0;
   const homes = scene.buildings.find((b) => inside(ALMSHOUSES.at, b.p));
   homes.t = "house"; homes.brick = 1; delete homes.s;
   pigeons(scene);
   scene.walls = [ALMSHOUSES.wall, ALMSHOUSES.rest];
   scene.rails = rails;
+  scene.gates = gates;
   scene.beds = beds;
   scene.pads = pads;
+  scene.edging = edging;
+  scene.drifts = drifts;
+  Object.assign(scene, { stubs, bricks, shrubs, saplings });
   scene.flowers = all((t) => t.landuse === "flowerbed").map((e) => e.p);
-  scene.lamps = all((t) => t.highway === "street_lamp").map((e) => e.p[0]);
-  return { rails: rails.length, metres: Math.round(rails.reduce((s, r) => s + r.p.slice(1).reduce((t, q, i) => t + Math.hypot(q[0] - r.p[i][0], q[1] - r.p[i][1]), 0), 0)), beds: beds.length, trees: kept.length, of: planted.length, lamps: scene.lamps.length, flowers: scene.flowers.length };
+  scene.lamps = [...all((t) => t.highway === "street_lamp").map((e) => e.p[0]), ...lamps];
+  return { rails: rails.length, gates: gates.length, metres: Math.round(rails.reduce((s, r) => s + r.p.slice(1).reduce((t, q, i) => t + Math.hypot(q[0] - r.p[i][0], q[1] - r.p[i][1]), 0), 0)), beds: beds.length, trees: kept.length, of: planted.length, lamps: scene.lamps.length, flowers: scene.flowers.length };
 }

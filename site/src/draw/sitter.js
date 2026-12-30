@@ -6,9 +6,10 @@ import { createHands } from "./hands.js";
 import { createBox } from "./speaker.js";
 import { heightAt } from "../sim/world.js";
 import { speakerSpot } from "../sim/things.js";
+import { armed } from "../sim/sides.js";
 
 const c = (hex) => new THREE.Color(hex);
-const PAINT = c("#7f9a6a"), IRON = c("#8a7f78"), TROUSER = c("#d9b56c"), BOOT = c("#d56a45"), SOLE = c("#f3e3c0"), LACE = c("#f6ead0"), SOCK = c("#d64a3a");
+const PAINT = c("#7f9a6a"), WOOD = c("#64594a"), WORN = c("#776a56"), CAST = c("#2e363c"), IRON = c("#8a7f78"), TROUSER = c("#d9b56c"), BOOT = c("#d56a45"), SOLE = c("#f3e3c0"), LACE = c("#f6ead0"), SOCK = c("#d64a3a");
 export const END = 0.42; // metres from the middle of the bench to where each end's sitter sits
 
 // Everything here is built facing -z with the seat's middle at the origin on the ground; x runs to the sitter's right.
@@ -26,6 +27,30 @@ function benchParts(b, back) {
     b.box(x, 0.668, 0.01, 0.085, 0.026, 0.56, PAINT);
   }
 }
+const line = (p, n = 16) => new THREE.SplineCurve(p.map(([z, y]) => new THREE.Vector2(z, y))).getPoints(n);
+/** One end of the plank bench, seen from its side: a casting with two windows in it, whose back rolls over behind the plank. */
+const CASTING = (() => {
+  const end = new THREE.Shape([
+    ...line([[-0.36, 0], [-0.36, 0.028], [-0.3, 0.045], [-0.2, 0.13], [-0.165, 0.27], [-0.215, 0.375], [-0.25, 0.43]]),
+    ...line([[0.17, 0.43], [0.225, 0.47], [0.262, 0.56], [0.268, 0.66], [0.252, 0.76], [0.262, 0.84], [0.3, 0.885]]),
+    ...line([[0.3, 0.885], [0.36, 0.9], [0.405, 0.868], [0.41, 0.815], [0.378, 0.778], [0.336, 0.785], [0.322, 0.815]]),
+    ...line([[0.338, 0.828], [0.35, 0.808], [0.374, 0.815], [0.374, 0.848], [0.35, 0.866], [0.318, 0.848], [0.305, 0.8]]),
+    ...line([[0.305, 0.8], [0.312, 0.72], [0.322, 0.62], [0.312, 0.52], [0.272, 0.42], [0.235, 0.33], [0.232, 0.22], [0.275, 0.12], [0.35, 0.052], [0.42, 0.03], [0.42, 0]], 28),
+  ]);
+  const hole = (p) => new THREE.Path(new THREE.SplineCurve([...p, p[0]].map(([z, y]) => new THREE.Vector2(z, y))).getPoints(26));
+  end.holes.push(hole([[-0.225, 0.05], [0.005, 0.045], [0.235, 0.05], [0.175, 0.14], [0.02, 0.185], [-0.13, 0.15]]), hole([[-0.13, 0.215], [0.02, 0.232], [0.17, 0.215], [0.19, 0.31], [0.165, 0.385], [0.02, 0.33], [-0.14, 0.385], [-0.115, 0.3]]));
+  return new THREE.ExtrudeGeometry(end, { depth: 0.046, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -0.023).rotateY(-Math.PI / 2);
+})();
+/** One deep plank to lean on and two broad ones to sit on, all of them long out of paint, between cast ends. It has no arms. */
+function plankParts(b) {
+  for (const [z, y] of [[-0.155, 0.4425], [0.085, 0.4415]]) b.box(0, y, z, 2.1, 0.05, 0.225, z < 0 ? WORN : WOOD);
+  b.add(new THREE.BoxGeometry(1.9, 0.2, 0.045), WOOD, new THREE.Matrix4().makeRotationX(0.1).setPosition(0, 0.79, 0.235));
+  for (const x of [-0.67, 0.67]) {
+    b.add(CASTING, CAST, new THREE.Matrix4().makeTranslation(x, 0, 0));
+    b.box(x, 0.012, 0.03, 0.085, 0.024, 0.8, CAST);
+    for (const y of [0.755, 0.83]) b.add(new THREE.SphereGeometry(0.011, 6, 4), CAST, new THREE.Matrix4().makeTranslation(x, y, 0.21));
+  }
+}
 function tableParts(b) {
   for (let i = 0; i < 5; i++) b.box(0, 0.74, -0.72 + (i - 2) * 0.15, 1.8, 0.04, 0.135, PAINT);
   for (const z of [0, -1.44]) for (let i = 0; i < 2; i++) b.box(0, 0.45, z + (i - 0.5) * 0.15, 1.8, 0.04, 0.135, PAINT);
@@ -40,6 +65,13 @@ const GRAIN = /* glsl */ `
     paper = mix(paper, paper * 0.8, step(0.58, g) * close);
     float worn = noise2(vec2(vLocal.x * 5.0 + 3.0, across * 0.35)) * 0.7 + noise2(vLocal.xz * 40.0) * 0.3;
     paper = mix(paper, vec3(0.86, 0.72, 0.5), step(0.655, worn) * close);
+  } else if (vTint.r > vTint.b * 1.2) {
+    // Bare wood, dark from the wet of many winters, with green in the grain.
+    float along = vLocal.x * 2.2, across = (vLocal.z + vLocal.y) * 52.0, close = 1.0 - smoothstep(2.5, 10.0, d);
+    float g = noise2(vec2(along, across)) * 0.6 + noise2(vec2(along * 5.0, across * 2.1)) * 0.4;
+    paper *= 1.0 - (0.2 * step(0.55, g) + 0.16 * step(0.7, g)) * close;
+    float edge = vLocal.y > 0.6 ? smoothstep(0.86, 0.9, vLocal.y) : max(smoothstep(0.02, 0.0, abs(vLocal.z + 0.035)), smoothstep(0.13, 0.2, vLocal.z));
+    paper = mix(paper, vec3(0.5, 0.56, 0.31), 0.6 * step(0.72 - 0.17 * edge, noise2(vec2(vLocal.x * 4.0 + 7.0, across * 0.2)) * 0.7 + noise2(vLocal.xz * 60.0) * 0.3) * close);
   }`;
 
 const CLOTH = /* glsl */ `
@@ -185,11 +217,12 @@ const SMALL = 2048, SMALL_REACH = 7;
 export function createSeats(world, plate) {
   const place = (seat) => new THREE.Matrix4().compose(new THREE.Vector3(seat.x, heightAt(world, seat.x, seat.y), -seat.y),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(seat.f * Math.PI) / 180), new THREE.Vector3(1, 1, 1));
-  const parts = { bench: builder(), stool: builder(), table: builder() };
+  const parts = { bench: builder(), stool: builder(), table: builder(), plank: builder() };
   benchParts(parts.bench, true);
   benchParts(parts.stool, false);
   tableParts(parts.table);
-  const kindOf = (seat) => (seat.kind === "table" ? "table" : seat.back ? "bench" : "stool");
+  plankParts(parts.plank);
+  const kindOf = (seat) => (seat.kind === "table" ? "table" : seat.make ?? (seat.back ? "bench" : "stool"));
   const group = new THREE.Group(), slots = new Map(), meshes = {};
   for (const [kind, b] of Object.entries(parts)) {
     const seats = world.seats.filter((s) => kindOf(s) === kind);
@@ -229,16 +262,16 @@ export function createSeats(world, plate) {
       const m = place(seat), offset = new THREE.Matrix4().makeTranslation(end * END, 0, 0);
       sitter.matrixAutoUpdate = false;
       sitter.matrix.multiplyMatrices(m, offset);
-      if (!hands.drinking) hands.side = (seat.back ? 1 : -1) * (Math.sign(end) || 1);
+      if (!hands.drinking) hands.side = (armed(seat) ? 1 : -1) * (Math.sign(end) || 1);
       legMesh.visible = feet[0].visible = feet[1].visible = seat.kind !== "table";
-      const lap = things.onLap, table = seat.kind === "table", arm = seat.back && !table && !lap;
+      const lap = things.onLap, table = seat.kind === "table", arm = armed(seat) && !lap;
       // A cup goes on the arm of the bench; anything to read goes across the knees.
       const beside = !arm && !table && !lap && things.kind === "radio", out = Math.sign(end);
-      things.group.position.set(...(beside ? [-Math.sign(end) * 0.34, 0, -0.06] : [arm ? Math.sign(end) * (0.82 - END) : table ? -0.1 : lap ? 0 : 0.12, table ? 0.29 : arm ? 0.211 : lap ? 0.135 : 0.1, table ? -0.5 : arm ? -0.11 : lap ? -0.3 : -0.27]));
+      things.group.position.set(...(beside ? [-Math.sign(end) * 0.34, 0, seat.make === "plank" ? -0.17 : -0.06] : [arm ? Math.sign(end) * (0.82 - END) : table ? -0.1 : lap ? 0 : 0.12, table ? 0.29 : arm ? 0.211 : lap ? 0.135 : 0.1, table ? -0.5 : arm ? -0.11 : lap ? -0.3 : -0.27]));
       // The can has the front of the arm, or the slats on the empty side, or its own corner of the table.
-      things.aside.position.set(...(table ? [hands.side < 0 ? -0.34 : 0.22, 0.29, -0.44] : seat.back ? [out * (0.82 - END), 0.211, -0.235] : [-out * (things.kind === "radio" ? 0.52 : 0.34), 0, -0.08]));
+      things.aside.position.set(...(table ? [hands.side * 0.22, 0.29, -0.44] : armed(seat) ? [out * (0.82 - END), 0.211, -0.235] : [-out * (things.kind === "radio" ? 0.52 : 0.34), 0, seat.make === "plank" ? -0.18 : -0.08]));
       things.aside.rotation.y = -0.17 * Math.sign(things.aside.position.x);
-      const [along, ahead, up] = speakerSpot({ back: seat.back, table }, out);
+      const [along, ahead, up] = speakerSpot({ back: armed(seat), table }, out);
       box.group.position.set(along - end * END, up, ahead);
       box.group.rotation.y = Math.atan2(-box.group.position.x, 0.12 - ahead) + 0.42 * Math.sign(box.group.position.x);
       things.group.rotation.x = lap && !table ? 0.3 : 0;

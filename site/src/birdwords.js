@@ -17,8 +17,8 @@ export function about(id, known) {
 export const FOOD_NAMES = { peanut: "Peanut", walnut: "Walnut", crumb: "Crumbs" };
 
 export const FEED = {
-  first: "Unsalted peanuts, in the shell. Walnuts, for anybody with a plan. Crumbs, for the small ones. Throw it where the bird is happy to come, which isn't at your feet, and then keep still.",
-  on: "Point at the ground and throw. The bag never seems to get any emptier.",
+  first: "Point at the ground and throw. Not at your feet: out where the bird is happy to come. Then keep still.",
+  on: "Point at the ground and throw.",
   far: "You throw like somebody with a desk job. Nearer than that.",
 };
 
@@ -71,7 +71,7 @@ export const ARMY = {
   roost: "All at once they go, low over your head, home to the big trees. One of them says goodnight. It might have been a cough.",
 };
 export const SCOUT = {
-  first: (name) => `${name} has gone ahead and sat on a bench. A crow won't sit on one unless there's three quarters of an hour of sun left in it.`,
+  first: (name) => `${name} has gone ahead and sat on one. A crow only picks a bench with plenty of sun left in it.`,
   on: (names) => `, with ${names} on it`,
 };
 export const pickedUp = (g) => `You put ${GIFTS[g.kind].replace(/^an? /, "the ")} in the tin. ${byId[g.by].name} watches you do it.`;
