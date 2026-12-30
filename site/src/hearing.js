@@ -1,0 +1,52 @@
+import { crossingsOf } from "./sim/traffic.js";
+import { isLeafy } from "./sim/world.js";
+import { birdsAt, coverOf, fryerBy, lampBy, often, railwayBy, rainOn, rollingBy, walled, whereFrom } from "./sim/heard.js";
+
+const EVERY = 0.1, MOVED = 2.5; // seconds between looks at what is about, and metres after which the place is a new one
+const SOON = ["train", "plane", "siren", "car", "owl", "vixen", "robin", "pigeon", "blackbird", "wren", "tit", "chink", "crossing"];
+
+/**
+ * Finds what is within hearing of whoever is there and tells site/src/sound.js, by the rules in sim/heard.js. Nothing is worked
+ * out while the sound is off. `soon` names what is to be heard at once and often, for whoever wants to listen to it.
+ */
+export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
+  const { traffic } = stage.town ?? {}, crossings = traffic ? crossingsOf(world).map(({ a, b }) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })) : [], asked = soon.filter((name) => SOON.includes(name));
+  let since = 0, place = null, last = {}, told = 0;
+  /** What does not change while they stay where they are. */
+  function settle(me) {
+    if (place && Math.hypot(place.x - me.x, place.y - me.y) < MOVED) return place;
+    const round = Array.from({ length: 16 }, (_, i) => [me.x + Math.sin(i * 2.4) * (1 + i * 0.6), me.y + Math.cos(i * 2.4) * (1 + i * 0.6)]);
+    const soft = ([x, y]) => { const on = stage.ground.kind(x, y); return on === "grass" || on === "bed"; };
+    return (place = { x: me.x, y: me.y, walls: walled(world, me.x, me.y), cover: coverOf(world, me.x, me.y, afternoon.leaf), grass: round.filter(soft).length / 16, trees: round.filter(([x, y]) => isLeafy(world, x, y)).length / 16, rail: railwayBy(world, me.x, me.y) });
+  }
+  return {
+    /**
+     * `me` is { x, y, yaw } in degrees, `t` the minute, `sky` what sim/weather.js says of it, `above` whether they look at the place
+     * from the air, `inside` the shop they are in, and `foot` whether they are on their feet. Returns what `sound.scene` wants to know.
+     */
+    about(me, { t, sky, above = false, inside = null, foot = false }) {
+      if (!sound?.on || performance.now() < told) return last;
+      told = performance.now() + 180;
+      const { month: m = afternoon.date.m, sunset, dawn, leaf } = afternoon, town = world.place === "catford", here = settle(me), lamp = lampBy(world, me.x, me.y, afternoon.dark(t)), { rail } = here;
+      const bearing = (x, y) => { const { far, side } = whereFrom(world, me, x, y); return { far, side }; }, way = rail && [-150, 150].map((d) => bearing(rail.at[0] + rail.along[0] * d, rail.at[1] + rail.along[1] * d).side), signal = above ? null : crossings.map((c) => bearing(c.x, c.y)).filter(({ far }) => far > 30 && far < 110).sort((a, b) => a.far - b.far)[0];
+      return (last = {
+        often: often(t, { town, m, sunset, dawn }), birds: birdsAt(t, { m, sunset, dawn, sky, lamp: !!lamp }), winter: m === 12 || m <= 2, soon: asked,
+        near: { inside: !!inside, walls: here.walls, signal, rail: rail && { far: rail.far, from: way[0], to: way[1] }, rain: rainOn(sky, { cover: here.cover, grass: here.grass, trees: here.trees, leaf, seated: !foot }) },
+      });
+    },
+    /** Follows what moves, ten times a second. */
+    move(dt, me, { t, sky, above = false, inside = null }) {
+      if (!sound?.on || (since += dt) < EVERY) return;
+      since = 0;
+      if (above) return sound.near({});
+      const from = (x, y) => whereFrom(world, me, x, y), cars = [], lamp = lampBy(world, me.x, me.y, afternoon.dark(t)), fryer = inside ? null : fryerBy(world, me.x, me.y, t);
+      traffic?.lanes.forEach((lane, i) => lane.traffic.forEach((v) => { const p = v.shown; if (p && Math.abs(p.x - me.x) < 72 && Math.abs(p.y - me.y) < 72) cars.push({ id: i * 100 + lane.fleet.indexOf(v), bus: v.bus, speed: v.speed, pull: v.pull, kneels: v.kneels, opens: v.opens, ...from(p.x, p.y) }); }));
+      const feet = inside ? [] : (stage.town?.folk ?? []).map(({ x, y }) => ({ x, y, soft: false, ...(Math.hypot(x - me.x, y - me.y) < 14 ? from(x, y) : { far: 99, side: 0 }) }));
+      sound.near({
+        cars, feet, inside: !!inside, hot: !!inside?.busy, wet: sky?.wet ?? 0,
+        lamp: lamp && { ...lamp, ...from(lamp.x, lamp.y), far: Math.hypot(lamp.far, 1.5) }, fryer: fryer && { ...fryer, ...from(fryer.x, fryer.y) },
+        rolling: rollingBy(world, me.x, me.y, t).map(({ shop, x, y, down }) => ({ id: shop.wall.join(), down, ...from(x, y) })),
+      });
+    },
+  };
+}

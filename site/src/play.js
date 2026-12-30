@@ -27,6 +27,8 @@ import * as B from "./birdwords.js";
 import * as L from "./speakerwords.js";
 import * as E from "./emptywords.js";
 import { surroundings } from "./sim/acoustics.js";
+import { between as inTheWay } from "./sim/heard.js";
+import { createHearing } from "./hearing.js";
 import { overBy, onWay, landed, lasts, gripOn, LANDING } from "./sim/over.js";
 import { createWalker, doorBy, seatBy, upFrom, EYE } from "./sim/walk.js";
 import { solidsOf } from "./sim/solid.js";
@@ -754,7 +756,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (!foot.over) foot.bob = calm ? 0 : 0.026 * foot.sway * (Math.abs(Math.sin(steps * Math.PI)) - 0.5);
     if (foot.lands) { foot.lands.t += dt; if (!calm) foot.bob += landed(foot.lands.t, foot.lands.by); if (foot.lands.t > LANDING) foot.lands = null; }
     if (foot.over) foot.trod = Math.floor(steps);
-    else if (Math.floor(steps) !== foot.trod) { foot.trod = Math.floor(steps); const on = stage.ground.kind(foot.x, foot.y); sound?.play("step", { soft: on === "grass" || on === "bed" ? 1 : on === "path" ? 0.5 : 0, brisk: pace > 1.1 }); }
+    else if (Math.floor(steps) !== foot.trod) { foot.trod = Math.floor(steps); const on = stage.ground.kind(foot.x, foot.y); sound?.play("step", { soft: on === "grass" || on === "bed" ? 1 : on === "path" ? 0.5 : 0, brisk: pace > 1.1, wet: stage.skylight.now?.wet, snow: stage.skylight.now?.lying }); }
     if (Math.hypot(foot.x - foot.near.x, foot.y - foot.near.y) > AWAY) comesTo();
     // A bench that can be sat on, a door with something to be had at it, or a fence that can be got over.
     const door = foot.in || foot.over ? null : doorBy(world, foot, foot.yaw), behind = door && DOINGS.get(door), doing = behind?.open() ? behind : null, above1 = (door) => () => spot.set(door.x, heightAt(world, door.x, door.y) + 1.5, -door.y), by = doing || foot.in || foot.over ? null : seatBy(world, foot, foot.yaw, { sideOf, twoWay });
@@ -1094,6 +1096,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     stage.company.fox(dt, fox.about ? fox : null, foot ? [x, -z, y] : [seat().x, seat().y, footing(world, seat()) + 1.1]);
     for (const e of fox.events.splice(0)) if (N.FOX[e] && about() && !state.caller && Math.hypot(fox.x - (foot?.x ?? seat().x), fox.y - (foot?.y ?? seat().y)) < 14) { mutter(any(N.FOX[e])); if (e === "looks" && !foot) snap(38); }
   }
+  const hearing = createHearing({ world, stage, sound, afternoon, soon: (params.get("hear") ?? "").split(",") });
   // --- the friends outside the cafe, who are there whether or not anybody comes
   const there = standing(world), evening = there && eveningOut(afternoon.date, afternoon.sunset), party = { is: null, metres: Infinity, from: null, told: new Set() };
   const echoes = () => surroundings(world, there.box.x, there.box.y);
@@ -1101,13 +1104,15 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (!there || mode === "opening") return;
     const { camera } = stage, { x, y, z } = camera.position, { box: big } = there, high = mode === "up" || mode === "end", heard = sound?.party;
     party.is = mode === "end" ? null : outside(evening, t, afternoon.air(t));
-    if (!party.from || Math.hypot(party.from[0] - x, party.from[1] + z) > 0.8) { party.from = [x, -z]; party.metres = heardFrom(world, big, x, -z); }
-    const plays = party.is === "music" && !still && party.metres < FAR;
+    if (!party.from || Math.hypot(party.from[0] - x, party.from[1] + z) > 0.8) { party.from = [x, -z]; party.metres = heardFrom(world, big, x, -z); party.straight = Math.hypot(big.x - x, big.y + z); party.round = inTheWay(world, big.x, big.y, x, -z); }
+    const plays = party.is === "music" && !still && party.straight < FAR;
     heard?.set(plays, echoes, big.yaw);
     if (plays && heard) {
       eye.set(big.x, footing(world, seat()) + 1, -big.y).sub(camera.position).setY(0).normalize();
       aside.setFromMatrixColumn(camera.matrixWorld, 0);
-      heard.hear({ metres: high ? Math.max(40, party.metres) : party.metres, side: clamp(aside.dot(eye) * 0.75, -0.75, 0.75) * clamp(party.metres / 3, 0, 1), off: (1 + Math.sin(big.yaw) * eye.x - Math.cos(big.yaw) * eye.z) / 2 });
+      // Round a corner it is the bass that arrives, and it comes from everywhere.
+      const round = high ? 0 : party.round, metres = high ? Math.max(40, party.straight) : party.straight * (1 + 0.35 * round);
+      heard.hear({ metres, round, side: clamp(aside.dot(eye) * 0.75, -0.75, 0.75) * clamp(metres / 3, 0, 1) * (1 - 0.7 * round), off: (1 + Math.sin(big.yaw) * eye.x - Math.cos(big.yaw) * eye.z) / 2 });
     }
     stage.company.party(still ? 0 : dt, { is: high ? null : party.is, t, beats: still ? 1.5 : plays ? heard?.beats() ?? null : null, push: still ? 0.5 : heard?.push() ?? 0, turning: !!heard?.turning, foot, eyes: [x, y, z] });
     const once = (what, words) => { if (party.told.has(what)) return; party.told.add(what); mutter(any(words)); };
@@ -2247,7 +2252,12 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     hangTags();
     hangNames();
     if (mode === "end" && !flight) drawRoutes();
-    sound?.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: mode === "up" || mode === "end", t, sunset: afternoon.sunset, dawn: afternoon.dawn, lamp: dark(t) && lamplit(), place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end", sky: stage.skylight.now, strike: stage.weather.strike(), gust: stage.skylight.gust });
+    const strike = stage.weather.strike();
+    if (sound?.on) {
+      const high = mode === "up" || mode === "end", { x, z } = stage.camera.position, ahead = stage.camera.getWorldDirection(eye), me = { x, y: -z, yaw: Math.atan2(ahead.x, -ahead.z) / rad }, sky = stage.skylight.now, how = { t, sky, above: high, inside: foot?.in ?? null, foot: !!foot };
+      if (mode !== "opening") hearing.move(dt, me, how);
+      sound.scene({ light: mode === "end" ? SHADE : light, asleep: lids, above: high, t, place: world.place, leaf: afternoon.leaf, water: lapping(), out: mode === "seat" ? state.out?.kind : null, waiting: mode === "opening", over: mode === "end", sky, strike, gust: stage.skylight.gust, ...hearing.about(me, how) });
+    }
     if (now - toldAt > 4000) { toldAt = now; tellShade(); }
     $("clock").textContent = W.clockWords(afternoon.wall(t));
     put($("place"), W.dayWords(afternoon.dateAt(t)));

@@ -50,13 +50,13 @@ export function createSpeaker(ctx, out, { room = null, big = false } = {}) {
       if (last) { glide(last.fade.gain, 0, 0.2); setTimeout(() => { answer.disconnect(last.next); last.fade.disconnect(); }, 1500); }
       hall = { next, fade };
     },
-    /** `metres` away, `side` from -1 on the left to 1, and `off` from 0 in front of it to 1 behind. */
-    hear({ metres, side, off }, quick = 0.12) {
+    /** `metres` away, `side` from -1 on the left to 1, `off` from 0 in front of it to 1 behind, and `round` how much of a corner is in the way. */
+    hear({ metres, side, off, round = 0 }, quick = 0.12) {
       const far = distance(metres, big ? BIG.reach : undefined);
-      glide(direct.gain, far.direct * (1 - 0.35 * off), quick);
+      glide(direct.gain, far.direct * (1 - 0.35 * off) * (1 - 0.5 * round), quick);
       glide(answer.gain, 1.25 * far.place, quick);
-      glide(top.frequency, far.top, quick);
-      glide(dull.frequency, Math.min(9000, far.top), quick);
+      glide(top.frequency, far.top * (1 - round) + 420 * round, quick);
+      glide(dull.frequency, Math.min(9000, far.top) * (1 - round) + 900 * round, quick);
       glide(bottom.frequency, far.bottom, quick);
       glide(back.gain, -11 * off, quick);
       glide(pan.pan, side, quick);
