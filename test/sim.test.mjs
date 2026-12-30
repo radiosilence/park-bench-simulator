@@ -314,7 +314,7 @@ test("a rollup keeps strangers away", () => {
   const smoker = sit(13, { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }] });
   smoker.takeOut("chapter");
   smoker.state.smoking = true;
-  smoker.pass(10);
+  wait(smoker, 10);
   assert.equal(smoker.state.caller, null);
   assert.ok(smoker.state.log.some((e) => e.type === "putoff"));
   const lights = sit(13, { callers: [{ type: "stranger", t: october.start + 2, stays: 20, who: 0 }] });

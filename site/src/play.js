@@ -1501,7 +1501,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (e.type === "spent" && state.log[heard + 1]?.type !== "cold") cut(round.feel() === "rain" ? S.SPENT_WET : round.mood().damp ? S.SPENT_DAMP : dark() ? N.SPENT : W.SPENT);
       if (e.type === "sunset") goesDown();
       if (e.type === "soup") mutter(W.SOUP);
-      if (e.type === "caller") { cut((question = (e.who === "stranger" && talk.asks(state.caller.who)) || W.ASK[e.who].words(state.caller)), true); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); unhurried(); }
+      if (e.type === "caller" && state.caller) { cut((question = (e.who === "stranger" && talk.asks(state.caller.who)) || W.ASK[e.who].words(state.caller)), true); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); unhurried(); }
       if (e.type === "answer" && !e.yes) answer(false, { caller: e.caller });
       if (e.type === "putoff") { if (e.caller) stage.company?.answered(e.caller, false); mutter(W.ROLLUP.putoff); }
       if (e.type === "alone") { mutter(lineOf(e.company, "leaves") ?? (e.told && e.told < STORY.parts ? CUT_SHORT : W.ALONE)); stage.company?.left(); }
