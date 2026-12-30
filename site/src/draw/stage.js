@@ -77,6 +77,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const bike = createBike(world, plate, casts, ground, life.near);
   scene.add(bins.group, bike.group, empties.group);
   await step("birds");
+  night.shadows({ casts, seats, trunks });
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
   const pigeons = createPigeonsView({ world, plate, casts, camera, seed, calm });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
@@ -119,6 +120,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   async function warmUp(step) {
     await press.ready(scene, camera, () => step("colours", 0, 1));
     casts.ready(renderer);
+    night.ready();
     const mixes = renderer.info.programs, all = mixes.length, mixed = () => mixes.filter((p) => p.isReady()).length;
     for (let n = mixed(); n < all; n = mixed()) await step("colours", Math.max(1, n), all);
     const was = [], drawn = [];
@@ -287,7 +289,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
       seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
       skylight.pass(dt);
-      night.draw(near ? plate.uSeat.value : camera.position, life.glows);
+      night.draw(near ? plate.uSeat.value : camera.position, life.glows, near ? up : Infinity);
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
     },

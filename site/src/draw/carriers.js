@@ -31,7 +31,7 @@ export const HAULIERS = [
  */
 export function createCarriers(load, looks, { material, casts, ground, seed = 1, calm = false }) {
   const { shape, reach, sits, high } = LOADS[load], two = looks.map((look, i) => createPerson(look, { material, casts, ground, seed: seed + i * 31, calm })), thing = casts.add(new THREE.Mesh(shape().geometry(), material)), mesh = new THREE.Group();
-  thing.matrixAutoUpdate = false; thing.frustumCulled = false;
+  thing.userData.moves = true; thing.matrixAutoUpdate = false; thing.frustumCulled = false;
   mesh.add(thing, ...two.map((p) => p.mesh)); two.forEach((p) => p.show());
   mesh.visible = false;
   const at = [0, 0, 0], v = [new Spring(0.8), new Spring(0.8)], yaw = new Spring(0.6), lift = new Spring(0.9, 1, 1), gap = reach + 0.34, HIGH = 0.6;

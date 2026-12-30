@@ -46,6 +46,7 @@ export function skinned(geometry, material, bones) {
   // The matrices are written by whoever moves the bones, so there is nothing to work out from the bones themselves.
   skeleton.update = () => { skeleton.boneMatrices.set(bones); skeleton.boneTexture.needsUpdate = true; };
   mesh.bindMode = "detached";
+  mesh.userData.bones = bones;
   mesh.bind(skeleton, new THREE.Matrix4());
   mesh.frustumCulled = mesh.matrixAutoUpdate = false;
   return mesh;
