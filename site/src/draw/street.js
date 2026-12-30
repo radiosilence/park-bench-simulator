@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { boards } from "./letters.js";
+import { OUTSIDE } from "./takeaway.js";
 
 const c = (hex) => new THREE.Color(hex), BLACK = c("#2b3238"), WHITE = c("#f1ede2"), RED = c("#c8302a"), STEEL = c("#8d979a"), GREEN = c("#6f8c7f"), AMBER = c("#e8b23a");
 const cylinder = (b, r0, r1, h, y, colour, m, sides = 12) => b.add(new THREE.CylinderGeometry(r0, r1, h, sides), colour, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y + h / 2, 0)));
@@ -12,7 +13,7 @@ function rod(b, p, q, r, colour, m, sides = 6) {
 const box = (b, x, y, z, sx, sy, sz, colour, m) => b.add(new THREE.BoxGeometry(sx, sy, sz), colour, m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)));
 
 /** A bicycle from the side: it points along -z, and stands with its wheels on the ground. */
-function bicycle(b, m, { frame, fork: blade = frame, guards = 0, basket = null, tyre = 0.018 }) {
+function bicycle(b, m, { frame, fork: blade = frame, guards = 0, basket = null, rack = 0, tyre = 0.018 }) {
   const r = 0.335, wheels = [-0.52, 0.5];
   for (const z of wheels) {
     const hub = m.clone().multiply(new THREE.Matrix4().makeTranslation(0, r, z));
@@ -29,18 +30,48 @@ function bicycle(b, m, { frame, fork: blade = frame, guards = 0, basket = null, 
   rod(b, saddle, [0, 0.95, 0.29], 0.013, STEEL, m); b.add(new THREE.SphereGeometry(1, 8, 5), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.97, 0.31)).scale(new THREE.Vector3(0.07, 0.03, 0.14)));
   b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 14).rotateZ(Math.PI / 2), STEEL, m.clone().multiply(new THREE.Matrix4().makeTranslation(0.05, 0.29, 0.06)));
   rod(b, [0.07, 0.29, 0.06], [0.07, 0.14, 0.0], 0.01, STEEL, m); rod(b, [-0.05, 0.29, 0.06], [-0.05, 0.44, 0.12], 0.01, STEEL, m); box(b, 0.12, 0.13, 0, 0.09, 0.02, 0.06, BLACK, m); box(b, -0.1, 0.45, 0.12, 0.09, 0.02, 0.06, BLACK, m);
+  // A wire basket over the back wheel, for shopping.
+  if (rack) { for (const y of [0.74, 0.86, 0.98]) for (const [p, q] of [[[-0.15, 0.36], [0.15, 0.36]], [[0.15, 0.36], [0.17, 0.74]], [[0.17, 0.74], [-0.17, 0.74]], [[-0.17, 0.74], [-0.15, 0.36]]]) rod(b, [p[0], y, p[1]], [q[0], y, q[1]], 0.004, BLACK, m, 3); for (let k = 0; k < 7; k++) for (const s of [-1, 1]) rod(b, [s * 0.155, 0.74, 0.37 + k * 0.06], [s * 0.165, 0.98, 0.37 + k * 0.06], 0.003, BLACK, m, 3); rod(b, [0, r, wheels[1]], [0, 0.74, 0.62], 0.01, STEEL, m); }
   if (basket) { rod(b, [0, 0.78, -0.36], [0, 0.8, -0.6], 0.014, BLACK, m); rod(b, [0, r, wheels[0]], [0, 0.8, -0.58], 0.008, BLACK, m); box(b, 0, 0.81, -0.53, 0.28, 0.02, 0.22, basket, m); for (const y of [0.86, 0.915, 0.97]) for (const [x, z, sx, sz] of [[0, -0.645, 0.33, 0.012], [0, -0.415, 0.33, 0.012], [-0.16, -0.53, 0.012, 0.23], [0.16, -0.53, 0.012, 0.23]]) box(b, x, y, z, sx, 0.034, sz, basket, m); }
 }
 
 /** What each kind of thing on the pavement is made of. They stand at the origin and look along -z. */
 const KINDS = {
-  bollard: (b, m, { band }) => { cylinder(b, 0.062, 0.078, 0.9, -0.1, BLACK, m); cylinder(b, 0.076, 0.076, 0.035, 0.8, BLACK, m); cylinder(b, 0.045, 0.074, 0.06, 0.835, BLACK, m); if (band) cylinder(b, 0.068, 0.07, 0.15, 0.62, WHITE, m); },
+  /** A hoop to lock a bicycle to, which runs the way it faces. `bikes` are the ones left there: which side, whether they point the same way, and their colour. */
+  stand: (b, m, { bikes = [] }) => {
+    const BLUE = c("#2f86c4"), p = new THREE.Vector3(), put = (z, y) => p.set(0, y, z).applyMatrix4(m).toArray(), bend = (s, k) => put(s * (0.25 + 0.13 * Math.cos(k)), 0.67 + 0.13 * Math.sin(k));
+    b.tube([put(-0.38, -0.1), put(-0.38, 0.67), ...[0.4, 0.8, 1.2].map((k) => bend(-1, k)), put(-0.25, 0.8), put(0.25, 0.8), ...[1.2, 0.8, 0.4].map((k) => bend(1, k)), put(0.38, 0.67), put(0.38, -0.1)].map((q) => [...q, 0.03]), BLUE, { sides: 7 });
+    box(b, 0, 0.24, 0, 0.02, 0.17, 0.76, BLUE, m); box(b, 0, 0.8, 0, 0.066, 0.066, 0.13, AMBER, m); for (const s of [-1, 1]) box(b, 0, 0.52, s * 0.38, 0.066, 0.11, 0.066, AMBER, m);
+    for (const { side, way, frame, rack } of bikes) bicycle(b, m.clone().multiply(new THREE.Matrix4().makeRotationZ(side * 0.09)).multiply(new THREE.Matrix4().makeTranslation(side * 0.15, 0, 0)).multiply(new THREE.Matrix4().makeRotationY(way ? Math.PI : 0)), { frame: c(frame), rack });
+  },
+  /** What grows along the foot of a wall that nobody weeds. */
+  weeds: (b, m, { long }) => {
+    const LEAF = ["#5f8a3f", "#74993f", "#4d7437"].map(c), p = new THREE.Vector3(), v = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
+    for (let i = 0; i < long * 95; i++) { const z = (v(i) - 0.5) * long, lush = 0.55 + 0.45 * Math.sin(z * 2.3 + 1), out = 0.01 + 0.34 * lush * v(i + 900) ** 1.6, y = (0.02 + 0.27 * lush * v(i + 300)) * (1.1 - 2 * out), a = v(i + 600) * 6.283, l = 0.024 + 0.022 * v(i + 1200); b.quad(...[[-l, 0], [0, -l * 0.6], [l, 0], [0, l * 0.6]].map(([q, w]) => p.set(out + Math.cos(a) * q - Math.sin(a) * w, y + (w + q) * 0.35, z + Math.sin(a) * q + Math.cos(a) * w).applyMatrix4(m).toArray()), LEAF[i % 3], 0, [0, 1, 0]); }
+  },
+  /** A bed for plants knocked together from pallets. */
+  pallet: (b, m, { long }) => { const WOOD = ["#b39a72", "#a68c66", "#bda67e"].map(c); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) box(b, 0, 0.1 + k * 0.14, s * 0.24, long, 0.1, 0.02, WOOD[(k + (s > 0)) % 3], m); for (const s of [-1, 0, 1]) box(b, s * (long / 2 - 0.05), 0.3, 0, 0.08, 0.6, 0.46, WOOD[1], m); box(b, 0, 0.5, 0, long - 0.06, 0.04, 0.44, c("#4d4236"), m); KINDS.weeds(b, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.5, 0.1)).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)), { long: long * 0.9 }); },
+  /** A yellow box on an island, with an arrow for the side to pass it on. */
+  keep: (b, m) => {
+    box(b, 0, 0.5, 0, 0.3, 1.1, 0.16, AMBER, m); box(b, 0, 1.07, 0, 0.32, 0.06, 0.18, BLACK, m);
+    for (const s of [0, Math.PI]) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY(s)), p = new THREE.Vector3(), put = (u, v) => p.set(u, 0.74 + v, -0.096).applyMatrix4(side).toArray(); b.add(new THREE.CylinderGeometry(0.13, 0.13, 0.012, 20).rotateX(Math.PI / 2), c("#2c5aa0"), side.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.74, -0.086)));
+      b.quad(put(-0.07, 0.04), put(-0.04, 0.07), put(0.05, -0.02), put(0.02, -0.05), WHITE); b.tri(put(0.07, -0.07), put(0.075, 0.02), put(-0.02, -0.075), WHITE); }
+  },
+  /** A post with blue panels for whoever is coming towards it, and a round one under them. */
+  sign: (b, m, { high, panels = [], disc }) => {
+    rod(b, [0, -0.2, 0], [0, high, 0], 0.045, BLACK, m, 8);
+    for (const { y, wide, high: tall, on, says } of panels) { box(b, 0, y, -0.055, wide + 0.03, tall + 0.03, 0.012, WHITE, m); box(b, 0, y, -0.063, wide, tall, 0.012, c(on), m); const p = new THREE.Vector3(); says.forEach(([text, part], i) => { const size = Math.min(tall / says.length * 0.5, (wide * part) / boards(text, 1).width), { boards: four, width } = boards(text, size); for (const q of four) b.quad(...q.map(([u, v]) => p.set(width / 2 - u, y + tall / 2 - ((i + 0.5) * tall) / says.length - size / 2 + v, -0.076).applyMatrix4(m).toArray()), WHITE); }); }
+    if (disc) { b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.012, 22).rotateX(Math.PI / 2), c("#2c5aa0"), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, disc, -0.06))); for (const [x, y, w, h] of [[0, 0.09, 0.05, 0.05], [0, 0, 0.07, 0.11], [-0.02, -0.1, 0.025, 0.1], [0.02, -0.1, 0.025, 0.1]]) box(b, x, disc + y, -0.07, w, h, 0.006, WHITE, m); }
+  },
+  bollard: (b, m, { band, on }) => { if (on) { cylinder(b, 0.045, 0.045, 1.05, -0.1, c(on), m); return; } cylinder(b, 0.062, 0.078, 0.9, -0.1, BLACK, m); cylinder(b, 0.076, 0.076, 0.035, 0.8, BLACK, m); cylinder(b, 0.045, 0.074, 0.06, 0.835, BLACK, m); if (band) cylinder(b, 0.068, 0.07, 0.15, 0.62, WHITE, m); },
   pillar: (b, m) => { cylinder(b, 0.25, 0.25, 0.2, -0.1, BLACK, m, 20); cylinder(b, 0.225, 0.225, 1.2, 0.1, RED, m, 20); cylinder(b, 0.265, 0.255, 0.05, 1.3, RED, m, 20); cylinder(b, 0.17, 0.27, 0.12, 1.35, RED, m, 20); box(b, 0, 1.18, -0.225, 0.26, 0.035, 0.02, BLACK, m); box(b, 0, 0.72, -0.222, 0.27, 0.62, 0.016, c("#b52a25"), m); box(b, 0, 0.93, -0.234, 0.13, 0.1, 0.008, WHITE, m); },
   bin: (b, m) => { box(b, 0, 0.42, 0, 0.5, 0.84, 0.5, BLACK, m); box(b, 0, 1.14, 0, 0.52, 0.12, 0.52, BLACK, m); for (const x of [-0.23, 0.23]) for (const z of [-0.23, 0.23]) box(b, x, 0.95, z, 0.04, 0.3, 0.04, BLACK, m); },
   cabinet: (b, m, { wide = 1.1, tall = 1.29, on }) => { const paint = on ? c(on) : GREEN; box(b, 0, tall / 2 - 0.02, 0, wide, tall, 0.42, paint, m); box(b, 0, tall, 0, wide + 0.05, 0.05, 0.47, paint, m); box(b, wide > 0.7 ? 0 : wide / 2 - 0.1, tall / 2 + 0.02, -0.214, 0.012, wide > 0.7 ? tall - 0.2 : 0.16, 0.008, BLACK, m); },
-  lights: (b, m) => {
+  lights: (b, m, { walk = 0 }) => {
+    // On the way over the road it has a red man, since the traffic has the green, and the button is in a yellow box.
+    if (walk) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((walk * Math.PI) / 2)); box(b, 0, 2.3, -0.17, 0.27, 0.54, 0.15, BLACK, side); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.012, 14).rotateX(Math.PI / 2), c("#2a5a48"), side.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, -0.25))); for (const [x, y, w, h] of [[0, 2.5, 0.04, 0.04], [0, 2.425, 0.062, 0.09], [-0.017, 2.345, 0.022, 0.09], [0.017, 2.345, 0.022, 0.09]]) b.add(new THREE.BoxGeometry(w, h, 0.01), c("#f0523c"), side.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, -0.25)), -2); box(b, 0, 1.03, -0.11, 0.17, 0.3, 0.1, AMBER, side); box(b, 0, 1.24, -0.11, 0.17, 0.13, 0.1, BLACK, side); }
     rod(b, [0, -0.2, 0], [0, 3.1, 0], 0.057, BLACK, m, 9);
-    box(b, 0, 2.62, -0.14, 0.24, 0.72, 0.16, BLACK, m); box(b, 0, 2.62, -0.05, 0.5, 0.98, 0.02, BLACK, m); box(b, 0, 1.12, -0.1, 0.1, 0.24, 0.1, AMBER, m);
+    box(b, 0, 2.62, -0.14, 0.24, 0.72, 0.16, BLACK, m); box(b, 0, 2.62, -0.05, 0.5, 0.98, 0.02, BLACK, m); box(b, 0, 1.12, -0.1, 0.1, 0.24, 0.1, BLACK, m);
     [["#7a3430", 2.85, 0], ["#7a5c30", 2.62, 0], ["#4fd39a", 2.39, -2]].forEach(([hex, y, lit]) => { b.add(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14).rotateX(Math.PI / 2), c(hex), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.227)), lit); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.13, 12, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.28))); });
   },
   wheelie: (b, m, { on }) => {
@@ -77,6 +108,8 @@ const KINDS = {
   // For hire, from nobody in particular.
   hire: (b, m) => { bicycle(b, m, { frame: c("#eeeae0"), fork: c("#4fa06a"), guards: 1, basket: c("#4fa06a"), tyre: 0.026 }); for (const s of [-0.03, 0.03]) box(b, s, 0.62, 0.52, 0.012, 0.24, 0.5, BLACK, m); rod(b, [0.05, 0.3, 0.16], [0.17, 0.0, 0.2], 0.012, BLACK, m); },
 };
+
+Object.assign(KINDS, OUTSIDE);
 
 /** The things that stand in the street where the photographs have them, all in one piece. */
 export function createStreet(world, material, casts, ground) {

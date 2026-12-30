@@ -4,7 +4,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 
-const PAINTS = { white: "#d9d9d2", red: "#a5484b", yellow: "#d2ab3c" }, UP = [0, 1, 0], STEP = 2.5; // metres
+const PAINTS = { white: "#d9d9d2", red: "#a5484b", rose: "#b5796c", yellow: "#d2ab3c" }, UP = [0, 1, 0], STEP = 2.5; // metres
 const near = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**

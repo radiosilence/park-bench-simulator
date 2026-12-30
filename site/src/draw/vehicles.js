@@ -9,8 +9,10 @@ const GLASS = c("#56697a"), RED = c("#d2402f"), DARK = c("#33424e"), CREAM = c("
 const LIT = -1; // in place of the ground's height: a pane that glows as the light goes
 
 export const BRAKE = -3, LEFT = -4, RIGHT = -5; // and lamps that come on when they are wanted
+export const PRINT = -6; // and something with a light behind it, which keeps its own colours
 export const LAMPS = /* glsl */ `
-  if (vBase < -0.5 && vBase > -2.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim));`;
+  if (vBase < -0.5 && vBase > -2.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim));
+  if (vBase < -5.5 && vBase > -6.5) lamp = vec4(vTint * 1.06, smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.92, dim));`;
 
 /** What vehicles are printed with: besides the glow of dusk, the lamps that each of them has on by itself. */
 export function vehicleMaterial(plate) {
