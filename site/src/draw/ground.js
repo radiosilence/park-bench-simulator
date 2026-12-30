@@ -329,20 +329,24 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
             c = mix(c, mix(seen, air.rgb, air.a), pool * (0.62 + 0.35 * graze) * far);
             c = mix(c, mix(uHorizon, vec3(1.0), 0.2) * mix(0.72, 1.0, sunned), smoothstep(0.0, 0.5, pool) * smoothstep(1.0, 0.5, pool) * 0.75 * far);
           }
+          vec3 shine = vec3(0.0);
           if (uPuddleAt.y > 0.5) {
             // Wet tarmac shows the street too, drawn out into strokes.
             if (shows > 0.0) {
               // Seen along, tarmac draws a light out towards whoever looks, and its grain breaks that up from top to bottom.
               // The strokes keep to the way the eye looks, or they would lie across the road like waves.
               vec2 r = vec2(atan(v.x, -v.z) * 46.0, -v.y * 9.0);
-              float strand = noise2(r) - 0.5, gaps = noise2(vec2(r.x * 2.3, r.y * 2.0) + 7.0), reach = 0.035 + 0.05 * graze;
+              float strand = hash21(vec2(floor(r.x * 4.0), 3.0)) - 0.5, gaps = noise2(vec2(r.x * 2.3, r.y * 2.0) + 7.0), reach = (0.035 + 0.05 * graze) * (1.0 + uLamps);
               vec3 smear = vec3(0.0), best = vec3(0.0);
-              for (int i = 0; i < 4; i++) { vec3 s = upsideDown(vWorld, vec2(strand * 0.004, 0.0), (float(i) - 0.6 + strand * 1.6) * reach); smear += s / 4.0; best = max(best, s); }
+              for (int i = 0; i < 4; i++) { vec3 s = upsideDown(vWorld, vec2(strand * 0.004, 0.0), (float(i) - 0.5 + strand) * reach); smear += s / 4.0; best = max(best, s); }
               c = mix(c, mix(smear, best, 0.5) * mix(0.86, 1.0, smoothstep(0.3, 0.5, gaps)), shows * mix(1.0, 0.45, painted) * mix(1.0, mix(0.6, 0.82, smoothstep(0.3, 0.5, gaps)), road));
+              // After dark whatever is lit lies in the wet as a stroke of its own light.
+              shine = best * smoothstep(0.12, 0.45, best.r) * uLamps * shows * mix(0.35, 0.9, smoothstep(0.3, 0.5, gaps));
             }
           } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far);
           if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);
           c = mix(c, max(c, printed * 0.9), uLamps); // after dark, what the wet shows is laid over the lamplight and does not hide it
+          c += shine * (1.0 - c);
         }
 
         #ifndef TOWN
