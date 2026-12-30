@@ -7,6 +7,7 @@ import { createBuildings, createTrunks } from "./solids.js";
 import { createHouses } from "./houses.js";
 import { createTown } from "./town.js";
 import { createGreens } from "./greens.js";
+import { createRailings } from "./railings.js";
 import { createCasts } from "./casts.js";
 import { createSeats } from "./sitter.js";
 import { createTwig } from "./twig.js";
@@ -46,8 +47,8 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   if (town) scene.add(town.group);
   const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, sky: () => skylight.now, calm });
   scene.add(life.group);
-  const greens = town && createGreens(world, plate, palette, ground, casts, life.near, { month: afternoon.date.m });
-  if (greens) scene.add(greens.group);
+  const greens = town && createGreens(world, plate, palette, ground, casts, { month: afternoon.date.m }), railings = town && createRailings(world, plate, ground);
+  if (town) scene.add(greens, railings.group);
   const flock = createFlockView({ world, plate, casts, ground, trunks, near: life.near, leaf: afternoon.leaf, camera, calm });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.BackSide, depthWrite: false,
@@ -64,10 +65,10 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
 
   /** The lines from a sitter's heart to the sun, for the minutes it is calculated to shine there. */
   function sunBeams(seat) {
-    const index = world.seats.indexOf(seat), beams = [];
+    const index = world.seats.indexOf(seat.of ?? seat), side = seat.turned ? 1 : 0, beams = [];
     for (const end of [0, 1]) for (let t = from; t < afternoon.sunset - 2; t += 2) {
-      if (afternoon.at(index, end, t) !== SUN) continue;
-      const p = sitterAt(seat, ENDS[end]), sun = day.at(t), length = Math.hypot(1, sun.rise);
+      if (afternoon.at(index, end, t, side) !== SUN) continue;
+      const p = sitterAt(seat, side ? -ENDS[end] : ENDS[end]), sun = day.at(t), length = Math.hypot(1, sun.rise);
       beams.push([p.x, p.y, heightAt(world, p.x, p.y) + HEART, sun.x / length, sun.y / length, sun.rise / length]);
     }
     return beams;
@@ -76,7 +77,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const warm = new THREE.Color("#ffc98f");
   let settled = null, before = 0, chores = [];
   return {
-    renderer, scene, camera, shade, seats, town, greens, casts, smoke, wind, company: life, flock, plate, skylight, weather, leaves, ground, press, twig,
+    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, plate, skylight, weather, leaves, ground, press, twig,
     get settling() { return chores.length > 0; },
     /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
     settle(seat, bit = false) {
@@ -89,7 +90,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       ground.settle(seat.x, seat.y, seat.f);
       life.settle(seat);
       weather.settle(seat, life.path);
-      chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => greens?.settle(seat)];
+      chores = [() => leaves.settle(seat.x, seat.y, sunBeams(seat)), () => { trunks.settle(seat.x, seat.y); town?.settle(seat); }, () => railings?.settle(seat)];
       if (!bit) for (const chore of chores.splice(0)) chore();
     },
     /** Makes way for the sun of an hour before the afternoon began: the leaves that would hide it from the seat are trimmed. */
@@ -138,7 +139,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
       if (settled && plate.uSeat.value.y) casts.draw(renderer, plate.uSunDir.value, settled.x, heightAt(world, settled.x, settled.y), -settled.y);
       seats.drawSmall(renderer, plate.uSunDir.value, life.near);
       skylight.pass(dt);
-      weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group] });
+      weather.draw(camera, clock, dt, { walkers: () => life.walkers, hidden: [twig.group, smoke.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
     },
     dispose() {

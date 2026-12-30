@@ -31,7 +31,7 @@ function catNaps(afternoon, rnd, avoid) {
 }
 
 /** Everything about one afternoon that is not sunshine: where you start, where the cats are, and who turns up. */
-export function planDay(afternoon, { name = "", seat, end, avoid = [] } = {}) {
+export function planDay(afternoon, { name = "", seat, end, side, avoid = [] } = {}) {
   const { y, m, d } = afternoon.date, rnd = dice(`${name} ${y}-${m}-${d}`), { start } = afternoon;
   const first = [];
   for (let s = 0; s < afternoon.seats; s++) for (const e of [0, 1]) {
@@ -48,7 +48,7 @@ export function planDay(afternoon, { name = "", seat, end, avoid = [] } = {}) {
     { type: "stranger", t: start + 92 + Math.floor(rnd() * 25), stays: 18 + Math.floor(rnd() * 14), who: Math.floor(rnd() * 6) },
     { type: "dog", t: start + 126 + Math.floor(rnd() * 20), who: Math.floor(rnd() * 3) },
   ];
-  return { seat: from, end: seat === undefined ? e0 : (end ?? 1), naps, callers, seed: Math.floor(rnd() * 1e9) };
+  return { seat: from, end: seat === undefined ? e0 : (end ?? 1), side: side ?? afternoon.sides[from], naps, callers, seed: Math.floor(rnd() * 1e9) };
 }
 
 /** The cat on a seat at a minute, if there is one. */

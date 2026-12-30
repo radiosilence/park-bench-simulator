@@ -166,6 +166,16 @@ export function listed(things) {
   return Object.entries(times).map(([kind, n]) => `${NAMES[kind].toLowerCase()}${n === 1 ? "" : n === 2 ? " twice" : ` ${n} times`}`).join(", ");
 }
 
+/** What the picture is, for whoever cannot see it. */
+export const VIEW = {
+  bench: "The view from the bench. Drag or use the arrow keys to look around.",
+  above: "The place from above. Drag to move over it. The arrow keys go from bench to bench, Q and E turn the picture, and Home puts north at the top.",
+};
+
+/** The way a seat faces, in words. */
+export const compass = (degrees) => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((degrees % 360) + 360) / 45) % 8];
+export const TURNED = (seat) => (seat.kind === "table" ? `You go round to the other side of the table, and face ${compass(seat.f)}.` : `You swing your legs over, and face ${compass(seat.f)}.`);
+
 /** A seat by where it is, since the map gives benches no names. */
 export function seatWords(world, seat) {
   const words = world.place === "catford" ? catford(seat) : park(world, seat);
