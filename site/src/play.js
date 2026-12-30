@@ -1921,7 +1921,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       return;
     }
     sat += dt;
-    if (!tells || sat < 10 || (said && sat < 60) || empty || feeding || !$("note").hidden || still || params.has("bare") || recall("hurried") || (state.out && state.out.minutes - state.out.done < 6)) return;
+    if (!tells || sat < 10 || ((unread() || state.caller) && sat < 60) || empty || feeding || !$("note").hidden || still || params.has("bare") || recall("hurried") || (state.out && state.out.minutes - state.out.done < 6)) return;
     sat = -180;
     tells--;
     telling = 14;

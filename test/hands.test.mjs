@@ -942,7 +942,7 @@ test("a thing put away is there again as it was, and somebody dozing hears that 
   await chrome.go(`http://127.0.0.1:${PORT}/?title`, "window.game?.frames > 3");
   await forget();
   await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=14:40&thing=doze&calm`, "window.game?.frames > 3 && game.mode === 'seat'");
-  await h.until("!document.getElementById('note').hidden && document.getElementById('note').textContent.includes('quicker')", 14000);
+  await h.until("!document.getElementById('note').hidden && document.getElementById('note').textContent.includes('quicker')", 30000);
   const space = (type) => chrome.evaluate(`dispatchEvent(new KeyboardEvent("${type}", { key: " " })), 1`);
   await space("keydown");
   await h.until("document.getElementById('note').hidden", 3000);
@@ -1089,8 +1089,10 @@ test("somebody who has got ahead of the present goes back to it with one button,
   await h.press("#begin");
   await h.until("game.mode === 'seat'", 10000);
   const hidden = () => h.read("document.getElementById('now').hidden"), off = "Math.abs(game.round.state.t - (new Date().getHours() * 60 + new Date().getMinutes()))";
+  const ahead = "(({ round: r }) => { const to = r.state.t + 20; for (let i = 0; i < 99 && r.state.t < to; i++) r.pass(to - r.state.t); })(game), 1";
   assert.ok(await hidden(), "there is nothing to go back to");
-  await chrome.evaluate("game.round.plan.callers.length = 0, game.round.pass(20), 1");
+  await chrome.evaluate("game.round.plan.callers.length = 0, 1");
+  await chrome.evaluate(ahead);
   await h.until("!document.getElementById('now').hidden");
   const there = await h.read("(({ t, seat, end, well, gone }) => ({ t, seat, end, well, gone }))(game.round.state)");
   await h.press("#now");
@@ -1105,7 +1107,7 @@ test("somebody who has got ahead of the present goes back to it with one button,
   await wait(1500);
   const on = (await h.read("game.round.state.t")) - t;
   assert.ok(on > 0.01 && on < 0.2, `${on}`);
-  await chrome.evaluate("game.round.pass(20), 1");
+  await chrome.evaluate(ahead);
   await h.until("!document.getElementById('now').hidden", 40000);
   await h.press("#now");
   await h.until(`game.mode === 'up' && document.getElementById('now').hidden && ${off} < 1.5`);
@@ -1114,7 +1116,7 @@ test("somebody who has got ahead of the present goes back to it with one button,
 });
 
 test("an afternoon can be begun at any time of any day", { skip, timeout: 60000 }, async () => {
-  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford`, "window.game?.frames > 3 && game.mode === 'opening' && !document.getElementById('dial').hidden");
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01`, "window.game?.frames > 3 && game.mode === 'opening' && !document.getElementById('dial').hidden");
   const go = await h.read("document.getElementById('sweep').value");
   await h.until(`document.getElementById('sweep').value !== "${go}"`, 3000);
   await chrome.evaluate(`(() => { const d = document.getElementById("day"); d.value = "2027-07-15"; d.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
@@ -1170,10 +1172,9 @@ test("the margin says how it is to sit there, and when the minutes count", { ski
   assert.equal(await h.read(`[...document.querySelectorAll("#bag button span")].map((s) => s.textContent).join("")`), "shade-proof", "nothing else in the bag has anything to do with the sun");
   assert.equal(await mood(), "settling in");
   assert.ok(await h.read("document.querySelector('#tally b').hidden"), "there are no minutes to show yet");
-  await wait(5600);
   await chrome.evaluate("game.round.pass(5), 1");
-  await words("says", "That's you settled");
-  await h.until("document.getElementById('mood').textContent === 'comfortable' && /^[1-9]\\d* min$/.test(document.querySelector('#tally b').textContent)", 9000);
+  await h.until("document.getElementById('says').textContent.startsWith(\"That's you settled\")", 20000);
+  await quickly("document.getElementById('mood').textContent === 'comfortable' && /^[1-9]\\d* min$/.test(document.querySelector('#tally b').textContent)", 9000);
   await open("seat=8&t=15:46");
   await chrome.evaluate("game.round.state.settled = 5, game.round.pass(1), 1");
   await quickly("/^cold in \\d min$/.test(document.getElementById('mood').textContent)", 15000);
