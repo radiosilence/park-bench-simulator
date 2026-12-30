@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { builder } from "./solids.js";
 import { boards } from "./letters.js";
 import { bird, menu, painter } from "./takeaway.js";
-import { INDOORS, PRINT, SHOWN } from "./vehicles.js";
+import { CLOTH, INDOORS, PRINT, SHOWN } from "./vehicles.js";
 import { packed } from "../sim/hours.js";
 
 const c = (hex) => new THREE.Color(hex), GLASS = c("#5f7480"), DIM = c("#46545e"), INK = c("#2b3238"), STEEL = c("#a9b0ae"), LIT = -1, WALLS = c("#b7a47c"), CEILING = c("#e2cf9f"), TUBE = c("#fff6dc"), FLOOR = c("#7d705c"), SHELF = c("#8d7a5e");
@@ -181,9 +181,9 @@ export function front(b, shop, ground) {
     }
     if (awning) {
       const cloth = c(awning.on), hi = name - 0.02, lo = hi - 0.42, reach = awning.reach ?? 1.15, from = DEEP.sign + 0.04, drop = awning.over ? 0.52 : 0.34, wide = [0.12, l - 0.12];
-      b.quad(at(wide[0], lo, reach), at(wide[1], lo, reach), at(wide[1], hi, from), at(wide[0], hi, from), cloth);
-      quad(wide[0], wide[1], lo - drop, lo, reach, cloth.clone().multiplyScalar(0.93));
-      for (const s of wide) b.quad(at(s, lo, reach), at(s, hi, from), at(s, lo, from), at(s, lo, from), cloth);
+      b.quad(at(wide[0], lo, reach), at(wide[1], lo, reach), at(wide[1], hi, from), at(wide[0], hi, from), cloth, CLOTH);
+      quad(wide[0], wide[1], lo - drop, lo, reach, cloth.clone().multiplyScalar(0.93), CLOTH);
+      for (const s of wide) b.quad(at(s, lo, reach), at(s, hi, from), at(s, lo, from), at(s, lo, from), cloth, CLOTH);
       if (awning.says) words(awning.says, l / 2, lo - drop + 0.1, awning.size ?? 0.16, l * 0.9, reach + 0.035);
       if (awning.over) words(awning.over, l / 2, lo - drop + 0.33, (awning.size ?? 0.16) * 0.9, l * 0.92, reach + 0.035, { slant: 0.2 });
     }

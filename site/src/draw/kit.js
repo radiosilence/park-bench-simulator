@@ -15,7 +15,8 @@ export const MARKS = /* glsl */ `${LAMPS}
     lamp = vec4(mix(vec3(1.0, 0.80, 0.42), vec3(1.0, 0.90, 0.66), fract(own * 7.0)), step(own, uAwake * uAwake * 0.6) * mix(0.1, 0.9, dim));
   } else if (vBase < -10.5) {
     vec3 side = normalize(vec3(-n.z, 0.0, n.x)); float along = dot(vWorld, side);
-    if (vBase < -13.5) {
+    if (vBase < -14.5) {
+    } else if (vBase < -13.5) {
       float close = 1.0 - smoothstep(40.0, 110.0, d); paper *= mix(1.0, 0.6 + 0.65 * smoothstep(0.3, 0.72, noise2(vec2(along, vWorld.y) * 7.0) * 0.6 + noise2(vec2(along + vWorld.y, vWorld.y - along) * 17.0) * 0.4), close);
     } else if (vBase > -11.5) {
       vec2 brick = vec2(along / 0.24, vWorld.y / 0.085); brick.x += 0.5 * mod(floor(brick.y), 2.0);
