@@ -18,7 +18,7 @@ const inPage = async (from, hours) => {
   const { stage, world, afternoon } = window.game, { renderer, camera, shade } = stage, { day } = afternoon;
   renderer.setAnimationLoop(null);
   stage.seats.group.visible = false;
-  for (const unscanned of [stage.town, stage.greens]) if (unscanned) unscanned.group.visible = false;
+  for (const unscanned of [stage.town?.group, stage.greens, stage.railings?.group]) if (unscanned) unscanned.visible = false;
   const texture = { heart: [0, 0], ground: [0, 0] }, seats = [], size = 48, target = new THREE.WebGLRenderTarget(size, size), pixels = new Uint8Array(size * size * 4);
   const sky = stage.scene.children.find((c) => c.renderOrder === 10);
   const names = ["shade", "dapple", "sun"], times = [];
@@ -45,7 +45,7 @@ const inPage = async (from, hours) => {
         tally[1]++;
         if (lightFrom(now, z) === lightAt(world, x, y, sun, z)) tally[0]++;
       }
-      const p = sitterAt(seat, 1), truth = afternoon.at(i, 1, t);
+      const p = sitterAt(seat, 1), truth = afternoon.at(i, 1, t, 0);
       camera.position.set(p.x, heightAt(world, p.x, p.y, 0) + 1, -p.y);
       camera.lookAt(p.x + sun.x * 50, camera.position.y + sun.rise * 50, -(p.y + sun.y * 50));
       camera.fov = 4; camera.aspect = 1; camera.updateProjectionMatrix(); camera.updateMatrixWorld();

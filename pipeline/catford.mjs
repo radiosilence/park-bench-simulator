@@ -115,12 +115,14 @@ const high0 = unpackRows(gunzip(data("above.u16.gz")), scene.w, scene.h), leafy 
 const roofed = (b) => { const r = b.kind === "pub" ? 0 : 2; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const i = (scene.h - 1 - Math.floor(b.y + y)) * scene.w + Math.floor(b.x + x); if (!leafy[i] && high0[i] > 250) return true; } return false; };
 // Seats where tools/check.mjs found the drawing and the calculation too often at odds about the sun.
 const DOUBTED = new Set([5792839170, 7716683551]);
+// OpenStreetMap does not say which way this one faces, and the guess had it with its back to the road, looking at an office wall 3 m away.
+const FACES_OUT = new Set([9576137971]);
 // Mapped by hand beside a green, so they are there, whatever the scan has overhead or the check makes of their branches.
 // Postcards and saves know a seat by its place in the list, so these follow the rest; no afternoon opens on one, or the
 // openings of days already played would change.
 const LATE = [4000000000021, 4000000000023, 4000000000028], late = (id) => LATE.indexOf(id);
 const seats = scene.benches.filter((b) => (late(b.id) >= 0 || !roofed(b)) && !DOUBTED.has(b.id) && b.x - X0 >= 180 && b.x - X0 <= W - RIM && b.y - Y0 >= RIM && b.y - Y0 <= H - RIM).sort((a, b) => late(a.id) - late(b.id)).map((b) => ({
-  id: b.id, kind: b.kind === "pub" ? (b.where === "out front" ? "front" : "garden") : b.kind, x: round(b.x - X0), y: round(b.y - Y0), f: b.f, back: b.kind === "bench" && b.backrest !== "no", near: near(b),
+  id: b.id, kind: b.kind === "pub" ? (b.where === "out front" ? "front" : "garden") : b.kind, x: round(b.x - X0), y: round(b.y - Y0), f: FACES_OUT.has(b.id) ? round((b.f + 180) % 360) : b.f, back: b.kind === "bench" && b.backrest !== "no", near: near(b),
 }));
 
 // A wall is a shopfront when it stands along the high street and faces it.

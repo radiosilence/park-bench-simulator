@@ -28,9 +28,9 @@ const CHECKS = {
   regulars: (v) => entries(v, (one, id) => (oneOf(regular)(id) ? { s: count(object(one).s) ?? 0, n: count(object(one).n) ?? 0, no: object(one).no ? 1 : 0 } : undefined)),
   /** An afternoon broken off: where and when it was, how it was dealt, and how far it had got. */
   sitting: (v) => {
-    const { place, date, options, round, made, speaker } = object(v), checked = checkedRound(round), { seat, end, start } = object(options);
+    const { place, date, options, round, made, speaker } = object(v), checked = checkedRound(round), { seat, end, side, start } = object(options);
     if (!oneOf(PLACES)(place) || !isDate(date) || !checked) return undefined;
-    const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1 } : {}), ...(count(start) < 24 * 60 ? { start } : {}) };
+    const dealt = { ...(count(seat) < checked.seats ? { seat, end: end === 0 ? 0 : 1, ...(side === 0 || side === 1 ? { side } : {}) } : {}), ...(count(start) < 24 * 60 ? { start } : {}) };
     return { place, date: { y: date.y, m: date.m, d: date.d }, options: dealt, round: checked, made: list(made).filter(oneOf(byId)), speaker: !!speaker };
   },
 };

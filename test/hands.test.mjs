@@ -154,7 +154,7 @@ test("on a phone, either way up, every button is on the page, uncovered and as b
     await h.seated();
     for (const [w, tall] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
       await chrome.size(w, tall, 2, true);
-      await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=15:40&thing=tea`, "window.game?.frames > 5 && game.mode === 'seat'");
+      await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=37&t=15:40&thing=crossword`, "window.game?.frames > 5 && game.mode === 'seat'");
       assert.ok(await h.read(`matchMedia("(pointer: coarse)").matches`));
       await chrome.evaluate(`document.getElementById("speaker").click(), game.round.state.units = 12.25, 1`);
       await words("play", "Stop");
@@ -201,6 +201,185 @@ test("a finger drags the view, and its first tap on a bench names it and its sec
     await tap(await h.read(`(() => { const r = document.querySelector("#benches .chosen").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
     await h.until("game.mode === 'seat'", 8000);
     assert.equal(await h.read("game.round.state.seat"), seat);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
+});
+
+const bearing = () => h.read("-game.stage.camera.rotation.y * 180 / Math.PI"), between = (a, b) => (((b - a) % 360) + 540) % 360 - 180;
+/** The ground at the middle of the picture, in metres, near enough. */
+const middle = () => h.read("(() => { const c = game.stage.camera, d = c.getWorldDirection(c.position.clone()), k = 95 / -d.y; return [c.position.x + d.x * k, -(c.position.z + d.z * k)]; })()");
+
+test("the picture from above turns under the mouse, by its buttons and by the keys, and everything in it still answers", { skip, timeout: 90000 }, async () => {
+  await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=14:30&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+  assert.ok(await h.read("document.getElementById('compass').hidden"), "there is nothing to turn on the bench");
+  await h.getUp();
+  await chrome.evaluate("window.menus = [], addEventListener('contextmenu', (ev) => menus.push(ev.defaultPrevented)), 1");
+  const b = await h.box(), x = b.x + b.w * 0.6, y = b.y + b.h * 0.7;
+  for (const [name, how] of Object.entries({ right: { button: "right" }, shift: { modifiers: 8 }, ctrl: { modifiers: 2 } })) {
+    const from = await bearing(), at = await middle();
+    await chrome.mouse.move(x, y);
+    await chrome.mouse.down(x, y, how);
+    for (let i = 1; i <= 8; i++) { await chrome.mouse.move(x - i * 20, y); await wait(12); }
+    await chrome.mouse.up(x - 160, y);
+    await wait(150);
+    assert.ok(Math.abs(between(from, await bearing()) - 48) < 1, `${name}: ${between(from, await bearing())} degrees`);
+    const now = await middle();
+    assert.ok(Math.hypot(now[0] - at[0], now[1] - at[1]) < 0.5, `${name} turns it about its middle`);
+  }
+  assert.ok((await h.read("menus")).every(Boolean), "no menu comes up over it");
+
+  const step = await bearing();
+  await h.press("#clockwise");
+  assert.ok(Math.abs(between(step, await bearing()) + 45) < 0.1);
+  await h.press("#anticlockwise");
+  await h.press("#anticlockwise");
+  assert.ok(Math.abs(between(step, await bearing()) - 45) < 0.1);
+  const hold = async (key, code, more = {}) => { const from = await bearing(); await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, ...more }); await wait(400); await chrome.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, ...more }); await wait(120); const to = await bearing(); await wait(120); assert.equal(await bearing(), to, "it stops when the key is let go"); return between(from, to); };
+  assert.ok(await hold("q", "KeyQ") > 8);
+  assert.ok(await hold("e", "KeyE") < -8);
+  assert.ok(await hold("ArrowLeft", "ArrowLeft", { modifiers: 8, windowsVirtualKeyCode: 37 }) > 8);
+  await h.press("#north");
+  assert.ok(Math.abs(between(0, await bearing())) < 0.1, "north is one press away");
+
+  let tried = 0;
+  for (const turns of [1, 2, 3]) {
+    // Three eighths of a turn at a time.
+    for (let i = 0; i < 3; i++) await h.press("#clockwise");
+    await wait(150);
+    const signs = await h.signs(), benches = await h.benches(), about = `${turns * 3} eighths round`;
+    assert.deepEqual(signs.filter((s) => !s.clear).map((s) => s.seat), [], `${about}: nothing covers a sign`);
+    // Benches that stand apart, so that there is no doubt which is meant.
+    const bench = benches.find((p) => benches.every((q) => q === p || Math.hypot(p.x - q.x, p.y - q.y) > 40) && p.x < b.x + b.w * 0.8 && p.x > b.x + b.w * 0.2);
+    if (bench) {
+      tried++;
+      await chrome.mouse.move(bench.x, bench.y);
+      await h.until(`document.querySelector("#benches .chosen")?.dataset.seat === "${bench.seat}"`, 1500);
+      await chrome.mouse.move(bench.x + 25, bench.y + 60);
+      await chrome.mouse.down(bench.x + 25, bench.y + 60);
+      for (let i = 1; i <= 6; i++) { await chrome.mouse.move(bench.x + 25 + i * 8, bench.y + 60 - i * 3); await wait(12); }
+      await chrome.mouse.up(bench.x + 73, bench.y + 42);
+      await wait(150);
+      const moved = (await h.benches()).find((p) => p.seat === bench.seat);
+      assert.ok(moved && moved.x - bench.x > 15 && moved.y < bench.y - 3, `${about}: the ground goes the way the hand does`);
+    }
+    // A press of the right button on a sign is not a choice of bench.
+    const sign = (await h.signs()).find((s) => s.clear);
+    await chrome.mouse.move(sign.x, sign.y);
+    await chrome.mouse.down(sign.x, sign.y, { button: "right" });
+    await chrome.mouse.up(sign.x, sign.y);
+    await wait(100);
+    assert.equal(await h.read("game.mode"), "up");
+  }
+  assert.ok(tried, "a bench was in sight at one of them");
+  const sign = (await h.signs()).find((s) => s.clear && s.seat !== 8);
+  await h.click(sign.x, sign.y);
+  await h.seated();
+  await wait(100);
+  assert.equal(await h.seat(), sign.seat);
+  const { f, side } = await h.read(`({ f: game.world.seats[${sign.seat}].f, side: game.round.state.side })`);
+  assert.ok(Math.abs(between(f + side * 180, await bearing())) < 0.1, "and the walk back down ends facing the way the bench does");
+  assert.ok(await h.read("document.getElementById('compass').hidden"));
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("two fingers turn the picture from above and draw it closer, and what is between them stays there", { skip, timeout: 60000 }, async () => {
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  const touch = (type, ...points) => chrome.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  try {
+    await chrome.size(390, 844, 2, true);
+    await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=8&t=14:30&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+    await chrome.evaluate(`document.getElementById("up").click()`);
+    await h.until("game.mode === 'up'");
+    await wait(300);
+    // The first finger is on a bench's sign, and the second across the picture from it.
+    const sign = (await h.signs()).find((s) => s.clear), b = await h.box(), other = [2 * (b.x + b.w / 2) - sign.x, sign.y + 120], mid = [(sign.x + other[0]) / 2, (sign.y + other[1]) / 2];
+    const place = (turn, far) => [[sign.x, sign.y], other].map(([x, y]) => { const c = Math.cos(turn) * far, s = Math.sin(turn) * far, dx = x - mid[0], dy = y - mid[1]; return [mid[0] + dx * c - dy * s, mid[1] + dx * s + dy * c]; });
+    const floor = await h.read("game.stage.camera.position.y - 95"), under = () => h.read(`(() => { const c = game.stage.camera, r = document.getElementById("print").getBoundingClientRect(), d = c.position.clone().set((${mid[0]} - r.x) / r.width * 2 - 1, 1 - (${mid[1]} - r.y) / r.height * 2, 0.5).unproject(c).sub(c.position), k = (${floor} - c.position.y) / d.y; return [c.position.x + d.x * k, -(c.position.z + d.z * k), c.position.y]; })()`);
+    const from = await bearing(), was = await under();
+    await touch("touchStart", place(0, 1)[0]);
+    await touch("touchStart", ...place(0, 1));
+    for (let i = 1; i <= 12; i++) { await touch("touchMove", ...place((i / 12) * (Math.PI / 3), 1)); await wait(16); }
+    await wait(150);
+    assert.ok(Math.abs(between(from, await bearing()) + 60) < 1.5, `turned ${between(from, await bearing())}`);
+    const now = await under();
+    assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) < 8, `the ground slipped by ${Math.hypot(now[0] - was[0], now[1] - was[1])} m`);
+    for (let i = 1; i <= 12; i++) { await touch("touchMove", ...place(Math.PI / 3, 1 + i / 24)); await wait(16); }
+    await wait(150);
+    assert.ok((await under())[2] < now[2] - 20, "drawing them apart comes closer");
+    await touch("touchEnd", place(Math.PI / 3, 1.5)[0]);
+    await touch("touchEnd");
+    await wait(300);
+    assert.equal(await h.read("game.mode"), "up", "letting go is not a tap on a bench");
+    const at = await bearing(), [x, y] = [b.x + b.w * 0.3, b.y + b.h * 0.4];
+    await touch("touchStart", [x, y]);
+    for (let i = 1; i <= 8; i++) { await touch("touchMove", [x + i * 8, y]); await wait(16); }
+    await touch("touchEnd");
+    await wait(200);
+    assert.equal(await bearing(), at, "one finger afterwards only moves it");
+    const north = await h.read(`(() => { const r = document.getElementById("north").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width, r.height]; })()`);
+    assert.ok(north[2] >= 44 && north[3] >= 44);
+    await touch("touchStart", north.slice(0, 2));
+    await touch("touchEnd");
+    await wait(300);
+    assert.ok(Math.abs(between(0, await bearing())) < 0.1);
+    assert.deepEqual(chrome.messages, []);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
+});
+
+test("a bench without a back is sat on facing the view, and either way that is asked for", { skip, timeout: 60000 }, async () => {
+  const at = (q) => chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&t=14:30&calm&${q}`, "window.game?.frames > 5 && game.mode === 'seat'");
+  const facing = () => h.read("(Math.round(-game.stage.camera.rotation.y * 180 / Math.PI) + 720) % 360"), side = () => h.read("game.round.state.side"), ways = "[...document.querySelectorAll('#ways button')]";
+  const swings = async (go) => { const from = await facing(), was = await side(); await go(); await h.until(`game.round.state.side !== ${was} && game.mode === "seat"`); await wait(150); assert.equal(Math.abs(((await facing()) - from + 540) % 360 - 180), 180); };
+  await at("seat=8");
+  assert.ok(await h.read("document.getElementById('round').hidden"), "a back leaves one way to sit");
+  await at("seat=44&side=0");
+  assert.equal(await side(), 0, "an address may say which side");
+  await at("seat=44");
+  assert.equal(await side(), 1, "and one that does not opens on the view");
+  await swings(() => h.press("#round"));
+  await swings(() => key("o"));
+  assert.ok(await h.drag() > 5, "dragging still looks around");
+
+  await h.getUp();
+  assert.deepEqual(await h.read(`${ways}.map((b) => [b.textContent, b.getAttribute("aria-pressed")])`), [["Face south", "false"], ["Face north", "true"]]);
+  await key("o");
+  await h.until(`${ways}[0].getAttribute("aria-pressed") === "true"`);
+  await h.press("#ways button:first-child");
+  await h.seated();
+  assert.deepEqual([await h.seat(), await side()], [44, 0], "sitting back down the other way round");
+  await h.getUp();
+  const table = (await h.signs()).find((s) => s.clear && [36, 37, 38, 39, 43].includes(s.seat));
+  await chrome.mouse.move(table.x, table.y);
+  await h.until(`document.querySelector("#benches .chosen").dataset.seat === "${table.seat}" && !document.getElementById("ways").hidden`);
+  await h.press("#ways button:first-child");
+  await h.seated();
+  assert.deepEqual([await h.seat(), await side()], [table.seat, 0], "and on another bench, by the way to face");
+  assert.deepEqual(chrome.messages, []);
+});
+
+test("a finger turns a sitter round, and picks the side of a bench from above", { skip, timeout: 60000 }, async () => {
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  const tap = async (selector) => { const [x, y] = await h.read(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await wait(40); await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await wait(400); };
+  try {
+    for (const [w, tall] of [[390, 844], [844, 390]]) {
+      await chrome.size(w, tall, 2, true);
+      await chrome.go(`http://127.0.0.1:${PORT}/?d=2026-10-01&seat=37&t=14:30&calm`, "window.game?.frames > 5 && game.mode === 'seat'");
+      assert.equal(await h.read("game.round.state.side"), 1);
+      await tap("#round");
+      await h.until("game.round.state.side === 0 && game.mode === 'seat'");
+      await tap("#up");
+      await h.until("game.mode === 'up'");
+      await wait(300);
+      assert.deepEqual(await h.read(`[...document.querySelectorAll("#ways button")].filter((b) => { const r = b.getBoundingClientRect(), p = document.getElementById("print").getBoundingClientRect(); return r.height < 43.5 || r.x < p.x || r.right > p.right || r.y < p.y || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length`), 0, `${w} by ${tall}`);
+      const other = await h.read(`+[...document.querySelectorAll("#benches button:not(.chosen)")].find((b) => { const r = b.getBoundingClientRect(); return [36, 38, 39].includes(+b.dataset.seat) && b.style.visibility !== "hidden" && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).dataset.seat`);
+      await tap(`#benches [data-seat="${other}"]`);
+      assert.deepEqual(await h.read(`[game.mode, document.querySelector("#ways [aria-pressed=true]") === document.querySelector("#ways button:last-child")]`), ["up", true], "the first tap names it, facing the view");
+      await tap("#ways button:first-child");
+      await h.seated();
+      assert.deepEqual(await h.read("[game.round.state.seat, game.round.state.side]"), [other, 0]);
+    }
+    assert.deepEqual(chrome.messages, []);
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); }
 });
 
