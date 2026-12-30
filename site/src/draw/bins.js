@@ -3,8 +3,9 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 import { BIN } from "../sim/lob.js";
+import { boards } from "./letters.js";
 
-const c = (hex) => new THREE.Color(hex), BLACK = c("#2e363c"), PALE = c("#e6e8e2"), STRIPE = c("#4a6f9c"), LINER = c("#3f8fd0"), FOLD = c("#4a98d6"), SLAT = c("#8a6b48"), DARK = c("#23292d");
+const c = (hex) => new THREE.Color(hex), BLACK = c("#2e363c"), PALE = c("#e6e8e2"), STRIPE = c("#4a6f9c"), LINER = c("#3f8fd0"), FOLD = c("#4a98d6"), SLAT = c("#8a6b48"), DARK = c("#23292d"), GOLD = c("#b3935a");
 const NEAR = 4.5, FAR = 220; // metres: from a seat for the sharp shadow, and from the eye before one is left out
 
 /** A turned shape: `profile` is [radius, height] from the bottom up. */
@@ -15,12 +16,14 @@ function wrap(b, r, a, z, low, high, colour, steps = 8) {
   for (let i = 0; i < steps; i++) { const t = a + ((z - a) * (i + 0.5)) / steps; b.quad(at(i + 1, low), at(i, low), at(i, high), at(i + 1, high), colour, 0, [Math.sin(t), 0, -Math.cos(t)]); }
 }
 const MAKES = {
-  /** Round and black, with a pale notice on it and a blue liner folded over the rim. */
+  /** Round and black with gold rings and the name of the road, a pale notice on it and a blue liner folded over the rim. */
   liner(b, { size, h }) {
     const out = size + 0.03;
     turned(b, [[out - 0.02, 0], [out, 0.03], [out, 0.09], [out - 0.018, 0.11], [out - 0.018, h - 0.17], [out + 0.004, h - 0.15], [out + 0.004, h - 0.02], [out - 0.004, h]], BLACK);
     wrap(b, out - 0.012, -0.62, 0.62, 0.34, 0.66, PALE);
     wrap(b, out - 0.011, -0.62, 0.62, 0.6, 0.66, STRIPE);
+    for (const y of [0.17, 0.205, h - 0.275, h - 0.245]) wrap(b, out - 0.013, 0, 6.2832, y, y + 0.011, GOLD, 24);
+    for (const turn of [-1.5708, 1.5708]) { const { boards: letters, width } = boards("RUSHEY GREEN", 0.062, { solid: 0.8, space: 0.16 }), r = out - 0.012; for (const four of letters) b.quad(...four.map(([u, v]) => { const t = turn - (u - width / 2) / r; return [Math.sin(t) * r, h - 0.222 + v, -Math.cos(t) * r]; }), GOLD, 0, [Math.sin(turn), 0, -Math.cos(turn)]); }
     // The liner hangs unevenly, inside and out.
     const n = 40, rag = (i, k) => Math.sin(i * 2.3 + k) * 0.5 + Math.sin(i * 0.9 + k * 3) * 0.5, ring = (r, y, by, k) => Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * Math.PI * 2, q = r + rag(i % n, k) * 0.004; return [Math.sin(t) * q, y + rag(i % n, k + 5) * by, -Math.cos(t) * q]; });
     const skirt = [ring(out + 0.014, h - 0.09, 0.018, 1), ring(out + 0.012, h - 0.03, 0.004, 2), ring(out, h + 0.008, 0.003, 3), ring(size - 0.004, h + 0.002, 0.003, 4), ring(size - 0.012, h - 0.25, 0.01, 5), ring(size * 0.8, h - 0.42, 0.02, 6)];

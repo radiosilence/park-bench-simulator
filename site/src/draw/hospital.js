@@ -1,8 +1,9 @@
 // The hospital along the west side of the road: the long front of yellow brick with its white gateway, the entrance under
 // a wide gable of black timber, and the wing of red and yellow brick after the hospital road. It stays without a name.
 // Where each stands is in pipeline/north.mjs; along a wall, places are metres from its left end, seen from outside.
+import * as THREE from "three";
 import { face } from "./shopfronts.js";
-import { BLACK, c, chance, DIM, hedge, lit, mass, mix, PALEST, PANE, RAILS, SHADED, SPECKLE, STEEL, WHITE } from "./kit.js";
+import { BLACK, c, chance, DIM, hedge, lit, mass, mix, PALEST, PANE, SHADED, SPECKLE, STEEL, WHITE } from "./kit.js";
 
 const STOCK = c("#ae9a6e"), DULL = c("#8c7c5e"), RED = c("#8c6151"), DEEP = c("#775044"), ARCH = c("#a58d5f"), STONE = c("#cfc9b8"), COPING = c("#8f8a7c"), SLATE = c("#5d6063"), INK = c("#2a2d30"), TIMBER = c("#33343a"), GILT = c("#c9a55c"), LEAF = c("#505f3c"), BLUE = c("#6ba6d6"), SIGN = c("#c4322f");
 
@@ -21,7 +22,7 @@ const pipe = (f, s, top, d = 0.12, from = 0) => { f.slab(s - 0.06, s + 0.06, fro
 /** Black railings on a low wall with a white coping, from `s0` to `s1` along a face and `d` out from it, and the hedge behind them. */
 function railing(b, f, s0, s1, d, { wall = 0.62, top = 2.1, brick = DULL, coping = WHITE, tips = GILT, bush = 1.7, step = 0.26 } = {}) {
   f.slab(s0, s1, -0.4, wall, d, brick, d - 0.3, SPECKLE); f.slab(s0, s1, wall, wall + 0.17, d + 0.05, coping, d - 0.35);
-  f.quad(s0, s1, wall + 0.17, top, d - 0.15, LEAF.clone().multiplyScalar(0.85), RAILS);
+  for (let s = s0 + step / 2; s < s1; s += step / 2) f.quad(s - 0.013, s + 0.013, wall + 0.17, top, d - 0.15, INK);
   for (const h of [wall + 0.3, top - 0.12]) f.slab(s0, s1, h - 0.03, h + 0.03, d - 0.12, INK, d - 0.18);
   for (let s = s0 + step / 2; s < s1; s += step) { const w = tips === INK ? 0.035 : 0.055; b.quad(f.at(s, top - 0.02, d - 0.14), f.at(s + w, top + 0.1, d - 0.14), f.at(s, top + 0.26, d - 0.14), f.at(s - w, top + 0.1, d - 0.14), tips); }
   if (bush) hedge(b, f, s0, s1, d - 0.45, d - 1.6, 0, bush, LEAF);
@@ -54,7 +55,9 @@ function front(b, { p, line, h, gate, stacks, rail, pier: post }, ground) {
   for (const [s, wide, pots] of stacks) { const [x, up, y] = f.at(s, 0, -3.2); stack(b, [x, -y, up], wide, 0.7, h - 0.4, h + 1.5, c("#7d6a50"), pots, Math.atan2(line[2] - line[0], line[3] - line[1])); }
 
   gateway(b, f, gate, hole);
-  for (const [s0, s1] of rail) railing(b, f, s0, s1, 3.4);
+  for (const [s0, s1, bush = 1.7] of rail) railing(b, f, s0, s1, 3.4, { bush });
+  // A gate nobody uses, between two posts, where there is no wall.
+  { const [s0, s1] = [rail[0][1], rail[1][0]], d = 3.25; for (const s of [s0 + 0.04, s1 - 0.04]) { f.slab(s - 0.05, s + 0.05, -0.2, 2.25, d + 0.05, INK, d - 0.05); b.add(new THREE.SphereGeometry(0.075, 8, 6), GILT, new THREE.Matrix4().makeTranslation(...f.at(s, 2.32, d))); } for (const h of [0.12, 0.62, 1.95]) f.slab(s0, s1, h - 0.03, h + 0.03, d + 0.03, INK, d - 0.03); for (let s = s0 + 0.18; s < s1 - 0.1; s += 0.15) { f.quad(s - 0.013, s + 0.013, 0.1, 1.98, d, INK); b.quad(f.at(s, 1.96, d), f.at(s + 0.045, 2.08, d), f.at(s, 2.24, d), f.at(s - 0.045, 2.08, d), GILT); } }
   { const [x, y] = post, g = ground(x + 1, y); pier(b, x, y, g, 2.05, DULL, { wide: 1.15 }); const k = face(b, [x - 0.55, y - 0.6, x + 0.6, y - 0.6], () => g), e = face(b, [x + 0.6, y - 0.55, x + 0.6, y + 0.55], () => g); for (const [side, r] of [[k, 0], [e, 0.1]]) { side.slab(0.08, 1.07, 0.95 - r, 1.95 - r, 0.05, WHITE, 0); side.quad(0.08, 1.07, 0.95 - r, 1.36 - r, 0.06, SIGN); side.words([["GOODS", "#3a3f44"]], 0.575, 1.68 - r, 0.13, 0.8, 0.07); side.words([["ENTRANCE", "#3a3f44"]], 0.575, 1.47 - r, 0.13, 0.86, 0.07); side.words([["NO PEDESTRIAN", WHITE]], 0.575, 1.2 - r, 0.09, 0.86, 0.075); side.words([["ACCESS", WHITE]], 0.575, 1.04 - r, 0.09, 0.8, 0.075); } }
 }
 
@@ -127,7 +130,7 @@ function timber(b, { road, deep, side, back, hoops, map }, ground) {
 }
 
 /** The wing beyond: three storeys of yellow brick laced with red, a gable with a chimney on it at either end, and part of it behind scaffolding. */
-function wing(b, { line, wide, eave, ridge, annex, lodge, link, west, clad, pale, fence, scaffold }, ground) {
+function wing(b, { line, wide, eave, ridge, annex, sheds, upper, lodge, link, west, clad, pale, fence, scaffold }, ground) {
   const z = ground(line[0] + 4, line[1] + 12), f = face(b, line, () => z), l = f.l, at = (s, d) => { const [x, , y] = f.at(s, 0, d); return [x, -y]; }, corners = [at(0, 0), at(l, 0), at(l, -wide), at(0, -wide)];
   const bands = (g, s0, s1, d) => { for (const [h, t, out] of [[3.95, 0.5, 0.05], [4.4, 0.14, 0.16], [7.35, 0.42, 0.05], [7.7, 0.14, 0.16], [eave - 0.6, 0.45, 0.05], [eave - 0.2, 0.22, 0.2]]) g.slab(s0 - out, s1 + out, h - t / 2, h + t / 2, d + out, h > eave - 0.4 ? DEEP : RED, d); };
   const lace = (g, s, w, d, floors = [[0.95, 3.2], [5, 6.9], [8.2, 9.9]]) => { g.quad(s - w / 2 - 0.34, s + w / 2 + 0.34, -0.3, eave - 0.5, d + 0.02, RED, SPECKLE); for (const [h0, h1] of floors) sash(g, s, h0, h1, w, { d: d + 0.02, across: 1, sill: DEEP, arch: null }); };
@@ -162,6 +165,13 @@ function wing(b, { line, wide, eave, ridge, annex, lodge, link, west, clad, pale
 
   // The two storeys in front of the south gable, with a bay below, and what stands behind the wing.
   { const { sides } = mass(b, annex, z, 6.7, STOCK, { code: SPECKLE, edge: DULL }); for (const g of sides) { if (g.l < 3) continue; g.quad(0, g.l, 3.3, 3.75, 0.03, RED, SPECKLE); g.slab(-0.05, g.l + 0.05, 3.75, 3.9, 0.12, DEEP, 0); for (let n = Math.max(1, Math.round(g.l / 3)), i = 0; i < n; i++) { const s = ((i + 0.5) / n) * g.l; g.quad(s - 0.9, s + 0.9, -0.3, 3.3, 0.02, RED, SPECKLE); sash(g, s, 0.75, 3, 0.85, { d: 0.02, across: 1, arch: null }); if (i % 2 === 0) sash(g, s, 4.6, 6, 1, { across: 2, arch: null }); } pipe(g, 0.35, 6); } }
+  // A bay of three sides looks over the hospital's road, red below and yellow above.
+  { const g = face(b, [...annex[1], ...annex[2]], () => z), u = [[0.1, 0], [1, 1], [3.5, 1], [4.4, 0]], spot = ([s, d]) => { const [x, , y] = g.at(s, 0, d); return [x, -y]; };
+    for (let i = 0; i < 3; i++) { const e = face(b, [...spot(u[i]), ...spot(u[i + 1])], () => z), m = e.l / 2; e.quad(0, e.l, -0.5, 3.6, 0, RED, SPECKLE); e.quad(0, e.l, 3.6, 4.75, 0, STOCK, SPECKLE); for (const s of [0, e.l]) e.quad(Math.max(0, s - 0.22), Math.min(e.l, s + 0.22), 3.6, 4.75, 0.012, RED, SPECKLE); for (const [h0, h1, d] of [[0.45, 0.6, 0.08], [3.4, 3.58, 0.14], [4.7, 4.86, 0.1]]) e.slab(-0.04, e.l + 0.04, h0, h1, d, DEEP, 0); for (const s of i === 1 ? [m - 0.6, m + 0.6] : [m]) sash(e, s, 0.7, 3.1, 0.78, { across: 1, arch: null }); }
+    b.quad(...u.map((q) => g.at(q[0], 4.75, q[1])), DEEP); }
+  // Grey sheds along the road behind it, and a storey of pale boards with small windows above them.
+  { const steel = c("#8f979b"), { sides } = mass(b, sheds, z, 3.6, steel, { edge: c("#5f676b") }); for (const g of sides) if (g.l > 9) { g.quad(g.l - 4.6, g.l - 0.2, 0, 3.4, 0.03, c("#4d575c")); g.quad(g.l - 1.5, g.l - 0.5, 0, 2.3, 0.05, DIM, lit(2, 3)); g.slab(g.l - 2.6, g.l - 0.4, 2.5, 3, 0.09, c("#c2242c"), 0); for (let s = 1.1; s < g.l - 5; s += 1.7) g.quad(s, s + 0.7, 2.1, 2.4, 0.04, c("#d2b24a")); for (let s = 0.9; s < g.l - 4.8; s += 0.9) g.quad(s, s + 0.03, 0, 3.4, 0.02, c("#7d858a")); } }
+  { const { sides } = mass(b, upper, z, 7.4, c("#b7bfc4"), { edge: c("#5f676b"), top: c("#6d757a") }); for (const g of sides) if (g.l > 9) { g.quad(0, g.l, 3, 4.6, 0.02, STOCK, SPECKLE); for (let s = 1; s < g.l - 0.6; s += 1.55) g.quad(s, s + 0.55, 5.3, 6.6, 0.04, DIM, lit(s, 2)); } }
   mass(b, lodge, z, 4.1, c("#7a6554"), { code: SPECKLE, edge: DULL }); for (let s = 1.5; s < 18; s += 3.2) { const g = face(b, [...lodge[1], ...lodge[2]], () => z); sash(g, s, 1.2, 2.5, 1.1, { arch: null }); }
   mass(b, link, z, 7.9, DULL, { code: SPECKLE }); { const { sides } = mass(b, west, z, 12.6, STOCK, { code: SPECKLE, top: SLATE }); for (const g of sides) if (g.l > 6) for (let s = 2; s < g.l - 1; s += 3.3) for (const h of [1, 4.9, 8.6]) sash(g, s, h, h + 1.9, 1.1); }
   {
