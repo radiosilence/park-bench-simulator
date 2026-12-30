@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const BINARY = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+export const BINARY = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 export async function openChrome({ width = 1500, height = 1000, dpr = 1, visible = false } = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "bench-chrome-"));
@@ -41,8 +41,16 @@ export async function openChrome({ width = 1500, height = 1000, dpr = 1, visible
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
   };
+  // The mouse itself, so that whatever lies over the page gets in its way as it would for a person.
+  let held = 0;
+  const pointer = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !held ? "none" : "left", buttons: held, clickCount: type === "mouseMoved" ? 0 : 1 });
+  const mouse = {
+    move: (x, y) => pointer("mouseMoved", x, y),
+    down: (x, y) => { held = 1; return pointer("mousePressed", x, y); },
+    up: (x, y) => { held = 0; return pointer("mouseReleased", x, y); },
+  };
   return {
-    send, size, evaluate, messages,
+    send, size, evaluate, messages, mouse,
     async go(address, ready = "window.ready") {
       await send("Page.navigate", { url: address });
       const until = Date.now() + 15000;

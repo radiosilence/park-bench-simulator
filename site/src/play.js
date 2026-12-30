@@ -134,6 +134,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (next !== state.seat) leftover = null;
     const from = above(), t = state.t;
     $("benches").hidden = true;
+    print.classList.remove("bench");
     mode = "moving";
     if (next !== state.seat) { round.walkTo(next); slide = state.end * 2 - 1; look = { yaw: 0, pitch: -14 }; sound?.play("walk"); }
     stage.settle(seat());
@@ -368,9 +369,7 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   listen($("benches"), "click", (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
-    // A finger cannot hover, so its first tap names the bench and its second sits on it.
-    if (ev.detail && phone && chosen !== +b.dataset.seat) return choose(+b.dataset.seat);
-    sitDown(+b.dataset.seat);
+    pick(+b.dataset.seat, ev.detail && phone);
   });
   listen($("benches"), "pointerover", (ev) => { const b = ev.target.closest("button"); if (b && ev.pointerType === "mouse") choose(+b.dataset.seat); });
   listen($("benches"), "focusin", (ev) => { const b = ev.target.closest("button"); if (b) choose(+b.dataset.seat); });
@@ -436,14 +435,26 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
   // --- hands
   let drag = null;
   const inPrint = (ev) => { const box = print.getBoundingClientRect(); return [((ev.clientX - box.left) / box.width) * 2 - 1, 1 - ((ev.clientY - box.top) / box.height) * 2]; };
+  /** The bench under the pointer, seen from above, as well as its sign. */
+  function benchAt(ev) {
+    const box = print.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top, reach = Math.max(16, (print.clientHeight / over.high) * 2);
+    let best = null, near = reach;
+    projected.forEach((p, i) => { const d = p.shown ? Math.hypot(p.x - x, p.y - y) : Infinity; if (d < near) { near = d; best = i; } });
+    return best;
+  }
+  /** A finger cannot hover, so its first tap names the bench and its second sits on it. */
+  const pick = (i, finger) => (finger && chosen !== i ? choose(i) : sitDown(i));
   listen(print, "pointerdown", (ev) => {
-    if (ev.target.closest("button, #panel, #scrap")) return;
+    if (ev.target.closest("button, #panel > *, #scrap")) return;
     drag = { x: ev.clientX, y: ev.clientY, far: 0, since: performance.now() };
     if (aiming) [aiming.u, aiming.v] = inPrint(ev);
     print.setPointerCapture(ev.pointerId);
   });
   listen(print, "pointermove", (ev) => {
     if (aiming && (ev.pointerType === "mouse" || drag)) [aiming.u, aiming.v] = inPrint(ev);
+    // A release outside the window may never arrive.
+    if (drag && ev.pointerType === "mouse" && !(ev.buttons & 1)) drag = null;
+    if (mode === "up" && !drag && ev.pointerType === "mouse") { const i = ev.target.closest("button") ? null : benchAt(ev); print.classList.toggle("bench", i !== null); if (i !== null && i !== chosen) choose(i); }
     if (!drag) return;
     const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
     Object.assign(drag, { x: ev.clientX, y: ev.clientY, far: drag.far + Math.hypot(dx, dy) });
@@ -457,8 +468,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     if (hands.smoking && near(hands.tip(new THREE.Vector3()))) smoke();
     else if (W.HANDS[state.out?.kind] && near(stage.seats.sitter.localToWorld(things.anchor(state.out.kind).add(new THREE.Vector3(0, 0.08, 0))))) swig();
   }
-  listen(print, "pointerup", (ev) => { const tap = drag && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && !aiming && mode === "seat" && !state.caller) touch(ev); if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
-  listen(print, "pointercancel", () => { drag = null; });
+  listen(print, "pointerup", (ev) => { const tap = drag && drag.far < 8 && performance.now() - drag.since < 350; drag = null; if (tap && mode === "up") { const i = benchAt(ev); if (i !== null) pick(i, ev.pointerType !== "mouse"); } if (tap && !aiming && mode === "seat" && !state.caller) touch(ev); if (aiming && tap) { stage.camera.updateMatrixWorld(); findSpot(); plant(); } });
+  for (const type of ["pointercancel", "lostpointercapture"]) listen(print, type, (ev) => { if (ev.target === print) drag = null; });
   listen(print, "wheel", (ev) => { if (mode === "up") { ev.preventDefault(); over.high = clamp(over.high * Math.exp(ev.deltaY * 0.0012), 45, 420); } }, { passive: false });
   const turn = (yaw, pitch) => { look.yaw = clamp(look.yaw + yaw, -125, 125); look.pitch = clamp(look.pitch + pitch, -62, 38); };
   function pan(right, ahead) {
