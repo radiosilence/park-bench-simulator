@@ -34,6 +34,7 @@ bench when there is better light on it. Whatever is out can be touched in the pi
 | the mouse | the right thumb, on a phone | on foot, look round: by dragging, or freely once the picture has been clicked, until Escape |
 | U, Enter | Sit down, or a click while the mouse is free | on foot, sit on the bench you have come up to |
 | Enter | the label on the door | on foot, go in at a shop with a counter. There 1 to 3, a label or the thing itself asks for something, a drag looks round, and U, Escape or Back outside goes out again |
+| Space, Enter | the label on the fence | on foot, get over a low fence, wall, hedge or gate that you are facing |
 | H | From above | from a bench or on foot, see the place from above and click the next bench or its sign; the walk costs daylight. H or Escape goes back to where you were |
 | F | Feed birds, in the bag | point at the ground and throw. 1 to 3 choose peanuts, walnuts or crumbs meanwhile. While a dog is waiting, F or touching the dog gives it the sandwich, and so does throwing something near it |
 | G | the label on it | pick up something a crow has brought |
@@ -361,6 +362,12 @@ and `sim/walk.js` slides whoever is on foot along it. The rules for a new thing 
 second, so a railing without its gap is found there. Hedges and bushes that only the scan knows are solid where they are drawn. What moves is asked for in every frame: vehicles
 and people at stops (`shapes` in `draw/town.js`), passers-by, dogs and the bicycle. Twenty-six metres from the end of the
 scan each step begins to get shorter, and at fourteen there are none, so nobody meets the end of the drawing.
+
+A fence can be got over on foot if it is low enough (`overBy` in `sim/over.js`), and its height with any railing on top decides
+how: up to 0.55 m with a hop, up to 1.16 m with a hand on it, a hedge no higher than 0.7 m, and nothing above that. The label
+appears only where there is room to stand behind the fence, off the road, and a way to walk on from there, so a new fence needs
+nothing but its height. A wall without a height, such as the one round the obelisk, is never offered. `test/over.test.mjs` goes along
+every fence from both sides and walks away from each landing.
 
 Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and lets people over at the
 studs on the road for as long as fourteen seconds. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody

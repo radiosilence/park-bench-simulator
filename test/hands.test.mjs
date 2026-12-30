@@ -9,6 +9,7 @@ import { chances, thrower } from "./lobs.mjs";
 import { spokenTime } from "../site/src/words.js";
 import { SHELTER } from "../site/src/sim/lob.js";
 import { solidsOf, roomFor } from "../site/src/sim/solid.js";
+import { overBy } from "../site/src/sim/over.js";
 
 const PORT = 9100 + (process.pid % 900), skip = !fs.existsSync(BINARY) && "no Chrome here";
 let server, chrome, h;
@@ -489,6 +490,58 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
   await h.press("#away");
   await h.until(`document.getElementById("deck").hidden && document.querySelector("[data-errand=speaker]").className === ""`);
   assert.deepEqual(chrome.messages, []);
+});
+
+test("a low fence is got over by key and by finger, with what is in hand, and a tall one is not", { skip, timeout: 90000 }, async () => {
+  // Facing the middle of the longest straight piece of each kind.
+  const world = loadPlace("catford"), solids = solidsOf(world), facing = (kind) => world.fences.filter(kind).flatMap(({ p }) => p.slice(1).map((b, i) => {
+    const [ax, ay] = p[i], l = Math.hypot(b[0] - ax, b[1] - ay), n = [(b[1] - ay) / l, (ax - b[0]) / l], x = (ax + b[0]) / 2 - n[0] * 0.7, y = (ay + b[1]) / 2 - n[1] * 0.7;
+    return { l, n, x, y, yaw: (Math.atan2(...n) * 180) / Math.PI };
+  })).filter((at) => roomFor(solids, at.x, at.y, 0.3)).sort((a, b) => b.l - a.l);
+  const offered = (at) => overBy(world, solids, at, at.yaw), rail = facing(({ k }) => k === "rail").find(offered), bed = facing(({ k, h }) => !k && h < 0.5).find(offered), [tall] = facing(({ h }) => h > 1.5);
+  const query = "place=catford&d=2026-10-01&t=15:00&sky=clear&view=foot", label = "document.getElementById('tag-foot')", stand = ({ x, y, yaw }) => h.read(`(game.foot.place(${x}, ${y}), Object.assign(game.foot, { yaw: ${yaw}, pitch: -15 }), 1)`);
+  const past = ({ n, x, y }) => h.read(`(game.foot.x - ${x}) * ${n[0]} + (game.foot.y - ${y}) * ${n[1]}`), over = "!!game.foot.over", done = "!game.foot.over && !game.foot.lands";
+  await chrome.go(`http://127.0.0.1:${PORT}/?${query}`, "window.game?.frames > 5 && game.mode === 'foot'");
+  await stand(rail);
+  await h.until(`${label}.textContent.startsWith("Climb over") && !${label}.matches(".quiet, [hidden]")`);
+  const top = await h.read("game.stage.camera.position.y"), t = await h.read("game.round.state.t");
+  await hold(" ");
+  await h.until(over);
+  await h.until(`game.stage.camera.position.y > ${top + 0.1}`, 3000);
+  await h.until(done, 4000);
+  assert.ok(await past(rail) > 1, "on the other side");
+  assert.ok(Math.abs(await h.read("game.stage.camera.position.y") - top) < 0.3 && await h.read("game.round.state.t") - t < 3, "on the ground, and no later than it was");
+  // With an empty in hand, which is still there afterwards.
+  await h.read(`(game.round.state.litter.push({ k: "can", x: ${rail.x}, y: ${rail.y}, up: 0, turn: 0, on: null }), 1)`);
+  await stand({ ...rail, x: rail.x - rail.n[0] * 0.5, y: rail.y - rail.n[1] * 0.5 });
+  await h.read("(game.foot.pitch = -50, 1)");
+  await h.until("!document.getElementById('tag-empty').hidden");
+  await hold("e");
+  await h.until("game.stage.seats.hands.held.visible");
+  await stand(rail);
+  await h.until(`${label}.textContent.startsWith("Climb over")`);
+  await hold(" ");
+  await h.until(over);
+  await h.until(done, 4000);
+  assert.ok(await past(rail) > 1 && await h.read("game.stage.seats.hands.held.visible"), "over, can and all");
+  await stand(tall);
+  await wait(400);
+  await hold(" ");
+  await wait(200);
+  assert.ok(await h.read(`${label}.hidden && !game.foot.over`) && await past(tall) < 0.2, "a tall one is left alone");
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  try {
+    await chrome.size(390, 844, 2, true);
+    await chrome.go(`http://127.0.0.1:${PORT}/?${query}&calm`, "window.game?.frames > 5 && game.mode === 'foot'");
+    await stand(bed);
+    await h.until(`${label}.textContent.startsWith("Hop over") && !${label}.hidden`);
+    const [x, y, high] = await h.read(`(() => { const r = ${label}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; })()`);
+    assert.ok(high > 43.5);
+    await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await wait(40); await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await h.until(done, 4000);
+    assert.ok(await past(bed) > 0.9);
+    assert.deepEqual(chrome.messages, []);
+  } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
 });
 
 test("a shop is gone into at its door, and what is asked for there by key, mouse or finger is had on a bench", { skip, timeout: 90000 }, async () => {

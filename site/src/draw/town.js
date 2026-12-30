@@ -119,6 +119,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
     driving: (x, y, reach) => lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus })).filter((v) => Math.hypot(v.x - x, v.y - y) < reach)),
     /** The stops that have a post of their own, which has a light over it. */
     get flags() { return stops.flags; },
+    /** Whoever is walking by or waiting for a bus. */
+    get folk() { return [...stops.folk, ...passers.shapes]; },
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
     shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes, ...passers.shapes],
     /** Where every bus is. */

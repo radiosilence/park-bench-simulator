@@ -120,6 +120,10 @@ export function createSound(source, party) {
     walk() { for (let i = 0; i < 6; i++) step(i * 0.36, 0.13 - i * 0.012); },
     /** One foot put down. */
     step({ soft = 0, brisk = false } = {}) { puff({ long: 0.11, level: (brisk ? 0.085 : 0.06) * (1 - 0.35 * soft), from: 1900 - 1000 * (1 - soft), to: 500, Q: 0.7, type: "bandpass" }); puff({ at: 0.05, long: 0.07, level: 0.03 * (1 - 0.6 * soft), from: 3200, to: 1500 }); },
+    /** Up off the ground, a hand on iron or on brick, and both feet down again. */
+    leap() { puff({ long: 0.2, attack: 0.05, from: 520, to: 1300, Q: 0.8, level: 0.13 }); },
+    rail({ iron = false } = {}) { puff({ long: 0.05, from: 900, to: 420, Q: 1.2, level: 0.16 }); if (iron) for (const [from, level, long] of [[486, 0.05, 0.5], [1312, 0.028, 0.34], [2570, 0.014, 0.2]]) note({ from, to: from * 0.995, long, level }); },
+    land({ soft = 0, high = false } = {}) { const level = high ? 1 : 0.7; note({ long: 0.15, from: 118 - 26 * soft, to: 52, level: 0.2 * level }); for (const at of [0, 0.035]) puff({ at, long: 0.12, level: 0.15 * level * (1 - 0.3 * soft), from: 1900 - 1000 * (1 - soft), to: 420, Q: 0.7, type: "bandpass" }); puff({ at: 0.09, long: 0.13, level: 0.05 * level, from: 2800, to: 1300 }); },
     /** A driver who has waited long enough. */
     horn({ far = 8, side = 0, bus = false } = {}) { const into = towards(side, far), level = 0.11 * open(far); for (const at of bus ? [0] : [0, 0.22]) for (const from of bus ? [311, 370] : [415, 523]) note({ at, long: bus ? 0.55 : 0.13, attack: 0.012, from, wave: "sawtooth", level, into }); },
     crossing() { crossing(); },
