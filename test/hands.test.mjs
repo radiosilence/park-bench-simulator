@@ -492,11 +492,10 @@ test("the speaker plays, skips, turns up and stops, and the sound button silence
 });
 
 test("a shop is gone into at its door, and what is asked for there by key, mouse or finger is had on a bench", { skip, timeout: 90000 }, async () => {
-  const world = loadPlace("catford"), door = world.doors.find((d) => d.does === "chicken"), a = (door.f * Math.PI) / 180;
-  const url = `http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&view=foot&x=${door.x + Math.sin(a) * 1.5}&y=${door.y + Math.cos(a) * 1.5}&yaw=${(door.f + 180) % 360}`;
+  const [one, ...others] = loadPlace("catford").doors.map(({ x, y, f }) => `http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=15:00&sky=clear&calm&view=foot&x=${x + Math.sin((f * Math.PI) / 180) * 1.5}&y=${y + Math.cos((f * Math.PI) / 180) * 1.5}&yaw=${(f + 180) % 360}`);
   const at = (id) => h.read(`(() => { const r = document.querySelector(${JSON.stringify(id)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; })()`), inside = "game.mode === 'foot' && !!game.foot.in";
   const got = (kind) => h.until(`game.round.state.got.includes("${kind}")`, 2000);
-  await chrome.go(url, "window.game?.frames > 5 && game.mode === 'foot'");
+  await chrome.go(one, "window.game?.frames > 5 && game.mode === 'foot'");
   await h.until("document.getElementById('tag-foot').textContent.startsWith('Go in')", 2000);
   const t = await h.read("game.round.state.t");
   await hold("Enter");
@@ -520,9 +519,9 @@ test("a shop is gone into at its door, and what is asked for there by key, mouse
   assert.equal(await h.read("game.round.state.units"), 0);
   await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   try {
-    for (const [w, tall] of [[390, 844], [844, 390]]) {
+    for (const [i, [w, tall]] of [[390, 844], [844, 390]].entries()) {
       await chrome.size(w, tall, 2, true);
-      await chrome.go(url, "window.game?.frames > 5 && game.mode === 'foot'");
+      await chrome.go(others[i % others.length], "window.game?.frames > 5 && game.mode === 'foot'");
       await h.until("!document.getElementById('tag-foot').hidden", 2000);
       const tap = async (id) => { const [x, y, high] = await at(id); assert.ok(high > 43.5, `${id} is as big as a finger`); await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await wait(40); await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
       await tap("#tag-foot");
@@ -537,7 +536,7 @@ test("a shop is gone into at its door, and what is asked for there by key, mouse
 });
 
 test("a shop that shuts serves whoever is in it, and its door then says when it opens and does nothing", { skip, timeout: 60000 }, async () => {
-  const world = loadPlace("catford"), door = world.doors.find((d) => d.does === "chicken"), { hours } = world.shops.find((s) => s.room === "chicken"), a = (door.f * Math.PI) / 180, t = hours.shuts - 4, inside = "game.mode === 'foot' && !!game.foot.in";
+  const world = loadPlace("catford"), door = world.doors.at(-1), { hours } = world.shops.findLast((s) => s.room), a = (door.f * Math.PI) / 180, t = hours.shuts - 4, inside = "game.mode === 'foot' && !!game.foot.in";
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-10-01&t=${Math.floor(t / 60)}:${t % 60}&sky=clear&calm&view=foot&x=${door.x + Math.sin(a) * 1.5}&y=${door.y + Math.cos(a) * 1.5}&yaw=${(door.f + 180) % 360}`, "window.game?.frames > 5 && game.mode === 'foot'");
   await h.until("document.getElementById('tag-foot').textContent.startsWith('Go in')", 2000);
   await hold("Enter");

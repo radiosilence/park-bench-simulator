@@ -619,10 +619,10 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   // --- on foot
   const solids = solidsOf(world), STRIDE = 0.72, AWAY = 14; // metres to a step, and how far somebody goes before those about them hear of it
   const counters = stage.town?.counters ?? [];
-  /** What there is to do at a door, by the name it has in the scene's list `doors`: { words, act }. */
-  const DOINGS = Object.fromEntries(counters.map((c) => [c.shop.room, { words: W.SHOPS[c.shop.room].go, act: () => goIn(c), open: () => isLit(c.shop, state.t), shut: () => W.COUNTER.shut(W.spokenTime(c.shop.hours.opens)) }]));
+  /** What there is to do at each of the scene's `doors`: { words, act }. */
+  const DOINGS = new Map((world.doors ?? []).map((door) => [door, counters.find(({ shop }) => shop.room === door.does && Math.hypot(shop.door.x - door.x, shop.door.y - door.y) < 1)]).filter(([, c]) => c).map(([door, c]) => [door, { words: W.SHOPS[c.shop.room].go, act: () => goIn(c), open: () => isLit(c.shop, state.t), shut: () => W.COUNTER.shut(W.spokenTime(c.shop.hours.opens)) }]));
   const bought = new Set(); // what has been had over a counter since somebody last sat down
-  $("goods").innerHTML = Object.keys(DOINGS).length ? [...Array(Math.max(...Object.keys(DOINGS).map((k) => COUNTERS[k].length)))].map((_, i) => `<button class="tag" type="button" hidden><b></b><kbd>${i + 1}</kbd></button>`).join("") : "";
+  $("goods").innerHTML = counters.length ? [...Array(Math.max(...counters.map((c) => COUNTERS[c.shop.room].length)))].map((_, i) => `<button class="tag" type="button" hidden><b></b><kbd>${i + 1}</kbd></button>`).join("") : "";
   const goods = [...$("goods").children];
   /** The way between the pavement and the counter, which is by the door. */
   function through(from, to, { shop: { door }, eye }, inwards) {
@@ -745,7 +745,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (Math.floor(steps) !== foot.trod) { foot.trod = Math.floor(steps); const on = stage.ground.kind(foot.x, foot.y); sound?.play("step", { soft: on === "grass" || on === "bed" ? 1 : on === "path" ? 0.5 : 0, brisk: pace > 1.1 }); }
     if (Math.hypot(foot.x - foot.near.x, foot.y - foot.near.y) > AWAY) comesTo();
     // A bench that can be sat on, or a door with something to be had at it.
-    const door = foot.in ? null : doorBy(world, foot, foot.yaw), behind = door && DOINGS[door.does], doing = behind?.open() ? behind : null, over = (door) => () => spot.set(door.x, heightAt(world, door.x, door.y) + 1.5, -door.y), by = doing || foot.in ? null : seatBy(world, foot, foot.yaw, { sideOf, twoWay });
+    const door = foot.in ? null : doorBy(world, foot, foot.yaw), behind = door && DOINGS.get(door), doing = behind?.open() ? behind : null, over = (door) => () => spot.set(door.x, heightAt(world, door.x, door.y) + 1.5, -door.y), by = doing || foot.in ? null : seatBy(world, foot, foot.yaw, { sideOf, twoWay });
     foot.shut = behind && !doing ? { words: behind.shut(), at: over(door) } : null;
     if (doing) foot.does = { words: doing.words, at: over(door), act: () => doing.act(door) };
     else if (!by) foot.does = null;
@@ -1301,7 +1301,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     $("bag").hidden = !open;
     $("open").setAttribute("aria-expanded", open);
     drawBag();
-    if (open && byKey) $("bag").querySelector("button:not(:disabled)").focus({ preventScroll: true });
+    if (open && byKey) $("bag").querySelector("button:not(:disabled, [hidden])").focus({ preventScroll: true });
     if (!open && inside) print.focus({ preventScroll: true });
   }
   const put = (el, words) => { if (el.textContent !== words) el.textContent = words; };

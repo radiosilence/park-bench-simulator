@@ -26,3 +26,13 @@ test("a sign has no number to ring and no address to visit, and there is a lette
     for (const letter of words.replaceAll(" ", "")) assert.ok(boards(letter, 1).boards.length, `${letter} in ${words}`);
   }
 });
+test("a painted letter turns its corners cleanly, and stays inside its height", () => {
+  for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") for (const [x, y] of boards(letter, 1, { solid: 0.86 }).boards.flat()) assert.ok(y > -0.001 && y < 1.001 && x > -0.05, `${letter} at ${x}, ${y}`);
+  const [, ...round] = boards("O", 1, { solid: 0.86 }).boards;
+  round.slice(0, -1).forEach(([, a, b], i) => { const [p, , , q] = round[i + 1]; for (const [u, v] of [[a, p], [b, q]]) assert.ok(Math.hypot(u[0] - v[0], u[1] - v[1]) < 1e-9, "one stroke ends where the next begins"); });
+});
+test("every chicken shop with its lights on can be gone into", () => {
+  const open = scene.shops.filter((s) => /chicken/.test(s.trade) && s.open === "glass");
+  assert.ok(open.length > 1);
+  for (const shop of open) assert.ok(shop.room === "chicken" && shop.counter.length === 3 && scene.doors.some((d) => Math.hypot(d.x - shop.door.x, d.y - shop.door.y) < 1), shop.sign.says[0][0]);
+});

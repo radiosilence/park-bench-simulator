@@ -359,7 +359,9 @@ building, and what is to be done there. `DOINGS` in `play.js` says what each `do
 the label that appears to whoever walks up to the door. A shop whose table entry says `enter: "chicken"` gets such a door from
 `pipeline/shops.mjs`, and with it a counter to be served at. `COUNTERS` in `sim/things.js` has what each counter sells, `FARE` how
 long that lasts on a bench, `SHOPS` in `words.js` what is said, and `draw/counter.js` the room and whoever works there. The front of
-that shop is drawn open while somebody is inside, so the street behind them is the street itself. The room is in the picture only then.
+that shop is drawn open while somebody is inside, so the street behind them is the street itself. All the chicken shops share the one
+room: it takes its width, windows, door and name from each shop's front, its colours from `counter` and `trim` (or `front`), and
+`LOOKS` has somebody else at work in each. A room is made the first time that somebody goes in, so that more of them cost no loading time.
 The door is offered while the front has its lights on (`isLit` in `sim/hours.js`). After that its label says when the shop opens
 again, and does nothing. Whoever is at the counter at closing time is served until they leave.
 
@@ -499,7 +501,7 @@ Between y 825 and 1050 the main road is drawn from first-hand photographs, Decem
 that is known, `photo` or `map`. A name that belongs to somebody is changed for one of the same length and shape, and kindly;
 words that only say what a place is stay. There are no logos, telephone numbers or web addresses, and a painted shutter gets a
 new picture. `draw/shopfronts.js` makes the fronts and `draw/letters.js` the letters, both as shapes with no pictures, so that
-a sign can be read from any bench for little.
+a sign can be read from any bench for little. The strokes of a painted letter meet at mitred corners, and slanting ones are cut level at the top and foot.
 
 `pipeline/street.mjs` has the rest: `LOOKS` for how each building is laid out, coloured and roofed (`draw/houses.js` prints
 them), `BUILT` for what the map lacks, `THINGS` that stand on the pavement, the `YARDS`, `WALLS` and `BUSHES` before the
@@ -533,7 +535,7 @@ by Bill Boaden and [7456130](https://www.geograph.org.uk/photo/7456130) by Jim O
 A front in the style `fitted` was measured from a photograph, and has nothing on it but what its entry lists in metres from its
 left and over the pavement: `wins`, `bows`, `panels`, `piers`, `parapets`, and `brow` for a roof over the front rooms.
 
-The two chicken shops, the food centre and the market are marked `enter`, for a player who may one day walk up to them. In the
+The four chicken shops with their lights on can be gone into, and the food centre and the market are marked `enter: 1`, for a player who may one day walk up to them. In the
 scene each has a `door` with the point to stand on and the bearing to face. `draw/takeaway.js` has what such shops put out: boards
 of food, menus over the counter, flags, a stall, a moped, and the light on the pavement after dark for any shop with a `glow`.
 

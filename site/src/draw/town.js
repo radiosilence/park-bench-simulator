@@ -78,8 +78,8 @@ export function createTown(world, plate, palette, casts, { calm = false } = {}) 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground, plate));
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
   // The shops that can be gone into, each with its front as it is from the road.
-  const counters = (world.shops ?? []).filter((shop) => shop.room).map((shop) => {
-    const counter = createCounter(shop, { plate, material, ground, shut: show(new THREE.Mesh(frontsShape([shop], ground), material)), calm });
+  const counters = (world.shops ?? []).filter((shop) => shop.room).map((shop, who) => {
+    const counter = createCounter(shop, who, { plate, material, ground, shut: show(new THREE.Mesh(frontsShape([shop], ground), material)), calm });
     group.add(counter.group);
     return counter;
   });
