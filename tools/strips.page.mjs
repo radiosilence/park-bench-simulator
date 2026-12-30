@@ -197,6 +197,7 @@ export const STRIPS = {
   rises: { at: PARK, cell: [260, 260], cols: 9, frames: 27, gap: 1 / 6, run: sitter, args: ["bags", { warm: 7.8, seat: 8 }] },
   "mags-rain": wet("mags", { warm: 4 }), "tony-rain": wet("tony", { warm: 3.5 }), "phils-rain": wet("phils", { warm: 4, far: 6 }), "dennis-rain": wet("dennis", { warm: 3.5 }), "colette-rain": wet("colette", { warm: 3.5 }), "doreen-rain": wet("doreen", { warm: 3 }), "doreen-hurries": wet("doreen", { warm: 16 }), "perry-rain": wet("perry", { warm: 3.5 }),
   "mags-conducts": regulars("mags"), "mags-leads": regulars("mags", { music: true, warm: 5 }),
+  "chafes": { at: PARK, cell: [320, 260], cols: 4, frames: 12, gap: 0.28, run: ({ stage }) => { stage.seats.hands.chafe(); return () => {}; } },
   "bike-leans": { at: TOWN, cell: [420, 380], cols: 4, frames: 8, gap: 0.1, run: leaning },
   "tony-walks": regulars("tony", { there: false, warm: 5 }), "tony-tidies": regulars("tony", { warm: 7, errand: 0, ...LOW }), "tony-dances": regulars("tony", { warm: 5, music: true, ...LOW }),
   "tony-comes": regulars("tony", { there: false, warm: 5.5, gap: 0.9, cell: [480, 420], cols: 4, frames: 8, ...LOW, far: 3.8 }), "tony-pats": regulars("tony", { warm: 4.5, gap: 1 / 2, errand: 1, ...LOW }), "tony-tells": regulars("tony", { warm: 3.5, errand: 2, ...LOW }), "tony-throws": regulars("tony", { warm: 3, errand: 3, gap: 1 / 1.7, ...LOW, far: 6.5 }), "tony-offers": regulars("tony", { warm: 3.5, errand: 4, gap: 1 / 1.7, ...LOW }),
