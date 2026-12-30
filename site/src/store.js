@@ -3,6 +3,7 @@ import { PLACES } from "./afternoons.js";
 import { byId, GIFTS } from "./sim/cast.js";
 import { FOODS } from "./sim/flock.js";
 import { checkedRound } from "./sim/round.js";
+import { regular } from "./sim/regulars.js";
 import { isDate } from "./sim/sun.js";
 import { KINDS } from "./sim/things.js";
 
@@ -24,6 +25,7 @@ const CHECKS = {
     known: entries(object(v).known, (bird, id) => (oneOf(byId)(id) && bird && typeof bird === "object" ? { t: Number.isFinite(bird.t) ? Math.min(1, Math.max(0, bird.t)) : 0, n: count(bird.n) ?? 0, g: count(bird.g) ?? 0 } : undefined)),
     tin: presents(object(v).tin), stolen: presents(object(v).stolen),
   }),
+  regulars: (v) => entries(v, (one, id) => (oneOf(regular)(id) ? { s: count(object(one).s) ?? 0, n: count(object(one).n) ?? 0, no: object(one).no ? 1 : 0 } : undefined)),
   /** An afternoon broken off: where and when it was, how it was dealt, and how far it had got. */
   sitting: (v) => {
     const { place, date, options, round, made, speaker } = object(v), checked = checkedRound(round), { seat, end, bag, start } = object(options);

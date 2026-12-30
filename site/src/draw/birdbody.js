@@ -10,6 +10,7 @@ const WAYS = {
   crow: { stride: 0.27, rock: 0.15, thrust: 1, hz: 3.9, beat: 0.72, glide: 0.2, quick: 4.5, tail: 0.6 },
   magpie: { stride: 0.17, rock: 0.09, thrust: 0.8, hz: 6.4, beat: 0.8, glide: 0.12, quick: 5.5, tail: 0.32 },
   robin: { stride: 0.07, rock: 0.05, thrust: 0, hz: 14, beat: 0.95, glide: -0.1, quick: 8, tail: 0.38 },
+  pigeon: { stride: 0.16, rock: 0.07, thrust: 1.7, hz: 6.5, beat: 0.95, glide: 0.35, quick: 6, tail: 0.6 },
 };
 /** Down with a jab and back up more slowly, after drawing back a little. */
 export const strike = (k) => (k < 0.2 ? -0.13 * Math.sin((k / 0.2) * Math.PI * 0.5) : k < 0.42 ? mix(-0.13, 1, ((k - 0.2) / 0.22) ** 2.2) : k < 0.56 ? 1 + 0.03 * Math.sin((k - 0.42) * 45) : 1 - smooth(k, 0.56, 1));

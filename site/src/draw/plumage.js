@@ -112,6 +112,17 @@ export const SHAPES = {
     foot: { hip: 0.045, thigh: 0.0098, tarsus: 0.0014, toe: 0.014, shank: 0.0285 }, pitch: 0.36,
     tail: { root: [0, 0.006, 0.04], long: 0.06, wide: 0.0115, feathers: 6, fan: 0.012, round: 0.95 }, open: { inner: 0.05, hand: 0.032, chord: 0.052, primary: 0.06, fingers: 8, wide: 0.0155, point: 0.8 }, shoulder: [0.018, 0.018, -0.022], size: 1.4,
   },
+  /** One of the street's own, who is nobody in particular. */
+  pigeon: {
+    body: [[0, 0.05, -0.092, 0.021, 0.022], [0, 0.031, -0.084, 0.035, 0.036], [0, 0.006, -0.056, 0.05, 0.053], [0, -0.006, -0.008, 0.055, 0.056], [0, -0.001, 0.045, 0.044, 0.042], [0, 0.009, 0.09, 0.027, 0.023], [0, 0.014, 0.122, 0.013, 0.01]],
+    wing: [[0.034, 0.024, -0.08, 0.006, 0.013], [0.05, 0.017, -0.055, 0.011, 0.034], [0.056, 0.01, -0.006, 0.012, 0.042], [0.049, 0.01, 0.05, 0.011, 0.035], [0.03, 0.017, 0.105, 0.008, 0.019], [0.014, 0.022, 0.148, 0.003, 0.006]],
+    head: [[0, -0.036, 0.018, 0.034, 0.032], [0, -0.008, 0.008, 0.027, 0.027], [0, 0.018, 0.002, 0.021, 0.0215], [0, 0.036, -0.008, 0.021, 0.0215], [0, 0.044, -0.022, 0.0195, 0.019], [0, 0.042, -0.035, 0.013, 0.013], [0, 0.04, -0.041, 0.006, 0.007]],
+    bill: [[0, 0.041, -0.036, 0.0062, 0.0066], [0, 0.0395, -0.046, 0.0046, 0.005], [0, 0.0365, -0.056, 0.003, 0.0034], [0, 0.0335, -0.061, 0.0006, 0.0007]],
+    jaw: [[0, 0.0355, -0.036, 0.0046, 0.0032], [0, 0.0345, -0.048, 0.0032, 0.0023], [0, 0.0335, -0.057, 0.0006, 0.0006]],
+    eye: [0.0178, 0.047, -0.0215, 0.0044], neck: [0, 0.046, -0.074], at: 0.128, hipAt: [0.022, 0.08, 0.004], tip: [0, 0.034, -0.056], gape: [0, 0.037, -0.035],
+    foot: { hip: 0.08, thigh: 0.02, tarsus: 0.0042, toe: 0.03, shank: 0.04 }, pitch: 0.3,
+    tail: { root: [0, 0.012, 0.1], long: 0.115, wide: 0.027, feathers: 7, fan: 0.045, round: 0.95 }, open: { inner: 0.12, hand: 0.085, chord: 0.115, primary: 0.16, fingers: 9, wide: 0.034, point: 1.1 }, shoulder: [0.036, 0.03, -0.055], size: 1.3,
+  },
 };
 export const KINDS = Object.keys(SHAPES), SIZE = Object.fromEntries(KINDS.map((k) => [k, SHAPES[k].size]));
 
@@ -202,6 +213,25 @@ const PAINT = {
     if (part(4.0)) paper = vec3(0.27, 0.24, 0.22);
     if (part(6.0)) paper = vec3(0.6, 0.42, 0.34);
     if (part(5.0)) paper = vec3(0.09, 0.08, 0.08);`,
+  pigeon: /* glsl */ `
+    vec3 slate = vec3(0.56, 0.63, 0.7), light = vec3(0.75, 0.79, 0.81), dark = vec3(0.27, 0.31, 0.37), green = vec3(0.32, 0.6, 0.5), plum = vec3(0.58, 0.4, 0.57);
+    paper = slate;
+    if (part(1.0)) paper = mix(mix(slate, light, edge(-vLocal.y - 0.012)), plum, edge(0.05 - length(vLocal - vec3(0.0, 0.034, -0.1))));
+    if (part(3.0)) paper = mix(mix(slate, green, edge(0.024 - vLocal.y)), plum, edge(-0.004 - vLocal.y));
+    if (part(2.0)) {
+      // Pale, with the two bars across the end of it that every one of them has.
+      float along = vLocal.z + 0.08, up = (vLocal.y - 0.012) / 0.04, slant = along + up * 0.022;
+      paper = mix(light, dark, max(edge(0.0075 - abs(slant - 0.105)), edge(0.0065 - abs(slant - 0.14)) * edge(0.7 - up)));
+      paper = mix(paper, dark, edge(along - 0.172));
+    }
+    if (part(7.0)) paper = mix(mix(slate, dark, step(0.78, vTint.r)), dark, 0.6 * rim);
+    if (part(8.0)) paper = mix(light, dark, max(step(0.8, vTint.r), 0.5 * max(rim, quill)));
+    if (part(9.0)) paper = mix(slate, dark, max(step(0.7, vTint.r), max(rim, quill)));
+    if (part(10.0)) paper = light;
+    if (part(12.0)) paper = light;
+    if (part(4.0)) paper = mix(vec3(0.3, 0.33, 0.37), vec3(0.93, 0.91, 0.86), edge(vLocal.y - 0.0415));
+    if (part(6.0)) paper = vec3(0.82, 0.41, 0.36);
+    if (part(5.0)) paper = vec3(0.93, 0.5, 0.15);`,
 };
 const FINISH = /* glsl */ `
   if (part(11.0)) paper = uRing.a > 0.5 ? uRing.rgb : paper;

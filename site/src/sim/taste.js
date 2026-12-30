@@ -1,9 +1,10 @@
 // What everybody makes of the music. None of it is held against anybody: it changes who is about, and never a minute of the score.
 
-/** What each neighbour in words.js likes, what one may ask for, and who would sooner sit somewhere quieter. */
+/** What each neighbour in words.js likes, what one may ask for, and who would sooner sit somewhere quieter. The regulars follow, in the order of SITTERS in regulars.js. */
 export const NEIGHBOURS = [
   { likes: ["house", "daft", "low"] }, { likes: ["dub", "low"], wants: "dub" }, { likes: ["low", "dub"] },
   { likes: ["jungle", "house"] }, { likes: ["low"], leaves: true }, { likes: ["jungle", "dub"], wants: "jungle" },
+  { likes: ["low", "daft", "dub"] }, { likes: ["jungle", "house"] }, { likes: ["house", "low", "daft"] }, { likes: ["dub", "low"] }, { likes: ["daft", "house"] },
 ];
 /** What somebody going by does about each kind of tune: `other` is any tune not listed. */
 export const PASSING = {

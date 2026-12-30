@@ -1,5 +1,6 @@
 import { THINGS, KINDS } from "./things.js";
 import { SUN } from "./shade.js";
+import { about, OTHERS, SITTERS } from "./regulars.js";
 
 /** The same numbers for everyone who asks with the same words, which is how one day is one afternoon for everybody. */
 export function dice(text) {
@@ -58,6 +59,14 @@ export function planDay(afternoon, { name = "", seat, end, bag, avoid = [] } = {
     { type: "stranger", t: start + 92 + Math.floor(rnd() * 25), stays: 18 + Math.floor(rnd() * 14), who: Math.floor(rnd() * 6) },
     { type: "dog", t: start + 126 + Math.floor(rnd() * 20), who: Math.floor(rnd() * 3) },
   ];
+  // In Catford some of the strangers are regulars, if they are out by then. The other dice fall as they would have.
+  if (afternoon.world.place === "catford") {
+    const again = dice(`regulars ${name} ${y}-${m}-${d}`), asked = [];
+    for (const c of callers.filter((one) => one.type === "stranger")) {
+      const out = SITTERS.filter((id) => about(afternoon.date, c.t).includes(id) && !asked.includes(id)), one = pick(again, out);
+      if (one && again() < 0.8) { asked.push(one); c.who = OTHERS + SITTERS.indexOf(one); }
+    }
+  }
   return { seat: from, end: seat === undefined ? e0 : (end ?? 1), bag: bag ?? things, naps, callers, seed: Math.floor(rnd() * 1e9) };
 }
 

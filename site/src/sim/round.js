@@ -1,6 +1,7 @@
 import { SUN, lightAt } from "./shade.js";
 import { THINGS, CHILL, DOG, CLUE, CLUES, CAN, unitsIn, EARLY, TWIG, NEAR_ENOUGH } from "./things.js";
 import { planDay, catOn, dice } from "./plan.js";
+import { OTHERS, SITTERS } from "./regulars.js";
 
 const EPS = 1e-9;
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
@@ -24,7 +25,7 @@ export function checkedRound(kept) {
     tips: list(kept.tips).filter((s) => bench(s.seat) && num(s.until)).map((s) => ({ seat: s.seat, until: s.until })),
     can: can && num(can.left, CAN.ml) && num(can.heat, 1e4) ? { left: can.left, heat: can.heat } : null,
     twig: twig && num(twig.x, 1e5) && num(twig.y, 1e5) && num(twig.t) ? { x: twig.x, y: twig.y, t: twig.t, lit: !!twig.lit } : null,
-    company: company && whole(company.who, 5) && num(company.until) ? { who: company.who, until: company.until } : null,
+    company: company && whole(company.who, OTHERS + SITTERS.length - 1) && num(company.until) ? { who: company.who, until: company.until } : null,
     ahead: whole(kept.ahead, 3) ? kept.ahead : 0, units: num(kept.units, 1e4) ? kept.units : 0, waiting: whole(kept.waiting, 4) ? kept.waiting : 0,
     gone: num(kept.gone, 1e5) ? kept.gone : null, byHand: !!kept.byHand,
     ...Object.fromEntries(["cans", "rollups", "fed", "refused", "shared"].map((k) => [k, whole(kept[k]) ? kept[k] : 0])),
@@ -273,7 +274,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         left -= step;
         const before = state.log.length;
         watch();
-        if (state.company && state.t >= state.company.until) { state.company = null; note("alone"); }
+        if (state.company && state.t >= state.company.until) { note("alone", { company: state.company.who }); state.company = null; }
         if (state.can?.left) state.can.heat += step * afternoon.warming(now);
         if (state.out) {
           const { out } = state, free = !out.earns;

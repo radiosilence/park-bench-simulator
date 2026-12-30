@@ -22,6 +22,8 @@ import { speakerSpot } from "./sim/things.js";
 import { dial } from "./dial.js";
 import { sunDay } from "./sim/sun.js";
 import { numberIn, clockIn, companyIn, oneOf } from "./address.js";
+import { createTalk } from "./regulartalk.js";
+import { lineOf } from "./regularwords.js";
 
 const $ = (id) => document.getElementById(id);
 const rad = Math.PI / 180, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
@@ -241,17 +243,25 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     else if (since > 1) box.last = { title, steps, clock, beat: beats === null ? null : since / (steps - last.steps) };
     return { mood, title, loud: box.loud, steps, beat: box.last.beat, nod: calm ? 0 : beats === null ? tunes.push() : (0.5 + 0.5 * Math.cos(steps * Math.PI * 2)) ** 1.5, calm };
   }
+  /** Whether there is room for a remark about something going on. */
+  const room = () => mode === "seat" && !flight && !state.caller && state.out?.kind !== "doze" && !holding() && performance.now() - murmured > 3800;
+  /** The regulars, who are only in Catford. A photograph is not remembered. */
+  const talk = createTalk(recall("regulars", {}), (saved) => { if (!still) remember("regulars", saved); });
+  function hearRegulars(dt) {
+    const words = talk.step(dt, stage.company?.regulars?.events.splice(0) ?? [], { who: state.company?.who, can: !!state.can?.left, crow: flock.birds.some((b) => b.kind === "crow" && b.at === "ground") }, room);
+    if (words) mutter(words);
+  }
   /** Who has something to say about it, one at a time and none of them twice. */
   function hearPark(dt, music) {
     if (!tunes) return;
-    const passed = stage.company.events.splice(0), room = () => mode === "seat" && !flight && !state.caller && state.out?.kind !== "doze" && !holding() && performance.now() - murmured > 3800;
+    const passed = stage.company.events.splice(0);
     if (!music || mode !== "seat") { box.listener = null; return; }
     if (music.title !== box.title && !still && !holding()) begins();
     const once = (key, words, after) => { if (!words || box.told.has(key) || !room()) return false; box.told.add(key); say(words); after?.(); return true; };
     for (const { kind, what } of passed) if (what !== "thanks" || box.told.has(`${kind} asks`)) once(`${kind} ${what}`, L.PASSING[kind]?.[what]);
     if (state.company && box.who !== state.company) { box.who = state.company; box.listener = createListener(state.company.who); }
     if (!state.company) box.who = box.listener = null;
-    const what = box.listener?.step(dt, music), words = state.company && L.BESIDE[state.company.who][what];
+    const what = box.listener?.step(dt, music), words = state.company && (L.BESIDE[state.company.who] ?? lineOf(state.company.who, "beside"))[what];
     if (what === "leaves") { round.excuse(); heard = state.log.length; stage.company.left(); mutter(words); drawBag(); } else if (words) { mutter(words); if (what === "tuts") sound.play("tut"); }
     box.heard += dt;
     const dog = stage.company.dog;
@@ -505,10 +515,10 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const told = round.answer(yes);
     if (!told) return;
     const { type } = told.caller;
-    const guarded = type === "stranger" && flock.army;
+    const guarded = type === "stranger" && flock.army, known = type === "stranger" ? talk.answered(told.caller.who, yes) : null;
     if (guarded) flock.stareAt(standsAt());
     const owed = later?.owed ? { ...later, by: performance.now() + 25000 } : null;
-    say(guarded && !yes ? B.ARMY.refuse : guarded && !told.tip ? B.ARMY.accept : !yes ? W.NO[type] : type === "dog" ? W.FED : told.tip ? W.TOLD(seatName(told.tip.seat), W.spokenTime(told.tip.until)) : "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
+    say(guarded && !yes ? B.ARMY.refuse : guarded && !told.tip ? B.ARMY.accept : !yes ? known ?? W.NO[type] : type === "dog" ? W.FED : told.tip ? W.TOLD(seatName(told.tip.seat), W.spokenTime(told.tip.until)) : known ?? "They sit down with a noise like a sofa.", told.tip ? READ : owed ? 5000 : 0, owed);
     heard = state.log.length;
     stage.company?.answered(told.caller, yes);
     sound?.play(yes ? type : "no");
@@ -753,9 +763,9 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
       }
       if (e.type === "spoiled") { cut(W.LOST[e.kind]); if (!e.free) jot(e.seat, `lost the ${W.NAMES[e.kind].replace(/^(The|Can of|Flask of) /, "").toLowerCase()}, ${W.clockWords(e.t)}`); sound?.play("lost"); }
       if (e.type === "packed" && e.why !== "sunset") { cut(W.PACKED[e.kind]); jot(e.seat, `packed up at ${W.clockWords(e.t)}`); }
-      if (e.type === "caller") { cut(W.ASK[e.who].words(state.caller)); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); }
+      if (e.type === "caller") { cut((e.who === "stranger" && talk.asks(state.caller.who)) || W.ASK[e.who].words(state.caller)); stage.company?.called(state.caller); sound?.play(`${e.who}-comes`); flock.startle(e.who === "dog" ? 1.1 : 0.4); }
       if (e.type === "putoff") mutter(W.ROLLUP.putoff);
-      if (e.type === "alone") { mutter(W.ALONE); stage.company?.left(); }
+      if (e.type === "alone") { mutter(lineOf(e.company, "leaves") ?? W.ALONE); stage.company?.left(); }
       if (e.type === "reckoned") {
         // The first one to come right shows what it has earned, without spending it.
         const shows = e.right && !recall("shown") && !held && state.phase === "sitting";
@@ -1162,7 +1172,8 @@ export function createPlay({ renderer, world, date, options = {}, params = new U
     const clock = now / 1000;
     music1 = tunes ? musicNow(clock) : null;
     if (tunes) { placeSound(dt, clock, music1); hearPark(dt, music1); drawDeck(); }
-    stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode, music: music1 });
+    stage.company?.move(clock, { t, seat: mode === "end" ? null : seat(), round, slide, from: mode, music: music1, can: !!state.can?.left, crows: flock.birds.filter((b) => b.kind === "crow" && b.at === "ground") });
+    hearRegulars(dt);
     moveBirds(clock, t, dt);
     stage.fidget(still ? 0 : dt);
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.

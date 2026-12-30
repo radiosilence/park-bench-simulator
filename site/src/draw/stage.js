@@ -41,7 +41,7 @@ export function createStage(renderer, afternoon, { phone = false, palette = pale
   const wind = createWind(seed), smoke = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group);
   if (town) scene.add(town.group);
-  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, calm });
+  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, calm });
   scene.add(life.group);
   const greens = town && createGreens(world, plate, palette, ground, casts, life.near, { month: afternoon.date.m });
   if (greens) scene.add(greens.group);
