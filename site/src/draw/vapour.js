@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { PLATE_GLSL } from "./plate.js";
 import { isLit } from "../sim/hours.js";
+import { gullies } from "../sim/kerbs.js";
 import { heightAt, SOLID } from "../sim/world.js";
 
 const COOKS = new Set(["restaurant", "cafe", "sandwiches", "kebabs", "fried chicken", "chicken", "noodles", "bakery", "tacos"]);
@@ -12,7 +13,9 @@ const { clamp } = THREE.MathUtils, smooth = (x, a, b) => { const k = clamp((x - 
 /** Where the gutters drain, by turns on one side of a road and the other, and where the kitchens let out their steam. */
 function outlets(world, at) {
   const drains = [], flues = [];
-  for (const { k, w, p } of world.lines) {
+  // One grate in two steams where the gutters have grates; elsewhere the places are worked out along the road.
+  gullies(world).forEach(({ x, y }, i) => { if (i % 2) drains.push({ x, y, z: at(x, y) + 0.02 }); });
+  if (!world.kerbs) for (const { k, w, p } of world.lines) {
     if (k !== "road") continue;
     let left = APART * 0.4, side = 1;
     for (let i = 0; i + 1 < p.length; i++) {

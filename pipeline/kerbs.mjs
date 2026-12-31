@@ -116,8 +116,8 @@ const length = (p) => p.reduce((s, q, i) => s + (i ? Math.hypot(q[0] - p[i - 1][
 /** The ways with kerbs to them. A few metres that the map has as one lane of a road with two are as wide as the rest of it. */
 export const roadsOf = (scene) => scene.lines.filter((l) => l.k === "road" || (l.k === "service" && l.w >= KERBED) || l.kerbed).map((l) => (l.k === "road" && !l.main && l.w < 5 && length(l.p) < 10 ? { ...l, w: 5.6 } : l));
 
-/** The two small islands in the middle of the crossing by the green, one to each side of the way across. */
-const ISLANDS = [{ p: [[947.3, 1007.75], [947.45, 1009.85]], w: 1.1 }, { p: [[947, 1000.35], [947.15, 1002.25]], w: 1.1 }];
+/** Islands that the map has only as a gap between two crossings: two by the green, one to each side of the way across, and one to the south. */
+const ISLANDS = [{ p: [[947.3, 1007.75], [947.45, 1009.85]], w: 1.1 }, { p: [[947, 1000.35], [947.15, 1002.25]], w: 1.1 }, { p: [[733.8, 287.2], [735.4, 290.3]], w: 1.1 }];
 /** Where people cross at lights, from one kerb to the other. */
 const CROSSINGS = [
   [942.5, 1005, 946.6, 1005], [947.6, 1005, 952, 1005], [959.2, 1162.2, 965, 1161.1], [969.2, 1166.5, 975.1, 1165.4], [982.5, 1301.3, 988.5, 1300.3], [992.3, 1305.3, 997.8, 1304.3], [1023.4, 1454.6, 1033.3, 1448.1], [854.6, 576.6, 860.3, 573.8], [866.7, 579.4, 872.2, 576.6],
@@ -149,7 +149,10 @@ function stretch(p, from, to) {
 }
 
 /** The kerbs of a place, where they are dropped, and what is painted between them, from its roads, its paint and the lines that people walk along. */
-export function kerbs(scene) {
+export function kerbs(scene, walks) {
+  // What cuts through between two main roads, for the buses, has kerbs like them, narrow as it is.
+  const trunks = scene.lines.filter((l) => l.main && l.k === "road"), joins = ([x, y]) => trunks.some((l) => nearest([x, y], l.p)[0] < l.w / 2);
+  for (const l of scene.lines) if (l.k === "service" && l.one && joins(l.p[0]) && joins(l.p.at(-1))) l.kerbed = 1;
   const grid = sheet(scene.w, scene.h), roads = roadsOf(scene), edge = tarmac(grid, roads, ISLANDS, [...[...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? [])].map((o) => o.p), ...scene.seats.map(({ x, y }) => [[x - 1, y], [x + 1, y]])]), mains = roads.filter((l) => l.main), rings = grid.contours(edge, 0).map((r) => thinRing(r, 0.015)).filter((r) => r.length > 2);
   const off = (x, y) => { const u = Math.max(0, Math.min(grid.across - 1.01, (x + PAD) / CELL)), v = Math.max(0, Math.min(grid.up - 1.01, (y + PAD) / CELL)), i = Math.floor(u), j = Math.floor(v), o = j * grid.across + i, a = edge[o] + (edge[o + 1] - edge[o]) * (u - i), b = edge[o + grid.across] + (edge[o + grid.across + 1] - edge[o + grid.across]) * (u - i); return a + (b - a) * (v - j); };
   /** How far a place is from the edge of the main roads, and from everything of another list. */
@@ -160,6 +163,8 @@ export function kerbs(scene) {
   const paint = [], put = (p, w, more = {}) => { if (p.length > 1) paint.push({ p: p.map((q) => q.map(round)), w, ...more }); }, drops = [], drop = (at, half, kind) => { if (at && at.d < 4 && drops.every((o) => Math.hypot(o.x - at.x, o.y - at.y) > half * 0.8)) drops.push({ x: round(at.x), y: round(at.y), dx: Math.round(at.dx * 1e3) / 1e3, dy: Math.round(at.dy * 1e3) / 1e3, half, ...(kind && { kind }) }); };
   const crossed = [...CROSSINGS, ZEBRA].map(([ax, ay, bx, by]) => [[ax, ay], [bx, by]]), across = (x, y, room) => crossed.some((p) => nearest([x, y], p)[0] < room);
   const shift = ([[ax, ay], [bx, by]], d) => { const l = Math.hypot(bx - ax, by - ay), u = (-(by - ay) / l) * d, v = ((bx - ax) / l) * d; return [[ax + u, ay + v], [bx + u, by + v]]; };
+
+  const cut = (p, ok, least = 3) => { const l = length(p), out = []; let from = -1; for (let s = 0; s <= l; s += 0.5) { const [q] = stretch(p, s, s + 0.1), fine = q && ok(...q); if (fine && from < 0) from = s; if ((!fine || s + 0.5 > l) && from >= 0) { if (s - from > least) out.push(stretch(p, from, s)); from = -1; } } return out; };
 
   // Two red lines along every kerb of the main roads and round the corners, but not beside a crossing.
   const zigzagged = (x, y) => nearest([x, y], [[ZEBRA[0], ZEBRA[1]], [ZEBRA[2], ZEBRA[3]]])[0] < ZIGZAG + 3 || (y > 990.5 && y < 1018 && x > 935 && x < 960);
@@ -181,7 +186,7 @@ export function kerbs(scene) {
     const mouth = stretch(p, s, s + 1); // from the edge of the main road, going away from it
     if (s >= 16 || mouth.length < 2) continue;
     const [[x, y]] = mouth, [u, v] = [mouth.at(-1)[0] - x, mouth.at(-1)[1] - y], lit = STOPS.some(([a, b]) => Math.hypot(a - x, b - y) < 9);
-    if (!l.one && l.w >= KERBED) put(stretch(p, s + 1.2, s + 19), 0.1, { dash: [2, 1] });
+    if (!l.one && l.w >= KERBED) for (const q of cut(stretch(p, s + 1.2, s + 19), (x, y) => off(x, y) < -0.6)) put(q, 0.1, { dash: [2, 1] });
     if (enters || lit) continue;
     // Whoever comes out keeps to the left, which is to the right of the way back in.
     const bar = (deep) => { const out = []; for (let d = l.one ? -9 : 0.15; d < 9; d += 0.25) { const at = (t) => [x + v * d + u * t, y - u * d + v * t]; let t = -4; while (t < 9 && main(...at(t)) < deep) t += 0.05; const q = at(t); if (t < 9 && off(...q) < -0.3) out.push(q); else if (out.length) break; } return out; };
@@ -189,7 +194,6 @@ export function kerbs(scene) {
   }
   // Dashes up the middle of what has two ways to it, and between the lanes of what has one.
   const joined = (list) => { const left = list.map((l) => ({ ...l, p: [...l.p] })); for (let again = true; again; ) { again = false; for (let i = 0; i < left.length && !again; i++) for (let j = 0; j < left.length && !again; j++) if (i !== j && left[i].one === left[j].one) { const a = left[i].p.at(-1), b = left[j].p[0]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.3) { left[i].p.push(...left[j].p.slice(1)); left.splice(j, 1); again = true; } } } return left; };
-  const cut = (p, ok) => { const l = length(p), out = []; let from = -1; for (let s = 0; s <= l; s += 0.5) { const [q] = stretch(p, s, s + 0.1), fine = q && ok(...q); if (fine && from < 0) from = s; if ((!fine || s + 0.5 > l) && from >= 0) { if (s - from > 3) out.push(stretch(p, from, s)); from = -1; } } return out; };
   const forks = (x, y, l) => lines.concat(mains).some((o) => o.main === l.main && (o.one ?? 0) !== (l.one ?? 0) && nearest([x, y], o.p)[0] < o.w / 2 + 0.6);
   for (const l of joined(mains.filter((o) => !o.painted && o.w > 5))) for (const p of cut(l.p, (x, y) => !across(x, y, 3.2) && !forks(x, y, l) && off(x, y) < -1.5)) if (!l.one || length(p) > 12) put(p, 0.1, { dash: l.one ? [2, 4] : [4, 2] });
   for (const l of lines) if (!l.one && l.w > 7) for (const p of cut(l.p, (x, y) => main(x, y) > 19)) put(p, 0.1, { dash: [2, 4] });
@@ -217,17 +221,27 @@ export function kerbs(scene) {
   }
 
   // Studs on both sides of the way across at the lights, and a zebra where there are none.
-  for (const p of crossed.slice(0, -1)) for (const d of [-1.5, 1.5]) put(shift(p, d), 0.11, { studs: 0.5 });
+  for (const p of crossed.slice(0, -1)) for (const d of [-1.5, 1.5]) for (const q of cut(shift(p, d), (x, y) => off(x, y) < -0.45, 1)) put(q, 0.11, { studs: 0.5 });
   const zebra = crossed.at(-1), [[zx, zy], [wx, wy]] = zebra, zl = Math.hypot(wx - zx, wy - zy), way = [-(wy - zy) / zl, (wx - zx) / zl]; // up the road from it
   put(zebra, 3, { dash: [0.55, 0.55] });
   for (const d of [-2.6, 2.6]) { put(shift(zebra, d), 0.2, { dash: [0.5, 0.5] }); for (const t of [0.06, 0.5, 0.94]) put(Array.from({ length: 9 }, (_, i) => { const s = Math.sign(d) * (3.4 + (i * ZIGZAG) / 8), c = t + ((i % 2 ? 1 : -1) * 0.22) / zl; return [zx + (wx - zx) * c + way[0] * s, zy + (wy - zy) * c + way[1] * s]; }), 0.1); }
   for (const [ax, ay, bx, by] of [...CROSSINGS, ZEBRA]) for (const [x, y] of [[ax, ay], [bx, by]]) if (!(Math.abs(y - 1005) < 0.1 && x > 944 && x < 950)) drop(onKerb(x, y), 1.2, "red");
   // A line to stop at goes from the kerb on the left to the middle of the road, or right over it where all of it goes one way.
-  for (const [x, y, f] of STOPS) {
-    const [u, v] = going(f), all = roads.map((l) => [nearest([x, y], l.p), l]).sort((a, b) => a[0][0] - a[1].w / 2 - (b[0][0] - b[1].w / 2)), [[, px, py, dx, dy], road] = all[0];
+  for (const [sx, sy, f] of STOPS) {
+    const [u, v] = going(f), [x, y] = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5].map((t) => [sx + v * t, sy - u * t]).find((q) => off(...q) < -1) ?? [sx, sy], all = roads.map((l) => [nearest([x, y], l.p), l]).sort((a, b) => a[0][0] - a[1].w / 2 - (b[0][0] - b[1].w / 2)), [[, px, py, dx, dy], road] = all[0];
     const side = (px_, py_) => Math.sign((px_ - px) * dy - (py_ - py) * dx), here = side(x, y), reach = (s) => { let t = 0; for (; t < 9; t += 0.05) { const q = [x + v * t * s, y - u * t * s]; if (off(...q) > -0.62 || (s > 0 && !road.one && here && side(...q) !== here)) break; } return [x + v * (t - 0.05) * s, y - u * (t - 0.05) * s]; };
-    put([reach(-1), reach(1)], 0.25);
+    const bar = [reach(-1), reach(1)];
+    if (length(bar) > 1) put(bar, 0.25);
   }
+
+  // Whatever the lists have a little way out in the road goes back over the kerb.
+  let moved = 0;
+  const back = (x, y, room, put) => { const at = off(x, y) < room && onKerb(x, y); if (at) { put(round(at.x + at.dy * (room + 0.15)), round(at.y - at.dx * (room + 0.15))); moved++; } };
+  for (const o of [...(scene.street ?? []), ...(scene.bins ?? [])]) if (o.k !== "car") back(o.x, o.y, 0.45, (x, y) => Object.assign(o, { x, y }));
+  for (const list of [scene.saplings, scene.lamps, scene.bushes]) for (const o of list ?? []) back(o[0], o[1], 0.45, (x, y) => { [o[0], o[1]] = [x, y]; });
+  for (const o of scene.trees) back(o[0] + 0.5, o[1] + 0.5, 0.45, (x, y) => { [o[0], o[1]] = [round(x - 0.5), round(y - 0.5)]; });
+  scene.kerbs = { rings: rings.map((r) => r.map((q) => q.map(round))), drops, paint };
+  if (walks) scene.strolls = walks();
 
   // The kerb comes down where people cross a side road, and where something drives over the footway.
   for (const p of scene.strolls ?? []) for (let i = 1; i < p.length; i++) {
@@ -240,13 +254,7 @@ export function kerbs(scene) {
     const [p, q] = [l.p[i - 1], l.p[i]], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25), at = (k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n];
     for (let k = 1; k <= n; k++) if (off(...at(k - 1)) < 0 !== off(...at(k)) < 0) drop(onKerb(...at(k)), round(l.w / 2 + 0.2));
   }
-  // Whatever the lists have a little way out in the road goes back over the kerb, and nothing grows where people cross.
-  let moved = 0;
-  const back = (x, y, room, put) => { const at = off(x, y) < room && onKerb(x, y); if (at) { put(round(at.x + at.dy * (room + 0.15)), round(at.y - at.dx * (room + 0.15))); moved++; } };
-  for (const o of [...(scene.street ?? []), ...(scene.bins ?? [])]) if (o.k !== "car") back(o.x, o.y, 0.45, (x, y) => Object.assign(o, { x, y }));
-  for (const list of [scene.saplings, scene.lamps, scene.bushes]) for (const o of list ?? []) back(o[0], o[1], 0.45, (x, y) => { [o[0], o[1]] = [x, y]; });
-  for (const o of scene.trees) back(o[0] + 0.5, o[1] + 0.5, 0.45, (x, y) => { [o[0], o[1]] = [round(x - 0.5), round(y - 0.5)]; });
+  // Nothing grows where people cross.
   scene.saplings = scene.saplings?.filter(([x, y]) => !drops.some((o) => Math.hypot(o.x - x, o.y - y) < o.half + 1));
-  scene.kerbs = { rings: rings.map((r) => r.map((q) => q.map(round))), drops, paint };
   return { rings: rings.length, points: rings.reduce((s, r) => s + r.length, 0), drops: drops.length, paint: paint.length, moved };
 }
