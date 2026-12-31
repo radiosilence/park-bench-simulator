@@ -69,6 +69,12 @@ test("there are works for some days at a time, one at the most, and everybody go
   }
 });
 
+/** The room there is between a vehicle at a place and whatever stands about. */
+function spare(p, v, shapes) {
+  const body = { x: p.x, y: p.y, f: (p.yaw * 180) / Math.PI, w: v.bus ? 2.54 : 1.86, d: v.bus ? 10.4 : 4.2 };
+  return Math.min(99, ...shapes.flatMap((s) => (s.r ? [[s.x, s.y]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => { const t = (s.f * Math.PI) / 180, a = (u * s.w) / 2, c = (w * s.d) / 2; return [s.x + Math.cos(t) * a + Math.sin(t) * c, s.y - Math.sin(t) * a + Math.cos(t) * c]; })).map(([x, y]) => gap(body, x, y)[0] - (s.r ?? 0))));
+}
+
 test("the traffic goes round a hole in the road, and no bus misses a stop for it", () => {
   const kinds = new Set();
   for (const date of year) {
@@ -84,11 +90,10 @@ test("the traffic goes round a hole in the road, and no bus misses a stop for it
       roads.clock(16 * 60 + i / 720); roads.advance(1 / 12);
       least = Math.min(least, nearestTwo(roads));
       for (const lane of roads.lanes) for (const v of lane.traffic) {
-        const p = roads.place(lane, v), half = v.bus ? 1.27 : 0.93, long = v.bus ? 5.2 : 2.1;
+        const p = roads.place(lane, v);
         if (Math.hypot(p.x - works.x, p.y - works.y) > 20) continue;
         by++; met.add(v.id);
-        const body = { x: p.x, y: p.y, f: (p.yaw * 180) / Math.PI, w: half * 2, d: long * 2 };
-        for (const s of shapes) for (const [x, y] of s.r ? [[s.x, s.y]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => { const t = (s.f * Math.PI) / 180, a = (u * s.w) / 2, c = (w * s.d) / 2; return [s.x + Math.cos(t) * a + Math.sin(t) * c, s.y - Math.sin(t) * a + Math.cos(t) * c]; })) room = Math.min(room, gap(body, x, y)[0] - (s.r ?? 0));
+        room = Math.min(room, spare(p, v, shapes));
       }
     }
     assert.ok(by > 100 && met.size > 12, `${met.size} went by`);
@@ -96,4 +101,38 @@ test("the traffic goes round a hole in the road, and no bus misses a stop for it
     assert.ok(least > 0, "nobody drives into anybody");
   }
   assert.equal(kinds.size, world.lived.works.filter(({ road }) => road).length);
+});
+
+test("the traffic still gets by the works while people go over the road on either side of them", () => {
+  const seen = new Set();
+  for (const date of year) {
+    const works = worksOn(world.lived.works, date);
+    if (!works?.road || seen.has(works.x)) continue;
+    seen.add(works.x);
+    const { roads } = streetOf(worldOn(world, date), date), { signals } = roads, shapes = laid(works).flatMap(stood), met = new Set(), [stripes] = world.crossings, mid = ({ a, b }) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const ends = [{ ...stripes }, ...signals.sites.filter((s) => s.asks).map((site) => ({ ...site.walks[0], site }))].map((way) => ({ ...way, waits: { x: way.a[0] - (way.b[0] - way.a[0]) * 0.07, y: way.a[1] - (way.b[1] - way.a[1]) * 0.07, waits: true } }));
+    const over = roads.lanes.map((lane) => { const c = roads.along(lane, ...mid(stripes)); return c && Math.abs(c.left) < 5 ? c.s - stripes.wide / 2 : null; }), was = new Map();
+    let room = 99, least = 99, during = 0, stopped = 0, went = 0;
+    for (let i = 0; i < 6 * 60 * 12; i++) {
+      // For the first 15 seconds of every 40 there is somebody at each of the crossings.
+      const t = i / 12, used = t % 40 < 15;
+      roads.meet(used ? ends.map((way) => way.waits) : []);
+      roads.clock(16 * 60 + t / 60); roads.advance(1 / 12);
+      least = Math.min(least, nearestTwo(roads));
+      roads.lanes.forEach((lane, n) => lane.traffic.forEach((v) => {
+        const p = roads.place(lane, v), nose = v.s + (v.bus ? 5.3 : 2.1), left = over[n] - nose;
+        // One whose front was over the stripes already goes on, and no other does.
+        if (over[n] !== null && used) { if (was.get(v) < over[n] && left <= 0 && t % 40 > 5) went++; if (v.speed < 0.1 && left > 0 && left < 4) stopped++; }
+        was.set(v, nose);
+        if (Math.hypot(p.x - works.x, p.y - works.y) > 20) return;
+        met.add(v.id); if (used && v.speed > 1) during++;
+        room = Math.min(room, spare(p, v, shapes));
+      }));
+    }
+    assert.ok(met.size > 10 && during > 50, `${met.size} went by, for ${during} ticks while a crossing was in use`);
+    assert.ok(stopped > 0 && went === 0, `${went} went over the stripes in front of somebody`);
+    assert.ok(room > 0.15, `${works.kind} at ${works.x}, ${works.y}: ${room.toFixed(2)} m to spare`);
+    assert.ok(least > 0, `nobody drives into anybody: ${least.toFixed(2)}`);
+  }
+  assert.equal(seen.size, world.lived.works.filter(({ road }) => road).length);
 });
