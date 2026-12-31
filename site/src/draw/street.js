@@ -78,6 +78,17 @@ export const KINDS = {
   },
   /** A plain hoop to lock a bicycle to, which runs the way it faces. */
   hoop: (b, m) => { const p = new THREE.Vector3(), put = (z, y) => [...p.set(0, y, z).applyMatrix4(m).toArray(), 0.026]; b.tube([put(-0.37, -0.1), put(-0.37, 0.62), put(-0.33, 0.74), put(-0.22, 0.8), put(0.22, 0.8), put(0.33, 0.74), put(0.37, 0.62), put(0.37, -0.1)], STEEL, { sides: 7 }); },
+  /** A telephone kiosk: four posts under a round roof, glass on three sides that only its rails and a shine tell of, and the telephone at the back. */
+  kiosk: (b, m) => {
+    const FRAME = c("#3a4247"), PANE = c("#9fb4ba");
+    for (const x of [-0.42, 0.42]) for (const z of [-0.42, 0.42]) box(b, x, 1.0, z, 0.055, 2.2, 0.055, FRAME, m);
+    for (const y of [0.24, 1.02, 1.94]) { box(b, 0, y, 0.42, 0.84, 0.045, 0.03, FRAME, m); for (const x of [-0.42, 0.42]) box(b, x, y, 0, 0.03, 0.045, 0.84, FRAME, m); }
+    box(b, 0, 2.08, 0, 0.92, 0.2, 0.92, FRAME, m); b.add(new THREE.CylinderGeometry(0.46, 0.46, 0.92, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.42, 1), FRAME, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, 0)));
+    for (const s of [0, 1, 2, 3]) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((s * Math.PI) / 2)), p = new THREE.Vector3(), { boards: four, width } = boards("TELEPHONE", 0.1); for (const q of four) b.quad(...q.map(([u, v]) => p.set(width / 2 - u, 2.03 + v, -0.468).applyMatrix4(side).toArray()), WHITE); }
+    // A cut of light across each pane stands for the glass.
+    for (const s of [1, 2, 3]) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((s * Math.PI) / 2)), p = new THREE.Vector3(), put = (u, y) => p.set(u, y, -0.418).applyMatrix4(side).toArray(); b.quad(put(-0.36, 1.2), put(-0.2, 1.2), put(0.16, 1.88), put(0, 1.88), PANE); b.quad(put(-0.12, 1.2), put(-0.06, 1.2), put(0.3, 1.88), put(0.24, 1.88), PANE); }
+    box(b, 0, 1.28, 0.33, 0.5, 0.72, 0.12, STEEL, m); box(b, 0, 1.0, 0.24, 0.5, 0.03, 0.26, STEEL, m); box(b, -0.13, 1.34, 0.25, 0.06, 0.26, 0.06, BLACK, m); box(b, 0.09, 1.3, 0.262, 0.16, 0.18, 0.02, BLACK, m); box(b, 0.06, 1.52, 0.262, 0.28, 0.08, 0.02, WHITE, m);
+  },
   /** The name of a street, on two short posts. */
   plate: (b, m, { says }) => {
     for (const s of [-1, 1]) box(b, s * 0.42, 0.38, 0.03, 0.05, 0.92, 0.05, BLACK, m);

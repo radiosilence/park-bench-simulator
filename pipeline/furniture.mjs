@@ -46,6 +46,10 @@ const THINGS = [
   { k: "pillar", x: 719.6, y: 84.3, f: 90 }, { k: "pillar", x: 758.6, y: 264.7, f: 280 },
   { k: "bin", x: 768.6, y: 393, f: 15 }, { k: "bin", x: 949.9, y: 841.5, f: 0 }, { k: "bin", x: 950.6, y: 869.1, f: 0 },
 ];
+/** Telephone kiosks of glass, which turn their open side from the road. */
+const KIOSKS = [[757.3, 258.2], [757, 256.3], [949.8, 846.2], [923.5, 794.5], [918.7, 770.5], [764.2, 378.3], [764, 377.5], [827, 453], [795.9, 462.4], [843.7, 496.3], [824.4, 522.2], [794.4, 383], [771.9, 341.1]];
+/** Lamps south of what pipeline/rushey-green.overpassql asks for. */
+const LAMPS = [[810, 192.3], [780.8, 190.9], [747.4, 191.9], [757.3, 208], [739.6, 165], [723.8, 168.5], [737.8, 192.9], [719.9, 132.9], [722.1, 96.4], [724.1, 66.5], [750.9, 326.3], [772.4, 328.9], [747.2, 294.1], [743.4, 273.7], [734.2, 265.7], [736.6, 236.8], [732.3, 210.8], [756, 248], [726.9, 282.7], [696.8, 258.2], [696.8, 277.8]];
 /** Hoops for bicycles: the middle of the row, how many there are, and the way that each one runs. */
 const HOOPS = [[737.8, 153.6, 4, 93], [740.7, 169.2, 4, 93], [757.7, 252.2, 4, 101], [747.6, 316, 5, 105], [751, 329.8, 5, 105], [789, 369.7, 5, 105], [752, 383.7, 5, 105], [834.4, 468.9, 2, 117], [846.6, 499.2, 2, 115], [848.7, 568.5, 3, 115], [862.5, 593.5, 3, 117], [892, 616.3, 1, 117], [927.2, 776.4, 4, 96], [950.3, 852.1, 5, 92], [958.6, 1260.2, 6, 99], [1000.8, 1424.6, 4, 105]];
 /** The side roads: where each meets the high street, a point further along it, and for one way whether it comes "out" here or goes "in". */
@@ -104,9 +108,14 @@ export function furniture({ scene, w, h, above, under: leaves }) {
   for (const list of [scene.street, scene.north.kerb]) list.splice(0, list.length, ...list.filter((o) => !loose.has(o.k) || free(o, 0.55)));
   scene.bins = scene.bins.filter((b) => free(b, 0.7));
   const clear = (q, room) => !onRoad(q, 0.25) && !built(q) && free({ x: q[0], y: q[1] }, room) && [...scene.street, ...scene.north.kerb, ...scene.bins].every((o) => Math.hypot(o.x - q[0], o.y - q[1]) > room) && scene.lamps.every(([x, y]) => Math.hypot(x - q[0], y - q[1]) > room) && scene.trees.every(([x, y]) => Math.hypot(x + 0.5 - q[0], y + 0.5 - q[1]) > room) && scene.seats.every((s) => Math.hypot(s.x - q[0], s.y - q[1]) > room + 0.8);
-  const count = { stops: stops.length, shelters: shelters.length, posts: signals.reduce((n, s) => n + s.posts.length, 0), bins: 0, hoops: 0, plates: 0, signs: 0, other: 0 };
+  scene.lamps.push(...LAMPS.filter(([x, y]) => free({ x, y }, 0.9)));
+  const count = { stops: stops.length, shelters: shelters.length, posts: signals.reduce((n, s) => n + s.posts.length, 0), bins: 0, hoops: 0, plates: 0, signs: 0, kiosks: 0, other: 0 };
   for (const { bin, f } of stops) if (bin && [...scene.bins, ...scene.street.filter((o) => o.k === "bin")].every((b) => Math.hypot(b.x - bin[0], b.y - bin[1]) > 6) && clear(bin, 0.6)) { scene.bins.push({ k: "liner", x: bin[0], y: bin[1], f: turn(f + 90) }); count.bins++; }
   for (const one of THINGS) if (one.k === "keep" || clear([one.x, one.y], 0.7)) { scene.street.push(one); count.other++; }
+  for (const q of KIOSKS) {
+    const main = roads.filter((l) => l.main).flatMap(({ p }) => p.slice(1).map((b, i) => [p[i], b])).sort((s, t) => reach(q, s) - reach(q, t))[0], along = bearing(...main), side = Math.sign((q[0] - main[0][0]) * (main[1][1] - main[0][1]) - (q[1] - main[0][1]) * (main[1][0] - main[0][0]));
+    if (clear(q, 1.05)) { scene.street.push({ k: "kiosk", x: q[0], y: q[1], f: turn(along + 90 * side) }); count.kiosks++; }
+  }
   for (const [x, y, many, f] of HOOPS) { const [e, n] = way(f); for (let i = 0; i < many; i++) { const d = (i - (many - 1) / 2) * 1, q = [round(x - n * d), round(y + e * d)]; if (clear(q, 0.75) && !onRoad([q[0] + e * 0.45, q[1] + n * 0.45], 0.2) && !onRoad([q[0] - e * 0.45, q[1] - n * 0.45], 0.2)) { scene.street.push({ k: "hoop", x: q[0], y: q[1], f }); count.hoops++; } } }
   // A plate stands on the corner, two or three metres into the side road, and faces across it.
   for (const [name, x, y, u, v, one] of TURNINGS) {

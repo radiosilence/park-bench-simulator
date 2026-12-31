@@ -706,7 +706,7 @@ Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
 
 ### What lies between the photographs
 
-`pipeline/furniture.mjs` has what stands at the kerb all along the road: stops, signals, the crossing with beacons, islands' bollards, hoops for bicycles (`HOOPS`) and the name plates of the side roads (`TURNINGS`), with the signs at the mouths of those that are one way. It runs before
+`pipeline/furniture.mjs` has what stands at the kerb all along the road: stops, signals, the crossing with beacons, islands' bollards, hoops for bicycles (`HOOPS`), telephone kiosks (`KIOSKS`) and the name plates of the side roads (`TURNINGS`), with the signs at the mouths of those that are one way. It runs before
 `between.mjs`, takes away whatever small thing is in the way of a post or a shelter, and leaves out a hoop or a plate that has no room. What is painted on the road is not in it.
 
 `pipeline/between.mjs` runs last and fills in what no photograph shows, in the manner of what stands next to it. All of it is
