@@ -258,9 +258,9 @@ export function createTrunks(world, plate, palette) {
   }
 
   const group = new THREE.Group(), tips = [], standing = new Map(), perched = { x: Infinity, y: Infinity };
-  // A twig of each that is never seen, so that their colours are mixed before the first tree is grown.
-  for (const material of [whole, going]) { const twig = builder(); twig.tube([[0, -9, 0, 0.01], [0, -8, 0, 0.01]], palette.bark, { sides: 3, ground: -9 }); close.add(Object.assign(new THREE.Mesh(twig.geometry(), material), { visible: false })); }
   group.add(close, far);
+  // A twig of each that is never seen, so that their colours are mixed before the first tree is grown.
+  for (const material of [whole, going]) { const twig = builder(); twig.tube([[0, -9, 0, 0.01], [0, -8, 0, 0.01]], palette.bark, { sides: 3, ground: -9 }); group.add(Object.assign(new THREE.Mesh(twig.geometry(), material), { visible: false })); }
   /** Grows up to `work` of the trees near (x, y), and forgets those left behind. */
   function plant(x, y, work = Infinity) {
     let changed = false, left = 0;

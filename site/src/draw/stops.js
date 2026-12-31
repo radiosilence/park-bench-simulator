@@ -86,6 +86,9 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
   function door(bus, ahead, out) { const { x, y, yaw } = bus.shown, a = ahead, l = SIDE + out; return { x: x + Math.sin(yaw) * a - Math.cos(yaw) * l, y: y + Math.cos(yaw) * a + Math.sin(yaw) * l }; }
   const floorOf = (bus) => (x, z) => { const { x: bx, y: by, yaw } = bus.shown, left = -(x - bx) * Math.cos(yaw) + (-z - by) * Math.sin(yaw); return 0.2 * smooth(left, SIDE + 0.12, SIDE - 0.1); };
 
+  /** Whether the bus that somebody is getting on or off is still in at their stop. One that has gone has no place of its own, or has it as another bus. */
+  const isIn = ({ bus: { shown }, stop: { flag } }) => !!shown && Math.hypot(shown.x - flag.x, shown.y - flag.y) < 20;
+
   function wait(stop, there = false) {
     const one = hire();
     if (!one) return;
@@ -134,6 +137,11 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
         if ((stop.due -= dt) < 0) { stop.due = (9 + Math.random() * 25) / share; if (stop.waiting.length < (share > 0.5 ? 2 : 1) && !stop.bus) wait(stop); }
       }
       for (const one of [...people]) {
+        // Whoever was in the door of a bus when it went has gone with it, and whoever was not is left at the stop.
+        if ((one.state === "boards" || one.state === "alights") && !isIn(one)) {
+          if (one.state === "boards" ? one.past : !one.shown) { leave(one); continue; }
+          Object.assign(one, one.state === "boards" ? { state: "waits", idle: 0, floor: null } : { state: "leaves", u: MIDDLE, floor: null });
+        }
         const { p, stop } = one, { lane } = stop, near = (q, d = 0.3) => Math.hypot(p.at[0] - q.x, p.at[2] + q.y) < d, to = (q) => [q.x, -q.y];
         if (one.state === "waits") {
           const spot = queue(stop, one.n);
@@ -145,7 +153,7 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
           p.move(dt, { to: to(spot), face: near(spot) ? spot.yaw + Math.PI / 2 + 0.25 : null, look: phone ? false : one.idle % 9 > 5 ? [up.x, ground(up.x, up.y) + 2, -up.y] : null, nod: phone ? 0.5 : 0, hands: phone && b.trunk ? [null, () => ({ at: b.chestAt(0.05, 0.22, 0.3), pole: [0.5, -0.8, 0] })] : null });
         } else if (one.state === "boards") {
           if ((one.after -= dt) > 0) { p.move(dt, {}); continue; }
-          if (!one.bus.opens && !one.past) { Object.assign(one, { state: "waits", idle: 0 }); continue; } // missed it
+          if (!one.bus.opens && !one.past) { Object.assign(one, { state: "waits", idle: 0, floor: null }); continue; } // missed it
           one.floor ??= floorOf(one.bus);
           const outer = door(one.bus, FRONT, 0.55), inner = door(one.bus, FRONT, -0.9);
           one.past ||= near(outer, 0.35);
