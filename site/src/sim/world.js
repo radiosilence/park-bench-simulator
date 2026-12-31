@@ -1,6 +1,8 @@
 // The scanned park as heights in metres. Rows run south to north, so cell (c, r) is centred on x = c + 0.5, y = r + 0.5
 // in local metres and a texture made from `field` can be sampled at (x / w, y / h).
 
+import { layKerbs } from "./kerbs.js";
+
 export const GROUND = 0, SOLID = 1, CROWN = 2, UNDER = 3;
 const CLUTTER = 0.4; // Anything lower is long grass or scan noise, which would speckle a low sun.
 
@@ -59,16 +61,18 @@ export function buildWorld(scene, groundBytes, aboveBytes, under) {
     if (Math.hypot(c + 0.5 - x, r + 0.5 - y) < 2.5 && field[o + SOLID] - field[o + GROUND] < 1.6) field[o + SOLID] = field[o + GROUND];
   }
   fillGaps(field, w, h);
+  const kerbs = layKerbs({ ...scene, field });
   // The trees that somebody has seen in leaf in winter, as the balls their crowns fill.
   const evergreens = (scene.trees ?? []).filter((t) => t[5] === 1 || t[5] === 9).map(([x, y, high, wide]) => { const heap = (scene.heaps ?? []).find((e) => Math.hypot(e.at[0] - x - 0.5, e.at[1] - y - 0.5) < 1)?.masses[0], o = (Math.floor(y + 0.5) * w + Math.floor(x + 0.5)) * 4; return { at: [heap?.[0] ?? x + 0.5, heap?.[1] ?? y + 0.5, field[o + GROUND] + high * 0.6], r: Math.max(wide * 0.75, high * 0.5) }; });
-  return { ...scene, field, evergreens, top: scene.maxH - minH, fences: [...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? []), ...(scene.gates ?? []).flatMap(leaves)] };
+  return { ...scene, field, kerbs, evergreens, top: scene.maxH - minH, fences: [...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? []), ...(scene.gates ?? []).flatMap(leaves)] };
 }
 
 /** What of a gate stands in the way: from post to post if it is shut, and otherwise its leaves, from the posts they hang on. */
 export const leaves = (g) => (g.shut ? [{ k: "leaf", h: g.h, p: g.p }] : g.leaves.map(([hinge, tip]) => { const far = ([x, y]) => Math.hypot(x - hinge[0], y - hinge[1]), [a, b] = g.p; return { k: "leaf", h: g.h, p: [far(a) < far(b) ? a : b, tip] }; }));
 
-/** One layer at a point, interpolated between cell centres exactly as the graphics card does it. */
-export function heightAt({ field, w, h }, x, y, layer = GROUND) {
+/** One layer at a point, interpolated between cell centres exactly as the graphics card does it, but for the ground beside a kerb, which has a step in it. */
+export function heightAt(world, x, y, layer = GROUND) { const v = layerAt(world, x, y, layer); return layer === GROUND && world.kerbs ? world.kerbs.height(x, y, v) : v; }
+function layerAt({ field, w, h }, x, y, layer) {
   const u = Math.min(w - 1.001, Math.max(0, x - 0.5)), v = Math.min(h - 1.001, Math.max(0, y - 0.5));
   const c = u | 0, r = v | 0, fx = u - c, fy = v - r, o = (r * w + c) * 4 + layer, up = w * 4;
   return (field[o] * (1 - fx) + field[o + 4] * fx) * (1 - fy) + (field[o + up] * (1 - fx) + field[o + up + 4] * fx) * fy;

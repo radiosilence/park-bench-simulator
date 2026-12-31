@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { PLATE_GLSL } from "./plate.js";
 import { PLAN_SPAN, UNDERFOOT_GLSL } from "./underfoot.js";
+import { createKerbs } from "./kerbs.js";
 import { heightAt, isLeafy } from "../sim/world.js";
 
 /** Draws the plan of `span` metres from a corner across a canvas, which may be taller than it is wide. Paths in red, water in green, tarmac in blue; the shader cuts each at half strength, so edges stay sharp up close. */
@@ -30,9 +31,12 @@ function drawPlan(world, canvas, x0, y0, span) {
   for (const pond of world.water) { trace(pond, true); ctx.fill(); }
 }
 
+/** The land inside a ring, less than nothing if it goes round by the clock. */
+const areaOf = (ring) => ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return sum + (x * v - u * y) / 2; }, 0);
+
 /**
  * A town needs two more papers, so its plan is mixed differently: nothing is paving, red and green together are grass,
- * red alone is a path, blue climbs from kerb to carriageway to painted line, and red with a little of a kerb's blue is brick
+ * red alone is a path, blue climbs from kerb to carriageway, and red with a little of a kerb's blue is brick
  * in a herringbone, or with more of it small bricks of three colours in rows.
  */
 function drawTown(world, canvas, x0, y0, span) {
@@ -46,7 +50,7 @@ function drawTown(world, canvas, x0, y0, span) {
   };
   const stroke = (line, colour, width) => { trace(line.p); ctx.strokeStyle = colour; ctx.lineWidth = Math.max(1, width * k); ctx.stroke(); };
   const lines = world.lines.filter((l) => near(l.p, 200)), areas = world.areas.filter((a) => near(a.p, 300)), of = (...kinds) => lines.filter((l) => kinds.includes(l.k));
-  const GRASS = "#ff0", PAVING = "#000", BRICK = "#f00040", SETTS = "#f00078", KERB = "#00005c", ROAD = "#0000b8", PAINT = "#00f";
+  const GRASS = "#ff0", PAVING = "#000", BRICK = "#f00040", SETTS = "#f00078", KERB = "#00005c", ROAD = "#0000b8";
   ctx.lineCap = ctx.lineJoin = "round";
   ctx.fillStyle = GRASS;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -65,11 +69,14 @@ function drawTown(world, canvas, x0, y0, span) {
   for (const { p, w } of world.bricks ?? []) if (near(p, 10)) { trace(p, !w); if (w) { ctx.strokeStyle = BRICK; ctx.lineWidth = w * k; ctx.stroke(); } else { ctx.fillStyle = BRICK; ctx.fill(); } }
   for (const a of areas) if (a.k === "parking") { trace(a.p, true); ctx.fillStyle = ROAD; ctx.fill(); }
   for (const l of of("rail")) stroke(l, ROAD, l.w);
-  for (const l of of("road", "service")) stroke(l, KERB, l.w + 0.3);
-  for (const l of of("road", "service")) stroke(l, ROAD, l.w);
+  // A road with kerbs is laid by draw/kerbs.js, and here it is only for whoever asks what is underfoot. Its islands are paved, and so is the footway where something drives over it.
+  for (const l of of("service")) if (!(l.w >= 5 || l.kerbed)) stroke(l, KERB, l.w + 0.3);
+  for (const l of of("road", "service")) stroke(l, ROAD, l.w >= 5 || l.kerbed || l.k === "road" ? l.w - 0.3 : l.w);
+  const { rings = [], drops = [] } = world.kerbs ?? {};
+  ctx.fillStyle = PAVING;
+  for (const ring of rings) if (ring.length < 200 && near(ring, 5) && areaOf(ring) < 0 && areaOf(ring) > -160) { trace(ring, true); ctx.fill(); }
   ctx.lineCap = "butt";
-  for (const l of of("road")) if (!l.painted && (l.main && l.w < 12) || (!l.main && !l.one)) { ctx.setLineDash(l.main ? [4 * k, 2 * k] : [2 * k, 4 * k]); trace(l.p); ctx.strokeStyle = PAINT; ctx.lineWidth = Math.max(0.6, 0.13 * k); ctx.stroke(); }
-  ctx.setLineDash([]);
+  for (const { x, y, dx, dy, half, kind } of drops) if (!kind && near([[x, y]], 8)) stroke({ p: [[x + dy * 0.05, y - dx * 0.05], [x + dy * 2.6, y - dx * 2.6]] }, PAVING, half * 2 + 1);
 }
 
 const planTexture = (canvas) => {
@@ -97,32 +104,44 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
     uFarPlan: { value: farTexture }, uNearPlan: { value: nearPlan }, uPlanSpot: { value: new THREE.Vector3() }, uTufts: { value: new THREE.Vector3(0, 0, 1) },
     uCentre: { value: new THREE.Vector2() }, uReach: { value: 1500 },
     uLawn: { value: palette.lawn }, uLawnDark: { value: palette.lawnDark }, uRough: { value: palette.rough }, uFloor: { value: palette.floor },
-    uPath: { value: palette.path }, uRoad: { value: world.town ? new THREE.Color("#7d7c7a") : palette.road }, uWater: { value: palette.water },
+    uPath: { value: palette.path }, uRoad: { value: world.town ? new THREE.Color("#706f70") : palette.road }, uWater: { value: palette.water },
     uLeafA: { value: palette.leaves[3] }, uLeafB: { value: palette.leaves[5] },
     uPuddle: { value: null }, uPuddleMatrix: { value: new THREE.Matrix4() }, uPuddleAt: { value: new THREE.Vector2() }, uRain: { value: 0 }, uDip: { value: new THREE.Vector3() },
-    uPaving: { value: palette.paving }, uKerb: { value: palette.kerb }, uSlabs: { value: new THREE.Vector2(1, 0) }, uFallen: { value: fallen },
+    uPaving: { value: palette.paving }, uKerb: { value: world.town ? new THREE.Color("#b9b8b2") : palette.kerb }, uSlabs: { value: new THREE.Vector2(1, 0) }, uFallen: { value: fallen },
   };
 
   // One square sheet whose cells grow with distance from the viewer, lifted to the scan on the graphics card.
   const sheet = new THREE.PlaneGeometry(2, 2, cells, cells);
-  const material = new THREE.ShaderMaterial({
-    uniforms, defines: { ...(world.town && { TOWN: 1 }), ...(upside && { UPSIDE: 1 }) }, // UPSIDE: draw/weather.js draws what the wet shows
+  // UPSIDE: draw/weather.js draws what the wet shows. BED: this is the tarmac between the kerbs, which knows what it is and how far from them.
+  const paper = (defines, own = {}) => new THREE.ShaderMaterial({
+    uniforms: { ...uniforms, uSunk: { value: 0 }, uSet: { value: 0 }, ...own }, defines: { ...(world.town && { TOWN: 1 }), ...(upside && { UPSIDE: 1 }), ...defines },
     vertexShader: /* glsl */ `
+      #ifdef BED
+      attribute vec3 road; varying vec3 vWorld, vRoad;
+      void main() { vWorld = position; vRoad = road; gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); }
+      #else
       uniform sampler2D uField; uniform vec2 uCentre, uWorld; uniform float uReach;
+      uniform float uSunk, uSet; // how much lower than it is it is drawn, and whether its corners are where they are said to be
       varying vec3 vWorld;
       void main() {
+        if (uSet > 0.5) { vWorld = position; gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0)); return; }
         vec2 s = position.xy;
         vec2 at = uCentre + sign(s) * (abs(s) * 26.0 + pow(abs(s), vec2(4.0)) * (uReach - 26.0));
         float y = texture2D(uField, clamp(at, vec2(0.5), uWorld - 0.5) / uWorld).r;
         vWorld = vec3(at.x, y, -at.y);
+        vWorld.y -= uSunk * (0.3 + 0.008 * distance(vWorld, cameraPosition));
         gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
-      }`,
+      }
+      #endif`,
     fragmentShader: /* glsl */ `
       ${PLATE_GLSL}
       uniform vec3 uLawn, uLawnDark, uRough, uFloor, uPath, uRoad, uWater, uLeafA, uLeafB, uPaving, uKerb;
       uniform vec2 uSlabs;
       uniform float uFallen; // how many of the leaves are down
       varying vec3 vWorld;
+      #ifdef BED
+        varying vec3 vRoad; // metres from the kerb, metres from the middle of the road, and half how wide it is
+      #endif
       ${UNDERFOOT_GLSL}
       float cut(float v) { float w = max(fwidth(v), 0.004) * 0.8; return smoothstep(0.5 - w, 0.5 + w, v); }
 
@@ -149,8 +168,9 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
       void main() {
         vec2 at = vec2(vWorld.x, -vWorld.z);
         float d = distance(vWorld, cameraPosition);
-        #ifdef TOWN
-          vec3 plan = planOf(at); // kerbs and paving are laid to a line
+        #ifdef BED
+        #elif defined(TOWN)
+          vec3 plan = planOf(at); // paving is laid to a line
         #else
           // A cutter's hand wanders a few centimetres.
           vec2 wander = (vec2(noise2(at * 1.7), noise2(at * 1.7 + 40.0)) - 0.5) * 0.35;
@@ -158,8 +178,10 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           vec3 plan = planOf(at + wander);
         #endif
         vec4 f = texture(uField, at / uWorld);
-        #ifdef TOWN
-          float grass = cut(min(plan.r, plan.g)), path = cut(plan.r) * (1.0 - grass), brick = path * cut(plan.b + 0.42), setts = brick * cut(plan.b + 0.14), kerb = cut(plan.b + 0.32) * (1.0 - path) * (1.0 - smoothstep(0.02, 0.12, plan.r)), road = cut(plan.b - 0.04), paint = cut(plan.b - 0.36), water = 0.0;
+        #ifdef BED
+          float grass = 0.0, path = 0.0, road = 1.0, water = 0.0;
+        #elif defined(TOWN)
+          float grass = cut(min(plan.r, plan.g)), path = cut(plan.r) * (1.0 - grass), brick = path * cut(plan.b + 0.42), setts = brick * cut(plan.b + 0.14), kerb = cut(plan.b + 0.32) * (1.0 - path) * (1.0 - smoothstep(0.02, 0.12, plan.r)), road = cut(plan.b - 0.04), water = 0.0;
         #else
           float path = cut(plan.r), water = cut(plan.g), road = cut(plan.b);
         #endif
@@ -173,6 +195,18 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
         #endif
         float fine = 1.0 - smoothstep(18.0, 45.0, d);
 
+        #ifdef BED
+        // Tarmac: grit close to, wide faint stains, a paler polish where the wheels go, and dirt along the foot of the kerb.
+        vec3 paper = uRoad;
+        float hard = 1.0, aside = max(0.0, vRoad.x), polish = 0.0;
+        if (d < 90.0) {
+          float stain = noise2(at * 0.31 + 11.0) * 0.5 + noise2(at * 1.3) * 0.3 + noise2(at * 4.7) * 0.2, near = 1.0 - smoothstep(30.0, 90.0, d);
+          polish = smoothstep(0.55, 0.1, abs(abs(vRoad.y - vRoad.z * 0.5) - 0.78));
+          paper *= 1.0 + near * (0.075 * polish * smoothstep(0.3, 0.6, stain) - 0.10 * smoothstep(0.44, 0.7, stain) + 0.04);
+          paper *= 1.0 - near * 0.20 * smoothstep(0.55, 0.08, aside + (stain - 0.5) * 0.5);
+          if (d < 9.0) { float grit = hash21(floor(at * 85.0)); paper *= 1.0 + (1.0 - smoothstep(3.0, 9.0, d)) * (0.16 * step(0.86, grit) - 0.14 * step(grit, 0.2)); }
+        }
+        #else
         vec3 paper = uLawn;
         if (turf) {
           paper = mix(uLawn, uLawnDark, smoothstep(0.49, 0.51, noise2(at * 0.21) * 0.65 + noise2(at * 0.9) * 0.35));
@@ -198,7 +232,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           float nigh = 1.0 - smoothstep(10.0, 26.0, d);
           if (slabs) {
             // Slabs, laid square to the seat and none of them quite the same.
-            vec2 slab = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.6, 0.75);
+            vec2 slab = vec2(dot(at, uSlabs), dot(at, vec2(-uSlabs.y, uSlabs.x))) / vec2(0.9, 0.6);
             slab.x += 0.5 * mod(floor(slab.y), 2.0);
             vec2 joint = abs(fract(slab) - 0.5), jw = fwidth(slab) + 0.012;
             float line = max(smoothstep(0.5 - jw.x, 0.5, joint.x), smoothstep(0.5 - jw.y, 0.5, joint.y));
@@ -240,19 +274,23 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
         paper = mix(paper, uRoad, road);
         #ifdef TOWN
           float hard = 1.0 - grass;
-          paper = mix(paper, vec3(0.97, 0.95, 0.88), paint > 0.0 ? paint * step(0.2, noise2(at * 6.0)) : 0.0);
-        #endif
-        #ifndef TOWN
+        #else
           float hard = max(path, road);
         #endif
+        #endif
         // Grit on the path, and fallen leaves over everything.
-        if (d < 45.0 && road < 1.0) {
+        #ifdef BED
+          float bare = smoothstep(0.35, 0.75, aside), lies = 0.05 + 0.3 * smoothstep(0.35, 0.6, noise2(at * 0.4 + 3.0)); // what blows about ends up in the gutter
+        #else
+          float bare = road, lies = 0.0;
+        #endif
+        if (d < 45.0 && bare < 1.0) {
           vec2 grit = floor(at * 26.0), gf = fract(at * 26.0) - 0.5;
           paper = mix(paper, paper * 0.86, path * fine * step(0.955, hash21(grit)) * step(length(gf), 0.14 + 0.3 * hash21(grit + 4.0)));
           vec2 lc = floor(at * 3.2); vec2 lf = fract(at * 3.2) - 0.5; float lr = hash21(lc + 17.0);
         #ifdef TOWN
             // Plane leaves, with five points to them. They lie from October until the wind or the council has them. Most squares have none.
-            float much = uFallen * (0.012 + 0.10 * smoothstep(0.0, 3.0, wood)), leaf = 0.0;
+            float much = uFallen * (0.012 + 0.10 * smoothstep(0.0, 3.0, wood) + lies * (1.0 - bare)), leaf = 0.0;
             if (grass > 0.0) much += uFallen * grass * (0.16 + 0.3 * smoothstep(0.42, 0.7, noise2(at * 0.45 + 21.0) * 0.7 + noise2(at * 1.7) * 0.3));
             if (hash21(lc + 5.0) >= 1.0 - 0.004 - much) {
               float turn = lr * 6.283;
@@ -267,7 +305,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
               float less = step(length(mp), 0.27 * (0.5 + 0.5 * abs(cos(atan(mp.y, mp.x) * 2.5))));
               if (less > leaf) { lr = mr; leaf = less; }
             }
-            leaf *= (1.0 - smoothstep(18.0, 40.0, d)) * (1.0 - road);
+            leaf *= (1.0 - smoothstep(18.0, 40.0, d)) * step(bare, 0.5);
         #else
           vec2 off = vec2(hash21(lc + 1.0), hash21(lc + 2.0)) * 0.6 - 0.3; float turn = lr * 6.283;
           vec2 lp = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (lf - off);
@@ -282,17 +320,14 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           paper = mix(paper, uLawn * 1.12, (1.0 - hard) * 0.42 * smoothstep(0.62, 0.66, comb * 0.55 + g * 0.45) * (1.0 - smoothstep(60.0, 120.0, d)));
         }
         // Wet, it is darker, and it dries in patches.
-        float damp = 0.0, pool = 0.0, white = 0.0, painted = 0.0;
-        #ifdef TOWN
-          painted = paint;
-        #endif
+        float damp = 0.0, pool = 0.0, white = 0.0;
         if (uGround.x > 0.0) {
           damp = 1.0;
           if (uGround.x < 0.88) { float n = noise2(at * 0.7) * 0.6 + noise2(at * 2.9) * 0.4, dw = max(fwidth(n), 0.01); damp = 1.0 - smoothstep(uGround.x * 1.3 - 0.15 - dw, uGround.x * 1.3 - 0.15 + dw, n); }
           paper *= mix(vec3(1.0), mix(vec3(0.86, 0.88, 0.84), vec3(0.66, 0.68, 0.72), hard), damp);
         }
-        #ifdef TOWN
-        pool = d < 160.0 ? poolOn(at, hard, uGround.y > 0.0 ? gutter(at, road) : 0.0) : 0.0;
+        #ifdef BED
+        pool = d < 160.0 ? poolOn(at, hard, mix(-0.17, 0.13, smoothstep(1.3, 0.2, aside))) : 0.0; // a road sheds water from its crown and holds it along the kerb
         #else
         pool = d < 160.0 ? poolOn(at, hard) : 0.0;
         #endif
@@ -339,7 +374,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
               float strand = (hash21(vec2(floor(r.x * 4.0), 3.0)) - 0.5) * (1.0 - away), gaps = mix(smoothstep(0.3, 0.5, noise2(vec2(r.x * 2.3, r.y * 2.0) + 7.0)), 0.6, away), reach = (0.035 + 0.05 * graze) * (1.0 + uLamps);
               vec3 smear = vec3(0.0), best = vec3(0.0);
               for (int i = 0; i < 4; i++) { vec3 s = upsideDown(vWorld, vec2(strand * 0.004, 0.0), (float(i) - 0.5 + strand) * reach, 1.0 + 4.0 * away); smear += s / 4.0; best = max(best, s); }
-              c = mix(c, mix(smear, best, 0.5 * (1.0 - away)) * mix(0.86, 1.0, gaps), shows * mix(1.0, 0.45, painted) * mix(1.0, mix(0.6, 0.82, gaps), max(road, away)) * (1.0 - 0.36 * away));
+              c = mix(c, mix(smear, best, 0.5 * (1.0 - away)) * mix(0.86, 1.0, gaps), shows * mix(1.0, mix(0.6, 0.82, gaps), max(road, away)) * (1.0 - 0.36 * away));
               // After dark whatever is lit lies in the wet as a stroke of its own light.
               shine = mix(best, smear, away) * smoothstep(mix(0.12, 0.05, away), mix(0.45, 0.26, away), mix(best.r, smear.r, away)) * uLamps * shows * mix(0.35, 0.9, gaps);
             }
@@ -388,9 +423,16 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
-  const mesh = new THREE.Mesh(sheet, material);
+  const material = paper({}), mesh = new THREE.Mesh(sheet, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 5; // it costs the most of anything to print, so whatever stands in front of it goes first
+  // The sheet is too coarse to keep to the kerbs, so it keeps off all that is laid between them. A hill may still stand in front of a road, and for that it is drawn there again, a little lower.
+  const laid = world.kerbs ? createKerbs(world, plate, paper({ BED: 1 }), paper({}, { uSet: { value: 1 } })) : null, sunk = laid && new THREE.Mesh(sheet, paper({}, { uSunk: { value: 1 } }));
+  if (laid) {
+    Object.assign(material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
+    Object.assign(sunk.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
+    sunk.frustumCulled = false; sunk.renderOrder = 6;
+  }
 
   // Tufts near the seat, each one wholly in sun or in shade, so the edge of the shade is made of grass.
   const blade = [];
@@ -432,7 +474,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
   tufts.frustumCulled = false;
 
   const group = new THREE.Group();
-  group.add(mesh, tufts);
+  group.add(mesh, tufts, ...(laid ? [laid.group, sunk] : []));
   // --- the fine plan. Each texel has its place on the card whatever is round it, so only what is new is ever painted.
   const marks = new Uint8Array(PLAN * PLAN), wrap = (v) => ((v % PLAN) + PLAN) % PLAN, whole = { x0: 0, y0: 0, x1: 0, y1: 0 }, sheetOf = new THREE.DataTexture(null, 1, 1), put = new THREE.Vector2(), jobs = [];
   /** Paints texels, counted from the corner of the world. They must not go round the edge. */
@@ -552,7 +594,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
       if (world.town) return red && green ? "grass" : red ? "path" : blue ? "road" : "paving";
       return green ? "water" : blue ? "road" : red ? "path" : "grass";
     },
-    centre(x, y) { uniforms.uCentre.value.set(x, y); },
+    centre(x, y) { uniforms.uCentre.value.set(x, y); laid?.from(x, y); },
     /** Draws the fine plan and grows the grass around a seat that faces `f`. */
     settle(x, y, f = 0) {
       uniforms.uSlabs.value.set(Math.cos((f * Math.PI) / 180), -Math.sin((f * Math.PI) / 180));

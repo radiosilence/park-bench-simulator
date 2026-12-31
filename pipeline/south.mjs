@@ -232,25 +232,17 @@ const miles = MIDDLE.reduce((s, q, i) => [...s, i ? s[i - 1] + Math.hypot(q[0] -
 /** The point `s` metres up the road and `d` to the east of its middle; and how far up it a line across at `y` is. */
 const up = (s, d) => { const i = Math.max(1, Math.min(miles.length - 1, miles.findIndex((m) => m >= s))), [a, b] = [MIDDLE[i - 1], MIDDLE[i]], l = miles[i] - miles[i - 1], u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l, q = s - miles[i - 1]; return [round(a[0] + u * q + v * d), round(a[1] + v * q - u * d)]; };
 const reach = (y) => { const i = MIDDLE.findIndex((q) => q[1] >= y), [a, b] = [MIDDLE[i - 1], MIDDLE[i]]; return miles[i - 1] + ((y - a[1]) / (b[1] - a[1])) * (miles[i] - miles[i - 1]); };
-/** A line that keeps `d` metres from the middle between two heights on the map, less the `gaps` in it. */
-const keeping = (d, y0, y1, gaps = []) => { const [s0, s1] = [reach(y0), reach(y1)], cuts = gaps.filter(([, e]) => e > s0).filter(([a]) => a < s1).sort((p, q) => p[0] - q[0]), out = []; let from = s0; for (const [a, e] of [...cuts, [s1, s1]]) { if (a - from > 0.6) out.push([from, ...miles.filter((m) => m > from + 0.4 && m < a - 0.4), a].map((s) => up(s, d))); from = Math.max(from, e); } return out; };
+/** A line that keeps `d` metres from the middle between two heights on the map. */
+const keeping = (d, y0, y1) => { const [from, to] = [reach(y0), reach(y1)]; return [from, ...miles.filter((m) => m > from + 0.4 && m < to - 0.4), to].map((s) => up(s, d)); };
 
-/** Red along both kerbs but for the turnings, a line up the middle, the bay at the bus stop, and bars where the road forks. */
+/** A line up the middle, the edge of the lane beside it, and bars where the road forks. */
 function paint(scene) {
-  const half = BROAD / 2, gaps = { 1: [], "-1": [] };
-  for (const l of scene.lines) if ((l.k === "road" || l.k === "service") && !l.main) for (const [q, next] of [[l.p[0], l.p[1]], [l.p.at(-1), l.p.at(-2)]]) MIDDLE.slice(1).forEach((b, i) => {
-    const a = MIDDLE[i], m = miles[i + 1] - miles[i], u = (b[0] - a[0]) / m, v = (b[1] - a[1]) / m, s = (q[0] - a[0]) * u + (q[1] - a[1]) * v, d = (q[0] - a[0]) * v - (q[1] - a[1]) * u;
-    if (s < -0.1 || s > m + 0.1 || Math.abs(d) > 1) return;
-    gaps[Math.sign((next[0] - a[0]) * v - (next[1] - a[1]) * u)].push([miles[i] + s - l.w / 2 - 1.6, miles[i] + s + l.w / 2 + 1.6]);
-  });
-  const line = (d, y0, y1, more = {}, cuts) => keeping(d, y0, y1, cuts).map((p) => ({ p, ...more }));
+  const half = BROAD / 2;
+  const line = (d, y0, y1, more = {}) => ({ p: keeping(d, y0, y1), ...more });
   const bars = Array.from({ length: 4 }, (_, i) => reach(591.5) + i * 4).map((s) => ({ p: [up(s, 0.15), up(s + 1.9, 1.85)], w: 0.2 }));
   scene.paint = [...(scene.paint ?? []),
-    ...[1, -1].flatMap((side) => [0.24, 0.44].flatMap((d) => line(side * (half - d), 590.5, 986, { on: "red", w: 0.09 }, gaps[side]))),
-    ...line(0, 609, 985, { w: 0.15, dash: [4, 2] }), ...line(half - 2.7, 663, 730, { w: 0.11, dash: [1, 1.6] }), ...line(half - 2.7, 609, 629, { w: 0.11, dash: [1, 1.6] }),
-    ...line(half - 2.7, 630.5, 661, { on: "yellow", w: 0.11, dash: [0.9, 0.5] }), ...[630.5, 661].map((y) => ({ p: [up(reach(y), half - 2.7), up(reach(y), half - 0.6)], on: "yellow", w: 0.11 })),
-    ...[639, 652].map((y) => { const [x, y1] = up(reach(y), half - 1.6); return { says: "BUS STOP", x, y: y1, f: 208, wide: 1.9, long: 1.9, on: "yellow" }; }),
-    ...line(1.85, 590.5, 606.5, { w: 0.18 }), ...line(0.15, 590.5, 606.5, { w: 0.12 }), ...line(-2.2, 590.5, 606.5, { w: 0.2 }), ...bars,
+    line(0, 609, 717.5, { w: 0.15, dash: [4, 2] }), line(0, 741.5, 985, { w: 0.15, dash: [4, 2] }), line(half - 2.7, 663, 730, { w: 0.11, dash: [1, 1.6] }), line(half - 2.7, 609, 629, { w: 0.11, dash: [1, 1.6] }),
+    line(1.85, 590.5, 606.5, { w: 0.18 }), line(0.15, 590.5, 606.5, { w: 0.12 }), line(-2.2, 590.5, 606.5, { w: 0.2 }), ...bars,
   ];
   const [x, y] = up(reach(612.5), 1); scene.paint.push({ says: "SLOW", x, y, f: 208, wide: 1.8, long: 2 });
   for (const l of scene.lines) if (l.main && !l.one && MIDDLE.some((q, i) => i && i < MIDDLE.length - 1 && l.p.some((v) => v[0] === q[0] && v[1] === q[1]))) l.painted = 1;

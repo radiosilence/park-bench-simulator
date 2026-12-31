@@ -198,7 +198,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
 
 /** Paper grain and the slightly starved look of ink rolled over it. */
 export function createPress(renderer, noise) {
-  const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType, resolveDepthBuffer: false });
+  const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType, stencilBuffer: true, resolveDepthBuffer: false, resolveStencilBuffer: false });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
     uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector4(1, 1, 1, 1) }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uNoise: { value: noise }, uSway: { value: 0 }, uNight: { value: 0 } },
