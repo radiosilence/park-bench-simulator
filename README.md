@@ -436,7 +436,7 @@ hurried, buses keep their speed, one that is due sets out if there is room, and 
 has gone wrong is put right only where nobody can see it (`sim/traffic.js`, `sim/buses.js`). Sunday's times stand for bank holidays, there are no buses on Christmas Day, and the weeks of the school holidays, which change some of
 the times, are the usual ones and not looked up. Ten more routes that only touch the junction at Catford Road (124, 160, 171, 181, 202, 284, 320, 336, 660, N171) are left out.
 
-`STOPS` in `pipeline/furniture.mjs` has the kerb by the flag of each stop, from OpenStreetMap and, for HF, HH, HS and G, from photographs, because TfL's places are up to 49 m off. `cover` is a shelter and `bin` a bin; a stop with neither is a post.
+`STOPS` in `pipeline/furniture.mjs` has the kerb by the flag of each stop, from OpenStreetMap and, for HF, HH, HS and G, from photographs, because TfL's places are up to 49 m off. `cover` is a shelter and `bin` a bin whose place is a guess; a stop with neither is a post.
 `sim/stops.js` has the front doors open at the flag, which is moved by up to 3 m if something is in its way. Whoever waits stands under the shelter. No photograph shows a display in one, so there is none.
 
 `SITES` in the same file are the traffic lights: the lines to stop at, the ways across, and which stage lets each go. `sim/signals.js` turns the stages in the British order (green, amber for 3 s, red, red with amber for 2 s), leaves everybody at red for 2 s between two of them,

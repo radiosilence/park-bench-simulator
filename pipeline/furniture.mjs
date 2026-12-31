@@ -4,7 +4,7 @@
 
 /**
  * The stops: the kerb by the flag, and the way the bus looks there, clockwise from north. `cover` is a shelter, by its own middle
- * where a photograph has it, and `bin` a bin beside it. A stop with neither is a post.
+ * where a photograph has it, and `bin` a bin guessed to be beside it. A stop with neither is a post.
  */
 export const STOPS = {
   W: { at: [726.9, 172.9], f: 10 }, A: { at: [837, 536.8], f: 25, cover: 1, bin: 1 }, B: { at: [931.5, 766.8], f: 6, cover: 1, bin: 1 },
@@ -110,7 +110,7 @@ export function furniture({ scene, w, h, above, under: leaves }) {
   const clear = (q, room) => !onRoad(q, 0.25) && !built(q) && free({ x: q[0], y: q[1] }, room) && [...scene.street, ...scene.north.kerb, ...scene.bins].every((o) => Math.hypot(o.x - q[0], o.y - q[1]) > room) && scene.lamps.every(([x, y]) => Math.hypot(x - q[0], y - q[1]) > room) && scene.trees.every(([x, y]) => Math.hypot(x + 0.5 - q[0], y + 0.5 - q[1]) > room) && scene.seats.every((s) => Math.hypot(s.x - q[0], s.y - q[1]) > room + 0.8);
   scene.lamps.push(...LAMPS.filter(([x, y]) => free({ x, y }, 0.9)));
   const count = { stops: stops.length, shelters: shelters.length, posts: signals.reduce((n, s) => n + s.posts.length, 0), bins: 0, hoops: 0, plates: 0, signs: 0, kiosks: 0, other: 0 };
-  for (const { bin, f } of stops) if (bin && [...scene.bins, ...scene.street.filter((o) => o.k === "bin")].every((b) => Math.hypot(b.x - bin[0], b.y - bin[1]) > 6) && clear(bin, 0.6)) { scene.bins.push({ k: "liner", x: bin[0], y: bin[1], f: turn(f + 90) }); count.bins++; }
+  for (const { bin, f } of stops) if (bin && [...scene.bins, ...scene.street.filter((o) => o.k === "bin")].every((b) => Math.hypot(b.x - bin[0], b.y - bin[1]) > 6) && clear(bin, 0.6)) { scene.bins.push({ k: "liner", x: bin[0], y: bin[1], f: turn(f + 90), guess: 1 }); count.bins++; }
   for (const one of THINGS) if (one.k === "keep" || clear([one.x, one.y], 0.7)) { scene.street.push(one); count.other++; }
   for (const q of KIOSKS) {
     const main = roads.filter((l) => l.main).flatMap(({ p }) => p.slice(1).map((b, i) => [p[i], b])).sort((s, t) => reach(q, s) - reach(q, t))[0], along = bearing(...main), side = Math.sign((q[0] - main[0][0]) * (main[1][1] - main[0][1]) - (q[1] - main[0][1]) * (main[1][0] - main[0][0]));
