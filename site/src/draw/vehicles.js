@@ -3,7 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 import { Spring, TAU, clamp, smooth } from "./motion.js";
-import { PACKED } from "../sim/hours.js";
+import { LOCKS, PACKED } from "../sim/hours.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
 const GLASS = c("#56697a"), RED = c("#d2402f"), DARK = c("#33424e"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff"), TYRE = c("#3b434a"), AMBER = c("#ffc65a");
@@ -26,6 +26,9 @@ export const LAMPS = /* glsl */ `
   float put = vBase - floor(vBase + 0.5), on = 1.0;
   if (put > ${NEVER}) {
     float hours = floor((put - 0.05) / 0.37 * ${PACKED.steps}.0 + 0.5), shuts = floor(hours / 32.0) * 5.0 + ${PACKED.shuts}.0, opens = mod(hours, 32.0) * 15.0 + ${PACKED.opens}.0;
+    // A sign goes off as the door is locked, and the lights behind the glass once whoever is in there has done.
+    float code = floor(vBase + 0.5);
+    if (code == ${SHOWN}.0 || code == ${PRINT}.0) shuts -= ${LOCKS}.0;
     on = (uHour >= opens && uHour < shuts) || uHour - 1440.0 >= opens || uHour + 1440.0 < shuts ? 1.0 : 0.0;
   }
   if (vBase < -0.5 && vBase > -2.5) lamp = vec4(vBase < -1.5 ? vec3(1.0, 0.86, 0.5) : vec3(1.0, 0.9, 0.62), vBase < -1.5 ? 1.0 : smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.9, dim) * on);

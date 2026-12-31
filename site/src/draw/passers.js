@@ -1,6 +1,6 @@
 import { createPerson } from "./people.js";
 import { clearance, roomFor, solidsOf } from "../sim/solid.js";
-import { closed, isLit } from "../sim/hours.js";
+import { closed, isOpen } from "../sim/hours.js";
 import { PACE } from "../sim/signals.js";
 import { along, doorsOf, gait, keepOut, linesOf, stroll } from "../sim/strollers.js";
 
@@ -40,7 +40,7 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
     }
     return false;
   }
-  const opens = ({ shop }, hour) => isLit(shop, hour) && closed(shop, hour) < 0.1;
+  const opens = ({ shop }, hour) => isOpen(shop, hour) && closed(shop, hour) < 0.1;
   /** Has somebody come out of a shop that is open, if there is one near by. */
   function leaveShop(one, at, hour, about) {
     const near = doors.filter((d) => { const far = Math.hypot(d.step[0] - at.x, d.step[1] - at.y); return far > 5 && far < NEAR - 20 && opens(d, hour) && alone(...d.step) && about.every((o) => Math.hypot(o.x - d.step[0], o.y - d.step[1]) > WAITS + 1); });

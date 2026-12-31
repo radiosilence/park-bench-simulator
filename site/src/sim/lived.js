@@ -1,5 +1,6 @@
 // What people leave, tie, put up and dig along a high street. The places are in `lived` of a scene, from pipeline/lived.mjs; which of them are in
 // use goes by the date, the hour and the weather, and is the same for everybody on that day.
+import { LOCKS } from "./hours.js";
 import { stood } from "./solid.js";
 
 const dayOf = ({ y, m, d }) => Math.round(Date.UTC(y, m - 1, d) / 864e5);
@@ -123,8 +124,8 @@ export const facesOf = ({ look, for: whose }) => (look ? [look] : MENUS[whose].m
 /** Every form that a place's things may take, which draw/lived.js has made ready. */
 export const FORMS = { menu: (one) => facesOf(one).map((_, i) => `menu${i}`), bags: () => ["bags0", "bags1", "card0", "soft0", "card1", "soft1", "torn"], crates: () => ["props", "crates", "stack"], trolley: () => ["trolley"], trays: () => ["trays"], moped: () => ["moped"], umbrella: () => ["umbrella"], pool: () => ["pool"] };
 const NONE = [], TAKEN = 1745; // and the minute by which anything put out has gone, where no lorry is known
-/** Whether a shop is open at a minute counted from the midnight before the day, or on either side of that. */
-const open = ({ opens, shuts, always }, t) => !!always || [-1440, 0, 1440].some((d) => t >= opens + d && t < shuts + d);
+/** Whether a shop lets people in at a minute counted from the midnight before the day, or on either side of that. */
+const open = ({ opens, shuts, always }, t) => !!always || [-1440, 0, 1440].some((d) => t >= opens + d && t < shuts - LOCKS + d);
 /** The nights on which a shop's bags are put out: three or four of every week, by its place, and every night where food is sold. */
 export const putOut = ({ x, y, food }, day) => { const week = (((day + 3) % 7) + 7) % 7; return week !== 6 && (food ? chance(x, y, day) < 0.85 : week % 2 === Math.floor(chance(x, y, 8) * 2)); };
 
@@ -135,7 +136,7 @@ export const putOut = ({ x, y, food }, day) => { const week = (((day + 3) % 7) +
 export function outAt(one, date, t, air) {
   const day = dayOf(date), own = (...more) => chance(one.x, one.y, ...more);
   switch (one.k) {
-    case "menu": { const early = 4 + own(1) * 12; if (one.always || !open({ opens: one.opens + 5, shuts: one.shuts - early }, t) || air.gust > GUSTY) return NONE; const many = facesOf(one).length, n = Math.floor(day + (t - 240) / 1440); return [`menu${many > 1 ? (((n + 3) % 7) + 7) % 7 : 0}`]; }
+    case "menu": { const early = own(1) * 6; if (one.always || !open({ opens: one.opens + 5, shuts: one.shuts - early }, t) || air.gust > GUSTY) return NONE; const many = facesOf(one).length, n = Math.floor(day + (t - 240) / 1440); return [`menu${many > 1 ? (((n + 3) % 7) + 7) % 7 : 0}`]; }
     case "crates": return open(one, t) && !(air.gust > GUSTY + 6) ? ["crates"] : one.always || own(day) < 0.6 ? NONE : ["stack"];
     case "trolley": return own(Math.floor((day + t / 1440) * 2)) < 0.3 ? ["trolley"] : NONE;
     // Bread comes before anybody is up to take it in.
@@ -145,7 +146,7 @@ export function outAt(one, date, t, air) {
     case "pool": return air.wet > 0.45 ? ["pool"] : NONE;
     // Until the lorry of sim/refuse.js has been.
     case "bags": for (const d of [-1440, 0]) {
-      const evening = day + d / 1440, out = (one.always ? 1380 : one.shuts) + 4 + own(evening, 1) * 26 + d, gone = (one.taken?.(evening) ?? TAKEN) + d;
+      const evening = day + d / 1440, out = (one.always ? 1384 + own(evening, 1) * 26 : one.shuts - LOCKS + 1 + own(evening, 1) * 4) + d, gone = (one.taken?.(evening) ?? TAKEN) + d;
       if (t < out || t >= gone || !putOut(one, evening)) continue;
       const n = own(evening, 2) < 0.5 ? 0 : 1;
       return [`bags${n}`, ...(own(evening, 3) < 0.75 ? [`${air.rained ? "soft" : "card"}${n}`] : NONE), ...(one.food && own(evening, 5) < 0.4 && t > 1500 + own(evening, 6) * 120 + d ? ["torn"] : NONE)];

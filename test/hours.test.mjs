@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
-import { awake, closed, isLit, frontsOf, lightsOf, lightsAt, packed, PACKED, called } from "../site/src/sim/hours.js";
+import { awake, closed, isLit, isOpen, LOCKS, frontsOf, lightsOf, lightsAt, packed, PACKED, called } from "../site/src/sim/hours.js";
 
 const world = loadPlace("catford"), fronts = frontsOf(world), lit = (t) => fronts.filter(({ shop }) => isLit(shop, t)).length;
 
@@ -16,10 +16,10 @@ test("the fronts go out one by one, one of them never does, and in the morning t
   assert.ok(fronts.every(({ shop }) => shop.hours.always || shop.hours.guess), "a guess is marked as one");
 });
 
-test("the picture has every front open for the same minutes as the rules", () => {
+test("the picture has every front lit for the same minutes as the rules, and its sign until the door is locked", () => {
   // What the shader does with the number, which has come through a buffer of short floats.
-  const shows = (base, t) => { const put = base - Math.floor(base + 0.5), n = Math.floor(((put - 0.05) / 0.37) * PACKED.steps + 0.5), shuts = Math.floor(n / 32) * 5 + PACKED.shuts, opens = (n % 32) * 15 + PACKED.opens; return (t >= opens && t < shuts) || t - 1440 >= opens || t + 1440 < shuts; };
-  for (const { shop } of fronts) if (!shop.hours.always) for (let t = 0; t < 2160; t += 5) assert.equal(shows(Math.fround(-8 + packed(shop.hours)), t), isLit(shop, t), `${shop.trade} at ${t}`);
+  const shows = (base, t, early = 0) => { const put = base - Math.floor(base + 0.5), n = Math.floor(((put - 0.05) / 0.37) * PACKED.steps + 0.5), shuts = Math.floor(n / 32) * 5 + PACKED.shuts - early, opens = (n % 32) * 15 + PACKED.opens; return (t >= opens && t < shuts) || t - 1440 >= opens || t + 1440 < shuts; };
+  for (const { shop } of fronts) if (!shop.hours.always) for (let t = 0; t < 2160; t += 5) { assert.equal(shows(Math.fround(-7 + packed(shop.hours)), t), isLit(shop, t), `${shop.trade} at ${t}`); assert.equal(shows(Math.fround(-8 + packed(shop.hours)), t, LOCKS), isOpen(shop, t), `the sign of ${shop.trade} at ${t}`); }
 });
 
 test("the lamps are where somebody sits under them, and a park has none", () => {

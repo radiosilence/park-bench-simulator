@@ -7,6 +7,7 @@ import { LAMPS, PRINT } from "./vehicles.js";
 import { face } from "./shopfronts.js";
 import { boards } from "./letters.js";
 import { apart, BARS, BLACK, c, chance, DARKER, DIM, kit, lit, MARKS, mass, mix, PALEST, PANE, SHADED, SPECKLE, STEEL, WHITE, WINDOW } from "./kit.js";
+import { ROOMS_GLSL } from "./windows.js";
 import { parade } from "./parade.js";
 import { hospital } from "./hospital.js";
 import { obelisk } from "./obelisk.js";
@@ -245,7 +246,7 @@ function paint(b, { p }, ground) {
 }
 
 export function createNorth(world, plate, casts, ground, names) {
-  const { towers, fuel, flats: block, phone, shelters, road } = world.north, group = new THREE.Group(), material = solidMaterial(plate, { marks: MARKS }), at = (thing) => [thing, ground(thing.x, thing.y)];
+  const { towers, fuel, flats: block, phone, shelters, road } = world.north, group = new THREE.Group(), material = solidMaterial(plate, { marks: MARKS, head: ROOMS_GLSL }), at = (thing) => [thing, ground(thing.x, thing.y)];
   const far = builder();
   for (const { by, z, mast } of towers.at) tower(far, towers.ring.map(([x, y]) => [x + by[0], y + by[1]]), z - world.minH, { ...towers, mast });
   const low = (o) => ({ ...o, z: o.z - world.minH });

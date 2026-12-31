@@ -11,6 +11,11 @@ export function isLit({ open, hours }, t) {
   return (t >= opens && t < shuts) || t - 1440 >= opens || t + 1440 < shuts;
 }
 
+/** Minutes before its lights go out at which a shop stops letting people in and turns off its sign. What is on the pavement comes in then, the sacks go out, the shutter comes down, and the lights go last. */
+export const LOCKS = 10;
+/** Whether a front still lets people in at a minute. */
+export const isOpen = (shop, t) => isLit(shop, t) && isLit(shop, t + LOCKS);
+
 const ROLLS = 3; // minutes that a shutter takes, with whoever is letting it down looking for the key
 /** How far down the shutter of a front is, from 0 to 1. It comes down in the last minutes that the lights are on, and goes up in the first. */
 export function closed({ hours }, t) {

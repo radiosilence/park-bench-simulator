@@ -4,6 +4,7 @@ import { loadPlace } from "./load.mjs";
 import { nearestTwo, streetOf } from "./street.mjs";
 import { clearance, FEET, gap, solidsOf, stood } from "../site/src/sim/solid.js";
 import { comersOf, FORMS, laid, outAt, worksOn, worldOn } from "../site/src/sim/lived.js";
+import { closed, isLit, isOpen, LOCKS } from "../site/src/sim/hours.js";
 import { along, linesOf } from "../site/src/sim/strollers.js";
 
 const world = loadPlace("catford"), CALM = { gust: 5, blew: 5, wet: 0, rained: false }, WET = { gust: 9, blew: 9, wet: 0.9, rained: true }, WILD = { gust: 22, blew: 22, wet: 0.9, rained: true };
@@ -43,6 +44,22 @@ test("the hours, the weather and the day of the week decide what is out", () => 
   for (const t of [60, 180, 300]) for (const k of ["bags", "card", "torn"]) assert.equal(count(out(monday, 1440 + t), k), count(out(plus(monday, 1), t), k), `${k} at ${t}`);
   const seen = new Set(year.slice(0, 60).map((date) => JSON.stringify([worldOn(world, date).today.stays.map(({ k, x, y, word }) => [k, x, y, word]), out(date, 1500).map(({ one, form }) => [one.x, form])])));
   assert.equal(seen.size, 60, "no two days are the same");
+});
+
+test("a shop shuts in order: the door is locked and the sign goes off, its things come in, the sacks go out, the shutter comes down, and the lights go last", () => {
+  const [monday] = year, day = worldOn(world, monday), near = (one) => day.shops.filter((shop) => shop.hours?.shuts === one.shuts && !shop.hours.always).sort((a, b) => Math.hypot(a.wall[0] - one.x, a.wall[1] - one.y) - Math.hypot(b.wall[0] - one.x, b.wall[1] - one.y))[0];
+  let seen = 0, rolls = 0;
+  for (const one of comersOf(day)) if (!one.always && ["menu", "crates", "bags"].includes(one.k)) {
+    const shop = near(one), locks = one.shuts - LOCKS, is = (form, t) => outAt(one, monday, t, CALM).some((f) => f.startsWith(form));
+    assert.ok(isOpen(shop, locks - 1) && !isOpen(shop, locks) && isLit(shop, locks));
+    if (one.k !== "bags") { for (let t = locks; t < one.shuts + 60; t++) assert.ok(!is(one.k, t), `${one.k} is still out at ${t}`); continue; }
+    if (!is("bags", one.shuts + 1)) continue;
+    let t = locks; while (!is("bags", t)) t++;
+    assert.ok(t > locks && t <= one.shuts - 5 && isLit(shop, t) && closed(shop, t + 1.5) === 0, `the sacks at ${t} and the lights until ${one.shuts}`);
+    seen++;
+    if (shop.hours.roller) { rolls++; assert.ok(closed(shop, one.shuts - 1) > 0.5 && !isLit(shop, one.shuts)); }
+  }
+  assert.ok(seen > 20 && rolls > 8, `${seen} and ${rolls}`);
 });
 
 test("a day is made once, and is the same for everybody", () => {

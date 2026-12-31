@@ -12,7 +12,7 @@ export const SPECKLE = -11, BARS = -12, RAILS = -13, FOLIAGE = -14, WINDOW = -20
 export const MARKS = /* glsl */ `${LAMPS}
   if (vBase < -19.5) {
     float own = -20.0 - vBase;
-    lamp = vec4(mix(vec3(1.0, 0.80, 0.42), vec3(1.0, 0.90, 0.66), fract(own * 7.0)), step(own, uAwake * uAwake * 0.6) * mix(0.1, 0.9, dim));
+    lamp = vec4(roomLight(0.01 + 0.98 * fract(own * 97.31), mix(vec3(1.0, 0.80, 0.42), vec3(1.0, 0.90, 0.66), fract(own * 7.0))), step(own, uAwake * uAwake * 0.6) * mix(0.1, 0.9, dim));
   } else if (vBase < -10.5) {
     vec3 side = normalize(vec3(-n.z, 0.0, n.x)); float along = dot(vWorld, side);
     if (vBase < -14.5) {

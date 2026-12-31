@@ -3,6 +3,7 @@ import { builder } from "./solids.js";
 import { face } from "./shopfronts.js";
 import { solidMaterial } from "./plate.js";
 import { BLACK, c, chance, DARKER, lit, MARKS, PALEST, PANE, SHADED, STEEL, WHITE } from "./kit.js";
+import { ROOMS_GLSL } from "./windows.js";
 
 const PIPE = c("#3a4247"), SILL = c("#cfc6b2"), BRICKED = c("#8a7464"), GRATE = c("#6d675c"), LAMP = c("#e9dcb0");
 
@@ -40,7 +41,7 @@ export function createSides(world, plate) {
     if (band) f.slab(band[0], band[1], band[2], band[2] + 0.14, 0.05, SILL, 0);
     for (const [k, s, h, more] of on) ON[k](f, s, h, own, more);
   }
-  const mesh = new THREE.Mesh(b.geometry(), solidMaterial(plate, { marks: MARKS }));
+  const mesh = new THREE.Mesh(b.geometry(), solidMaterial(plate, { marks: MARKS, head: ROOMS_GLSL }));
   mesh.frustumCulled = false;
   return mesh;
 }
