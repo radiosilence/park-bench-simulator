@@ -657,7 +657,8 @@ test("the pub is gone into at its door, and a pint is had at the bar, at a table
   await says("towels");
   assert.equal(await h.read("game.round.state.got.length"), 0);
   await chrome.evaluate("game.round.state.t += 20, 1");
-  await h.until("game.mode === 'foot' && !game.foot.in", 15000);
+  await h.until("game.mode === 'foot' && !game.foot.in", 20000);
+  await chrome.evaluate("game.foot.yaw += 180, 1");
   await h.until("document.getElementById('tag-foot').textContent.startsWith('Shut')", 3000);
   assert.deepEqual(chrome.messages, []);
 });
@@ -761,7 +762,7 @@ test("a shop that shuts serves whoever is in it, and its door then says when it 
   assert.ok(await h.read("game.round.state.t") > hours.shuts);
   await hold("3");
   await h.until("document.getElementById('says').textContent.startsWith('“There you go')", 9000);
-  assert.deepEqual(await h.read(`[game.round.state.got, ${inside}]`), [["pop"], true], "nobody is put out");
+  assert.deepEqual(await h.read(`[game.round.state.got, ${inside}]`), [["pop"], true], "whoever has asked is served first");
   await hold("Escape");
   await h.until("game.mode === 'foot' && !game.foot.in");
   await chrome.evaluate("game.foot.yaw += 180, 1");

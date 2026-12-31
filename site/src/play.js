@@ -884,7 +884,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (had !== foot.had) { foot.had = had; drawBag(); }
     if (now !== foot.rung) { foot.rung = now; if (now) { sound?.play("lastbell", { twice: now === "time" }); say(words[now], READ); foot.chat = 14; } }
     if (!isLit(shop.shop, afternoon.clock(state.t))) {
-      if (foot.leaves === null) { foot.leaves = 5; say(words.closing ?? W.COUNTER.closing, READ); } else if ((foot.leaves -= dt) < 0 && !shop.busy && !shop.supping) goOut("");
+      if (foot.leaves === null) { foot.leaves = 9; say(words.closing ?? W.COUNTER.closing, READ); } else if ((foot.leaves -= dt) < 0 && !shop.busy && !shop.supping) goOut("");
       return;
     }
     if (!words.chat || shop.busy || shop.supping || (foot.chat -= dt) > 0) return;
