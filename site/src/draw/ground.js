@@ -341,7 +341,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
               for (int i = 0; i < 4; i++) { vec3 s = upsideDown(vWorld, vec2(strand * 0.004, 0.0), (float(i) - 0.5 + strand) * reach, 1.0 + 4.0 * away); smear += s / 4.0; best = max(best, s); }
               c = mix(c, mix(smear, best, 0.5 * (1.0 - away)) * mix(0.86, 1.0, gaps), shows * mix(1.0, 0.45, painted) * mix(1.0, mix(0.6, 0.82, gaps), max(road, away)) * (1.0 - 0.36 * away));
               // After dark whatever is lit lies in the wet as a stroke of its own light.
-              shine = mix(best, smear, away) * smoothstep(mix(0.12, 0.05, away), mix(0.45, 0.26, away), mix(best.r, smear.r, away)) * uLamps * shows * mix(0.35, 0.9, gaps);
+              shine = mix(best, smear, away) * smoothstep(mix(0.12, 0.05, away), mix(0.45, 0.26, away), mix(max(best.r, best.g), max(smear.r, smear.g), away)) * uLamps * shows * mix(0.35, 0.9, gaps);
             }
           } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far);
           if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);

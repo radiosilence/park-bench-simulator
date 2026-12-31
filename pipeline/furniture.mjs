@@ -48,11 +48,11 @@ const THINGS = [
 ];
 /** Hoops for bicycles: the middle of the row, how many there are, and the way that each one runs. */
 const HOOPS = [[737.8, 153.6, 4, 93], [740.7, 169.2, 4, 93], [757.7, 252.2, 4, 101], [747.6, 316, 5, 105], [751, 329.8, 5, 105], [789, 369.7, 5, 105], [752, 383.7, 5, 105], [834.4, 468.9, 2, 117], [846.6, 499.2, 2, 115], [848.7, 568.5, 3, 115], [862.5, 593.5, 3, 117], [892, 616.3, 1, 117], [927.2, 776.4, 4, 96], [950.3, 852.1, 5, 92], [958.6, 1260.2, 6, 99], [1000.8, 1424.6, 4, 105]];
-/** The side roads: where each meets the high street, a point further along it, and `out` where it is one way and comes out here. */
+/** The side roads: where each meets the high street, a point further along it, and for one way whether it comes "out" here or goes "in". */
 const TURNINGS = [
-  ["RINGSTEAD ROAD", 820.2, 490.7, 829.5, 487.5], ["HONLEY ROAD", 880.2, 607.5, 887.8, 607.3], ["WILDFELL ROAD", 880.2, 607.5, 869, 608.5], ["PATROL PLACE", 905.4, 655.9, 897.5, 656.3], ["ROSENTHAL ROAD", 929.8, 719.5, 938.1, 718.6],
-  ["BRADGATE ROAD", 933.7, 737.9, 926.5, 738.2], ["DAVENPORT ROAD", 940.9, 816.4, 948.2, 816.1], ["HAWSTEAD ROAD", 941.1, 820.2, 932.6, 819.8], ["GEORGE LANE", 943.2, 909.2, 950.7, 909.3], ["FELDAY ROAD", 944, 935.9, 937.4, 935.9], ["ROXLEY ROAD", 944.7, 959.8, 956.3, 959.5],
-  ["MOUNT PLEASANT ROAD", 948.5, 1027.7, 956.6, 1027.6], ["ALBACORE CRESCENT", 951.2, 1063.2, 944.7, 1063.7], ["LEWISHAM PARK", 963.7, 1145.5, 971.6, 1143.4],
+  ["RINGSTEAD ROAD", 820.2, 490.7, 829.5, 487.5], ["HONLEY ROAD", 880.2, 607.5, 887.8, 607.3], ["WILDFELL ROAD", 880.2, 607.5, 869, 608.5, "in"], ["PATROL PLACE", 905.4, 655.9, 897.5, 656.3], ["ROSENTHAL ROAD", 929.8, 719.5, 938.1, 718.6, "out"],
+  ["BRADGATE ROAD", 933.7, 737.9, 926.5, 738.2], ["DAVENPORT ROAD", 940.9, 816.4, 948.2, 816.1], ["HAWSTEAD ROAD", 941.1, 820.2, 932.6, 819.8], ["GEORGE LANE", 943.2, 909.2, 950.7, 909.3], ["FELDAY ROAD", 944, 935.9, 937.4, 935.9, "out"], ["ROXLEY ROAD", 944.7, 959.8, 956.3, 959.5, "out"],
+  ["MOUNT PLEASANT ROAD", 948.5, 1027.7, 956.6, 1027.6, "out"], ["ALBACORE CRESCENT", 951.2, 1063.2, 944.7, 1063.7], ["LEWISHAM PARK", 963.7, 1145.5, 971.6, 1143.4, "out"],
 ];
 
 const round = (v) => Math.round(v * 100) / 100, turn = (f) => ((round(f) % 360) + 360) % 360, way = (f) => [Math.sin((f * Math.PI) / 180), Math.cos((f * Math.PI) / 180)], bearing = ([ax, ay], [bx, by]) => turn((Math.atan2(bx - ax, by - ay) * 180) / Math.PI);
@@ -78,7 +78,7 @@ function posts({ lines, walks, both }) {
   return all.filter((p) => p.cars.length || p.men.length);
 }
 
-/** Puts all of it into the scene, in place of the lights that were there, and moves the stops to where they are. */
+/** Puts all of it into the scene, and moves the stops to where they are. */
 export function furniture({ scene, w, h, above, under: leaves }) {
   const roads = scene.lines.filter(({ k }) => k === "road" || k === "service"), onRoad = (q, room = 0) => roads.some((l) => reach(q, l.p) < l.w / 2 + room), built = (q) => scene.buildings.some(({ p }) => inside(q, p));
   const stops = Object.entries(STOPS).map(([letter, { at, f, cover, bin }]) => {
@@ -99,19 +99,21 @@ export function furniture({ scene, w, h, above, under: leaves }) {
   const free = ({ x, y }, room) => held.every((o) => Math.hypot(o.x - x, o.y - y) > room) && !under([x, y]);
   // What the scan has where a shelter stands is people, buses and the shelter itself.
   for (const s of shelters) for (let y = Math.floor(s.y - 3); y <= s.y + 3; y++) for (let x = Math.floor(s.x - 3); x <= s.x + 3; x++) { const i = (h - 1 - y) * w + x; if (above[i] && above[i] < 45 && !built([x + 0.5, y + 0.5])) above[i] = leaves[i] = 0; }
-  // The lights that were drawn before are gone, and whatever is by the kerb gives way.
+  // Whatever is by the kerb gives way.
   const loose = new Set(["bollard", "bin", "cabinet", "keep"]);
-  for (const list of [scene.street, scene.north.kerb]) list.splice(0, list.length, ...list.filter((o) => o.k !== "lights" && (!loose.has(o.k) || free(o, 0.55))));
+  for (const list of [scene.street, scene.north.kerb]) list.splice(0, list.length, ...list.filter((o) => !loose.has(o.k) || free(o, 0.55)));
   scene.bins = scene.bins.filter((b) => free(b, 0.7));
   const clear = (q, room) => !onRoad(q, 0.25) && !built(q) && free({ x: q[0], y: q[1] }, room) && [...scene.street, ...scene.north.kerb, ...scene.bins].every((o) => Math.hypot(o.x - q[0], o.y - q[1]) > room) && scene.lamps.every(([x, y]) => Math.hypot(x - q[0], y - q[1]) > room) && scene.trees.every(([x, y]) => Math.hypot(x + 0.5 - q[0], y + 0.5 - q[1]) > room) && scene.seats.every((s) => Math.hypot(s.x - q[0], s.y - q[1]) > room + 0.8);
-  const count = { stops: stops.length, shelters: shelters.length, posts: signals.reduce((n, s) => n + s.posts.length, 0), bins: 0, hoops: 0, plates: 0, other: 0 };
+  const count = { stops: stops.length, shelters: shelters.length, posts: signals.reduce((n, s) => n + s.posts.length, 0), bins: 0, hoops: 0, plates: 0, signs: 0, other: 0 };
   for (const { bin, f } of stops) if (bin && [...scene.bins, ...scene.street.filter((o) => o.k === "bin")].every((b) => Math.hypot(b.x - bin[0], b.y - bin[1]) > 6) && clear(bin, 0.6)) { scene.bins.push({ k: "liner", x: bin[0], y: bin[1], f: turn(f + 90) }); count.bins++; }
   for (const one of THINGS) if (one.k === "keep" || clear([one.x, one.y], 0.7)) { scene.street.push(one); count.other++; }
   for (const [x, y, many, f] of HOOPS) { const [e, n] = way(f); for (let i = 0; i < many; i++) { const d = (i - (many - 1) / 2) * 1, q = [round(x - n * d), round(y + e * d)]; if (clear(q, 0.75) && !onRoad([q[0] + e * 0.45, q[1] + n * 0.45], 0.2) && !onRoad([q[0] - e * 0.45, q[1] - n * 0.45], 0.2)) { scene.street.push({ k: "hoop", x: q[0], y: q[1], f }); count.hoops++; } } }
   // A plate stands on the corner, two or three metres into the side road, and faces across it.
-  for (const [name, x, y, u, v] of TURNINGS) {
+  for (const [name, x, y, u, v, one] of TURNINGS) {
     const f = bearing([x, y], [u, v]), [e, n] = way(f), side = roads.filter((l) => !l.main && reach([u, v], l.p) < 1)[0]?.w ?? 5;
     done: for (const into of [7.5, 9, 10.5, 12, 6.5]) for (const s of [1, -1]) for (const off of [0.6, 1, 1.5]) { const q = [round(x + e * into - n * s * (side / 2 + off)), round(y + n * into + e * s * (side / 2 + off))]; if (!clear(q, 1)) continue; scene.street.push({ k: "plate", x: q[0], y: q[1], f: turn(f + 90 * s), says: name }); count.plates++; break done; }
+    // What tells the high street that a road is one way looks at it from either side of the mouth, or from the left where it may be gone into.
+    if (one) for (const t of one === "out" ? [1, -1] : [1]) spot: for (const into of [6.5, 7.5, 8.5, 9.5, 11]) for (const off of [0.45, 0.8]) { const q = [round(x + e * into - n * t * (side / 2 + off)), round(y + n * into + e * t * (side / 2 + off))]; if (!clear(q, 1.4)) continue; scene.street.push({ k: "sign", x: q[0], y: q[1], f: turn(f + 180), high: 2.75, [one === "out" ? "no" : "arrow"]: 2.4 }); count.signs++; break spot; }
   }
   return count;
 }

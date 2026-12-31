@@ -59,10 +59,13 @@ export const KINDS = {
       b.quad(put(-0.07, 0.04), put(-0.04, 0.07), put(0.05, -0.02), put(0.02, -0.05), WHITE); b.tri(put(0.07, -0.07), put(0.075, 0.02), put(-0.02, -0.075), WHITE); }
   },
   /** A post with blue panels for whoever is coming towards it, and a round one under them. */
-  sign: (b, m, { high, panels = [], disc }) => {
+  sign: (b, m, { high, panels = [], disc, no, arrow }) => {
     rod(b, [0, -0.2, 0], [0, high, 0], 0.045, BLACK, m, 8);
     for (const { y, wide, high: tall, on, says, ink, fill = 0.5 } of panels) { box(b, 0, y, -0.055, wide + 0.03, tall + 0.03, 0.012, WHITE, m); box(b, 0, y, -0.063, wide, tall, 0.012, c(on), m); const p = new THREE.Vector3(); says.forEach(([text, part], i) => { const size = Math.min((tall / says.length) * fill, (wide * part) / boards(text, 1).width), { boards: four, width } = boards(text, size); for (const q of four) b.quad(...q.map(([u, v]) => p.set(width / 2 - u, y + tall / 2 - ((i + 0.5) * tall) / says.length - size / 2 + v, -0.076).applyMatrix4(m).toArray()), ink ? c(ink) : WHITE); }); }
     if (disc) { b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.012, 22).rotateX(Math.PI / 2), c("#2c5aa0"), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, disc, -0.06))); for (const [x, y, w, h] of [[0, 0.09, 0.05, 0.05], [0, 0, 0.07, 0.11], [-0.02, -0.1, 0.025, 0.1], [0.02, -0.1, 0.025, 0.1]]) box(b, x, disc + y, -0.07, w, h, 0.006, WHITE, m); }
+    // A red one with a bar where there is no way in, and a blue one with an arrow where there is no way out.
+    if (no) { b.add(new THREE.CylinderGeometry(0.3, 0.3, 0.012, 26).rotateX(Math.PI / 2), RED, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, no, -0.06))); box(b, 0, no, -0.07, 0.44, 0.1, 0.006, WHITE, m); }
+    if (arrow) { box(b, 0, arrow, -0.055, 0.45, 0.6, 0.012, WHITE, m); box(b, 0, arrow, -0.063, 0.42, 0.57, 0.012, c("#2c5aa0"), m); box(b, 0, arrow - 0.05, -0.072, 0.07, 0.34, 0.006, WHITE, m); const p = new THREE.Vector3(), put = (u, v) => p.set(u, arrow + v, -0.076).applyMatrix4(m).toArray(); b.tri(put(-0.13, 0.08), put(0, 0.23), put(0.13, 0.08), WHITE); }
   },
   bollard: (b, m, { band, on }) => { if (on) { cylinder(b, 0.045, 0.045, 1.05, -0.1, c(on), m); return; } cylinder(b, 0.062, 0.078, 0.9, -0.1, BLACK, m); cylinder(b, 0.076, 0.076, 0.035, 0.8, BLACK, m); cylinder(b, 0.045, 0.074, 0.06, 0.835, BLACK, m); if (band) cylinder(b, 0.068, 0.07, 0.15, 0.62, WHITE, m); },
   pillar: (b, m) => { cylinder(b, 0.26, 0.26, 0.26, -0.1, BLACK, m, 20); cylinder(b, 0.23, 0.23, 1.14, 0.16, RED, m, 20); cylinder(b, 0.285, 0.265, 0.07, 1.3, RED, m, 20); cylinder(b, 0.05, 0.27, 0.13, 1.37, RED, m, 20); box(b, 0, 1.18, -0.228, 0.28, 0.045, 0.02, BLACK, m); box(b, 0, 0.64, -0.224, 0.27, 0.62, 0.016, c("#b52a25"), m); box(b, 0, 0.98, -0.232, 0.15, 0.18, 0.012, WHITE, m); },

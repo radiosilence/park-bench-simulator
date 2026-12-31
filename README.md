@@ -475,8 +475,8 @@ appears only where there is room to stand behind the fence, off the road, and a 
 nothing but its height. A wall without a height, such as the one round the obelisk, is never offered. `test/over.test.mjs` goes along
 every fence from both sides and walks away from each landing.
 
-Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and lets people over at the
-studs on the road for as long as fourteen seconds. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
+Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and at the crossing with
+beacons lets people over for as long as fourteen seconds. At the lights it goes by its own, and whoever stands at the button gets the green figure. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
 can step out where it could not.
 
 A scene may have `doors`, each `{ x, y, f, does }`: a place on the ground in front of a door, the way it faces out of its
@@ -706,7 +706,7 @@ Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
 
 ### What lies between the photographs
 
-`pipeline/furniture.mjs` has what stands at the kerb all along the road: stops, signals, the crossing with beacons, islands' bollards, hoops for bicycles (`HOOPS`) and the name plates of the side roads (`TURNINGS`). It runs before
+`pipeline/furniture.mjs` has what stands at the kerb all along the road: stops, signals, the crossing with beacons, islands' bollards, hoops for bicycles (`HOOPS`) and the name plates of the side roads (`TURNINGS`), with the signs at the mouths of those that are one way. It runs before
 `between.mjs`, takes away whatever small thing is in the way of a post or a shelter, and leaves out a hoop or a plate that has no room. What is painted on the road is not in it.
 
 `pipeline/between.mjs` runs last and fills in what no photograph shows, in the manner of what stands next to it. All of it is

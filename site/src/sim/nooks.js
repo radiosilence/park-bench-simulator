@@ -14,7 +14,7 @@ const LOW = 0.6, BIT = 5; // metres: what is lower hides no sky, and how much of
 function nookOf(s) {
   if (s.r !== undefined) return { x: s.x, y: s.y, along: [1, 0], half: s.r * 0.75, deep: s.r * 0.75, ...REST, soft: Math.min(REST.soft, 0.12 + s.r), ends: [0, 0] };
   const t = (s.f * Math.PI) / 180;
-  return { x: s.x, y: s.y, along: [Math.cos(t), -Math.sin(t)], half: s.w / 2 - 0.05, deep: s.d / 2 - 0.05, ...(s.bench ? BENCH : s.d > 3 ? CAR : REST), ends: [0, 0] };
+  return { x: s.x, y: s.y, along: [Math.cos(t), -Math.sin(t)], half: Math.max(0.03, s.w / 2 - 0.05), deep: Math.max(0.03, s.d / 2 - 0.05), ...(s.bench ? BENCH : s.d > 3 ? CAR : REST), ends: [0, 0] };
 }
 /** The stretches of all walls, in bits, each knowing what it meets at either end. */
 function along(walls) {

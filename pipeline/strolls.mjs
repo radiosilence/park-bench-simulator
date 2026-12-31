@@ -44,7 +44,7 @@ export function strolls(world) {
         cost[k] = Infinity; from[k] = k;
         if (near(roads, u, v, 0.35)) continue;
         kerb ??= left;
-        if (heightAt(world, u, v, SOLID) - heightAt(world, u, v) > 0.45 || !roomFor(solids, u, v, WIDE) || world.seats.some((s) => Math.hypot(s.x - u, s.y - v) < BENCH)) continue;
+        if (heightAt(world, u, v, SOLID) - heightAt(world, u, v) > 0.45 || !roomFor(solids, u, v, WIDE) || !roomFor(solids, u - (dx * ALONG) / 2, v - (dy * ALONG) / 2, WIDE) || world.seats.some((s) => Math.hypot(s.x - u, s.y - v) < BENCH)) continue;
         let best = before ? Infinity : 0;
         if (before) for (let j = Math.max(0, k - 1); j <= Math.min(many - 1, k + 1); j++) { const c = before[j] + (j === k ? 0 : 0.5); if (c < best) { best = c; from[k] = j; } }
         cost[k] = best + Math.abs(left - kerb - KERB - 1.1) * 0.12 + (near(mouths, u, v, 0) ? 0.4 : 0);

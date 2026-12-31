@@ -1,5 +1,6 @@
 // What the ground is and what the weather does to it: the plan, damp, puddles, the rings of rain, and snow. draw/ground.js takes these in.
 
+export const ONLY_BELOW = 2; // the layer of what is seen in the wet and nowhere else
 export const PLAN_SPAN = 140; // metres round whoever is there that the fine plan covers
 
 export const UNDERFOOT_GLSL = /* glsl */ `
