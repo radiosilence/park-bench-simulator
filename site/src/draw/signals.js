@@ -8,7 +8,7 @@ import { ONLY_BELOW } from "./underfoot.js";
 import { LAMPS } from "./vehicles.js";
 
 const RED = c("#ff3f2c"), AMBER = c("#ffb12e"), GREEN = c("#3fe0a0"), YELLOW = c("#ecbb2c"), BLUE = c("#2c5aa0"), HOUSING = c("#22282d"), GLOBE = c("#f2a03a");
-const CODE = -100, PARTS = 6, ROOM = 160; // what the numbers count down from, how many there are for each stage of a site, and in all
+const CODE = -100, PARTS = 6, ROOM = 192; // what the numbers count down from, how many there are for each stage of a site, and in all
 const [HALT, STAND, GO, STAY, CROSS, WAIT] = [0, 1, 2, 3, 4, 5];
 const FLASH = 0.6; // seconds that a beacon is lit, and then not
 const SEGMENTS = [[0, 1, 0.5, 0.12], [0.5, 0.75, 0.12, 0.42], [0.5, 0.25, 0.12, 0.42], [0, 0, 0.5, 0.12], [-0.5, 0.25, 0.12, 0.42], [-0.5, 0.75, 0.12, 0.42], [0, 0.5, 0.5, 0.12]]; // the strokes of a figure on a clock, by their middles
