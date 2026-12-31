@@ -36,7 +36,7 @@ export const riderOf = (n) => { const own = RIDERS[n % RIDERS.length], other = R
 
 /** How anybody moves who runs for a bus, in place of their own way of walking. */
 const RUNS = { speed: 2.9, cycle: 0.7, duty: 0.38, lift: 0.16, push: 1.1, strike: 0.12, arms: 0.8, elbow: 1.3, lean: 0.14, bounce: 0.028, low: 0.18, sway: 0.35, crouch: 0.045 };
-const OFTEN = 0.2, SOON = [2.5, 13], NIPPY = 1.15; // how many buses somebody runs for, seconds from when one is in until they get to it, at the least and the most, and how fast somebody walks who might
+const OFTEN = 0.35, SOON = [2.5, 13], NIPPY = 1.15; // how many buses somebody runs for, seconds from when one is in until they get to it, at the least and the most, and how fast somebody walks who might
 
 const RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1), INK = shade("#33424e", 1), POST = shade("#aeb5b4", 1), STEEL = shade("#7f8a8c", 1), NIGHT = shade("#2f4a6d", 1), GREY = shade("#8f9a94", 1), LIT = -1;
 /** The post at a stop, with a lamp on top, a flag over the footway that can be read from both sides (its letter, its name, and the routes that call), and a case for the times on each side. */
