@@ -4,8 +4,8 @@ import { placeStops } from "../site/src/sim/stops.js";
 import { createTimetable } from "../site/src/sim/buses.js";
 
 /** The street of a place with its buses, as the game puts it together. */
-export function streetOf(world, date = { y: 2026, m: 11, d: 18 }) {
-  const roads = createTraffic([...world.routes, ...world.buses.lines], (x, y) => heightAt(world, x, y), world.crossings, { roads: world.routes.length, signals: world.signals }), halts = placeStops(world, roads), timetable = createTimetable(world.buses, date);
+export function streetOf(world, date = { y: 2026, m: 11, d: 18 }, refuse = null) {
+  const roads = createTraffic([...world.routes, ...world.buses.lines], (x, y) => heightAt(world, x, y), world.crossings, { roads: world.routes.length, signals: world.signals, refuse }), halts = placeStops(world, roads), timetable = createTimetable(world.buses, date);
   roads.serve(timetable, halts);
   return { roads, halts, timetable };
 }

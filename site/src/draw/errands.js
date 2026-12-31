@@ -50,6 +50,26 @@ Object.assign(LOADS, {
   hammer: { bones: 1, hands: (b, t) => { const k = t.swing?.down ?? 0; return [{ at: b.trunk ? b.chestAt(-0.14, 0.24, 0.4) : b.at, pole: [-0.7, -0.6, -0.2] }, { at: b.trunk ? b.chestAt(0.2, 0.42 - 0.2 * k, 0.2 + 0.22 * k) : b.at, pole: [0.9, -0.3, -0.2] }]; }, at: (b, t) => { const a = axes(b.yaw.x, -0.6 + 1.5 * (t.swing?.down ?? 0)); return [[b.joints.hands[1] ?? b.at, a]]; }, dress: (on) => on(0, (k) => { k.put(new THREE.CylinderGeometry(0.014, 0.014, 0.3, 6), [0, 0.09, -0.02], c("#a68c66")); k.box(0, 0.24, -0.03, 0.035, 0.04, 0.13, c("#6d767a")); }) },
   rubble: { bones: 1, ...both(0.22, 0.08, 0.34), dress: (on) => on(0, (k) => { k.box(0, 0, 0, 0.44, 0.13, 0.3, c("#a8553f"), [0.1, 0.2, 0.05]); k.box(0.04, 0.12, 0.02, 0.62, 0.05, 0.14, c("#c4ac80"), [0, 0.3, 0.12]); k.box(-0.1, 0.13, -0.08, 0.2, 0.1, 0.16, c("#c9c2b2"), [0.2, 0.7, 0]); }) },
 });
+/** Two wheels with a handle, which is leant back and pushed, with `goods` on it: how far before whoever pushes it stands, how far back it is leant, and how long it is. */
+const PUSHED = { out: 0.78, back: 0.42, long: 1.1 };
+const truck = (goods) => {
+  const on = (b) => { const f = axes(b.yaw.x), under = [-0.16, 0, 0.16].map((d) => { const [x, , z] = from(b.at, f, 0, 0, PUSHED.out + d); return b.ground(x, z); }), [x, , z] = from(b.at, f, 0, 0, PUSHED.out); return [[x, (under[0] + under[1] + under[2]) / 3 + 0.12, z], axes(b.yaw.x, -PUSHED.back)]; };
+  return {
+    bones: 1, at: (b) => [on(b)], hands: (b) => { const [at, a] = on(b); return [-1, 1].map((k) => ({ at: from(at, a, k * 0.15, PUSHED.long, -0.02), pole: [k * 0.8, -0.6, -0.4] })); },
+    dress: (bone) => bone(0, (k) => {
+      for (const s of [-1, 1]) { k.box(s * 0.17, PUSHED.long / 2, 0, 0.03, PUSHED.long, 0.03, PLASTIC[3]); k.put(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 12), [s * 0.24, 0, 0.07], BLACK, [0, 0, Math.PI / 2]); k.put(new THREE.CylinderGeometry(0.05, 0.05, 0.056, 8), [s * 0.24, 0, 0.07], CHALK, [0, 0, Math.PI / 2]); }
+      for (const y of [0.12, 0.5, 0.86, PUSHED.long]) k.box(0, y, 0, 0.34, 0.028, 0.028, PLASTIC[3]);
+      k.box(0, -0.05, -0.17, 0.42, 0.02, 0.34, BLACK);
+      goods?.(k);
+    }),
+  };
+};
+Object.assign(LOADS, {
+  truck: truck(),
+  boxes: truck((k) => { for (const [i, [w, h, d]] of [[0.5, 0.34, 0.38], [0.46, 0.3, 0.36], [0.4, 0.26, 0.34]].entries()) { const y = [0.13, 0.45, 0.73][i], tone = shade(CARD, [0.94, 1.06, 0.98][i]); k.box(0.02 * (i % 2), y, -0.21, w, h - 0.01, d, tone); k.box(0.02 * (i % 2), y + h / 2 - 0.004, -0.21, 0.05, 0.004, d + 0.004, shade(CARD, 1.3)); } }),
+  greens: truck((k) => { for (let i = 0; i < 4; i++) crate(k, 0, 0.19 * i - 0.03, -0.21, PLASTIC[i % 2], i === 3 ? FRUIT[4] : null, 0, 5); }),
+  bread: truck((k) => { for (let i = 0; i < 6; i++) { const y = 0.14 * i - 0.02; k.box(0, y, -0.22, 0.56, 0.02, 0.4, PLASTIC[0]); for (const s of [-1, 1]) { k.box(0, y + 0.05, -0.22 + s * 0.2, 0.56, 0.06, 0.015, PLASTIC[0]); k.box(s * 0.28, y + 0.05, -0.22, 0.015, 0.06, 0.4, PLASTIC[0]); } if (i > 3) for (const s of [-0.18, 0, 0.18]) k.box(s, y + 0.07, -0.22, 0.13, 0.08, 0.3, c("#c08a4a")); } }),
+});
 const sum = (names) => names.reduce((n, name) => n + LOADS[name].bones, 0);
 /** The look of somebody who may have any of `names` in their hands: which of them is in `things.load`. What the look has of its own keeps its first bones. */
 export function handy(look, names) {
@@ -102,15 +122,15 @@ export const HIDDEN = Symbol("hidden");
 const IN = 0.9; // metres behind a door that somebody turns up
 
 const NEAR = 0.55, TIRES = 5; // metres before somebody at which one waits for them to go by, and seconds after which one goes round them as best one can
-/** Goes along `way`, the places of sim/footing.js, waiting for whoever gets in the way of it. `others()` gives who that might be, and `more` what else they want on the way. */
-export function* walk(one, way, { others = () => [], speed = one.speed, more, stop = 0.1 } = {}) {
+/** Goes along `way`, the places of sim/footing.js, waiting for whoever gets in the way of it. `others()` gives who that might be, `more` what else they want on the way, and `long` how much further before them what they push goes. */
+export function* walk(one, way, { others = () => [], speed = one.speed, more, stop = 0.1, long = 0 } = {}) {
   let stood = 0;
   for (const [i, [x, y]] of way.entries()) {
     const last = i === way.length - 1;
     for (let since = 0; ;) {
       const [ax, , az] = one.p.at, dx = x - ax, dy = y + az, far = Math.hypot(dx, dy);
       if (far < (last ? stop : 0.22) || since > 6 + 3 * Math.max(far, 1)) break;
-      const held = far > 0.3 && stood < TIRES && others().some((o) => { const u = o.x - ax, v = o.y + az, on = (u * dx + v * dy) / far, off = Math.abs(u * dy - v * dx) / far; return on > 0.05 && on < NEAR + (o.r ?? 0.25) + 0.24 && off < (o.r ?? 0.25) + 0.24; });
+      const held = far > 0.3 && stood < TIRES && others().some((o) => { const u = o.x - ax, v = o.y + az, on = (u * dx + v * dy) / far, off = Math.abs(u * dy - v * dx) / far; return on > 0.05 && on < NEAR + long + (o.r ?? 0.25) + 0.24 && off < (o.r ?? 0.25) + 0.24; });
       const dt = yield held ? { ...more, look: undefined } : { to: [x, -y], through: !last, speed, ...more };
       since += dt; stood = held ? stood + dt : Math.max(0, stood - dt * 0.5);
     }

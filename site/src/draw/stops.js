@@ -6,7 +6,7 @@ import { kit } from "./kit.js";
 import { createPerson } from "./people.js";
 import { shade } from "./skin.js";
 import { BONE } from "./body.js";
-import { clamp, smooth } from "./motion.js";
+import { clamp, mix, smooth } from "./motion.js";
 import { beside as along, FRONT, MIDDLE, SIDE } from "../sim/stops.js";
 
 const NEAR = 232, KEEPS = 245; // metres to a stop that comes to have people at it, which is too far for that to be seen, and to one that still has
@@ -32,6 +32,10 @@ const SHADOW = 24; // metres within which somebody out of view may still throw a
 export const MOST = 12; // people at all the stops together
 /** The nth of any number of people: those of RIDERS first, and after them the same figures in each other's clothes. */
 export const riderOf = (n) => { const own = RIDERS[n % RIDERS.length], other = RIDERS[(n * 5 + 3) % RIDERS.length], last = RIDERS[(n * 3 + 7) % RIDERS.length]; return n < RIDERS.length ? own : { ...own, coat: other.coat, legs: last.legs, skin: other.skin, hair: last.hair }; };
+
+/** How anybody moves who runs for a bus, in place of their own way of walking. */
+const RUNS = { speed: 2.9, cycle: 0.7, duty: 0.38, lift: 0.16, push: 1.1, strike: 0.12, arms: 0.8, elbow: 1.3, lean: 0.14, bounce: 0.028, low: 0.18, sway: 0.35, crouch: 0.045 };
+const OFTEN = 0.16, SOON = [2.5, 13], NIPPY = 1.15; // how many buses somebody runs for, seconds from when one is in until they get to it, at the least and the most, and how fast somebody walks who might
 
 const RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1), INK = shade("#33424e", 1), POST = shade("#aeb5b4", 1), STEEL = shade("#7f8a8c", 1), NIGHT = shade("#2f4a6d", 1), GREY = shade("#8f9a94", 1), LIT = -1;
 /** The post at a stop, with a lamp on top, a flag over the footway that can be read from both sides (its letter, its name, and the routes that call), and a case for the times on each side. */
@@ -59,7 +63,7 @@ function post(b, { letter, name, flag: { x, y, yaw } }, routes, z) {
  * The stops of the buses, from `halts` as sim/stops.js has them, and whoever gets on and off at the nearest. It keeps a bus from leaving while
  * somebody is at the door. People turn up at a stop, and are lost sight of, where `sight` hides it, or get off a bus and on to one.
  */
-export function createStops({ halts, traffic, timetable, material, casts, group, ground, looks, calm, sight }) {
+export function createStops({ halts, traffic, timetable, material, casts, group, ground, looks, calm, sight, kerbs }) {
   const free = [], people = [], all = halts.map((halt, index) => ({ ...halt, index, waiting: [], due: 0, bus: null })).filter(({ drawn }) => drawn), signs = builder();
   let stops = [];
   for (const stop of all) post(signs, stop, timetable.calling(stop.index), ground(stop.flag.x, stop.flag.y));
@@ -68,15 +72,15 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
   group.add(posts);
   const beside = (lane, s, left) => along(traffic, lane, s, left);
 
-  function hire() {
-    const body = free.length ? free.splice(Math.floor(Math.random() * free.length), 1)[0] : null;
+  function hire(fit = () => true) {
+    const fits = free.filter(({ p }) => fit(p.look)), body = fits.length ? free.splice(free.indexOf(fits[Math.floor(Math.random() * fits.length)]), 1)[0] : null;
     if (body || people.length + free.length >= MOST) return body;
-    const one = { stop: null, floor: null, no: people.length }, look = looks[people.length + free.length];
-    one.p = createPerson(look, { material, casts, seed: 40 + people.length * 7, calm, ground: (x, z) => ground(x, -z) + (one.floor?.(x, z) ?? 0) });
+    const one = { stop: null, floor: null, no: people.length + free.length }, look = looks[people.length + free.length];
+    one.p = createPerson(look, { material, casts, seed: 40 + one.no * 7, calm, ground: (x, z) => ground(x, -z) + (one.floor?.(x, z) ?? 0) });
     group.add(one.p.mesh);
     return one;
   }
-  function leave(one) { one.p.show(false); one.floor = null; people.splice(people.indexOf(one), 1); free.push(one); if (one.stop) one.stop.waiting = one.stop.waiting.filter((o) => o !== one); one.stop = null; }
+  function leave(one) { if (one.own) Object.assign(one.p.body.manner, one.own); one.own = one.ride = null; one.pace = 0; one.p.show(false); one.floor = null; people.splice(people.indexOf(one), 1); free.push(one); if (one.stop) one.stop.waiting = one.stop.waiting.filter((o) => o !== one); one.stop = null; }
   const put = (one, { x, y }, yaw) => { one.p.place(x, -y, yaw); one.p.show(); };
   /** How far from the lane they walk along the kerb, which is before a shelter and not through it. */
   const by = ({ edge, shelter }) => edge + (shelter ? 0.7 : 1.3);
@@ -101,10 +105,42 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
     if (there) put(one, spot, spot.yaw + Math.PI / 2 - 0.4 + Math.random() * 0.8); else put(one, beside(stop.lane, stop.s + one.u, by(stop)), spot.yaw + (dir > 0 ? Math.PI : 0));
   }
 
+  /** Where somebody runs `u` metres on from a stop: as near to the kerb as the rest, further in where it bends, or nowhere at the mouth of a road. */
+  function kerbside(stop, u) { for (let left = by(stop); left < by(stop) + 4; left += 0.15) { const spot = beside(stop.lane, stop.s + u, left); if (!kerbs || kerbs.close(spot.x, spot.y) > 0.75) return spot; } return null; }
+  /** Has somebody come round a corner and run for a bus that is on its way in, if there is one at the right distance that hides them. Some get there while its doors are open. */
+  function late(stop, share) {
+    for (const bus of traffic.pool) {
+      const left = bus.journey && bus.at === null && bus.calls?.[bus.next]?.stop === stop.index ? bus.calls[bus.next].s - bus.s : 0;
+      if (left < 25 || left > 140 || bus.speed < 3) continue;
+      if (stop.asked !== bus.journey.id) Object.assign(stop, { asked: bus.journey.id, late: Math.random() < OFTEN * Math.min(1, 0.4 + share) ? SOON[0] + Math.random() * (SOON[1] - SOON[0]) : null });
+      if (stop.late === null) continue;
+      const far = RUNS.speed * (left / 7 + 2 + stop.late), side = Math.random() < 0.7 ? -1 : 1;
+      for (const dir of [side, -side]) {
+        const u = FRONT + dir * far;
+        if (far > 75 || stop.s + u < 2 || stop.s + u > stop.lane.length - 2) continue;
+        const spot = kerbside(stop, u);
+        if (!spot || !sight.hides(spot.x, spot.y)) continue;
+        for (let d = 2; d < far && stop.late !== null; d += 2) if (!kerbside(stop, FRONT + dir * d)) stop.late = null;
+        if (stop.late === null) break;
+        const one = hire(({ manner }) => manner.speed >= NIPPY);
+        stop.late = null;
+        if (!one) return;
+        Object.assign(one, { stop, bus, ride: bus.journey.id, state: "runs", floor: null, u, dir, saw: false, pace: 1, own: { ...one.p.body.manner }, for: 0, n: 0, kept: Math.random() < 0.6 });
+        people.push(one);
+        put(one, spot, spot.yaw + (dir > 0 ? Math.PI : 0));
+        return;
+      }
+    }
+  }
+  /** Goes from a run to a walk or back, `pace` being how much of a run it is. */
+  function strides(one, pace) { one.pace = pace; for (const [k, to] of Object.entries(RUNS)) one.p.body.manner[k] = mix(one.own[k], to, pace); }
+  /** Takes a place in the queue, for whoever is not in it. */
+  function stays(one) { if (!one.stop.waiting.includes(one)) { one.n = one.stop.waiting.length; one.stop.waiting.push(one); } if (one.own) strides(one, 0); Object.assign(one, { state: "waits", u: 0, idle: 0, floor: null }); }
+
   return {
     get folk() { return people.filter((one) => one.state !== "alights" || one.shown).map(({ p }) => ({ x: p.at[0], y: -p.at[2], r: 0.24 })); },
     /** Whoever is about, and whether they are at the door of a bus. */
-    get about() { return people.filter((one) => one.state !== "alights" || one.shown).map((one) => ({ id: `rider ${one.no}`, x: one.p.at[0], y: -one.p.at[2], door: one.state === "boards" || one.state === "alights" })); },
+    get about() { return people.filter((one) => one.state !== "alights" || one.shown).map((one) => ({ id: `rider ${one.no}`, x: one.p.at[0], y: -one.p.at[2], door: one.state === "boards" || one.state === "alights", runs: one.state === "runs" })); },
     /** Whoever is at a stop and the posts of the stops, as shapes for sim/walk.js. */
     get shapes() { return [...this.folk, ...all.map(({ flag: { x, y } }) => ({ x, y, r: 0.08 }))]; },
     get flags() { return all.map(({ flag }) => flag); },
@@ -133,14 +169,16 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
         }
         if (stop.bus && !stop.bus.opens) stop.bus = null;
         const coming = people.some((o) => o.stop === stop && ((o.state === "boards" && !o.past) || (o.state === "alights" && !o.past)));
-        for (const v of here) v.hold = v === bus && coming;
+        // A driver who sees somebody run gives them a moment, most of the time.
+        for (const v of here) v.hold = (v === bus && coming) || people.some((o) => o.bus === v && o.ride && ((o.state === "runs" && o.close && o.kept) || (o.state === "boards" && !o.past)));
+        late(stop, share);
         if ((stop.due -= dt) < 0) { stop.due = (9 + Math.random() * 25) / share; if (stop.waiting.length < (share > 0.5 ? 2 : 1) && !stop.bus) wait(stop); }
       }
       for (const one of [...people]) {
         // Whoever was in the door of a bus when it went has gone with it, and whoever was not is left at the stop.
         if ((one.state === "boards" || one.state === "alights") && !isIn(one)) {
           if (one.state === "boards" ? one.past : !one.shown) { leave(one); continue; }
-          Object.assign(one, one.state === "boards" ? { state: "waits", idle: 0, floor: null } : { state: "leaves", u: MIDDLE, floor: null });
+          if (one.state === "boards") stays(one); else Object.assign(one, { state: "leaves", u: MIDDLE, floor: null });
         }
         const { p, stop } = one, { lane } = stop, near = (q, d = 0.3) => Math.hypot(p.at[0] - q.x, p.at[2] + q.y) < d, to = (q) => [q.x, -q.y];
         if (one.state === "waits") {
@@ -151,9 +189,25 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
           // Up the road for the bus, down at a phone, and back up the road.
           const phone = one.idle % 17 > 8 && near(spot), up = beside(lane, stop.s - 40, 0), b = p.body;
           p.move(dt, { to: to(spot), face: near(spot) ? spot.yaw + Math.PI / 2 + 0.25 : null, look: phone ? false : one.idle % 9 > 5 ? [up.x, ground(up.x, up.y) + 2, -up.y] : null, nod: phone ? 0.5 : 0, hands: phone && b.trunk ? [null, () => ({ at: b.chestAt(0.05, 0.22, 0.3), pole: [0.5, -0.8, 0] })] : null });
+        } else if (one.state === "runs") {
+          const { bus } = one, here = bus.at === stop.index && bus.shown, front = here ? traffic.along(lane, ...Object.values(door(bus, FRONT, 0.6))).s - stop.s : FRONT, left = front - one.u;
+          one.for += dt; one.saw ||= here && bus.opens; one.close = here && Math.abs(left) < 14;
+          if (Math.abs(left) < 0.7 && here && bus.opens) { Object.assign(one, { state: "boards", after: 0, past: false }); continue; }
+          if (bus.journey?.id !== one.ride || (one.saw && !bus.opens) || (!here && bus.calls[bus.next]?.stop !== stop.index) || one.for > 40) { Object.assign(one, { state: "misses", for: 0 }); continue; }
+          const place = (u) => kerbside(stop, u) ?? beside(lane, stop.s + u, by(stop)), guide = place(one.u), dir = Math.sign(left);
+          if (Math.abs(left) > 0.6 && near(guide, 2)) one.u += dir * Math.min(Math.abs(left), RUNS.speed * dt);
+          p.move(dt, { to: to(Math.abs(left) > 0.7 ? place(one.u + dir * Math.min(1.6, Math.abs(left))) : guide), through: Math.abs(left) > 2, speed: RUNS.speed, look: here && Math.abs(left) > 5 ? [bus.shown.x, p.at[1] + 1.8, -bus.shown.y] : null });
+        } else if (one.state === "misses") {
+          // A hand up as it goes, a few more steps, then bent over for breath, and to the end of the queue.
+          const was = (one.for += dt), { shown } = one.bus, gone = shown && one.bus.journey?.id === one.ride && Math.hypot(shown.x - p.at[0], shown.y + p.at[2]) < 70, yaw = p.body.yaw.x, out = smooth(was, 1.9, 2.6) * (1 - smooth(was, 4.6, 5.4));
+          strides(one, Math.max(0, 1 - was / 1.1));
+          p.move(dt, { to: was < 1.3 ? [p.at[0] + Math.sin(yaw) * 1.5, p.at[2] - Math.cos(yaw) * 1.5] : null, through: true, speed: mix(RUNS.speed, 0.7, smooth(was, 0, 1.2)), look: gone && !out ? [shown.x, p.at[1] + 1.8, -shown.y] : false, lean: 0.55 * out, crouch: 0.12 * out, nod: 0.25 * out,
+            hands: [null, was < 1.9 ? (b) => ({ at: b.trunk ? b.chestAt(0.24 + 0.05 * Math.sin(was * 9), 0.62, 0.16) : b.at, pole: [0.9, -0.2, 0] }) : null].map((hand, i) => (out > 0.05 ? (b) => ({ at: b.trunk ? b.joints.knees[i] ? [b.joints.knees[i][0], b.joints.knees[i][1] + 0.1, b.joints.knees[i][2]] : b.at : b.at, pole: [i ? 0.9 : -0.9, -0.2, 0.3] }) : hand)) });
+          if (was > 5.6) stays(one);
         } else if (one.state === "boards") {
           if ((one.after -= dt) > 0) { p.move(dt, {}); continue; }
-          if (!one.bus.opens && !one.past) { Object.assign(one, { state: "waits", idle: 0, floor: null }); continue; } // missed it
+          if (!one.bus.opens && !one.past) { stays(one); continue; } // missed it
+          if (one.pace) strides(one, Math.max(0, one.pace - dt * 2));
           one.floor ??= floorOf(one.bus);
           const outer = door(one.bus, FRONT, 0.55), inner = door(one.bus, FRONT, -0.9);
           one.past ||= near(outer, 0.35);

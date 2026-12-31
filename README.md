@@ -251,8 +251,12 @@ In the town the wet shows the street upside down, drawn a second time at two fif
 do with a rougher mirror. The lamps of the traffic lights would be a pixel or two in it, so `draw/signals.js` adds taller ones on a layer that only that picture has (`ONLY_BELOW`). With reduced motion rain and snow thin out, gusts carry nothing about, single clouds are not
 told apart, and lightning is only heard. Otherwise lightning is a slow glow.
 
-Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. The wind
-takes smoke, leaves and birds.
+Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. In a gust
+of a gale one of them now and then turns inside out, and is pulled back into shape. The wind takes smoke, leaves and birds.
+
+What is fixed at one end stirs with it: awnings and their hems, sacks, menu boards, notices, agents' boards, hanging signs and the netting of a scaffold. `builder().loosely()` in `draw/solids.js` says how far each
+corner may go and where in its swing it is, and `stirred()` in `draw/skylight.js` moves it in the vertex shader: slowly in any wind, and with a rattle in a gale. What stands still costs nothing by it. The shadows
+do not follow, as nothing goes further than an eighth of a metre. Bus shelters and awnings drip for a while after the rain, by the same clock as the puddles.
 
 ## The birds
 
@@ -548,7 +552,8 @@ are wanted and then kept, because their shadows are twins that cannot be taken a
 
 The flock decides what a bird does and counts its hops and pecks; the bird's body decides how that looks. Vehicles lean on
 springs from their own braking and turning. `draw/stops.js` has people at the two stops nearest the seat, where a bus
-pulls in, kneels, opens its doors and waits up to five seconds longer for whoever is getting on.
+pulls in, kneels, opens its doors and waits up to five seconds longer for whoever is getting on. For about one bus in six somebody comes round a corner and
+runs: when they set off is chosen so that they reach the doors as those shut, a little before or a little after, and a driver may wait for them. Whoever misses it puts a hand up, gets their breath back and joins the queue.
 
 Railings are thin panels whose shader works out how much of each pixel the bars cover, so they neither shimmer far off nor
 need a model per bar. Their shadows are the same panels sheared along the ground by the sun, softer the further they fall.
@@ -678,8 +683,10 @@ frame, for the two nearest lamps, and go as a third comes to be as near, so that
 
 Each front opens and shuts at its own hour, and its panes, sign and light on the pavement go with it. Nobody has looked those hours up: `pipeline/hours.mjs` has usual ones
 for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts, and lights more of the pavement than the rest. `isLit()` is the one question to ask of a front.
-No two within forty metres of each other shut in the same five minutes, so that a row of them can be watched going out from a bench. Those marked `roller` have a shutter,
-which comes down in the last three minutes that the lights are on (`closed()`, and `draw/shutters.js`). Windows upstairs come on until half past seven and go out from ten (`awake()`).
+No two within forty metres of each other shut in the same five minutes, so that a row of them can be watched going out from a bench. Each shuts in order: ten minutes (`LOCKS`) before its lights go off the door is locked and its sign goes dark,
+then what stands outside is taken in and the sacks are put out. `isOpen()` says whether anybody can still go in. Those marked `roller` have a shutter,
+which comes down in the last three minutes that the lights are on (`closed()`, and `draw/shutters.js`). Windows upstairs come on until half past seven and go out from ten (`awake()`). `draw/windows.js` tells
+them apart by room: the lamp of a kitchen is whiter, some have their curtains drawn, and in one of six a television flickers, though not with reduced motion.
 Minutes go on past midnight, so that 1500 is one in the morning. The signals and beacons are lit by numbers in the shader (`draw/signals.js`), and throw their colour on the road.
 
 Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw
@@ -807,6 +814,8 @@ that no two days are alike and a day is the same for everybody. All of it is inv
   door belongs to changes out of sight, as before.
 - `sim/refuse.js` works out the round of the lorry from the heaps that are out: up the road from three minutes past five and down it from half past, except after a Sunday. `outAt()` takes the time that a heap goes from there, so heap and lorry agree with nobody looking. `sim/traffic.js` drives it. It pulls in to the
   kerb, waits for its two loaders, and stands still while somebody goes round it, which they do only once the other side is clear.
+- `sim/deliveries.js` has the vans that come after it, some six on a weekday morning and fewer on a Sunday, each with one kind of goods for up to three shops. `dropsOf()` finds where one can stand for each shop: at the kerb, clear of crossings, side roads and
+  bus stops, with a way on foot to the door. `sim/traffic.js` has only one of lorry and van at a time, and the same rules for both. `draw/deliveries.js` has the van, its ramp and its driver, who takes the goods in on a sack truck. A van that nobody is near drives on by its times.
 - `atPub()` says how full the pub is by the hour, the day and the weather, and `draw/inn.js` has people come, go, stand outside and pass behind its windows.
 - Two people are at the works in working hours on weekdays and Saturday mornings, but not in heavy rain or a gale (`draw/works.js`). They come and go out of sight. The same file has the reflectors on cones, barriers and signs, which take their brightness from the headlamps that reach them, in four flat steps.
 

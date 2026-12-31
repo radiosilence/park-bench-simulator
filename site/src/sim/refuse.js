@@ -26,13 +26,19 @@ function ways(world) {
   const places = (world.lived?.comes ?? []).filter(({ k }) => k === "bags"), out = world.routes.slice(0, 2).map((p) => {
     const walks = [...(world.crossings ?? []), ...(world.signals ?? []).flatMap(({ walks }) => walks)].map(({ a, b, wide = 3 }) => ({ ...beside(p, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), half: wide / 2 + 1 })).filter(({ left }) => Math.abs(left) < 9);
     const kerb = p.map(([x, y]) => Math.min(9, Math.abs(world.kerbs?.close(x, y) ?? 2.9))), low = kerb.map((_, i) => Math.max(0, Math.min(MOST, Math.min(...kerb.slice(Math.max(0, i - 3), i + 4)) - TIGHT)));
-    return { p, long: (p.length - 1) * 4, walks, kerb, near: low.map((_, i) => (low[Math.max(0, i - 1)] + low[i] + low[Math.min(low.length - 1, i + 1)]) / 3) };
+    return { p, long: (p.length - 1) * 4, walks, kerb, beside: (x, y) => beside(p, x, y), near: low.map((_, i) => (low[Math.max(0, i - 1)] + low[i] + low[Math.min(low.length - 1, i + 1)]) / 3) };
   });
   const heaps = places.map((one) => { const [a, b] = out.map(({ p }) => beside(p, one.x, one.y)), way = b && b.off < a.off && b.left > 0 ? 1 : a.left > 0 || !b ? 0 : 1, { s, left } = way ? b : a; return { one, way, s, by: left > 2.2 && left < 6 }; });
   const all = { ways: out, heaps, rounds: new Map() };
   known.set(world, all);
   return all;
 }
+/** The two ways through the town, for whatever else stops along them. */
+export const waysOf = (world) => ways(world).ways;
+/** Where a way goes `s` metres along it. */
+export function onWay({ p }, s) { const u = Math.max(0, Math.min(p.length - 1.001, s / 4)), i = Math.floor(u), f = u - i, [ax, ay] = p[i], [bx, by] = p[i + 1]; return { x: ax + (bx - ax) * f, y: ay + (by - ay) * f, yaw: Math.atan2(bx - ax, by - ay) }; }
+/** The least that it is from there to the kerb, `about` so many points on either side. */
+export const reach = ({ kerb }, s, about) => { const u = s / 4, i = Math.max(0, Math.floor(u)), least = (n) => Math.min(...kerb.slice(Math.max(0, n - about), n + about + 1)); return least(i) + (least(i + 1) - least(i)) * (u - i); };
 /** Whether it may stand with its middle `s` metres along: on no crossing, and at no mouth of another road. */
 const stands = ({ walks, kerb }, s) => walks.every((w) => Math.abs(w.s - s) > w.half + LORRY.nose + 0.8) && kerb[Math.round(s / 4)] < 4.6;
 
@@ -59,7 +65,7 @@ export function roundOf(world, evening) {
     }
     const points = [[calls[0].at - calls[0].s / (DRIVES - 1) / 60, 0], ...calls.flatMap(({ s, at, leaves }) => [[at, s], [leaves, s]]), [was.leaves + (road.long - was.s) / (DRIVES - 1) / 60, road.long]];
     after = points.at(-1)[0];
-    return { id: evening * 2 + way, way, calls, points, from: points[0][0], to: after };
+    return { id: evening * 2 + way, way, size: LORRY, calls, points, from: points[0][0], to: after };
   }).filter(Boolean);
   all.rounds.set(evening, runs);
   return runs;

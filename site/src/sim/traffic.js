@@ -1,5 +1,5 @@
 import { bustle } from "./routes.js";
-import { CRAWL, DRIVES, HOPS, LORRY, planned as due, RIDES } from "./refuse.js";
+import { CRAWL, DRIVES, HOPS, planned as due, RIDES } from "./refuse.js";
 import { createSignals } from "./signals.js";
 
 const TICK = 1 / 12, CRUISE = 8.5, WAITS = 7, PATIENCE = 5; // seconds, metres a second, seconds at a stop, and the most that somebody still getting on adds to them
@@ -9,7 +9,7 @@ const PULL = 1.7, BRAKE = 1.5, JERK = 3.2, LEAN = 2.2; // metres a second a seco
 const HARD = 9, NOSE = { bus: 5.3, car: 2.1 }, HALF = { bus: 1.27, car: 0.93 }, BERTH = 0.75, SHORT = 1.3, HORN = 2.6; // the most a brake can do, metres to the front and to the side of each, how much room somebody on foot gets beside and before one, and seconds until a driver says something
 const PATIENT = 14, STAYS = 4; // seconds that a crossing is kept clear for somebody who is standing at it, and that somebody who has come over the road stands there before they are taken to want to go back
 const HANGS = { car: 26, bus: 28 }, SHIFTS = { from: 24, to: 11 }, SPARE = 0.5, ROUND = 5, ONCOMING = { car: 60, bus: 115 }; // metres behind the middle of a lorry at work that either stops, over which it moves out before that and in again after it, that it leaves at the side, metres a second at which it goes by, and how far the other side has to be clear
-const nose = (v) => (v.lorry ? LORRY.nose : v.bus ? NOSE.bus : NOSE.car), half = (v) => (v.lorry ? LORRY.half : v.bus ? HALF.bus : HALF.car);
+const nose = (v) => (v.lorry ? v.run.size.nose : v.bus ? NOSE.bus : NOSE.car), half = (v) => (v.lorry ? v.run.size.half : v.bus ? HALF.bus : HALF.car);
 const FRESH = { speed: 0, pull: 0, wait: 0, held: 0, off: 0, at: null, next: 0, signal: 0, kneels: false, opens: false, hold: false, blocked: false, kept: 0, ended: false, stray: false, skips: false, passes: false, rel: 0, out: 0 };
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -48,7 +48,7 @@ function together(a, b) {
  * have the first `roads`, round and round, and buses any; `height` is the road's. Everybody
  * stops for whoever is on foot in the road, and at `crossings`, { a, b, wide } from kerb to kerb, for whoever waits there. `signals` are the
  * sites of sim/signals.js, at whose lines they wait for the green. A lane's `traffic` is what is on it, and `fleet` every car it has by day.
- * `refuse` of sim/refuse.js has a lorry come in the morning, which is on no lane's list: the rest go round it.
+ * `refuse` is createRounds of sim/deliveries.js, or createRefuse of sim/refuse.js for the lorry alone: it has that come in the morning, and a van now and then after it, which are on no lane's list. The rest go round them.
  */
 export function createTraffic(routes, height, crossings = [], { roads = routes.length, signals: sites = [], refuse = null } = {}) {
   let born = 0;
@@ -192,7 +192,7 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
   function round(v, d) {
     const lane = lanes[v.way], own = lanes[lorry.way], [x, y] = on(own, lorry.s), yaw = heading(own, lorry.s), e = Math.sin(yaw), n = Math.cos(yaw), to = v.s + d;
     // Its whole side has to be cleared, on a road that may bend.
-    const [mx, my] = kept(own, lorry, lorry.s), lefts = [-10, -6, 0, 6, 10].map((u) => whereOn(lane, mx + e * u, my + n * u)?.left ?? 0), out = LORRY.half + SPARE + half(v) - Math.min(...lefts);
+    const [mx, my] = kept(own, lorry, lorry.s), lefts = [-10, -6, 0, 6, 10].map((u) => whereOn(lane, mx + e * u, my + n * u)?.left ?? 0), out = half(lorry) + SPARE + half(v) - Math.min(...lefts);
     if (lane.lines.some((s) => s > v.s && s < to + 26) || lane.stops.some(({ s, site, stage }) => s > v.s && s < to + 26 && signals.light(site, stage) !== "green")) return null;
     if (v.bus && v.calls[v.next]?.s < to + 24) return null;
     if (foot && lane.foot && Math.abs(lane.foot.s - to) < 28) return null;
@@ -234,12 +234,12 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
     const { run } = lorry, call = run.calls[lorry.next], last = run.calls[lorry.next - 1], left = call ? call.s - lorry.s : Infinity, passed = all.some((v) => v.passes), behind = call && minute - run.add > call.at;
     lorry.slow = Math.max(0, Math.min(1, lorry.slow + (call && left < 70 ? TICK : -TICK) / 5));
     if (!call) return passed ? 0 : Math.min(want, DRIVES);
-    if (last && lorry.at === null) want = Math.min(want, call.s - last.s > RIDES || behind ? HOPS : CRAWL);
+    if (last && lorry.at === null && !run.van) want = Math.min(want, call.s - last.s > RIDES || behind ? HOPS : CRAWL);
     if (left < 60) want = Math.min(want, left < 0.25 ? 0 : within(left) + 0.08);
     if (left < 0.4 && lorry.speed < 0.1 && lorry.at === null) Object.assign(lorry, { at: lorry.next, wait: 0 });
     if (lorry.at !== null) {
       lorry.wait += TICK;
-      if ((hurried || minute - run.add >= call.leaves) && lorry.wait > 5 && !passed && !(lorry.busy && lorry.wait < 90)) { lorry.next++; lorry.at = null; }
+      if ((hurried || minute - run.add >= call.leaves) && lorry.wait > 5 && !passed && !(lorry.busy && lorry.wait < (run.van ? 400 : 90))) { lorry.next++; lorry.at = null; }
       return 0;
     }
     return passed ? 0 : want;
@@ -413,7 +413,9 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
     },
     signals,
     /** The lorry, while it is on the road: { way, s, speed, at, next, run, busy, slow }. */
-    get lorry() { return lorry; },
+    get lorry() { return lorry?.run.van ? null : lorry; },
+    /** The van that is on the road, if one is, in the same way. */
+    get van() { return lorry?.run.van ? lorry : null; },
     /** Tells the drivers who is on foot: { x, y }, or nobody. */
     see(who) { foot = who; if (!who) { stood = waits = 0; for (const lane of lanes) { lane.foot = null; lane.lines = []; } } },
     /** Tells them who else is at a crossing or on it: { x, y, waits }, with whether they are still waiting to go over. */
@@ -453,7 +455,7 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
     },
     /** Where a vehicle is shown: { x, y, z, yaw clockwise from north, slope, s along the lane, and how far its front wheels `steer` }. Its heading is that of its two axles. */
     place(lane, v) {
-      const axle = v.lorry ? LORRY.axle : v.bus ? 2.8 : 1.3, s = Math.max(axle, Math.min(lane.length - axle, v.was + (v.s - v.was) * (late / TICK))), [ax, ay, az] = kept(lane, v, s - axle), [bx, by, bz] = kept(lane, v, s + axle), [cx, cy] = kept(lane, v, Math.min(lane.length, s + axle + 1)), yaw = Math.atan2(bx - ax, by - ay), way = Math.atan2(cx - bx, cy - by) - yaw;
+      const axle = v.lorry ? v.run.size.axle : v.bus ? 2.8 : 1.3, s = Math.max(axle, Math.min(lane.length - axle, v.was + (v.s - v.was) * (late / TICK))), [ax, ay, az] = kept(lane, v, s - axle), [bx, by, bz] = kept(lane, v, s + axle), [cx, cy] = kept(lane, v, Math.min(lane.length, s + axle + 1)), yaw = Math.atan2(bx - ax, by - ay), way = Math.atan2(cx - bx, cy - by) - yaw;
       return { s, x: (ax + bx) / 2, y: (ay + by) / 2, z: (az + bz) / 2, yaw, slope: Math.atan2(bz - az, axle * 2), steer: Math.atan2(Math.sin(way), Math.cos(way)) };
     },
   };

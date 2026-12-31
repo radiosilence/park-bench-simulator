@@ -23,7 +23,7 @@ import { placeStops } from "../sim/stops.js";
 import { createTimetable } from "../sim/buses.js";
 import { bustle } from "../sim/routes.js";
 import { kerbside } from "../sim/kerbside.js";
-import { createRefuse } from "../sim/refuse.js";
+import { createRounds } from "../sim/deliveries.js";
 
 const c = (hex) => new THREE.Color(hex);
 const BLACK = c("#2f373d"), CREAM = c("#f3e7cb"), WHITE = c("#ffffff");
@@ -103,15 +103,15 @@ export function createTown(world, plate, palette, casts, { date, calm = false, s
   const painted = createPaint(world, plate, ground);
   group.add(painted);
   if (world.south) group.add(createSouth(world, material, casts, ground));
-  const traffic = createTraffic([...world.routes, ...world.buses.lines], ground, world.crossings, { roads: world.routes.length, signals: world.signals, refuse: world.today && createRefuse(world, world.today.date) }), { lanes } = traffic, halts = placeStops(world, traffic), timetable = createTimetable(world.buses, date);
+  const traffic = createTraffic([...world.routes, ...world.buses.lines], ground, world.crossings, { roads: world.routes.length, signals: world.signals, refuse: world.today && createRounds(world, world.today.date) }), { lanes } = traffic, halts = placeStops(world, traffic), timetable = createTimetable(world.buses, date);
   traffic.serve(timetable, halts);
   if (world.north) group.add(createNorth(world, plate, casts, ground, new Map(halts.map(({ shelter, name }) => [shelter, name]))));
   const lights = createLights(world, plate, casts, ground, { traffic, calm });
   group.add(lights.mesh);
   const { drive: roll } = createVehicles(traffic, { plate, show: (mesh) => { mesh.userData.moves = true; return show(mesh); }, group, calm, routes: world.buses.routes }), folk = Array.from({ length: MOST + WALKERS }, (_, n) => [Math.random() + Math.floor(n / RIDERS.length), riderOf(n)]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
   // Both have some of those that nobody else is dressed like.
-  const stops = createStops({ halts, traffic, timetable, material, casts, group, ground, looks: folk.filter((_, n) => n % 2).slice(0, MOST), calm, sight }), passers = createPassers({ world, traffic, material, casts, group, ground, looks: folk.filter((_, n) => !(n % 2)).slice(0, WALKERS), calm, sight });
-  // Whoever belongs to all of this: the shops, the lorry, the pub and the works.
+  const stops = createStops({ halts, traffic, timetable, material, casts, group, ground, looks: folk.filter((_, n) => n % 2).slice(0, MOST), calm, sight, kerbs: world.kerbs }), passers = createPassers({ world, traffic, material, casts, group, ground, looks: folk.filter((_, n) => !(n % 2)).slice(0, WALKERS), calm, sight });
+  // Whoever belongs to all of this: the shops, the lorry, the vans, the pub and the works.
   const staff = comers && createStaff({ world, traffic, comers, material, casts, group, ground, calm, sight });
 
   // The cat, and which way it is looking.
@@ -131,13 +131,13 @@ export function createTown(world, plate, palette, casts, { date, calm = false, s
   return {
     group, lanes, traffic, timetable, counters, painted, staff,
     /** Whatever drives within `reach` metres of a place, and which way. */
-    driving: (x, y, reach) => [staff?.driving, ...lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus, speed: v.speed, id: `${v.way}-${v.id}` })))].filter((v) => v && Math.hypot(v.x - x, v.y - y) < reach),
+    driving: (x, y, reach) => [...(staff?.driving ?? []), ...lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus, speed: v.speed, id: `${v.way}-${v.id}` })))].filter((v) => v && Math.hypot(v.x - x, v.y - y) < reach),
     /** The stops that have a post of their own, which has a light over it. */
     get flags() { return stops.flags; },
     /** What the traffic lights and beacons near a place throw on the road. */
     glows: (x, y, far) => [...lights.glows(x, y, far), ...(staff?.glows ?? [])],
     /** Whoever is walking by or waiting for a bus. */
-    get folk() { return [...stops.folk, ...passers.shapes, ...(staff?.shapes ?? [])]; },
+    get folk() { return [...stops.folk, ...passers.shapes, ...(staff?.shapes ?? []).filter((o) => !o.pushed)]; },
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
     shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes, ...passers.shapes, ...(staff?.shapes ?? []), ...(comers?.shapes(x, y) ?? [])],
     /** Where every bus is. */
