@@ -9,6 +9,7 @@ import { openingOf } from "./shopfronts.js";
 
 const { clamp } = THREE.MathUtils, smooth = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const BOX = [26, 15, 26]; // metres of falling rain or snow kept round the viewer
+const HIGH = 20; // metres over the ground from which nothing that falls is seen any more
 const PRINTS = 420, STRIDE = 0.37, BLOWN = 170, DRIPS = 240, SPLASHES = 340;
 
 const FLAT = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
@@ -204,8 +205,8 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   /** How far the view has gone from the one that was drawn, in metres and, near enough, radians. */
   const strayed = ({ elements: a }, { elements: b }) => Math.max(Math.hypot(a[12] - b[12], a[13] - b[13], a[14] - b[14]), Math.hypot(a[8] - b[8], a[9] - b[9], a[10] - b[10]));
   function mirror(camera, clock, hidden) {
-    const on = upside && plate.uGround.value.x > 0.12 && camera.position.y - level.y < 6, u = ground.uniforms;
-    u.uPuddleAt.value.set(level.y, on ? 1 : 0);
+    const on = upside && plate.uGround.value.x > 0.12 ? 1 - smooth(camera.position.y - level.y, 6, 26) : 0, u = ground.uniforms;
+    u.uPuddleAt.value.set(level.y, on);
     if (!on) return;
     camera.updateMatrixWorld();
     // It is drawn again on twos like the ripples in it, and in every second frame while the view moves. In between it is
@@ -315,7 +316,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
     draw(camera, clock, dt, { walkers = () => [], driving = [], hidden = [], blind = false } = {}) {
       const { now } = sky;
       seconds = plate.uTime.value;
-      const lift = seat ? camera.position.y - at(camera.position.x, -camera.position.z) : 99, here = seat && lift < 14, slow = calm ? 0.22 : 1;
+      const lift = seat ? camera.position.y - at(camera.position.x, -camera.position.z) : 99, here = seat && lift < HIGH, nigh = 1 - smooth(lift, 9, HIGH), slow = calm ? 0.22 : 1;
       const g = gustNow(seconds, camera.position.x * now.east - camera.position.z * now.north), blows = (now.wind + (now.gust - now.wind) * g) * 0.42, fallen = uniforms.uFallen.value, fall = uniforms.uFall.value;
       const raining = smooth(now.rain, 0.03, 0.3), white = smooth(now.snow, 0.015, 0.15);
       fall.set(now.east * blows, white > raining ? -1.15 : -8.2, -now.north * blows);
@@ -324,7 +325,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       fall.normalize();
       uniforms.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, renderer.domElement.height) * renderer.getPixelRatio();
       ground.uniforms.uRain.value = raining * clamp(0.18 + now.rain / 5, 0, 0.85) * (calm ? 0.4 : 1);
-      const count = (mesh, many) => { mesh.geometry.instanceCount = Math.round(many); mesh.visible = !!here && many >= 1; };
+      const count = (mesh, many) => { mesh.geometry.instanceCount = Math.round(many * nigh); mesh.visible = !!here && many >= 1; };
       count(rain, RAIN * raining * clamp(0.2 + now.rain / 5.5, 0, 1) * (calm ? 0.35 : 1));
       count(splash, LAND * raining * clamp(0.25 + now.rain / 4, 0, 1) * (calm ? 0 : 1));
       count(snow, SNOW * white * clamp(0.25 + now.snow / 1.2, 0, 1) * (calm ? 0.4 : 1));

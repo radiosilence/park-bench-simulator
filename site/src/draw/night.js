@@ -33,15 +33,14 @@ float above = 0.0; // and how high over the ground it is
 float body = 0.0; // 1 for somebody, whom a lamp overhead lights all round
 vec4 poolAt(vec2 at) {
   vec2 n = (at - uPoolNearBox.xy) / uPoolNearBox.zw, rim = min(n, 1.0 - n);
-  return min(rim.x, rim.y) > 0.01 ? textureLod(uPoolsNear, n, 0.0) : textureLod(uPools, (at - uPoolBox.xy) / uPoolBox.zw, 0.0);
+  // Only the near one has the lights of what drives about, so it gives way to the other over some metres.
+  float k = smoothstep(0.01, 0.12, min(rim.x, rim.y));
+  vec4 p = k > 0.0 ? textureLod(uPoolsNear, n, 0.0) : vec4(0.0);
+  return k < 1.0 ? mix(textureLod(uPools, (at - uPoolBox.xy) / uPoolBox.zw, 0.0), p, k) : p;
 }
-/** The light on the ground itself, where close by things throw shadows in it. */
-vec4 groundPoolAt(vec2 at) {
-  float k = uPoolCloseAt.w > 0.0 ? uPoolCloseAt.w * (1.0 - smoothstep(uPoolCloseAt.z - 3.5, uPoolCloseAt.z, distance(at, uPoolCloseAt.xy))) : 0.0;
-  if (k <= 0.0) return poolAt(at);
-  vec4 p = textureLod(uPoolsClose, (at - uPoolCloseBox.xy) / uPoolCloseBox.zw, 0.0);
-  return k < 1.0 ? mix(poolAt(at), p, k) : p;
-}
+/** How far the ground at a place is lit by the finer map, where close by things throw shadows. */
+float closeTo(vec2 at) { return uPoolCloseAt.w > 0.0 ? uPoolCloseAt.w * (1.0 - smoothstep(uPoolCloseAt.z - 3.5, uPoolCloseAt.z, distance(at, uPoolCloseAt.xy))) : 0.0; }
+float steps(float level, float w) { return 0.5 * smoothstep(0.22 - w, 0.22 + w, level) + 0.42 * smoothstep(0.56 - w, 0.56 + w, level); }
 /** The same paper after dark: \`c\`is how the last of the day leaves it, and lamplight is laid on in flat steps with cut edges. */
 vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.82, 0.98, 1.34), 0.6 * uNight);
@@ -56,9 +55,13 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   }
   if (uLamps <= 0.0) return c;
   vec2 at = vec2(world.x, -world.z) + vec2(faces.x, -faces.z) * 0.5;
-  vec4 p = dot(faces, faces) > 0.0 ? poolAt(at) : groundPoolAt(at);
-  float level = p.a - max(0.0, above - 3.2) * 0.13, w = clamp(fwidth(level), 0.002, 0.1);
-  if (level <= 0.02) return c;
+  float k = dot(faces, faces) > 0.0 ? 0.0 : closeTo(at);
+  vec4 q = k > 0.0 ? textureLod(uPoolsClose, (at - uPoolCloseBox.xy) / uPoolCloseBox.zw, 0.0) : vec4(0.0), p = k < 1.0 ? poolAt(at) : q;
+  float level = p.a - max(0.0, above - 3.2) * 0.13, w = clamp(fwidth(level), 0.002, 0.1), v = clamp(fwidth(q.a), 0.002, 0.1);
+  // Where one map gives way to the other it is their two pictures that are mixed: the light has only two steps, and all of a shadow would take one at once.
+  vec3 nigh = k > 0.0 && k < 1.0 && q.a > 0.02 ? mix(c, max(c, paper * q.rgb / q.a), steps(q.a, v) * uLamps) : c;
+  if (k >= 1.0) k = 0.0;
+  if (level <= 0.02) return mix(c, nigh, k);
   vec3 hue = p.rgb / p.a;
   float side = 1.0 - smoothstep(0.35, 0.75, faces.y);
   if (side > 0.0 && dot(faces, faces) > 0.0) {
@@ -66,8 +69,7 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
     vec2 to = vec2(poolAt(at + vec2(1.25, 0.0)).a - poolAt(at - vec2(1.25, 0.0)).a, poolAt(at + vec2(0.0, 1.25)).a - poolAt(at - vec2(0.0, 1.25)).a);
     level *= mix(1.0, smoothstep(-0.25, 0.1, dot(normalize(to + 1e-5), normalize(vec2(faces.x, -faces.z) + 1e-5))), side * smoothstep(0.01, 0.04, length(to)) * (1.0 - 0.85 * body));
   }
-  float s = 0.5 * smoothstep(0.22 - w, 0.22 + w, level) + 0.42 * smoothstep(0.56 - w, 0.56 + w, level);
-  return mix(c, max(c, paper * hue), s * uLamps);
+  return mix(mix(c, max(c, paper * hue), steps(level, w) * uLamps), nigh, k);
 }`;
 
 const HUES = { lamp: SODIUM, front: WINDOW, cold: COLD };
@@ -128,7 +130,7 @@ export const nightUniforms = () => ({ uNight: { value: 0 }, uBlind: { value: 0 }
 
 /** Keeps the map of light, and turns the day down. `town` is null where there are no lamps. */
 export function createNight(renderer, world, plate, palette, town) {
-  const NIGHT = town ? TOWN : DARK, tone = new THREE.Color(), ink = palette.ink.clone(), glow = palette.glow.clone(), fixed = town ? lampsOf(world) : [], brush = town ? painter(2048) : null;
+  const NIGHT = town ? TOWN : DARK, tone = new THREE.Color(), ink = palette.ink.clone(), glow = palette.glow.clone(), fixed = town ? lampsOf(world) : [], [brush, second] = town ? [painter(2048), painter(2048)] : []; // the first keeps the lamps that stand still from one picture to the next
   const sheet = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const passing = [];
   let far = null, near = null, close = null, shops = -1, burns = false, minute = 0;
@@ -178,8 +180,8 @@ export function createNight(renderer, world, plate, palette, town) {
       plate.uStrong.value += strong * power;
       plate.uSunTint.value.lerp(MOON, power);
     },
-    /** Paints the light round the eye, with whatever is driving about in it and whatever else `glows`. */
-    draw(at, glows = [], up = Infinity) {
+    /** Paints the light round the eye, `dt` seconds after the last time, with whatever is driving about in it and whatever else `glows`. */
+    draw(at, glows = [], up = Infinity, dt = 0) {
       const lit = !!town && plate.uLamps.value > 0;
       if (burns && !lit) close?.rest();
       burns = lit;
@@ -203,8 +205,8 @@ export function createNight(renderer, world, plate, palette, town) {
       brush.paint(renderer, near, plate.uPoolNearBox.value);
       plate.uPools.value = far.target.texture;
       plate.uPoolsNear.value = near.texture;
-      close?.draw(at.x, -at.z, up, brush, burning, passing);
+      close?.draw(at.x, -at.z, up, second, burning, passing, dt);
     },
-    dispose() { close?.dispose(); far?.target.dispose(); near?.dispose(); brush?.dispose(); },
+    dispose() { close?.dispose(); far?.target.dispose(); near?.dispose(); brush?.dispose(); second?.dispose(); },
   };
 }

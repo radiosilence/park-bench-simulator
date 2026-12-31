@@ -80,6 +80,8 @@ uniform sampler2D uNearA, uNearB, uFarA, uFarB;
 uniform vec4 uNearBox; // corner, extent
 uniform vec4 uMetres, uDeepest; // what a height of 1 in the texture is in metres, and what one of 0 is
 uniform vec3 uNearSpot; // who it is fine for, and how far round them
+uniform float uNearOn; // how far whatever is drawn closely round them is there at all: it comes as the view comes down to it
+uniform float uLaidOn; // the same of the fine shade and the fine plan of the ground, which are seen from above too and are away only while they are laid elsewhere
 uniform vec2 uWorld;
 uniform vec4 uEver; // the crown of a tree that keeps its leaves, and how far it reaches
 uniform float uBlend, uLeaf; // uLeaf: how much leaf the season has left on the trees
@@ -91,7 +93,7 @@ ${LIGHT_GLSL}
 
 vec4 shadeHeights(vec2 at) {
   vec2 n = (at - uNearBox.xy) / uNearBox.zw, off = abs(at - uNearSpot.xy);
-  float fine = (uNearSpot.z - max(off.x, off.y)) / 3.0;
+  float fine = min(1.0, (uNearSpot.z - max(off.x, off.y)) / 3.0) * uLaidOn;
   vec4 s = vec4(0.0);
   if (fine < 1.0) s = mix(texture(uFarA, at / uWorld), texture(uFarB, at / uWorld), uBlend);
   return (fine > 0.0 ? mix(s, mix(texture(uNearA, n), texture(uNearB, n), uBlend), min(fine, 1.0)) : s) * uMetres + uDeepest;
@@ -179,7 +181,7 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
     uField: { value: field }, uNoise: { value: noise }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null }, uMetres: steps, uDeepest: floor,
     uNearBox: { value: new THREE.Vector4(0, 0, NEAR_SPAN, NEAR_SPAN) }, uWorld: { value: material.uniforms.uWorld.value },
     uBlend: { value: 0 }, uLeaf: { value: 1 }, uEver: { value: new THREE.Vector4(0, -99, 0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
-    uNearSpot: { value: new THREE.Vector3(0, 0, REACH) }, uCoins: { value: new THREE.Vector2() },
+    uNearSpot: { value: new THREE.Vector3(0, 0, REACH) }, uNearOn: { value: 1 }, uLaidOn: { value: 1 }, uCoins: { value: new THREE.Vector2() },
   };
 
   const side = new THREE.Vector3(), up = new THREE.Vector3(), moved = new THREE.Vector3();
@@ -210,6 +212,16 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
     return slot;
   }
 
+  /** The coins turn about a point near by, and stay where they are when it moves. */
+  function carry(x, y, z) {
+    const { uAnchor: { value: anchor }, uCoins: { value: coins }, uSunDir: { value: sun } } = uniforms;
+    side.set(-sun.z, 0, sun.x).normalize();
+    up.crossVectors(sun, side);
+    moved.set(x, z, -y).sub(anchor);
+    coins.x += moved.dot(side); coins.y += moved.dot(up);
+    anchor.set(x, z, -y);
+  }
+
   return {
     uniforms, field,
 
@@ -224,15 +236,21 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
       nearestEver(x, y);
       for (const slot of slots.near) slot.key = null;
     },
+    /** Has the fine window worked out for another place, a slice in each call of `show`, and moves it there in one go once it is whole. Nothing of it shows meanwhile. */
+    bring(x, y, z) {
+      coming ??= spare ?? { slots: three(near), corner: new THREE.Vector2() };
+      spare = null;
+      coming.corner.set(Math.round(x) - NEAR_SPAN / 2, Math.round(y) - NEAR_SPAN / 2);
+      for (const slot of coming.slots) slot.key = null;
+      carry(x, y, z);
+      uniforms.uNearSpot.value.set(x, y, REACH);
+      nearestEver(x, y);
+    },
+    get coming() { return !!coming; },
     /** Takes the fine window along with somebody on foot. The next one is worked out ahead of them, a slice in each call of `show`. */
     follow(x, y, z) {
-      const { uAnchor: { value: anchor }, uCoins: { value: coins }, uNearSpot: { value: spot }, uSunDir: { value: sun } } = uniforms;
-      // The coins turn about a point near by, and stay where they are when it moves.
-      side.set(-sun.z, 0, sun.x).normalize();
-      up.crossVectors(sun, side);
-      moved.set(x, z, -y).sub(anchor);
-      coins.x += moved.dot(side); coins.y += moved.dot(up);
-      anchor.set(x, z, -y);
+      const { uNearSpot: { value: spot } } = uniforms;
+      carry(x, y, z);
       const off = [x - corner.x, y - corner.y].map((v) => v - NEAR_SPAN / 2), far1 = Math.max(...off.map(Math.abs));
       spot.set(x, y, Math.max(0, Math.min(REACH - far1, spot.z + 0.05)));
       if (far1 > AHEAD && !coming) {

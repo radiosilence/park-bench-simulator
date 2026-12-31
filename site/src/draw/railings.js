@@ -60,7 +60,7 @@ export function createRailings(world, plate, ground) {
         if (a < 0.01) discard;
         // The far side of a round bar is out of the sun, so a sheet of them is part one tone and part the other.
         float ink = max(shadeInk(vWorld, max(0.0, vWorld.y - ground)), vAt.y < -0.5 ? 0.0 : 0.5 + 0.5 * dot(normalize(uSunDir.xz), v));
-        if (d < 60.0) ink = max(ink, midInk(vWorld));
+        if (d < uMidFar) ink = max(ink, midInk(vWorld));
         vec3 paper = weathered(mix(uBlack, uSteel, mod(vKind, 2.0)), vAt.y < -0.5 ? vec3(0.0, 1.0, 0.0) : vec3(-v.x, 0.0, -v.y), vWorld, 1.0);
         gl_FragColor = vec4(plate(paper, ink, hazeSmooth(d)), a);
       }`,

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { heightAt } from "../sim/world.js";
 
-const { smoothstep } = THREE.MathUtils;
+const { smoothstep, clamp } = THREE.MathUtils;
 const REACH = 16, SIZE = 1024; // metres from the middle of the map to its edge, and its texels
 const STEP = 2.5; // metres somebody goes before what stands still is painted again
 const HEAD = 6.45; // the height of the light, just under the lamp and its arm, which so throw no shadow
@@ -50,8 +50,8 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
         p = modelMatrix * p;
         vec2 at = vec2(p.x, -p.z);
         float ground = texture(uField, at / uWorld).r, high = uLamp.z - ground, left = uLamp.z - max(p.y, ground);
-        // What is above the lamp has nothing left, and is cut off with whatever else is behind the eye.
-        gl_Position = vec4((uLamp.xy * left + (at - uLamp.xy) * high - uBox.xy * left) / uBox.zw * 2.0 - left, 0.0, left);
+        // Whatever is above the lamp is cut off as if it were behind the eye, and so is what is a hand below it: its shadow has no end, and one corner of that may darken all of the map.
+        gl_Position = vec4((uLamp.xy * left + (at - uLamp.xy) * high - uBox.xy * left) / uBox.zw * 2.0 - left, left - 0.24, left);
       }`,
     fragmentShader: "uniform vec4 uKeeps; void main() { gl_FragColor = uKeeps; }",
   });
@@ -59,8 +59,8 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
   const pool = whole({ uBox: { value: new THREE.Vector4() }, uLies: { value: new THREE.Vector4() }, uSize: { value: new THREE.Vector3() } }, `uniform vec4 uBox, uLies; uniform vec3 uSize;
     void main() { vec2 d = uBox.xy + vAt * uBox.zw - uLies.xy; gl_FragColor = vec4(uSize.z * max(0.0, 1.0 - length(vec2(dot(d, vec2(uLies.w, -uLies.z)), dot(d, uLies.zw)) / uSize.xy)), 1.0, 0.0, 1.0); }`);
   const add = whole({ uFrom: { value: scratch.texture }, uAs: { value: new THREE.Vector4() } }, `uniform sampler2D uFrom; uniform vec4 uAs; ${SPREAD} void main() { vec2 p = spread(uFrom, vAt).rg; gl_FragColor = uAs * p.r / max(p.g, 0.01) * cut(p.gg).r; }`, { ...most, transparent: true });
-  const join = whole({ uRest: { value: null }, uPair: { value: null }, uMask: { value: mask.texture }, uHue: { value: hue } }, `uniform sampler2D uRest, uPair, uMask; uniform vec3 uHue; ${SPREAD}
-    void main() { vec2 two = textureLod(uPair, vAt, 0.0).rg * cut(spread(uMask, vAt).rg); gl_FragColor = max(textureLod(uRest, vAt, 0.0), vec4(uHue, 1.0) * max(two.r, two.g)); }`);
+  const join = whole({ uRest: { value: null }, uPair: { value: null }, uMask: { value: mask.texture }, uHue: { value: hue }, uPress: { value: new THREE.Vector2() } }, `uniform sampler2D uRest, uPair, uMask; uniform vec3 uHue; uniform vec2 uPress; ${SPREAD}
+    void main() { vec2 two = textureLod(uPair, vAt, 0.0).rg * mix(vec2(1.0), cut(spread(uMask, vAt).rg), uPress); gl_FragColor = max(textureLod(uRest, vAt, 0.0), vec4(uHue, 1.0) * max(two.r, two.g)); }`);
   const quad = (material) => { const m = new THREE.Mesh(shape, material); m.frustumCulled = m.matrixWorldAutoUpdate = false; m.renderOrder = -1; return m; };
   const quads = { pool: quad(pool), add: quad(add), join: quad(join) }, scene = new THREE.Scene(), eye = new THREE.Camera(), ball = new THREE.Sphere(), tint = new THREE.Color();
   scene.matrixWorldAutoUpdate = false;
@@ -98,7 +98,18 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
   const aim = (material, lamp, to) => { material.uniforms.uLamp.value.set(lamp.x, lamp.y, lamp.z); material.uniforms.uBox.value.copy(to); };
 
   const sheets = [scratch, mask, out, ...layers.flatMap((l) => [l.rest, l.pair])];
-  let front = 0, work = null, stale = true, strength = 0;
+  let front = 0, work = null, stale = true, strength = null;
+  const pressed = new Map();
+  /**
+   * How dark the shadows are that a lamp gives to whatever moves. They go as another lamp comes to be as near as it, and come by degrees, so that nobody's
+   * shadow is seen to leap from one side to the other.
+   */
+  function press(pair, x, y, dt) {
+    const far = (l) => Math.hypot(l.x - x, l.y - y), next = heads.reduce((d, l) => (pair.includes(l) ? d : Math.min(d, far(l))), Infinity), first = !pressed.size;
+    for (const l of pressed.keys()) if (!pair.includes(l)) pressed.delete(l);
+    const [a = 0, b = 0] = pair.map((l) => { const to = clamp((next - far(l)) / 4, 0, 1), was = pressed.get(l) ?? (first ? to : 0), k = was + clamp(to - was, -dt / 0.4, dt / 0.4); pressed.set(l, k); return k; });
+    join.uniforms.uPress.value.set(a, b);
+  }
   /** What stands still within reach of the map, ready to be pressed. */
   function standing(x, y) {
     const list = [];
@@ -136,15 +147,17 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
       this.rest();
     },
     /** Gives back what the maps take up, until there is a lamp lit again. */
-    rest() { for (const t of sheets) t.dispose(); for (const l of layers) l.x = l.y = Infinity; work = null; },
+    rest() { strength = null; pressed.clear(); for (const t of sheets) t.dispose(); for (const l of layers) l.x = l.y = Infinity; work = null; },
     /** Paints what stands still afresh. */
     again() { stale = true; },
     /**
      * Paints the light round (x, y), or goes on with it, for an eye `up` metres over the ground. `lights` are the lamps that are lit,
-     * and `passing` whatever light goes about, both as a `brush` of draw/night.js takes them.
+     * and `passing` whatever light goes about, both as a `brush` of draw/night.js takes them. It is `dt` seconds since the last.
      */
-    draw(x, y, up, brush, lights, passing) {
-      strength = 1 - smoothstep(up, 4, 9);
+    draw(x, y, up, brush, lights, passing, dt) {
+      // An eye that comes down or goes up takes only a few frames over it, so it goes by the time as well as by the height.
+      const full = up < 5 ? 1 : 0, was = strength ?? full;
+      strength = Math.min(1 - smoothstep(up, 5, 14), was + clamp(full - was, -dt / 0.25, dt / 0.6));
       plate.uPoolCloseAt.value.set(x, y, REACH - STEP, strength);
       if (!strength) return;
       const auto = renderer.autoClear, before = renderer.getRenderTarget(), alpha = renderer.getClearAlpha();
@@ -158,6 +171,7 @@ export function createLamplit(renderer, plate, lamps, { world, casts, seats, tru
         if (!work.steps.length) { front = 1 - front; work = null; }
       }
       const { box: to, pairOf, rest, pair } = layers[front], going = [];
+      press(pairOf, x, y, dt);
       if (pairOf.length) {
         const moving = casts.meshes().filter((mesh) => { if (!moves(mesh) || !shown(mesh)) return false; mesh.updateWorldMatrix(true, false); return within(mesh, x, y, CLOSE); });
         if (seats.sitter.visible) { seats.sitter.updateWorldMatrix(true, true); seats.sitter.traverseVisible((o) => { if (o.isMesh) moving.push(o); }); }

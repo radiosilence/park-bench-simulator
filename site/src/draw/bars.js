@@ -39,7 +39,7 @@ float fineness(vec3 world) { vec3 w = fwidth(world); return max(w.x, max(w.y, w.
 /** The shadow of the railings about the seat on anything that stands near them, where a pixel is fine metres wide. */
 float railInk(vec3 world, float fine) {
   float flat_ = length(uSunDir.xz), ink = 0.0;
-  if (uSunDir.y < 0.02) return 0.0;
+  if (uSunDir.y < 0.02 || uNearOn <= 0.0) return 0.0;
   for (int i = 0; i < uRailCount; i++) {
     mat4 r = uRails[i];
     vec2 from = world.xz - r[0].xy, along = r[0].zw;
@@ -52,7 +52,7 @@ float railInk(vec3 world, float fine) {
     float s = max(abs(across) / flat_, 0.03), blur = 0.0093 * t;
     ink = max(ink, railing(at, r[2], r[3].x, 1.0 / s, abs(dot(uSunDir.xz, along)) / flat_ / s, 0.024, 1.0, true, max(vec2(blur / s, blur / flat_), vec2(fine))));
   }
-  return ink * mix(0.1, 1.0, lightHere(world));
+  return ink * uNearOn * mix(0.1, 1.0, lightHere(world));
 }`;
 
 /** Ends of a railing: nothing, a post, the taller post of a way in, or the edge of a gate. */

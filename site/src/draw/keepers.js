@@ -68,7 +68,8 @@ export function createKeepers({ world, comers, doors, ...made }) {
 
   return {
     get shapes() { return crew.shapes; },
-    /** `at` is the eye, `seen` as for createHands, `about` whoever else is on the pavement, and `within` says which shop somebody is looking out of. */
+    get about() { return crew.about; },
+    /** `at` is the place that is looked at, `seen` as for createHands, `about` whoever else is on the pavement, and `within` says which shop somebody is looking out of. */
     move(dt, { at, seen, about, within, fair }) {
       eye = at; others = about; closed = (shop) => within === shop;
       if (comers.turns !== turn) { turn = comers.turns; for (const who of crew.all) if (who.on) crew.stop(who); }

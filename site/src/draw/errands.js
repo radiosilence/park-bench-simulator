@@ -77,7 +77,7 @@ export function createHands({ material, casts, group, ground, calm }, looks, see
       return one;
     },
     /** Has somebody begin at a place with a `task`. */
-    start(one, [x, y], yaw, task) { one.p.place(x, -y, yaw); one.on = true; one.task = task; },
+    start(one, [x, y], yaw, task) { one.p.place(x, -y, yaw); one.on = true; one.hidden = one.enters = false; one.task = task; },
     stop(one) { one.on = false; one.task = null; one.p.things.load = null; one.p.show(false); },
     /** Moves them all on by `dt` seconds. `seen` says whether somebody can be made out, or their shadow. */
     move(dt, seen) {
@@ -85,12 +85,15 @@ export function createHands({ material, casts, group, ground, calm }, looks, see
         if (!one.on) continue;
         const { value, done } = one.task.next(dt);
         if (done) { this.stop(one); continue; }
+        one.hidden = value === HIDDEN;
         const [x, , z] = one.p.at;
-        one.p.show(value !== HIDDEN && seen(x, -z));
-        if (dt > 0 && value !== HIDDEN) one.p.move(dt, value);
+        one.p.show(!one.hidden && seen(x, -z));
+        if (dt > 0 && !one.hidden) one.p.move(dt, value);
       }
     },
-    /** Each of them who is out, as a shape for whoever is on foot. */
+    /** Each of them who is out, and whether they are at a door. */
+    get about() { return all.flatMap((one, id) => (one.on && !one.hidden ? [{ id, x: one.p.at[0], y: -one.p.at[2], door: one.enters }] : [])); },
+    /** The same, as shapes for whoever is on foot. */
     get shapes() { return all.filter((one) => one.on && one.p.mesh.visible).map(({ p }) => ({ x: p.at[0], y: -p.at[2], r: 0.24 })); },
   };
 }
@@ -128,6 +131,8 @@ export function* bend(one, yaw, change, low = 1) {
 export function* through(one, { door, from: before }, out, { doors, others }) {
   const inside = [door.at[0] - door.out[0] * IN, door.at[1] - door.out[1] * IN];
   if (out) one.p.place(inside[0], -inside[1], door.yaw); else yield* walk(one, [before], { others });
+  one.enters = true;
   const steps = walk(one, [out ? before : inside], { stop: 0.15 });
   for (let dt = 0, step; !(step = steps.next(dt)).done;) { doors.hold(door); dt = yield step.value; }
+  if (out) one.enters = false;
 }

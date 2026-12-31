@@ -289,8 +289,8 @@ mentions them and they are worth nothing.
 A fright spreads from bird to bird. In the air each one keeps its place about a point that flies ahead, later the further
 back it is, so the crowd stretches as it turns; they come down by twos and threes, the last well after the first. They go
 by the seconds that pass, and after a jump of the clock or a reload they are at one place or the other. Reduced motion
-keeps them on foot. All of them are one mesh, posed on the graphics card. In the view from above theirs are the only
-shadows drawn into the wide depth map.
+keeps them on foot. All of them are one mesh, posed on the graphics card. Like everybody else's, their
+shadows fade as the eye goes up.
 
 `PIGEONS` in `pipeline/greens.mjs` says which green and roof they have, by a point in each, and where the seed is. The roof
 is drawn from `HIPPED` there by `sim/roofs.js`, which also gives the ridge, hips and gutters they sit along. The regulars
@@ -427,14 +427,30 @@ camera is in that frame:
 - Somebody from `createPerson` (`draw/people.js`) has half as many sides to every round part beyond 15 m, and is not drawn
   outside the picture. Their things go through `skinner` (`draw/skin.js`), which makes both shapes from the same lines.
 - What is only wanted close by (blades of grass, sprays of leaves, whole twigs, solid railings, the fine plan of the ground,
-  the fine shade, the two shadow maps) is laid out round one place. `stage.settle(seat)` does so all at once for a bench.
-  `stage.follow(x, y)` takes it along with somebody on foot, a little in each frame. A tile, a tree or a blade is the same
-  whichever way it was come to, and thins out before its edge, so that nothing appears.
+  the fine shade, the two shadow maps) is laid out round one place. `stage.follow(x, y)` takes it along with somebody on
+  foot, a little in each frame, and `stage.settle(seat, true)` prepares it round a bench in the same way while the eye is
+  still high up. A tile, a tree or a blade is the same whichever way it was come to.
 - Chrome on a Mac keeps fewer than 96 pipelines: one for each shader, layout of corners and kind of sheet it is drawn on. A frame that
   asks for more has them made again every time, which cost 4 ms at a bench in the rain at night. So the street in the wet is
   drawn on the same kind of sheet as the picture (`SHEET` in `draw/plate.js`), and a new thing should share a material where it can.
 
 New work should keep to that: no list of things near a seat, and nothing measured from one except the sitter's own.
+
+Nothing may be seen to appear, vanish or change shape. `test/steady.test.mjs` walks the street, and goes down to a bench and up again, and
+fails if a patch of the picture larger than its limit changes in one frame without the eye having caused it, or if somebody or a vehicle comes from
+nowhere in plain sight. To stay within it:
+
+- What has a near and a far version shows both over a stretch of distance, in which one takes the place of the other a part at a
+  time (`grown` in `draw/grown.js`). It goes by the distance from the eye, so it is the same from above.
+- What is laid out round one place multiplies its share by `uLaidOn`, which is 0 only while it is laid out round another. What is only
+  for an eye near the ground (the shadow maps, tufts) takes `uNearOn`, which falls to 0 as the eye goes up as well. A new place is laid out
+  by the `parts` of each thing, on which `stage.draw` spends a few milliseconds a frame, from when its bench is marked from above.
+- `stage.way(from, to)` opens the crowns along the way that the eye is taken, before it gets there, and closes them behind it.
+- A whole thing that has to come or go gets `solidMaterial(plate, { fades: true })` and is shown by degrees with `thin` (`draw/plate.js`).
+- People and vehicles ask `sight.hides(x, y, { tall, wide })` (`sim/sight.js`, `draw/sight.js`) before they turn up or leave. It is true
+  behind a building or beyond clear sight, whichever way the eye is turned. Until then they keep walking (`onward` in `sim/strollers.js`).
+- Everything has its true size from above. The signs over the benches are what is clicked there.
+
 Before the first picture everything is drawn once, seen or not, an eighth of it at a time (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
 ready when it is first used, and that would otherwise hold up a later frame.
 
@@ -658,7 +674,7 @@ the light up for each pixel and prints it in two flat steps, so the number of la
 
 Street lamps throw shadows on the ground close by (`draw/lamplit.js`), in a third map of 32 m round whoever is there, which the ground alone reads instead of the other two. Benches, posts, trunks, bins and
 the like are pressed flat on to it away from each lamp, one lamp a frame, and again only after a metre or so of walking. People, buses, cars and the sitter are pressed on to it in every
-frame, for the two nearest lamps. Railings throw none, since their bars are thinner than what the map can hold, and nothing but the ground is shaded, so a shadow does not climb a wall.
+frame, for the two nearest lamps, and go as a third comes to be as near, so that none leaps from one lamp to the next. Railings throw none, since their bars are thinner than what the map can hold, and nothing but the ground is shaded, so a shadow does not climb a wall.
 
 Each front opens and shuts at its own hour, and its panes, sign and light on the pavement go with it. Nobody has looked those hours up: `pipeline/hours.mjs` has usual ones
 for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts, and lights more of the pavement than the rest. `isLit()` is the one question to ask of a front.

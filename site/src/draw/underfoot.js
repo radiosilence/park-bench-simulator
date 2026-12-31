@@ -8,14 +8,14 @@ uniform sampler2D uFarPlan, uNearPlan; // the fine one goes round and round, and
 uniform vec3 uPlanSpot; // them, and how far off its edge is
 uniform sampler2D uPuddle; // the street upside down, as draw/weather.js draws it
 uniform mat4 uPuddleMatrix;
-uniform vec2 uPuddleAt; // the height it is drawn for, and whether there is one
+uniform vec2 uPuddleAt; // the height it is drawn for, and how much of it is shown, which is none from high up
 uniform float uRain;
 uniform vec3 uDip; // where paving has sunk, and how far across
 
 /** What a point of the ground is made of, as draw/ground.js paints it. */
 vec3 planOf(vec2 at) {
   vec2 off = abs(at - uPlanSpot.xy);
-  float fine = (uPlanSpot.z - max(off.x, off.y)) / 3.0;
+  float fine = min(1.0, (uPlanSpot.z - max(off.x, off.y)) / 3.0) * uLaidOn;
   vec3 plan = vec3(0.0);
   if (fine < 1.0) plan = texture(uFarPlan, at / max(uWorld.x, uWorld.y)).rgb;
   return fine > 0.0 ? mix(plan, texture(uNearPlan, at / ${PLAN_SPAN.toFixed(1)}).rgb, min(fine, 1.0)) : plan;

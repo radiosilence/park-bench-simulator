@@ -2257,7 +2257,7 @@ test("what is there for the day is there again as well: the works, the sacks of 
 });
 
 test("nothing of a place is left on the graphics card when another takes its turn", { skip, timeout: 90000 }, async () => {
-  const shop = loadPlace("catford").shops.findIndex((s) => s.room === "pub"), held = () => h.read("(({ geometries, textures }) => [geometries, textures])(game.renderer.info.memory)");
+  const shop = loadPlace("catford").shops.findIndex((s) => s.room === "pub"), held = () => h.read("(({ geometries, textures }) => { let folk = 0; game.stage.scene.traverse((o) => { if (o.isSkinnedMesh && game.renderer.properties.get(o.skeleton.boneTexture ?? {}).__webglInit) folk++; }); return [geometries - folk, textures - folk]; })(game.renderer.info.memory)"); // whoever has been in view has a shape and a texture of their own, and how many have is chance
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-12-30&t=18:00&sky=clear&calm&view=counter&ask=pint&asked=14&shop=${shop}`, "window.game?.frames > 5 && !!game.foot?.in");
   const seen = [];
   for (let k = 0; k < 3; k++) {

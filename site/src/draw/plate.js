@@ -49,7 +49,7 @@ export function createPlate(shade, palette, light, hazy = 1) {
     ...shade.uniforms, ...light, ...nightUniforms(), ...throughUniforms(),
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uSmallOn: { value: 1 }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uMidFar: { value: 90 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
-    uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uAwake: { value: 0 }, uHour: { value: 720 }, uCoal: { value: 0 },
+    uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uAwake: { value: 0 }, uHour: { value: 720 }, uThere: { value: 1 }, uWayLow: { value: new THREE.Vector3() }, uWayHigh: { value: new THREE.Vector3(0, 1, 0) }, uWayOn: { value: 0 }, uCoal: { value: 0 },
   };
 }
 
@@ -81,7 +81,7 @@ float smallInk(vec3 world) {
   vec3 u = (floor(p.x) + 0.5 + vec3(-2.0 + 1.0 / w.x, 0.0, 1.0 + f.x / w.z)) / size.x, v = (floor(p.y) + 0.5 + vec3(-2.0 + 1.0 / h.x, 0.0, 1.0 + f.y / h.z)) / size.y;
   float sum = 0.0;
   for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) sum += w[i] * h[j] * texture(uSmall, vec3(u[i], v[j], q.z - 0.0008));
-  return smoothstep(0.25, 0.75, sum / 16.0) * uSmallOn * mix(0.1 * min(1.0, uStrong * 12.0), 1.0, lightHere(world));
+  return smoothstep(0.25, 0.75, sum / 16.0) * uSmallOn * uNearOn * mix(0.1 * min(1.0, uStrong * 12.0), 1.0, lightHere(world));
 }
 
 float midInk(vec3 world) {
@@ -92,7 +92,7 @@ float midInk(vec3 world) {
   vec2 lo = (floor(p) - 0.5 + 1.0 / a) / size, hi = (floor(p) + 1.5 + f / b) / size;
   float z = q.z - 0.0011, sum = a.x * a.y * texture(uMid, vec3(lo, z)) + b.x * a.y * texture(uMid, vec3(hi.x, lo.y, z)) + a.x * b.y * texture(uMid, vec3(lo.x, hi.y, z)) + b.x * b.y * texture(uMid, vec3(hi, z));
   vec2 rim = min(q.xy, 1.0 - q.xy);
-  return smoothstep(0.25, 0.75, sum / 9.0) * smoothstep(0.0, 0.04, min(rim.x, rim.y)) * mix(0.1 * min(1.0, uStrong * 12.0), 1.0, lightHere(world));
+  return smoothstep(0.25, 0.75, sum / 9.0) * smoothstep(0.0, 0.12, min(rim.x, rim.y)) * smoothstep(1.0, 0.7, distance(world, cameraPosition) / uMidFar) * uNearOn * mix(0.1 * min(1.0, uStrong * 12.0), 1.0, lightHere(world));
 }
 
 ${BARS_GLSL}
@@ -135,9 +135,9 @@ export const SHEET = { samples: 4, type: THREE.UnsignedByteType, stencilBuffer: 
 /**
  * A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun.
  * Snow `settles` on what stands still, what `bends` goes over in the wind, and what `flies` is cloth on a pole. What `soaks` is as wet as each one of it
- * says, whatever the ground is, and `edge` is how near a place on it is to where drops gather. `sheen` is how much of the sky lies along it in the wet.
+ * says, whatever the ground is, and `edge` is how near a place on it is to where drops gather. `sheen` is how much of the sky lies along it in the wet. What `fades` can be there in part: see `thin`.
  */
-export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, flies = false, soaks = false, sheen = 1, edge = "0.0" } = {}) {
+export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, flies = false, soaks = false, sheen = 1, edge = "0.0", fades = false } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
@@ -180,7 +180,9 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
       varying float vBase, vBody;
       ${wall ? "varying vec4 vWall;" : ""}
       ${soaks ? "varying float vSoaked; // below nothing when it is frost" : ""}
+      ${fades ? "uniform float uThere;" : ""}
       void main() {
+        ${fades ? "if (uThere < 1.0 && hash21(gl_FragCoord.xy + 0.5) >= uThere) discard;" : ""}
         vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
         float d = distance(vWorld, cameraPosition), facing = dot(n, uSunDir);
         float ground = texture(uField, vec2(vWorld.x, -vWorld.z) / uWorld).r;
@@ -199,6 +201,17 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         ${soaks ? `if (vSoaked != 0.0 && uGround.z < 0.3) paper = beaded(paper, n, vLocal, d, vSoaked, ${edge});` : ""}
         gl_FragColor = vec4(mix(plate(paper, ink, hazeSmooth(d)), lamp.rgb, lamp.a), 1.0);
       }`,
+  });
+}
+
+/** Has only so much of a thing drawn, from 0 to 1, for when it comes or goes a long way off where nothing hides it. Its materials are ones that fade. */
+export function thin(plate, thing, much) {
+  if (much >= 1 && !thing.userData.thin) return;
+  thing.userData.thin = much < 1;
+  thing.traverse((o) => {
+    if (!o.isMesh || !o.material.isShaderMaterial) return;
+    const set = (k) => () => { plate.uThere.value = k; o.material.uniformsNeedUpdate = true; };
+    o.onBeforeRender = much < 1 ? set(much) : () => {}; o.onAfterRender = much < 1 ? set(1) : () => {};
   });
 }
 

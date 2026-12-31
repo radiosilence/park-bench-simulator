@@ -56,7 +56,7 @@ async function bird({ stage, look, game }, id, script, { turn = -Math.PI / 2, fa
     t += dt;
     while (script[done] && t >= script[done][0]) { const [, what, to, ...rest] = script[done++]; flock.bid(id, what, Array.isArray(to) ? at(...to) : to, ...rest); }
     while (tick < t) { stage.flock.note(flock); flock.step(1 / 12, { minute: 900, air: AIR[air]?.(tick) }); flock.birds = flock.birds.filter((x) => x === b); tick += 1 / 12; }
-    show(flock, [], 1, 1 - (tick - t) * 12, dt);
+    show(flock, [], 1 - (tick - t) * 12, dt);
   };
   for (let i = 0; i < warm * 60; i++) step(1 / 60);
   was = [b.x, b.z, -b.y];

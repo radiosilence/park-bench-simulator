@@ -32,6 +32,7 @@ import { HEART } from "../sim/shade.js";
 import { createStir } from "./stir.js";
 import { createVapour } from "./vapour.js";
 import { createMoths } from "./moths.js";
+import { createSight } from "./sight.js";
 
 /** One graphics context serves every scene. */
 export function createRenderer(container) {
@@ -49,6 +50,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   const { world, day } = afternoon;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1.5, 0.08, 6000);
 
+  const sight = createSight(world);
   await step("light");
   const shade = createShade(renderer, world, phone ? { near: 384, far: 512 } : {});
   shade.uniforms.uLeaf.value = afternoon.leaf;
@@ -63,7 +65,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   await step("benches", world.seats.length);
   const seats = createSeats(world, plate), twig = createTwig(world, plate);
   if (world.town) await step("road");
-  const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts, { date: afternoon.date, calm }) : null;
+  const casts = createCasts(plate, { size: phone ? 1024 : 2048 }), town = world.town ? createTown(world, plate, palette, casts, { date: afternoon.date, calm, sight }) : null;
   const wind = windBelow(skylight, createWind(seed)), smoke = createSmoke(world, plate, wind), steam = createSmoke(world, plate, wind), ember = new THREE.Vector3();
   scene.add(smoke.group, steam.group);
   if (town) scene.add(town.group);
@@ -71,7 +73,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   scene.add(nooks.group);
   press.uniforms.uNight = plate.uNight;
   await step("people");
-  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm });
+  const life = createLife({ world, plate, palette, casts, ground, seats, wind, camera, date: afternoon.date, lanes: town?.lanes, sky: () => skylight.now, calm, sight });
   scene.add(life.group);
   if (town) await step("greens");
   const greens = town && createGreens(world, plate, palette, ground, casts, { month: afternoon.date.m });
@@ -170,21 +172,44 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     await step("bench");
   }
 
+  /** The place that is looked at: whoever is on the ground is in the middle of it, and from above it is what is in the middle of the picture. */
+  function lookedAt(x, y, up) {
+    const high = THREE.MathUtils.smoothstep(up, 6, 40);
+    if (!high) return { x, y };
+    camera.getWorldDirection(facing);
+    const far = (Math.min(500, up / Math.max(0.05, -facing.y)) * high);
+    return { x: x + facing.x * far, y: y - facing.z * far };
+  }
+
   // Where everything drawn closely has got to, and whether somebody came there on foot.
   const HOP = 4, here = { x: Infinity, y: Infinity, f: 0, on: false }, away = (a, x, y) => Math.hypot(a.x - x, a.y - y), facing = new THREE.Vector3();
-  let settled = null, before = 0, minute = 0, chores = [], soaked = {};
+  let settled = null, before = 0, minute = 0, soaked = {};
+  // What is still to be done of drawing a place closely, a moment's work at a time, and where that is while none of it may be seen.
+  let chores = [], bound = null, shown = 1, marked = null, opens = 0;
+  const BUDGET = 3.5, LOW = 8, HIGH = 90; // milliseconds of a frame for it, and metres over the ground between which it comes and goes with the view
   /** Has the bins, the bicycle and what is lying about in the sharp shadow of a bench, if they are beside it. */
   function sharpen(seat) { bins.settle(seat); bike.by(seat); empties.settle(seat); }
-  /** Draws a place closely, all at once: for whoever has not walked there. */
-  function arrive({ x, y, f }) {
-    Object.assign(here, { x, y, f, on: false });
-    const z = heightAt(world, x, y);
-    plate.uSeat.value.set(x, 1, -y);
-    plate.uSmallOn.value = 1;
-    casts.untie();
-    shade.centre(x, y, z);
-    ground.settle(x, y, f);
+  /** Has a place drawn closely that nobody walked to. It is changed while it is out of sight, so whatever was drawn closely before goes first. */
+  function arrive({ x, y, f }, beams = [], slowly = true) {
+    marked = null;
+    bound = { x, y };
+    chores = [
+      () => {
+        Object.assign(here, { x, y, f, on: false });
+        plate.uSeat.value.set(x, 1, -y);
+        casts.untie();
+        shade[slowly ? "bring" : "centre"](x, y, heightAt(world, x, y));
+      },
+      ...ground.parts(x, y, f), ...leaves.parts(x, y, beams), ...trunks.parts(x, y),
+      () => railings?.settle({ x, y }),
+      () => slowly && shade.coming && "later",
+      () => { bound = null; },
+    ];
+    if (!slowly) while (chores.length) work();
   }
+  /** Does the next of the chores, and is false when that has to wait for the next frame. */
+  function work() { const more = chores[0](); if (!more) chores.shift(); return more !== "later"; }
+  const beside = (place, x, y) => away(bound ?? here, x, y) < place;
   /** Goes a frame's walk further with it, or finishes what is not done yet of the last. */
   function along(x, y, f, dt) {
     Object.assign(here, { x, y, f });
@@ -200,61 +225,54 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
   }
 
   return {
-    renderer, scene, camera, shade, seats, town, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, night, twig, bike, empties,
+    renderer, scene, camera, sight, shade, seats, town, cells, nooks, air, bins, greens, railings, casts, smoke, wind, company: life, flock, pigeons, plate, skylight, weather, leaves, trunks, ground, press, night, twig, bike, empties,
     get settling() { return chores.length > 0; },
     /** Has it ready to be looked at, a part at a time, with what is round `seat` drawn closely if there is to be somebody on it. If the rest is to be left undone, what there is of it is let go. */
-    async warmUp(step = () => {}, seat = null) { try { await warmUp(step); if (seat) this.settle(seat, true); while (chores.length) { await step("bench"); chores.shift()(); } } catch (error) { this.dispose(); throw error; } },
-    /** Draws the surroundings of a seat closely; null when the view leaves the ground. With `bit`, a part of it in each of the next few frames. */
+    async warmUp(step = () => {}, seat = null) { try { await warmUp(step); if (seat) { await step("bench"); this.settle(seat); } } catch (error) { this.dispose(); throw error; } },
+    /** Has a bench that is marked from above drawn closely before anybody goes down to it, once it has been the marked one for a moment. */
+    prepare(seat) { marked = { seat, wait: 0.4 }; },
+    /** The crowns open for an eye that is taken from one place to another, or close again when it is there: with no places given. */
+    way(from = null, to = null) {
+      opens = 0;
+      if (!from) return;
+      opens = from.y < to.y ? 0.25 : 0.45; // seconds: whoever gets up is among the leaves sooner
+      const [low, high] = from.y < to.y ? [from, to] : [to, from];
+      plate.uWayLow.value.copy(low); plate.uWayHigh.value.copy(high);
+    },
+    /** Draws the surroundings of a seat closely, at once or, with `bit`, in the frames to come. */
     settle(seat, bit = false) {
-      plate.uSeat.value.y = seat ? 1 : 0;
-      if (!seat || settled === seat) return;
+      if (settled === seat) return;
+      const first = !settled && !here.on, { x, y } = seat, was = beside(HOP, x, y);
       settled = seat;
-      const { x, y } = seat, near = () => trunks.stems.filter((t) => Math.hypot(t[0] - x, t[1] - y) < 24);
-      if (here.on && away(here, x, y) < HOP) {
-        // What was drawn on the way here stays as it is, and the leaves draw aside.
-        Object.assign(here, { x, y, f: seat.f });
-        life.settle(seat);
-        weather.settle(seat, life.path, true);
-        leaves.settle(x, y, sunBeams(seat), true);
-        town?.settle(seat);
-        sharpen(seat);
-        bike.settle(seat, near());
-        return;
-      }
-      arrive(seat);
-      life.settle(seat);
-      empties.settle(seat);
-      weather.settle(seat, life.path);
-      chores = [() => leaves.settle(x, y, sunBeams(seat)), () => { trunks.settle(x, y); town?.settle(seat); }, () => { railings?.settle(seat); bins.settle(seat); bike.settle(seat, near()); }];
-      if (!bit) for (const chore of chores.splice(0)) chore();
+      // What was drawn on the way here stays as it is, and the leaves draw aside.
+      if (was && !bound) { Object.assign(here, { x, y, f: seat.f }); leaves.settle(x, y, sunBeams(seat), true); } else if (!was || !bit) arrive(seat, sunBeams(seat), bit);
+      if (first) life.settle(seat); else life.follow(seat, was);
+      weather.settle(seat, life.path, was);
+      sharpen(seat);
+      bike.settle(seat, trunks.stems.filter((t) => Math.hypot(t[0] - x, t[1] - y) < 24));
     },
     /**
      * Draws closely whatever is round somebody on foot, instead of round a seat: for every frame in which they are, still or walking.
-     * Each frame does a little of what is new, so it keeps up at a run; a place further off than a step is drawn all at once.
+     * Each frame does a little of what is new, so it keeps up at a run; a place further off than a step is drawn all at once if it is in view.
      */
     follow(x, y) {
-      plate.uSeat.value.y = 1;
       settled = null;
-      for (const chore of chores.splice(0)) chore();
       camera.getWorldDirection(facing);
       const f = (Math.atan2(facing.x, -facing.z) * 180) / Math.PI;
-      if (away(here, x, y) > HOP) {
-        arrive({ x, y, f });
-        leaves.settle(x, y);
-        trunks.settle(x, y);
-        railings?.settle({ x, y });
+      if (!beside(HOP, x, y)) {
+        arrive({ x, y, f }, [], plate.uNearOn.value < 1);
         weather.settle({ x, y, f, kind: "foot" }, [], false);
         seats.pass(x, y, Infinity);
         plate.uSmallOn.value = 1;
         sharpen(seats.sharp);
       }
-      Object.assign(here, { x, y, f, on: true });
+      if (!bound) Object.assign(here, { x, y, f, on: true });
     },
     /** Makes way for the sun of an hour before the afternoon began: the leaves that would hide it from the seat are trimmed. */
     morning(t) {
       if (t >= from) return;
       from = afternoon.sunrise;
-      if (settled) chores.push(() => leaves.settle(settled.x, settled.y, sunBeams(settled), here.on));
+      if (settled) chores.push(() => leaves.settle(settled.x, settled.y, sunBeams(settled), true));
     },
     /** Shows the shade part way between two whole moments. */
     light(from, to, blend, next) {
@@ -296,15 +314,20 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
     },
     /** Draws the scene, `dt` seconds after the last time. Leaves and grass sway on twos, by `clock`; whatever goes from place to place does so in every frame. */
     draw(clock = 0, dt = Math.max(0, clock - before)) {
-      chores.shift()?.();
       plate.uClock.value = clock;
       const { x, y, z } = camera.position, up = y - heightAt(world, Math.min(world.w - 2, Math.max(1, x)), Math.min(world.h - 2, Math.max(1, -z)));
       plate.uEyeUp.value = Math.max(0, up);
       // On the bench a hand comes up to the face. From above nothing is near, and depth is finer for not allowing for it.
-      const nearest = Math.max(0.08, (up - 14) * 0.05);
+      const nearest = Math.max(0.08, (up - 26) * 0.06);
       if (camera.near !== nearest) { camera.near = nearest; camera.updateProjectionMatrix(); }
-      const near = plate.uSeat.value.y > 0;
-      if (here.on && near) along(here.x, here.y, here.f, dt);
+      // What is drawn closely is there only while the view is near the ground, and not while it is taken to another place.
+      shown = THREE.MathUtils.clamp(shown + (bound ? -dt / 0.3 : dt / 0.8), 0, 1);
+      plate.uLaidOn.value = shown;
+      plate.uWayOn.value = THREE.MathUtils.clamp(plate.uWayOn.value + (opens ? dt / opens : -dt / 1.2), 0, 1);
+      const near = (plate.uNearOn.value = shown * (1 - THREE.MathUtils.clamp((up - LOW) / (HIGH - LOW), 0, 1))) > 0;
+      if (marked && (marked.wait -= dt) <= 0) { const { seat } = marked; marked = null; if (!beside(HOP, seat.x, seat.y)) arrive(seat, sunBeams(seat)); }
+      if (chores.length && !(bound && shown > 0)) for (const until = performance.now() + BUDGET; chores.length && work() && performance.now() < until; );
+      if (here.on && !bound) along(here.x, here.y, here.f, dt);
       leaves.ease(dt);
       ground.centre(x, -z);
       camera.updateMatrixWorld();
@@ -312,7 +335,9 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       trunks.watch(camera.position);
       bins.watch(camera.position);
       pigeons?.watch();
-      if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now, minute, holder.sky); town.watch(camera, world.seats[afternoon.last.seat]); }
+      sight.look(camera);
+      const middle = lookedAt(x, -z, up);
+      if (town) { town.drive(dt, middle, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now, minute, holder.sky); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       // Behind closed eyes everything goes on, and nothing is drawn.
       if (press.shut) {
@@ -322,15 +347,15 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       }
       casts.look(camera.position);
       const sunny = plate.uStrong.value > 0 || plate.uChalk.value > 0;
-      if (!sunny) casts.none();
-      else if (near) casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
-      else if (pigeons?.mesh.visible) { const { x, y, z, reach } = pigeons.around; casts.draw(renderer, plate.uSunDir.value, x, y, z, { reach, only: pigeons.mesh }); } else casts.none();
-      if (sunny) seats.drawSmall(renderer, plate.uSunDir.value, life.near, near && !settled);
+      if (sunny && near) {
+        casts.draw(renderer, plate.uSunDir.value, here.x, heightAt(world, here.x, here.y), -here.y);
+        seats.drawSmall(renderer, plate.uSunDir.value, life.near, !settled);
+      } else casts.none();
       skylight.pass(dt);
       const driving = town?.driving(camera.position.x, -camera.position.z, 70) ?? [];
       vapour?.move(dt, camera.position, skylight.now, up < 14 ? driving : [], plate.uHour.value);
       moths?.watch(camera.position, skylight.now, plate.uLamps.value * plate.uNight.value);
-      night.draw(near ? plate.uSeat.value : camera.position, life.glows, near ? up : Infinity);
+      night.draw({ x: middle.x, z: -middle.y }, life.glows, up, dt);
       air.draw(camera);
       nooks.lay(x, -z, up, driving, life.folk);
       weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [nooks.group, twig.group, ...(town ? [town.painted] : []), ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });

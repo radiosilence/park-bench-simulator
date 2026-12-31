@@ -47,16 +47,17 @@ export function createWorks({ world, doors, ...made }) {
 
   return {
     get shapes() { return hands.shapes; },
-    move(dt, { at: eye, t, now, seen, about }) {
+    get about() { return hands.about; },
+    move(dt, { at: eye, t, now, cut, seen, hides, about }) {
       if (!works) return;
       others = about;
-      const far = Math.hypot(works.x - eye.x, works.y - eye.y), jumped = was === null || Math.abs(t - was) > 2 || !near;
-      was = t; near = far < 120;
+      const far = Math.hypot(works.x - eye.x, works.y - eye.y), jumped = was === null || cut || Math.abs(t - was) > 2;
+      was = t; near = far < 240;
       if ((checks -= dt) <= 0 || jumped) {
         checks = 0.7;
         const what = near ? atWork(date, t, now) : null;
         crew.forEach((one, i) => {
-          const who = hands.all.find((o) => o.look === i), on = !!who?.on, away = jumped || !seen(one.x, one.y);
+          const who = hands.all.find((o) => o.look === i), on = !!who?.on, away = jumped || hides(one.x, one.y);
           // They come and go, and stop for tea, but nobody is seen to turn up out of nothing.
           if (on && what && who.what !== what && !(one.does === "carries" && !who.p.mesh.visible)) { who.p.things.load = null; who.task = what === "tea" ? breaks(who, one) : DOES[one.does](who, one); who.what = what; }
           else if (on && !what && (away || !near)) hands.stop(who);

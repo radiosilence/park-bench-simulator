@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { PLATE_GLSL } from "./plate.js";
+import { GROWN_GLSL, GROWN } from "./grown.js";
 import { GROUND, SOLID, CROWN, UNDER } from "../sim/world.js";
 
-const NEAR = 62, FADE = 5, TILE = 8; // metres of closely drawn leaves round whoever is there, how gently they give way to the distant ones, and how they are grown
+const NEAR = GROWN.reach, TILE = 8; // metres of closely drawn leaves round whoever is there, and how they are grown
 
 /** Four cut-paper sprays of leaves on one sheet, and four of bare twigs below them. */
 function spraySheet() {
@@ -43,6 +44,15 @@ function spraySheet() {
   // A bough comes in at the foot of the sheet and opens upwards.
   let hung = false;
   for (let v = 0; v < 4; v++) { hung = v === 1; for (let i = 0; i < 3; i++) twig((v % 2) * half + half * (0.5 + (i - 1) * 0.07), size + (v >> 1) * half + half * 0.93, -1.571 + (i - 1) * 0.5 + (rnd() - 0.5) * 0.2, half * (0.23 + 0.03 * rnd()), 6.5); }
+  // None of it is cut off by the edge of its card.
+  ctx.globalCompositeOperation = "destination-out";
+  for (let v = 0; v < 4; v++) for (const [x, y] of [[0, -1], [-1, 0], [1, 0]]) {
+    const mx = (v % 2) * half + half / 2, my = size + (v >> 1) * half + half / 2, rim = half / 2, fade = ctx.createLinearGradient(mx + x * rim, my + y * rim, mx + x * rim * 0.72, my + y * rim * 0.72);
+    fade.addColorStop(0, "#000"); fade.addColorStop(1, "#0000");
+    ctx.fillStyle = fade;
+    ctx.fillRect(mx - rim, my - rim, half, half);
+  }
+  ctx.globalCompositeOperation = "source-over";
   const t = new THREE.CanvasTexture(canvas);
   t.anisotropy = 4;
   return t;
@@ -84,19 +94,20 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
     uniforms: { ...plate, uSheet: { value: sheet }, uKeep: { value: 1 } }, alphaToCoverage: true, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       ${PLATE_GLSL.replaceAll("fwidth", "abs")}
+      ${GROWN_GLSL}
       attribute vec4 spray; // position and size
       attribute vec4 paper; // colour and a random number
       uniform float uKeep;
-      varying vec2 vCell, vUpward; varying vec3 vColour; varying float vTone, vCut, vSnow;
+      varying vec2 vCell, vUpward; varying vec3 vColour; varying float vTone, vCut, vSnow;${isNear ? " varying float vNigh; // how much of it there is by how near the eye it hangs" : ""}
       void main() {
         vCut = spray.w < 0.0 ? mix(0.42, 0.1, smoothstep(12.0, 70.0, distance(spray.xyz, cameraPosition))) : 0.42;
         vec3 at = spray.xyz;
         float d = distance(at, cameraPosition), size = abs(spray.w) * (spray.w < 0.0 ? 1.35 : 1.0), r = paper.a;
-        float away = uSeat.y > 0.0 ? smoothstep(${(NEAR - FADE).toFixed(1)}, ${NEAR.toFixed(1)}, distance(at.xz, uSeat.xz)) : ${isNear ? "0.0" : "1.0"};
-        ${isNear ? "size *= (1.0 - away) * smoothstep(1.4, 2.0, d); bool drop = size < 0.01;" : `
+        float away = 1.0 - grown(at, fract(r * 53.7)), clear = aside(at);
+        ${isNear ? "vNigh = smoothstep(1.2, 2.2, d); size *= (1.0 - away) * clear; bool drop = size < 0.01 || vNigh <= 0.0;" : `
         float keep = clamp(150.0 / d, 0.16, 1.0);
         bool drop = away <= 0.0 || fract(r * 91.7) > keep;
-        size *= away * mix(1.0, 1.0 / sqrt(keep), 0.85);`}
+        size *= away * clear * mix(1.0, 1.0 / sqrt(keep), 0.85);`}
         float angle = spray.w < 0.0 ? (fract(r * 7.3) - 0.5) * 2.3 : r * 6.283;
         vec2 corner = position.xy * size;
         corner = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * corner;
@@ -134,12 +145,12 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
     fragmentShader: /* glsl */ `
       uniform sampler2D uSheet;
       uniform vec3 uGrey, uSunTint; uniform float uStrong;
-      varying vec2 vCell, vUpward; varying vec3 vColour; varying float vTone, vCut, vSnow;
+      varying vec2 vCell, vUpward; varying vec3 vColour; varying float vTone, vCut, vSnow;${isNear ? " varying float vNigh; // how much of it there is by how near the eye it hangs" : ""}
       void main() {
         vec4 leaf = texture2D(uSheet, vCell);
         float a = leaf.a;
         a = clamp((a - vCut) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0);
-        if (a < 0.08) discard;
+        if (a < 0.08${isNear ? " || fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vNigh" : ""}) discard;
         vec3 c = vColour * (1.0 + (leaf.r / max(leaf.a, 0.1) - 0.5) * vTone * 2.0);
         // Snow lies along the upper edge of whatever has nothing over it.
         if (vSnow > 0.02) c = mix(c, vec3(0.97, 0.98, 1.0) * mix(uGrey, uSunTint, uStrong), smoothstep(0.45, 0.2, texture2D(uSheet, vCell + vUpward * 0.022).a) * min(1.0, vSnow * 1.5) * min(1.0, 0.35 + vTone * 4.0));
@@ -304,6 +315,12 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
     if (open) sprays.push([px, py, (crown + under) / 2 + 0.4, far * 1.6, tree, hash(x, y, 4)]);
   }
   await turn();
+  // Hedges and bushes, of which one square in six does for its neighbours.
+  for (let r = 0; r < h; r++) for (let c = (2 * r) % 6; c < w; c += 6) {
+    const bush = scrub(c, r);
+    if (bush > 0.3) for (let z = bush * (bush > 2.4 ? 0.3 : 0.55); z < bush; z += 2.2) sprays.push([c + 0.2 + 0.6 * hash(c, r, 5), r + 0.2 + 0.6 * hash(r, c, 5), at(c, r, GROUND) + z, Math.min(3, 1.4 + bush * 0.8) * (0.8 + 0.4 * hash(c, r, 6)), -1 - c * 7 - r, hash(c, r, 7)]);
+  }
+  await turn();
   const all = pack(sprays, (_, i) => i);
   give(distant, all.count);
   distant.geometry.attributes.spray.array.set(all.place);
@@ -325,7 +342,7 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
     return tiles.get(key);
   }
   /** Shows the squares near (x, y), and grows as many as `work` that are not there yet. */
-  function spread(x, y, work = Infinity) {
+  function spread(x, y, work = Infinity, shows = true) {
     const near = [];
     for (let r = Math.floor((y - NEAR - TILE) / TILE); r * TILE < y + NEAR + TILE; r++) for (let c = Math.floor((x - NEAR - TILE) / TILE); c * TILE < x + NEAR + TILE; c++) {
       const d = Math.hypot(Math.max(c * TILE - x, 0, x - (c + 1) * TILE), Math.max(r * TILE - y, 0, y - (r + 1) * TILE));
@@ -333,6 +350,7 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
     }
     near.sort((a, b) => a[2] - b[2]);
     for (const [c, r] of near) if (!tiles.has(`${c},${r}`) && work-- > 0) tile(c, r);
+    if (!shows) return;
     const set = near.filter(([c, r, d]) => d < NEAR + 1 && tiles.has(`${c},${r}`)), key = set.map(([c, r]) => c * 4096 + r).sort((a, b) => a - b).join();
     if (key === shown) return;
     shown = key;
@@ -365,6 +383,16 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
         if (moves.length) easing = { k: 0, moves };
       }
       spread(x, y);
+    },
+    /** Has the squares round another place grown one at a time, out of the way of the `lines` to the sun. */
+    parts(x, y, lines = []) {
+      const todo = [];
+      return [
+        () => { beams = lines; easing = null; todo.push(...tiles.values()); },
+        () => { for (const t of todo.splice(0, 12)) clearSun(t, beams).forEach((size, i) => { t.place[i * 4 + 3] = size; }); return todo.length > 0; },
+        () => { const had = tiles.size; spread(x, y, 1, false); return tiles.size > had; },
+        () => { shown = ""; spread(x, y); },
+      ];
     },
     /** Takes them along with somebody on foot, growing no more than one square at a time. */
     follow(x, y) { spread(x, y, 1); },

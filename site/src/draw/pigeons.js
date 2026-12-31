@@ -125,20 +125,16 @@ export function createPigeonsView({ world, plate, casts, camera, seed = 1, calm 
     flocks.push({ flock, more, shown: [], unseen: [] });
   }
   const coats = crowd.birds.map(({ late, keen, i }) => { const k = (late * 7919 + i * 0.137) % 1; return [k < 0.5 ? 0 : k < 0.74 ? 1 : k < 0.83 ? 2 : k < 0.9 ? 3 : 4, 0.9 + 0.13 * ((keen * 97) % 1)]; });
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YXZ"), P = new THREE.Vector3(), K = new THREE.Vector3(), ahead = new THREE.Vector3(), [mx, my] = crowd.middle, ground = haunt.height(mx, my);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YXZ"), P = new THREE.Vector3(), K = new THREE.Vector3(), ahead = new THREE.Vector3(), [mx, my] = crowd.middle;
 
   return {
     mesh, crowd,
-    /** The middle of where they come and go, and how far round it their shadows fall. */
-    around: { x: (mx + haunt.perches[0].x) / 2, y: ground, z: -(my + haunt.perches[0].y) / 2, reach: 80 },
     /** Lets `dt` seconds go by. `street` is what else is about: see `step` in sim/pigeons.js. */
     move(dt, street) { crowd.step(dt, street); },
     /** Puts each where it is, as finely as the camera could tell. */
     watch() {
       mesh.visible = Math.hypot(camera.position.x - mx, camera.position.z + my) < FAR;
       if (!mesh.visible) return;
-      // From high up they would be specks, so they are drawn larger there, as every bird is.
-      const up = camera.position.y - heightAt(world, Math.min(world.w - 2, Math.max(1, camera.position.x)), Math.min(world.h - 2, Math.max(1, -camera.position.z))), big = 1 + 1.7 * THREE.MathUtils.smoothstep(up, 22, 120);
       camera.getWorldDirection(ahead);
       const level = Math.abs(ahead.y) < 0.6, zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.62;
       for (const f of flocks) f.shown.length = f.unseen.length = 0;
@@ -150,7 +146,7 @@ export function createPigeonsView({ world, plate, casts, camera, seed = 1, calm 
       for (const { flock, more, shown, unseen } of flocks) {
         const all = shown.length + unseen.length;
         for (let slot = 0; slot < all; slot++) {
-          const i = slot < shown.length ? shown[slot] : unseen[slot - shown.length], b = crowd.birds[i], k = S.size * b.size * big, o = slot * 4;
+          const i = slot < shown.length ? shown[slot] : unseen[slot - shown.length], b = crowd.birds[i], k = S.size * b.size, o = slot * 4;
           flock.setMatrixAt(slot, M.compose(P.set(b.x, b.z + S.at * k, -b.y), Q.setFromEuler(E.set(b.pitch, -b.yaw, -b.roll)), K.setScalar(k)));
           more.wings.array.set([b.beat % (Math.PI * 2), b.open, b.power, b.nod], o);
           more.gait.array.set([b.turn, b.step % (Math.PI * 2), b.pace, b.fan], o);

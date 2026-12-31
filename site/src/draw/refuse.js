@@ -14,7 +14,7 @@ import { SHOWN, wheelParts } from "./vehicles.js";
 // The lorry that sim/refuse.js sends down the road before it is light, and the two who walk behind it and throw in what the shops have put out. It belongs to nobody in particular.
 
 const c = (hex) => new THREE.Color(hex), CAB = c("#e9e2cf"), BODY = c("#6d8a7c"), RIB = c("#5d786b"), DARK = c("#333b42"), GLASS = c("#56697a"), HOPPER = c("#4a5257"), RED = c("#c8402f"), YELLOW = c("#e8c23a"), AMBER = c("#ffb43c"), TAIL = c("#e2402f");
-const LIT = -1, GLOWS = -2, AXLES = [-2.75, 1.35, 2.6], WHEEL = 0.48, FAR = 135; // metres from the eye beyond which nobody gets out of it
+const LIT = -1, GLOWS = -2, AXLES = [-2.75, 1.35, 2.6], WHEEL = 0.48, FAR = 240; // metres beyond which nobody gets out of it, as nobody would see them
 
 /** Built driving towards -z, its middle over the origin. */
 function lorryParts(b) {
@@ -88,8 +88,12 @@ export function createRefuseLorry({ world, traffic, comers, show, material, cast
         // Down from the cab on the side of the pavement.
         const p = standing(lorry.s), step = pavement(p, 2.6 - side * 0.9);
         if (!step) { yield HIDDEN; if (jobs.length) jobs.length = 0; continue; }
-        who.p.place(step[0], -step[1], p.yaw - Math.PI / 2);
+        const [x, y] = about(p, 2.6 - side * 0.9, 0.3);
+        who.p.place(x, -y, p.yaw - Math.PI / 2);
+        who.enters = true;
         riding = false; who.idle = false;
+        yield* walk(who, [step], { stop: 0.2 });
+        who.enters = false;
         yield* stay(0.3 + side * 0.9, {});
         continue;
       }
@@ -106,7 +110,7 @@ export function createRefuseLorry({ world, traffic, comers, show, material, cast
       if (lorry.at === null) { who.idle = true; yield {}; if (!after) return; continue; }
       const door = pavement(standing(lorry.s), 2.6 - side * 0.5);
       who.idle = false;
-      if (door) { yield* goes(who, door, behind(standing(lorry.s))); yield* face(who, standing(lorry.s).yaw + Math.PI / 2); }
+      if (door) { yield* goes(who, door, behind(standing(lorry.s))); yield* face(who, standing(lorry.s).yaw + Math.PI / 2); who.enters = true; yield* walk(who, [about(standing(lorry.s), 2.6 - side * 0.5, 0.3)], { stop: 0.2 }); }
       riding = who.idle = true;
       for (const next = lorry.next; traffic.lorry && lorry.next === next;) yield HIDDEN;
     }
@@ -135,6 +139,7 @@ export function createRefuseLorry({ world, traffic, comers, show, material, cast
 
   return {
     get shapes() { return crew.shapes; },
+    get about() { return crew.about; },
     /** Where it is, as town.driving has the rest, or nothing. */
     get driving() { return place && { ...place, bus: false, long: LORRY.nose + 0.8, speed: traffic.lorry?.speed ?? 0, id: "lorry" }; },
     /** The lamp over the hopper. */

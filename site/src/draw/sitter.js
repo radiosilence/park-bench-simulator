@@ -369,12 +369,6 @@ export function createSeats(world, plate) {
     },
     /** The bench it is drawn round. */
     get sharp() { return hero; },
-    /** Enlarges the benches so they can be picked out from above. */
-    enlarge(k) {
-      this.size = k;
-      for (const [seat, [mesh, i]] of slots) mesh.setMatrixAt(i, place(seat).scale(new THREE.Vector3(k, k, k)));
-      for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
-    },
     /** The sitter's eyes, a little behind where they would be so that knees and boots are in the picture. */
     eye(seat, end) {
       const f = (seat.f * Math.PI) / 180, back = 0.5, right = [Math.cos(f), Math.sin(f)], ahead = [Math.sin(f), Math.cos(f)];

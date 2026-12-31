@@ -10,7 +10,7 @@ import { INDOORS } from "./vehicles.js";
 
 // The pub of an evening: who goes in and comes out, who stands before it with a glass or a smoke, and who is seen in its windows. How many there are of each is in sim/trade.js.
 
-const c = (hex) => new THREE.Color(hex), REACH = 95, CLOSE = 60, MOST = 9; // metres from the eye that there is anybody, and that there is anybody in the windows, and how many are out of doors at once
+const c = (hex) => new THREE.Color(hex), REACH = 240, CLOSE = 60, MOST = 9; // metres that there is anybody, which is too far for them to be seen to turn up, and that there is anybody in the windows, and how many are out of doors at once
 const THINGS = ["glass", "smoke"], LOOKS = [
   { manner: { speed: 1.2, build: 1.08, arms: 0.5 }, coat: "#3d5a52", legs: "#3e4650", hair: "#5a4236", skirt: 0.62 },
   { manner: { speed: 1.15, tall: 0.96, arms: 0.45, hips: 1.2 }, coat: "#a8485a", legs: "#33404a", hair: "#2f2622", skin: "#a8714e", skirt: 0.46, head: { long: 0.07 } },
@@ -61,7 +61,7 @@ export function createInn({ world, doors, ...made }) {
   made.group.add(windows.mesh);
   // The line of the pavement that goes by the door, and how far along it that is.
   const by = lines.flatMap((line) => line.p.map(([x, y], i) => ({ line, u: line.at[i], far: Math.hypot(x - way.from[0], y - way.from[1]) }))).sort((a, b) => a.far - b.far)[0];
-  let others = () => [], seen = () => true, clock = 0, checks = 0, comes = 4, was = null, near = false, now = { inside: 0, outside: 0, smoke: 0, hour: 0 };
+  let others = () => [], hides = () => false, clock = 0, checks = 0, comes = 4, was = null, near = false, now = { inside: 0, outside: 0, smoke: 0, hour: 0 };
   const inside = [door.at[0] - door.out[0] * 0.9, door.at[1] - door.out[1] * 0.9], opens = { doors, get others() { return others; } };
 
   /** Stands about with whoever else is there, looking at one of them or at the road, until there is a reason to go. */
@@ -88,10 +88,11 @@ export function createInn({ world, doors, ...made }) {
   function* arrives(who, places) { const last = wayRound(world, places.at(-1), way.from, {}); if (!last) return; yield* walk(who, [...places.slice(1), ...last], { others }); yield* through(who, way, false, opens); }
   function* leaves(who, dir) {
     yield* through(who, way, true, opens);
-    const places = pavement(dir, 85), first = wayRound(world, way.from, places[2] ?? places[0], {});
+    const places = pavement(dir, 240), first = wayRound(world, way.from, places[2] ?? places[0], {});
     if (!first) { yield* through(who, way, false, opens); return; }
     yield* walk(who, first, { others });
-    for (const [i, place] of places.slice(3).entries()) { yield* walk(who, [place], { others, stop: 0.4 }); if (i > 5 && !seen(who.p.at[0], -who.p.at[2])) return; }
+    for (const [i, place] of places.slice(3).entries()) { yield* walk(who, [place], { others, stop: 0.4 }); if (i > 5 && hides(who.p.at[0], -who.p.at[2])) return; }
+    while (!hides(who.p.at[0], -who.p.at[2])) yield {};
   }
   const hire = () => crew.free(MOST);
   /** Has somebody take one of the places outside, or finds them there already. */
@@ -105,10 +106,11 @@ export function createInn({ world, doors, ...made }) {
 
   return {
     get shapes() { return crew.shapes; },
+    get about() { return crew.about; },
     get now() { return now; },
-    move(dt, { at, t, now: air, seen: sees, about, within }) {
-      others = about; seen = sees; clock += dt;
-      const far = Math.hypot(at.x - door.at[0], at.y - door.at[1]), here = far < REACH, jumped = was === null || Math.abs(t - was) > 2 || (here && !near), indoors = within === shop;
+    move(dt, { at, t, now: air, cut, seen, hides: unseen, about, within }) {
+      others = about; hides = unseen; clock += dt;
+      const far = Math.hypot(at.x - door.at[0], at.y - door.at[1]), here = far < REACH, jumped = was === null || cut || Math.abs(t - was) > 2 || (here && !near), indoors = within === shop;
       was = t; near = here;
       if (!here) { if (crew.all.some((o) => o.on)) clear(); windows.mesh.visible = false; return; }
       if (jumped) { clear(); checks = 0; }
@@ -124,9 +126,9 @@ export function createInn({ world, doors, ...made }) {
         comes = (3600 / now.hour) * (0.35 + Math.random() * 0.9);
         const dir = Math.random() < 0.5 ? 1 : -1, goes = Math.random() < (now.full > 0.6 || t % 1440 < 1230 ? 0.4 : 0.7), who = hire();
         if (who && goes) crew.start(who, inside, door.yaw, leaves(who, dir));
-        else if (who) { const places = pavement(dir, 24 + Math.random() * 50).reverse(); if (places.length > 4 && !seen(...places[0])) crew.start(who, places[0], Math.atan2(places[1][0] - places[0][0], places[1][1] - places[0][1]), arrives(who, places)); }
+        else if (who) { const places = pavement(dir, 24 + Math.random() * 50).reverse(); if (places.length > 4 && hides(...places[0])) crew.start(who, places[0], Math.atan2(places[1][0] - places[0][0], places[1][1] - places[0][1]), arrives(who, places)); }
       }
-      crew.move(dt, sees);
+      crew.move(dt, seen);
       windows.move(dt, indoors || far > CLOSE ? 0 : now.inside, clock);
     },
   };

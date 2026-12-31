@@ -7,7 +7,6 @@ import { OVER_TABLE } from "../sim/flock.js";
 import { heightAt, fenced, SOLID, CROWN } from "../sim/world.js";
 
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p), rad = Math.PI / 180;
-const ABOVE = 6; // times life size, for a bird to be seen from up there
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 const ball = (b, x, y, z, sx, sy, sz, colour, turn = 0) => b.add(new THREE.SphereGeometry(1, 14, 10), colour, new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), turn), v3(sx, sy, sz)));
@@ -68,14 +67,14 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
     return { ...c, pose, x: curve("x"), y: curve("y"), z: curve("z"), yaw: a.yaw + turn(a.yaw, c.yaw) * k, lift: mix(a.lift, c.lift, k), hops: count("hops"), pecks: count("pecks") };
   }
   const spun = (f) => f.t * 3 + (f.k ?? f.fall ?? 0) * 9, HIGH = { crow: 0.1, magpie: 0.1, robin: 0.035 };
-  function put(id, { x, y, z, yaw, pose = {}, lift = 0, hops = 0, pecks = 0, air = false, holds = null, stack = 1 }, dt, big = 1) {
+  function put(id, { x, y, z, yaw, pose = {}, lift = 0, hops = 0, pecks = 0, air = false, holds = null, stack = 1 }, dt) {
     const r = rig(id), hop = hops - Math.floor(hops);
     if (!r.root.visible) r.body.reset();
     r.root.visible = r.shown = true;
     if (hop > 0) lift = HIGH[r.kind] * 4 * hop * (1 - hop);
     // A robin a few metres off would be a dot, so it is drawn larger there than on the arm of the bench.
-    const near = r.kind === "robin" && big === 1 ? 0.74 + 0.26 * THREE.MathUtils.smoothstep(spot.set(x, z, -y).distanceTo(camera.position), 1.2, 2.8) : 1;
-    r.move(dt, [x, z + lift, -y], yaw, r.size * big * near, { air, lift, hops, pecks, pose });
+    const near = r.kind === "robin" ? 0.74 + 0.26 * THREE.MathUtils.smoothstep(spot.set(x, z, -y).distanceTo(camera.position), 1.2, 2.8) : 1;
+    r.move(dt, [x, z + lift, -y], yaw, r.size * near, { air, lift, hops, pecks, pose });
     r.held.forEach((m, i) => { m.visible = !!holds && i < (stack || 1); if (m.visible) { m.geometry = shape(holds); m.position.y = GIFT_KINDS.includes(holds) ? -0.004 : -0.014; } });
   }
 
@@ -103,11 +102,11 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
         },
       };
     },
-    /** Puts everybody where they are, `dt` seconds on. `k` is how much of the last step has been taken. `extra` are birds somewhere else: { id, x, y, z, yaw, pose }, drawn large from above. */
-    show(flock, extra = [], big = 1, k = 1, dt = 0) {
+    /** Puts everybody where they are, `dt` seconds on. `k` is how much of the last step has been taken. `extra` are birds somewhere else: { id, x, y, z, yaw, pose }. */
+    show(flock, extra = [], k = 1, dt = 0) {
       for (const r of rigs.values()) r.shown = false;
       if (flock) for (const b of flock.birds) if (!b.hidden && !extra.some((e) => e.id === b.id)) put(b.id, { ...between(b, k), holds: b.holds, stack: b.stack }, dt);
-      for (const e of extra) put(e.id, e, dt, big);
+      for (const e of extra) put(e.id, e, dt);
       for (const r of rigs.values()) if (!r.shown) r.root.visible = false;
       const counts = { peanut: 0, walnut: 0, crumb: 0 };
       for (const f of flock?.food ?? []) { const m = plenty[f.kind], a = f.state === "ground" ? f : was.get(f) ?? f; if (counts[f.kind] < 44) m.setMatrixAt(counts[f.kind]++, M.compose(spot.set(mix(a.x, f.x, k), mix(a.z, f.z, k), -mix(a.y, f.y, k)), Q.setFromEuler(f.state === "ground" ? E.set(0, (f.spin ??= f.x * 9), 0) : E.set(mix(a.spun ?? spun(f), spun(f), k), f.spin ?? 0, 0)), v3(1.15, 1.15, 1.15))); }
@@ -116,7 +115,6 @@ export function createFlockView({ world, plate, casts, ground, trunks, near, lea
     },
     /** Notes where everybody is, before the birds take a step. */
     note(flock) { for (const b of flock.birds) was.set(b, { a: flat(b), o: was.get(b)?.a }); for (const f of flock.food) was.set(f, { x: f.x, y: f.y, z: f.z, spun: spun(f) }); },
-    ABOVE,
     /** Where a bird's body is in the picture, from -1 to 1 each way. */
     find(id, out) { const r = rigs.get(id); if (!r?.root.visible) return null; return out.set(...r.head).project(camera); },
     dispose() { for (const g of Object.values(shapes)) g.dispose(); },

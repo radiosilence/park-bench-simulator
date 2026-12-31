@@ -253,7 +253,7 @@ function createPigeon({ plate, casts, ground, group, calm }) {
  * Has them come, one at a time and sometimes two. `person(id)` makes somebody or gives them back, `go` moves them, and
  * `lanes` are the street's, for whoever is conducting it. What they have begun is added to `events` as { id, what }.
  */
-export function createRegulars({ date, person, go, free, parted, seen, heightOf, lanes = [], plate, casts, ground, group, seats, calm }) {
+export function createRegulars({ date, person, go, free, parted, seen, onward = () => [], heightOf, lanes = [], plate, casts, ground, group, seats, calm }) {
   const turns = { tony: Math.floor(Math.random() * 5) };
   const rota = createRota(date), here = [], events = [], pigeon = createPigeon({ plate, casts, ground, group, calm });
   let face = [0, 0, 0], seat = null, lane = null, due = 8, ways = new Map(), road = null;
@@ -351,8 +351,9 @@ export function createRegulars({ date, person, go, free, parted, seen, heightOf,
           if (id === "tony") waitsForDuke(m, want, dt);
           m.stuck = p.body.speed < 0.1 && !p.stage ? m.stuck + dt : 0;
           const last = m.points.at(-1), gone = doing === "goes" && Math.hypot(last[0] - x, last[1] - y) < 1.2;
-          if (gone && seen(x, y) && !m.back) { m.back = true; } // somebody is watching the way out, so on they go a while
-          if (gone && (!seen(x, y) || (m.wait = (m.wait ?? 0) + dt) > 6) || (m.stuck > 8 && !seen(x, y))) { show(m, false); here.splice(here.indexOf(m), 1); continue; }
+          // Whoever is watched goes on along the street until they are out of sight.
+          if (gone && seen(x, y) && !m.on) { m.on = true; m.points = [...m.points, ...onward([x, y])]; }
+          else if (gone ? !seen(x, y) || !m.points.length : m.stuck > 8 && !seen(x, y)) { show(m, false); here.splice(here.indexOf(m), 1); continue; }
           if (id === "dennis" && doing === "comes" && !pigeon.here && Math.hypot(x - m.place[0], y - m.place[1]) < 3.4) { m.side = opponent(m); if (m.side) pigeon.come(m.side[0], -m.side[1], Math.atan2(m.place[0] - m.side[0], m.place[1] - m.side[1])); }
         } else {
           const facing = toward(p, you[0], you[2]);

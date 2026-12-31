@@ -339,7 +339,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
         }
 
         float ink = shadeInk(vWorld, 0.0);
-        if (ink < 1.0 && d < 25.0) ink = max(ink, smallInk(vWorld));
+        if (ink < 1.0 && d < 60.0) ink = max(ink, smallInk(vWorld) * smoothstep(60.0, 35.0, d));
         if (ink < 1.0 && d < uMidFar) ink = max(ink, midInk(vWorld));
         vec3 c = plate(paper, ink, hazeSmooth(d)), printed = c;
 
@@ -347,17 +347,22 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
           vec3 v = normalize(vWorld - cameraPosition);
           float px = max(length(fwidth(at)) * 0.6, 1e-4), graze = pow(1.0 + v.y, 3.0), far = 1.0 - smoothstep(60.0, 160.0, d);
           vec3 drops = uRain > 0.0 && hard > 0.0 && d < 20.0 ? rings(at, uRain, px) * smoothstep(20.0, 10.0, d) : vec3(0.0);
-          float shows = uPuddleAt.y > 0.5 ? damp * hard * (1.0 - pool) * (1.0 - white) * max(0.0, 0.72 * graze - 0.03) * far : 0.0;
+          #ifdef UPSIDE
+            float high = smoothstep(26.0, 40.0, uEyeUp); // the mirror goes as the view goes up, and what stands for it comes above that
+          #else
+            float high = 1.0;
+          #endif
+          float shows = uPuddleAt.y > 0.0 ? uPuddleAt.y * damp * hard * (1.0 - pool) * (1.0 - white) * max(0.0, 0.72 * graze - 0.03) * far : 0.0;
           float away = smoothstep(4.0, 20.0, d); // far off, the grain of what is wet runs together all that lies in it
           float shake = pool > 0.0 ? (noise2(at * 2.2 + uClock * 0.6 * uBlow.xy) - 0.5) * (0.010 + 0.012 * uBlow.z) : 0.0;
           if (pool > 0.0) {
             #ifdef UPSIDE
-              vec3 seen = uPuddleAt.y > 0.5 ? upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0, 3.5 * away) : uLawnDark * 0.6;
+              vec3 seen = uPuddleAt.y > 0.0 ? mix(uLawnDark * 0.6, upsideDown(vWorld, drops.xy * 0.03 + vec2(shake * 0.4, shake), 0.0, 3.5 * away), uPuddleAt.y) : uLawnDark * 0.6;
             #else
               vec3 seen = mirror(vWorld + vec3(0.0, 0.05, 0.0), normalize(reflect(v, vec3(0.0, 1.0, 0.0)) + vec3(drops.x * 0.22 + shake, abs(shake), drops.y * 0.22)));
             #endif
             // Without the street to show, the sky comes through the leaves overhead in pieces.
-            if (uPuddleAt.y < 0.5) { float gap = noise2(at * vec2(1.7, 2.6) + drops.xy + shake * 14.0) * 0.7 + noise2(at * 6.1) * 0.3; seen = mix(seen * 0.8, mix(uHorizon, uCloud, 0.5) * mix(0.86, 1.0, sunned), 0.25 + 0.6 * smoothstep(0.45, 0.48, gap)); }
+            if (uPuddleAt.y <= 0.0) { float gap = noise2(at * vec2(1.7, 2.6) + drops.xy + shake * 14.0) * 0.7 + noise2(at * 6.1) * 0.3; seen = mix(seen * mix(1.0, 0.8, high), mix(uHorizon, uCloud, 0.5) * mix(0.86, 1.0, sunned), (0.25 + 0.6 * smoothstep(0.45, 0.48, gap)) * high); }
             seen = mix(seen * 0.94, vec3(1.0), 0.45 * drops.z);
             // Deeper and cooler than what it shows, with a bright line where the water ends.
             seen *= mix(vec3(0.80, 0.86, 0.94), vec3(1.0), graze);
@@ -365,7 +370,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
             c = mix(c, mix(uHorizon, vec3(1.0), 0.2) * mix(0.72, 1.0, sunned), smoothstep(0.0, 0.5, pool) * smoothstep(1.0, 0.5, pool) * 0.75 * far);
           }
           vec3 shine = vec3(0.0);
-          if (uPuddleAt.y > 0.5) {
+          if (uPuddleAt.y > 0.0) {
             // Wet tarmac shows the street too, drawn out into strokes.
             if (shows > 0.0) {
               // Seen along, tarmac draws a light out towards whoever looks, and its grain breaks that up from top to bottom.
@@ -378,7 +383,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
               // After dark whatever is lit lies in the wet as a stroke of its own light.
               shine = mix(best, smear, away) * smoothstep(mix(0.12, 0.05, away), mix(0.45, 0.26, away), mix(max(best.r, best.g), max(smear.r, smear.g), away)) * uLamps * shows * mix(0.35, 0.9, gaps);
             }
-          } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far);
+          } else c = mix(c, uHorizon * 0.9, damp * hard * (1.0 - pool) * (1.0 - white) * graze * 0.34 * step(0.5, noise2(at * vec2(0.8, 2.6)) + 0.12) * far * high);
           if (drops.z > 0.0) c = mix(c, mix(uHorizon, vec3(1.0), 0.3), drops.z * damp * hard * (1.0 - pool) * 0.4);
           c = mix(c, max(c, printed * 0.9), uLamps); // after dark, what the wet shows is laid over the lamplight and does not hide it
           c += shine * (1.0 - c);
@@ -452,7 +457,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
       uniform vec3 uTufts; // who they grow round, and how many of them there are
       varying vec3 vRoot; varying float vTip, vKind;
       void main() {
-        float own = hash21(root.xz * 19.0), a = own * 40.0, r = distance(root.xz, uTufts.xy), some = uTufts.z * min(1.0, pow(2.0 / max(r, 0.1), 0.75)) * smoothstep(${FIELD.toFixed(1)}, ${(FIELD - 1.5).toFixed(1)}, r);
+        float own = hash21(root.xz * 19.0), a = own * 40.0, r = distance(root.xz, uTufts.xy), some = uTufts.z * uNearOn * min(1.0, pow(2.0 / max(r, 0.1), 0.75)) * smoothstep(${FIELD.toFixed(1)}, ${(FIELD - 1.5).toFixed(1)}, r);
         float s = (0.55 + fract(own * 7.0) * 0.6) * smoothstep(1.0, 0.88, root.w / max(some, 1e-4));
         vec3 p = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a)) * s;
         // Snow buries it, and the wind lays it over.
@@ -603,6 +608,25 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
       uniforms.uTufts.value.set(x, -y, 1);
       patches.clear();
       sow(x, y);
+    },
+    /** The same in parts, each of them a moment's work, for when nothing of it shows. */
+    parts(x, y, f = 0) {
+      const all = [];
+      jobs.length = 0;
+      whole.next = null;
+      return [
+        () => {
+          uniforms.uSlabs.value.set(Math.cos((f * Math.PI) / 180), -Math.sin((f * Math.PI) / 180));
+          dip(x, y, true);
+          const x0 = cornerFor(x), y0 = cornerFor(y);
+          Object.assign(whole, { x0, y0, x1: x0 + PLAN, y1: y0 + PLAN });
+          lay(x0, y0, x0 + PLAN, y0 + PLAN, BLOCK / 2, true);
+          all.push(...jobs.splice(0));
+        },
+        () => { if (all.length) paint(...all.shift()); return all.length > 0; },
+        () => { uniforms.uPlanSpot.value.set(x, y, room(x, y)); uniforms.uTufts.value.set(x, -y, 1); patches.clear(); Object.assign(grown, { x: Infinity, y: Infinity }); },
+        () => { sow(x, y, 600); return grown.x > 1e8; },
+      ];
     },
     /** The same for somebody on foot, a little at a time. */
     follow(x, y) {

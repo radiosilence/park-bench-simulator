@@ -148,7 +148,7 @@ export function createFriends({ there, person, plate, casts, ground, group, seen
     move(dt, { is, t, beats = null, push = 0, turning = false, foot = null, eyes }) {
       // Nor do they if the clock has been put on by hand, when they have been there all the time.
       const jumps = fresh || last === null || Math.abs(t - last) > 5;
-      if (!jumps && !is !== !out && Math.hypot(eyes[0] - box.x, eyes[2] + box.y) < 60 && seen(there.middle.x, there.middle.y)) is = out && "goodbyes";
+      if (!jumps && !is !== !out && Math.hypot(eyes[0] - box.x, eyes[2] + box.y) < 200 && seen(there.middle.x, there.middle.y)) is = out && "goodbyes";
       else out = is;
       fresh = false;
       last = t;

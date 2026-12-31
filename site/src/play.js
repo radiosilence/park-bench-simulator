@@ -177,7 +177,11 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     while (!fits() && over.high < most) over.high *= 1.08;
   }
   /** Moves the camera, and the hands of the clock with it, then calls `then`. Cuts instead when motion is unwelcome. */
-  function fly(from, to, seconds, then, clock = [state.t, state.t]) { flight = { from, to, k: 0, seconds: calm ? 0.01 : seconds, then, clock }; }
+  const RISES = 2; // seconds up to where the whole place is seen from, or down again
+  function fly(from, to, seconds, then, clock = [state.t, state.t]) {
+    flight = { from, to, k: 0, seconds: calm ? 0.01 : seconds, then, clock };
+    if (!calm && Math.abs(from.position.y - to.position.y) > 10) stage.way(from.position, to.position);
+  }
 
   // --- decisions
   const free = () => mode === "seat" && !aiming && !flight;
@@ -490,7 +494,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     glance = null;
     mode = "moving";
     stage.settle(seat(), !calm);
-    rejoin();
+    rejoin(0);
     sound?.play("shuffle");
     say(W.TURNED(seat()));
     fly(from, seated(), 1, () => { mode = "seat"; settleBirds(); flock.startle(0.5); drawBag(); });
@@ -550,8 +554,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const news = meant !== null && tip !== shownTip ? W.MEANT(walkTo(meant)) : null;
     if (news) shownTip = tip;
     look.pitch = clamp(look.pitch, -40, 10);
-    stage.seats.enlarge(3);
-    fly(from, above(), 1.5, () => { mode = "up"; drawBag(); drawBenches(); const first = !recall("above"); remember("above", 1); say(news ?? ((!first && goneAhead()) || lie())); choose(near(state.seat) ? state.seat : null); });
+    fly(from, above(), RISES, () => { mode = "up"; drawBag(); drawBenches(); const first = !recall("above"); remember("above", 1); say(news ?? ((!first && goneAhead()) || lie())); choose(near(state.seat) ? state.seat : null); });
     drawBag();
   }
   /** Back to where the view from above was called up from. */
@@ -565,9 +568,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     print.classList.remove("handy");
     mode = "moving";
     sent = [];
-    stage.seats.enlarge(1);
     say("");
-    fly(from, footed(), 1.3, () => { mode = "foot"; drawBag(); });
+    fly(from, footed(), RISES, () => { mode = "foot"; drawBag(); });
     drawBag();
   }
   /** What there is to choose a bench by. */
@@ -630,7 +632,6 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     ended();
     if (!back || turned) { slide = handOf(); look = { yaw: 0, pitch: -14 }; }
     stage.settle(seat(), !calm);
-    stage.seats.enlarge(1);
     const waiting = sent.find((s) => s.seat === state.seat)?.id, sat = joining(!back, { waiting });
     sent = [];
     const walk = escort && !calm && state.phase === "sitting" && lane();
@@ -638,7 +639,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       march = { ...walk, k: 0, ends: null };
       say(any(B.ARMY.walk));
       fly(from, march.at(0), 2.2, () => { flight = { from: march.at(0), to: march.at(1), k: 0, seconds: 4.4, then: () => { march.ends = escortAt(1); fly(march.at(1), seated(), 1.1, sat); }, clock: [state.t, state.t], path: march.at }; }, [t, state.t]);
-    } else fly(from, seated(), t === state.t ? 1.2 : 2.4, sat, [t, state.t]);
+    } else fly(from, seated(), t === state.t ? RISES : 2.6, sat, [t, state.t]);
     drawBag();
   }
 
@@ -832,7 +833,6 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function comesTo() {
     const { x, y, yaw: f } = foot, here = (foot.near = { x, y, f, kind: "foot", of: world.seats[state.seat] });
     stage.company.settle(here);
-    stage.town?.settle(here);
     stage.weather.settle(here, []);
   }
   /** Moves whoever is on foot, and lets the afternoon go on as it does on a bench. */
@@ -1202,14 +1202,13 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function moveBirds(clock, t, dt) {
     const beat = Math.floor(clock * 12), steps = stepped === null ? 0 : Math.min(3, beat - stepped);
     stepped = beat;
-    if (march) { const k = flight?.path ? flight.k : march.ends ? 1 : 0; return stage.flock.show(null, march.ends ?? escortAt(k), 1, 1, dt); }
-    if (mode === "up" || (mode === "moving" && !flight)) return stage.flock.show(null, fromAbove(clock), stage.flock.ABOVE, 1, dt);
-    if (mode === "end" || mode === "opening") return stage.flock.show(null);
-    if (!still) for (let i = 0; i < steps; i++) { stage.flock.note(flock); flock.step(1 / 12, birdsKnow(t)); }
+    if (march) { const k = flight?.path ? flight.k : march.ends ? 1 : 0; return stage.flock.show(null, march.ends ?? escortAt(k), 1, dt); }
+    if (mode === "opening") return stage.flock.show(null);
+    if (!still && mode !== "end") for (let i = 0; i < steps; i++) { stage.flock.note(flock); flock.step(1 / 12, birdsKnow(t)); }
     if (steps) hearBirds();
     if (afternoon.sunset - t > 30) countOf.roost = 0;
     if (flock.army && !countOf.roost && afternoon.sunset - t < 3.5 && mode === "seat") { countOf.roost = 1; mutter(B.ARMY.roost); }
-    stage.flock.show(flock, [], 1, still ? 1 : clock * 12 - beat, still ? 0 : dt);
+    stage.flock.show(flock, mode === "up" ? fromAbove(clock) : [], still ? 1 : clock * 12 - beat, still ? 0 : dt);
   }
   // --- the fox, once it is dark
   const fox = createFox({ free: stage.company.open });
@@ -1241,7 +1240,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       const round = high ? 0 : party.round, metres = high ? Math.max(40, party.straight) : party.straight * (1 + 0.35 * round);
       heard.hear({ metres, round, side: clamp(aside.dot(eye) * 0.75, -0.75, 0.75) * clamp(metres / 3, 0, 1) * (1 - 0.7 * round), off: (1 + Math.sin(big.yaw) * eye.x - Math.cos(big.yaw) * eye.z) / 2 });
     }
-    stage.company.party(still ? 0 : dt, { is: high ? null : party.is, t, beats: still ? 1.5 : plays ? heard?.beats() ?? null : null, push: still ? 0.5 : heard?.push() ?? 0, turning: !!heard?.turning, foot, eyes: [x, y, z] });
+    stage.company.party(still ? 0 : dt, { is: party.is, t, beats: still ? 1.5 : plays ? heard?.beats() ?? null : null, push: still ? 0.5 : heard?.push() ?? 0, turning: !!heard?.turning, foot, eyes: [x, y, z] });
     const once = (what, words) => { if (party.told.has(what)) return; party.told.add(what); mutter(any(words)); };
     if (!about() || still || party.metres > 28 || flight || state.caller || state.out?.kind === "doze" || holding() || performance.now() - murmured < 3800) return;
     if (party.is === "music") {
@@ -1741,6 +1740,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** Marks a bench. One the mouse is only passing over is marked until it leaves the picture. */
   function choose(i, passing = false) {
     chosen = i;
+    // It is as good as decided, and there is time to draw it closely before anybody gets there.
+    if (i !== null && mode === "up" && !flight) stage.prepare(sideOf(world.seats[i], sideFor(i)));
     if (!passing) { settled = i; if (mode === "up") { $("up").hidden = !walks(); $("up").disabled = i === null; } }
     // The one that somebody spoke of keeps its name and its walk in sight until another is pointed at, since several may be called the same.
     benchButtons.forEach((b, k) => { b.classList.toggle("chosen", k === i); b.classList.toggle("meant", k === meant && (i === null || i === state.seat)); });
@@ -1837,7 +1838,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   function placeBenches() {
     const pins = [];
-    world.seats.forEach((s, i) => { const p = (projected[i] = project(s.x, s.y, 2)); p.shown &&= round.knows(i); p.at = [p.x, p.y - 34]; if (p.shown) pins.push(p); });
+    world.seats.forEach((s, i) => { const p = (projected[i] = project(s.x, s.y, 0.9)); p.shown &&= round.knows(i); p.at = [p.x, p.y - 34]; if (p.shown) pins.push(p); });
     // Benches stand in rows, so their signs shuffle apart until each can be read, on a line back to its bench.
     const wide = print.clientWidth, tall = print.clientHeight, corner = $("compass").hidden ? null : [$("compass").offsetLeft - 18, $("compass").offsetTop - 18];
     for (let pass = 0, still = false; pass < 48 && !still; pass++) {
@@ -1972,12 +1973,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     lids = 0;
     $("margin").hidden = true;
     $("benches").hidden = $("ways").hidden = $("compass").hidden = $("round").hidden = $("scrap").hidden = $("note").hidden = true;
-    stage.settle(null);
-    stage.seats.sit(null);
     stage.twig.show(null);
-    stage.seats.enlarge(5);
     if (shown) replay = shown;
-    fly(from, above(), shown ? 0.01 : 2.2, () => {}, [shown ? replay.t : state.t, replay.t]);
+    fly(from, above(), shown ? 0.01 : 2.2, () => { stage.seats.sit(null); }, [shown ? replay.t : state.t, replay.t]);
     if (!shown) onOver({ round, afternoon, plan, best, date, world, reveal: () => { replay.best = best; } });
   }
   function drawRoutes() {
@@ -1993,7 +1991,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const inPrint = (ev) => { const box = print.getBoundingClientRect(); return [((ev.clientX - box.left) / box.width) * 2 - 1, 1 - ((ev.clientY - box.top) / box.height) * 2]; };
   /** The bench under the pointer, seen from above, as well as its sign. */
   function benchAt(ev) {
-    const box = print.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top, reach = Math.max(16, (print.clientHeight / over.high) * 2);
+    const box = print.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top, reach = Math.max(ev.pointerType === "mouse" ? 22 : 32, (print.clientHeight / over.high) * 2);
     let best = null, near = reach;
     projected.forEach((p, i) => { const d = p.shown ? Math.hypot(p.x - x, p.y - y) : Infinity; if (d < near) { near = d; best = i; } });
     return best;
@@ -2240,10 +2238,10 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   listen(document, "visibilitychange", () => { if (document.hidden) leaving(); else if (mode !== "opening" && mode !== "end") drawBag(); });
   listen(window, "pagehide", leaving);
   /** Whoever was there, and whatever was out, as it was. */
-  function rejoin() {
+  function rejoin(moves = 90) {
     if (state.company) { stage.company.called({ type: "stranger", who: state.company.who }); stage.company.answered({ type: "stranger" }, true); }
     if (state.dog) { stage.company.called({ type: "dog", who: plan.callers.find((c) => c.type === "dog")?.who ?? 0 }); stage.company.answered({ type: "dog" }, true); }
-    for (let i = 1; i < 90; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
+    for (let i = 1; i < moves; i++) stage.company.move(i / 12, { t: state.t, seat: seat(), round, slide, from: "seat" });
   }
   function resume() {
     rejoin();
@@ -2282,7 +2280,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       const k = ease(flight.k);
       aim(flight.path ? flight.path(flight.k) : between(flight.from, flight.to, k));
       t = flight.clock[0] + (flight.clock[1] - flight.clock[0]) * k;
-      if (flight.k === 1) { const { then } = flight; flight = null; then(); }
+      if (flight.k === 1) { const { then } = flight; flight = null; stage.way(); then(); }
     } else if (mode === "seat") {
       if (glance) {
         const { yaw, pitch } = glance, down = glance.left > 1.1, ease = Math.min(1, dt * 5);
@@ -2432,7 +2430,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
 
   // --- begin
-  if (hover) { over = { x: seat().x, y: seat().y, yaw: seat().f - 25, high: 120, tilt: 40 }; stage.seats.enlarge(3); }
+  if (hover) { over = { x: seat().x, y: seat().y, yaw: seat().f - 25, high: 120, tilt: 40 }; }
   $("ending").hidden = $("scrap").hidden = $("note").hidden = $("bag").hidden = true;
   const steady = () => { $("steady").textContent = recall("steady") ? "Let the picture swim" : "Hold the picture still"; };
   listen($("steady"), "click", () => { remember("steady", recall("steady") ? 0 : 1); steady(); });
@@ -2476,7 +2474,6 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         const from = above(), t = hover.held ?? Math.min(closes - 1, hover.t);
         hover = null;
         mode = "moving";
-        stage.seats.enlarge(1);
         look.yaw = 0;
         fly(from, seated(), 2.6, () => { mode = "seat"; murmured = performance.now(); drawBag(); print.focus({ preventScroll: true }); }, [t, state.t]);
       }

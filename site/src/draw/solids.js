@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { down, letGo, ordered } from "./cells.js";
 import { solidMaterial } from "./plate.js";
+import { GROWN, GROWN_GLSL } from "./grown.js";
 import { heightAt } from "../sim/world.js";
 
 // The sides of a box: which way each faces, and its corners as seen from there.
@@ -129,9 +130,9 @@ const BARK = /* glsl */ `
   paper *= mix(1.0, 0.82, step(0.56, ridge) * (1.0 - smoothstep(12.0, 40.0, d)));
   ink = mix(ink, max(ink, 0.5 * step(0.62, ridge)), 1.0 - smoothstep(8.0, 30.0, d));`;
 
-const FULL = 62, FADE = 5, READY = 74, GONE = 96; // metres from whoever is there: how far trees are grown twig by twig, over what they give way to posts, and when one is grown and forgotten
-/** Leaves out more and more of a tree towards the edge of where it is drawn, or of the post that stands for it further off. */
-const giveWay = (material, grown) => { material.fragmentShader = material.fragmentShader.replace("void main() {", `void main() { if (uSeat.y > 0.0 && ${grown ? "" : "1.0 - "}smoothstep(${(FULL - FADE).toFixed(1)}, ${FULL.toFixed(1)}, distance(vWorld.xz, uSeat.xz)) ${grown ? ">" : ">="} hash21(gl_FragCoord.xy + 0.5)) discard;`); return material; };
+const READY = GROWN.reach + 14, GONE = READY + 22; // metres from whoever is there at which a tree is grown twig by twig, before any of it shows, and forgotten
+/** Leaves out more and more of a tree the further off it is, and less and less of the post that stands for it there. */
+const giveWay = (material, close) => { material.fragmentShader = material.fragmentShader.replace("void main() {", `${GROWN_GLSL}\nvoid main() { float own = hash21(gl_FragCoord.xy + 0.5); if (grown(vWorld, 0.5 + 0.5 * own) ${close ? "<" : ">="} 0.5 || aside(vWorld) <= own) discard;`); return material; };
 
 /** Trunks: grown twig by twig near whoever is there, a few limbs further off, and plain posts where no bench is near. */
 export function createTrunks(world, plate, palette) {
@@ -257,11 +258,14 @@ export function createTrunks(world, plate, palette) {
   }
 
   const group = new THREE.Group(), tips = [], standing = new Map(), perched = { x: Infinity, y: Infinity };
+  // A twig of each that is never seen, so that their colours are mixed before the first tree is grown.
+  for (const material of [whole, going]) { const twig = builder(); twig.tube([[0, -9, 0, 0.01], [0, -8, 0, 0.01]], palette.bark, { sides: 3, ground: -9 }); close.add(Object.assign(new THREE.Mesh(twig.geometry(), material), { visible: false })); }
   group.add(close, far);
   /** Grows up to `work` of the trees near (x, y), and forgets those left behind. */
   function plant(x, y, work = Infinity) {
-    let changed = false;
+    let changed = false, left = 0;
     const wanted = trees.map((tree, i) => [Math.hypot(tree[0] + 0.5 - x, tree[1] + 0.5 - y), i]).filter(([d, i]) => d < READY && !standing.has(i)).sort(([a], [b]) => a - b);
+    left = wanted.length - work;
     for (const [, i] of wanted.slice(0, work)) {
       const tree = grown(trees[i]), mesh = new THREE.Mesh(letGo(tree.geometry), whole);
       mesh.matrixAutoUpdate = false;
@@ -271,7 +275,8 @@ export function createTrunks(world, plate, palette) {
       changed = true;
     }
     for (const [i, { mesh }] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) > GONE) { mesh.removeFromParent(); mesh.geometry.dispose(); standing.delete(i); changed = true; }
-    if (changed || x !== perched.x || y !== perched.y) { Object.assign(perched, { x, y }); tips.length = 0; for (const [i, tree] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) < FULL) tips.push(...tree.tips); }
+    if (changed || x !== perched.x || y !== perched.y) { Object.assign(perched, { x, y }); tips.length = 0; for (const [i, tree] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) < GROWN.to) tips.push(...tree.tips); }
+    return left > 0;
   }
   return {
     group,
@@ -282,6 +287,8 @@ export function createTrunks(world, plate, palette) {
     /** Every trunk that is drawn, as [east, north, how thick it is at the height of a knee]. */
     stems: trees.map(([x, y, height, , , kind]) => [x + 0.5, y + 0.5, kind === 7 || kind === 10 ? 0.67 : kind === 3 ? 0.36 : kind === 5 ? 0.2 : Math.max(0.13, Math.min(0.55, height / 40)) * (kind === 9 ? 1.6 : 1.3)]),
     settle(x, y) { plant(x, y); },
+    /** The same in parts. */
+    parts: (x, y) => [() => plant(x, y, 1)],
     /** Takes them along with somebody on foot, growing no more than one tree at a time. */
     follow(x, y) { plant(x, y, 1); },
     /** Chooses how much of each tree to draw from where the camera is. */
@@ -289,7 +296,8 @@ export function createTrunks(world, plate, palette) {
       for (const [i, tree] of standing) {
         const d = Math.hypot(trees[i][0] + 0.5 - eye.x, trees[i][1] + 0.5 + eye.z);
         tree.geometry.setDrawRange(0, down(tree, Math.max(0, d)));
-        tree.mesh.material = d > FULL - FADE - 12 ? going : whole;
+        // Nothing is left out short of half way over the stretch, and a tree is some metres wide.
+        tree.mesh.material = d > (GROWN.from + GROWN.to) / 2 - 12 || plate.uLaidOn.value < 1 || plate.uEyeUp.value > 4 || plate.uWayOn.value > 0 ? going : whole;
       }
     },
   };
