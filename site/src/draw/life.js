@@ -1,3 +1,4 @@
+import { stood } from "../sim/solid.js";
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
@@ -47,7 +48,9 @@ const CHEERS = { perry: "toasts", doreen: "advises" };
 export function createLife({ world, plate, casts, ground, seats, wind, camera, palette, date, lanes, sky, calm = false }) {
   const group = new THREE.Group(), near = new THREE.Group(), material = solidMaterial(plate, { near: true }), at = (x, y) => heightAt(world, Math.min(world.w - 2, Math.max(1, x)), Math.min(world.h - 2, Math.max(1, y)));
   const mesh = (b) => { const m = new THREE.Mesh(b.geometry(), material); m.frustumCulled = false; return m; };
-  const free = (x, y) => x > 2 && y > 2 && x < world.w - 2 && y < world.h - 2 && heightAt(world, x, y, SOLID) - at(x, y) < 0.45 && !fenced(world, x, y, 0.45);
+  // Nobody's way is through a place where something may be put out while they are on it.
+  const left = [...(world.lived?.comes ?? []), ...(world.today?.stays ?? [])].filter((o) => stood(o).length);
+  const free = (x, y) => x > 2 && y > 2 && x < world.w - 2 && y < world.h - 2 && heightAt(world, x, y, SOLID) - at(x, y) < 0.45 && !fenced(world, x, y, 0.45) && !left.some((o) => Math.abs(o.x - x) < 0.95 && Math.abs(o.y - y) < 0.95);
   const umbrellas = createUmbrellas({ material, casts, sky });
   let walks = [];
   let here = null, strolls = null, trodden = false; // where people come and go at present, whoever is on foot and looks on, as { x, y, z }, and whether they walked here

@@ -8,7 +8,7 @@ import { kerbside } from "./kerbside.js";
  *   { a: [x, y], b, r }      a stretch of wall or railing, `r` from its middle to its face,
  * with `high` if a thing could go over the top of it, `hedge` if it is one and `barred` if it has bars with points,
  * and whatever is new joins by one of three ways:
- *   a thing in `street` or in `north.kerb` by its kind, which has its size in FEET, or its parts, or `null` there if it can be stepped over;
+ *   a thing in `street` or in `north.kerb` by its kind, or in what sim/lived.js finds, which has its size in FEET, or its parts, or `null` there if it can be stepped over;
  *   a railing, a wall, a bed, a bin, a bench, a tree or a building by being in the list of its kind;
  *   anything else by a shape of its own in the scene's list `solid`.
  * test/walk.test.mjs fails for a kind that is not in FEET and for a part of `north` or `south` that is not in PARTS.
@@ -20,7 +20,13 @@ export const FEET = {
   sign: post(0.05), hut: ({ wide = 1.6 }) => ({ w: wide + 0.09, d: 0.95 }), moped: slab(0.74, 1.6), turret: ({ r = 1.5 }) => ({ r }), pallet: ({ long }) => ({ w: long, d: 0.5 }), weeds: null, feather: ({ up = 0 }) => (up > 1 ? null : { r: 0.05 }),
   stall: ({ wide, deep }) => [{ at: [wide / 2, 0], to: [wide / 2, deep], r: 0.05 }, { at: [-wide / 2, deep - 0.05], r: 0.06 }, { at: [wide / 10, deep - 0.05], r: 0.06 }, ...[[-wide / 2 + 0.12, -wide * 0.12], [wide / 5, wide / 2 - 0.12]].map(([l, r]) => ({ at: [(l + r) / 2, deep - 1.05], w: r - l, d: 1.68 }))],
   cabinet: ({ wide = 1.1, deep = 0.42 }) => ({ w: wide + 0.06, d: deep + 0.06 }), map: slab(0.64, 0.16), cross: slab(1.3, 0.9), keep: slab(0.4, 0.4), cow: slab(1.34, 1.1), hoop: slab(0.1, 0.8), plate: slab(1.2, 0.1), kiosk: slab(0.92, 0.92),
+  // What comes and goes, of sim/lived.js.
+  menu: slab(0.62, 0.5), bags: post(0.55), crates: slab(0.66, 0.6), trolley: slab(0.56, 0.98), trays: slab(0.62, 0.46), agent: ({ up }) => (up ? null : { r: 0.05 }), umbrella: null, mattress: slab(1.5, 0.4), tree: null, glove: null, flowers: null, notice: null, stickers: null, pool: null,
+  barrier: ({ short }) => ({ w: short ? 1.6 : 2, d: 0.16 }), cone: post(0.16), hole: null, spoil: slab(0.8, 0.9), skip: slab(1.7, 3.7), warning: slab(0.6, 0.4),
+  scaffold: ({ wide }) => lifts(wide).flatMap((u) => [{ at: [u, 0.25], r: 0.04 }, { at: [u, 1.35], r: 0.04 }]),
 };
+/** Where the uprights of a scaffold stand along its front, two metres apart or a little more, and none before the middle, where the door is. */
+export const lifts = (wide) => [-1, 1].flatMap((s) => (wide > 6.4 ? [s * (wide / 2), s * (wide / 2 - 2)] : [s * (wide / 2)]));
 const CAR = { w: 1.86, d: 4.2 }, LEANS = 0.08, STEP = 0.3; // how thick a railing is taken to be, from its middle, and how high something is stepped over
 /** The shapes a line of places makes, closed up into a ring if `round`. */
 const line = (p, r = LEANS, round = false) => p.slice(round ? 0 : 1).map((q, i) => ({ a: round ? p.at(i - 1) : p[i], b: q, r }));
@@ -50,7 +56,7 @@ export const PARTS = {
   shape: ([x, y, f]) => [{ x, y, f, w: 1.1, d: 1.1 }],
   roofs: null, inn: null,
 };
-function stood({ k, x, y, f = 0, ...more }) { const foot = FEET[k]?.(more); return Array.isArray(foot) ? about({ x, y, f }, foot) : foot ? [{ x, y, f, ...foot }] : []; }
+export function stood({ k, x, y, f = 0, ...more }) { const foot = FEET[k]?.(more); return Array.isArray(foot) ? about({ x, y, f }, foot) : foot ? [{ x, y, f, ...foot }] : []; }
 /** The four walls of something that is given by its front, `d` metres deep, to the left of it. */
 function deep([ax, ay, bx, by], d) { const l = Math.hypot(bx - ax, by - ay) || 1, u = (-(by - ay) / l) * d, v = ((bx - ax) / l) * d; return line([[ax, ay], [bx, by], [bx + u, by + v], [ax + u, ay + v]], 0.05, true); }
 /** The railings before the hospital, which stop short of its gate. */
@@ -72,7 +78,7 @@ export function standing(world) {
     ...world.buildings.flatMap(({ p }) => line(p, 0.02, true)), ...world.fences.map(({ h = 1, rail = 0, ...more }) => ({ ...more, high: h + rail })).filter(({ high }) => high > STEP).flatMap(({ p, k, hedge, high }) => line(p).map((s) => ({ ...s, high, ...(hedge && { hedge: true }), ...((k === "rail" || k === "leaf") && { barred: k }) }))),
     ...stems(world).map(([x, y, r]) => ({ x, y, r })), ...benches(world), ...(world.bins ?? []).map(({ x, y }) => ({ x, y, r: 0.3, bin: true })),
     ...posts.map(({ x, y }) => ({ x, y, r: 0.11 })), ...lamps.map(({ x, y }) => ({ x, y, r: 0.1 })), ...parked.map(({ x, y, yaw }) => ({ x, y, f: (yaw * 180) / Math.PI, ...CAR })),
-    ...(world.street ?? []).filter(({ k }) => k !== "car" && k !== "lamp").flatMap(stood),
+    ...(world.street ?? []).filter(({ k }) => k !== "car" && k !== "lamp").flatMap(stood), ...(world.today?.stays ?? []).flatMap(stood),
     ...(world.signals ?? []).flatMap(({ posts: p }) => p.map(({ x, y, asks }) => ({ x, y, r: asks.length ? 0.17 : 0.1 }))), ...(world.crossings ?? []).flatMap(({ beacons }) => spots(beacons, 0.1)),
     ...spots(world.stubs ?? [], 0.05), ...spots(world.shrubs ?? [], 0.4), ...spots(world.saplings ?? [], 0.12), ...(world.bushes ?? []).map(([x, y, r]) => ({ x, y, r })),
     ...["north", "south"].flatMap((k) => Object.entries(world[k] ?? {}).flatMap(([part, data]) => PARTS[part]?.(data) ?? [])),

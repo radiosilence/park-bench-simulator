@@ -1,10 +1,10 @@
-// What is painted on the road: lines, dashes, zigzags and words, a hair above the tarmac. The list is `paint` in the scene.
+// What is painted on the road, lines, dashes, zigzags and words, and the strips of tarmac where something has been dug up, a hair above the ground. The list is `paint` in the scene.
 import * as THREE from "three";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 
-const PAINTS = { white: "#d9d9d2", red: "#a5484b", rose: "#b5796c", yellow: "#d2ab3c" }, UP = [0, 1, 0], STEP = 2.5; // metres
+const PAINTS = { white: "#d9d9d2", red: "#a5484b", rose: "#b5796c", yellow: "#d2ab3c", tar: "#55595c", tarred: "#71746f" }, UP = [0, 1, 0], STEP = 2.5; // metres
 const near = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**

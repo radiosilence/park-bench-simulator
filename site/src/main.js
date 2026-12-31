@@ -1,4 +1,5 @@
 import { loadWorld } from "./sim/world.js";
+import { worldOn } from "./sim/lived.js";
 import { today, sunDay } from "./sim/sun.js";
 import { createRenderer } from "./draw/stage.js";
 import { createHeading } from "./draw/heading.js";
@@ -182,7 +183,7 @@ document.addEventListener("visibilitychange", lookAgain);
  * `plain` is kept, `left` is one broken off, and `held` is what this tab has of it already if it is only the day or the sky that changes.
  */
 async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null, held = null } = {}) {
-  const mine = clear(PLACES[place], place === "catford"), sky = skyFor({ date, options }), own = (hold = plain ? held ?? sittings.take(left, giveUp) : null), world = await openPlace(place, mine);
+  const mine = clear(PLACES[place], place === "catford"), sky = skyFor({ date, options }), own = (hold = plain ? held ?? sittings.take(left, giveUp) : null), world = worldOn(await openPlace(place, mine), date);
   if (!world) return null;
   // The weather is waited for a little, so that neither the picture nor the rules often change under anybody.
   let come = false;
