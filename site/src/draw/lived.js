@@ -176,7 +176,7 @@ export const LEFT = {
     });
     for (let i = 0; i + 1 < levels.length; i++) { const s = i % 2 ? 1 : -1; k.rod([[-s * half, levels[i], far - 0.05], [s * half, levels[i + 1], far - 0.05]], T, STEEL, 6); }
     // Netting over the upper lifts, with the light through it.
-    const NET = c("#6f9a86"); for (let y = levels[0] + 0.3; y < top - 0.02; y += 0.36) k.box(0, y, far - 0.04, wide + 0.2, 0.17, 0.006, NET);
+    const NET = c("#6f9a86"); for (let y = levels[0] + 0.3; y < top - 0.02; y += 0.36) k.box(0, y, far - 0.04, wide + 0.2, 0.33, 0.006, NET);
     const x = half - 0.5; for (const s of [-1, 1]) k.rod([[x + s * 0.19, levels[0], far + 0.35], [x + s * 0.19, Math.min(top, levels[0] + 2.7), near - 0.2]], 0.018, WOOD[0], 5); for (let i = 1; i < 9; i++) { const t = i / 9; k.rod([[x - 0.19, levels[0] + 2.7 * t, far + 0.35 + (near - 0.55 - far) * t], [x + 0.19, levels[0] + 2.7 * t, far + 0.35 + (near - 0.55 - far) * t]], 0.012, WOOD[0], 4); }
     for (const u of [all[0], all.at(-1)]) { k.box(u, 2.2, far - 0.06, 0.09, 0.16, 0.09, BLACK); k.box(u, 2.2, far - 0.108, 0.07, 0.11, 0.01, c("#ff6a3c"), undefined, SHOWN); }
   },

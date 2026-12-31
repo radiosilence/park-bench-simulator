@@ -59,6 +59,8 @@ test("there are works for some days at a time, one at the most, and everybody go
   for (const date of year) { const w = worksOn(sites, date), name = w && `${w.kind} ${w.x}`; if (name !== spells.at(-1)?.name) spells.push({ name, days: 1, date }); else spells.at(-1).days++; }
   assert.ok(spells.slice(1, -1).every(({ name, days }) => days >= (name ? 8 : 1)), "none is gone in a day or two");
   assert.deepEqual(new Set(spells.map(({ name }) => name?.split(" ")[0])), new Set([undefined, "hole", "skip", "trench", "scaffold"]));
+  const names = spells.filter(({ name }) => name).map(({ name }) => name.split(" ")[1]);
+  assert.ok(names.every((name, i) => name !== names[i - 1]), "nor is it in the same place twice running");
   const looked = new Set();
   for (const { name, date } of spells) if (name && !looked.has(name)) {
     looked.add(name);

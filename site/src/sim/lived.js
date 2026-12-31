@@ -4,7 +4,7 @@ import { stood } from "./solid.js";
 
 const dayOf = ({ y, m, d }) => Math.round(Date.UTC(y, m - 1, d) / 864e5);
 /** From 0 to 1, the same every time for the same numbers. */
-const chance = (...a) => { let h = 2166136261; for (const v of a) { h = Math.imul(h ^ Math.round(v * 100), 16777619); h ^= h >>> 13; } h = Math.imul(h ^ (h >>> 15), 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+const chance = (...a) => { const mix = (h) => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return h ^ (h >>> 16); }; let h = 0x9747b28c; for (const v of a) h = mix(h ^ Math.imul(Math.round(v * 100), 0xcc9e2d51)); return (h >>> 0) / 4294967296; };
 const pick = (list, v) => list[Math.floor(v * list.length)], turn = (f) => ((f % 360) + 360) % 360, round = (v) => Math.round(v * 100) / 100;
 
 // --- for days
@@ -59,7 +59,13 @@ export function worksOn(sites, date) {
   const day = dayOf(date), n = Math.floor(day / SPELL);
   return day % SPELL < UP ? spell(sites, n) : null;
 }
-function spell(sites, n) { const before = Math.floor(chance(n - 1, 5) * sites.length), i = Math.floor(chance(n, 5) * sites.length), site = sites[i === before ? (i + 1) % sites.length : i]; return { ...site, kind: pick(site.kinds, chance(n, 6)) }; }
+/** Every site has its turn before any has another, in an order that is new each time round, and none has two running. */
+function spell(sites, n) {
+  const many = sites.length, order = (r) => sites.map((_, i) => i).sort((a, b) => chance(r, a, 5) - chance(r, b, 5)), r = Math.floor(n / many), now = order(r);
+  if (many > 2 && now[0] === order(r - 1).at(-1)) now.unshift(...now.splice(1, 1));
+  const site = sites[now[n - r * many]];
+  return { ...site, kind: pick(site.kinds, chance(n, 6)) };
+}
 /** The holes that have been filled in since, as strips of tarmac darker than what is round them. */
 function mended(sites, date) {
   const n = Math.floor(dayOf(date) / SPELL), out = [];
@@ -130,7 +136,7 @@ export function outAt(one, date, t, air) {
   switch (one.k) {
     case "menu": { const early = 4 + own(1) * 12; if (one.always || !open({ opens: one.opens + 5, shuts: one.shuts - early }, t) || air.gust > GUSTY) return NONE; const many = facesOf(one).length, n = Math.floor(day + (t - 240) / 1440); return [`menu${many > 1 ? (((n + 3) % 7) + 7) % 7 : 0}`]; }
     case "crates": return open(one, t) && !(air.gust > GUSTY + 6) ? ["crates"] : one.always || own(day) < 0.6 ? NONE : ["stack"];
-    case "trolley": return own(Math.floor((day + t / 1440) * 2)) < 0.45 ? ["trolley"] : NONE;
+    case "trolley": return own(Math.floor((day + t / 1440) * 2)) < 0.3 ? ["trolley"] : NONE;
     // Bread comes before anybody is up to take it in.
     case "trays": return [0, 1440].some((d) => t - d > 275 + own(day, 2) * 50 && t - d < one.opens + 6) && own(day + (t > 1440 ? 1 : 0)) < 0.8 ? ["trays"] : NONE;
     case "moped": { if (!open(one, t)) return NONE; const hour = ((t / 60) % 24 + 24) % 24, busy = hour < 4 ? 0.5 : hour < 12 ? 0.15 : hour < 14.5 ? 0.55 : hour < 17 ? 0.25 : hour < 22.5 ? 0.8 : 0.6; return own(day, Math.floor((t + own(3) * 19) / 19)) < busy ? ["moped"] : NONE; }

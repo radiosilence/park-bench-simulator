@@ -30,11 +30,14 @@ export function lived(world) {
   const { solids, roads, taken, edge, walked, free } = about(world), mains = roads.filter(({ main }) => main), comes = [], stays = [];
   const put = (list, one, r) => { list.push({ ...one, x: round(one.x), y: round(one.y), f: turn(one.f) }); taken.push({ x: one.x, y: one.y, r }); return one; };
   const shops = world.shops.filter(({ wall: [ax, ay, bx, by] }) => Math.hypot(bx - ax, by - ay) > 2.4).map((shop) => { const [ax, ay, bx, by] = shop.wall, l = Math.hypot(bx - ax, by - ay), u = [(bx - ax) / l, (by - ay) / l], out = [u[1], -u[0]]; return { shop, l, out, f: bearing(...out), at: (s, d) => [ax + u[0] * s + out[0] * d, ay + u[1] * s + out[1] * d] }; });
-  /** The first free place before a shop: `by` its wall, or by the "kerb". `door` is kept clear in the middle of the front. */
-  const before = ({ l, at }, by, r, more) => {
-    for (const s of [0.12, 0.88, 0.25, 0.75, 0.5].map((k) => k * l)) for (const d of by === "kerb" ? Array.from({ length: 45 }, (_, i) => 1.4 + i * 0.25) : [r + 0.24, r + 0.45, r + 0.8]) {
+  /** The middles of the doors in a front, as metres from its left: the shop's own, and the one to the flats over it. */
+  const waysIn = ({ entry, door, panes }, l) => { const from = 0.15 + (entry?.wide ?? 0), n = door?.pane ?? door; return [...(entry ? [0.1 + entry.wide / 2] : []), ...(door?.s ? [door.s] : n > 0 && n < 1 ? [l * n] : n < panes ? [from + ((l - 0.15 - from) / panes) * (n + 0.5)] : [])]; };
+  /** The first free place before a shop: by its "wall", clear of its doors, or by the "kerb". */
+  const before = ({ shop, l, at }, by, r, more) => {
+    const doors = waysIn(shop, l);
+    for (const s of [0.12, 0.88, 0.25, 0.75, 0.38, 0.62, 0.5].map((k) => k * l)) for (const d of by === "kerb" ? Array.from({ length: 45 }, (_, i) => 1.4 + i * 0.25) : [r + 0.24, r + 0.45, r + 0.8]) {
       const [x, y] = at(s, d);
-      if (by === "kerb") { const e = edge(x, y, mains); if (e < r + 0.1) break; if (e > r + 0.75) continue; } else if (Math.abs(s - l / 2) < r + 0.75) continue;
+      if (by === "kerb") { const e = edge(x, y, mains); if (e < r + 0.1) break; if (e > r + 0.75) continue; } else if (s < r || s > l - r || doors.some((d) => Math.abs(s - d) < r + 0.55)) continue;
       if (free(x, y, r, more)) return [x, y];
     }
     return null;
@@ -80,7 +83,7 @@ export function lived(world) {
   // Something big that nobody has room for any more, against a wall round a corner.
   for (const { wall: [ax, ay, bx, by] } of world.sides) {
     const l = Math.hypot(bx - ax, by - ay), u = [(bx - ax) / l, (by - ay) / l], [x, y] = [(ax + bx) / 2 + u[1] * 0.45, (ay + by) / 2 - u[0] * 0.45];
-    if (l < 3 || walked(x, y) > 28 || stays.some((o) => o.k === "mattress" && Math.hypot(o.x - x, o.y - y) < 45) || ![-0.6, 0, 0.6].every((s) => free(x + u[0] * s, y + u[1] * s, 0.28, { wall: 0.02 }))) continue;
+    if (l < 3 || walked(x, y) > 28 || shops.some((o) => nearest([x, y], [o.at(0, 0), o.at(o.l, 0)])[0] < 3) || stays.some((o) => o.k === "mattress" && Math.hypot(o.x - x, o.y - y) < 45) || ![-0.6, 0, 0.6].every((s) => free(x + u[0] * s, y + u[1] * s, 0.28, { wall: 0.02 }))) continue;
     put(stays, { k: "mattress", x, y, f: bearing(u[1], -u[0]) }, 0.8);
   }
   for (const { x, y, f, no, arrow, panels, disc } of world.street.filter(({ k }) => k === "sign")) { const at = no ?? arrow ?? panels?.[0]?.y; if (at && !(disc && !panels)) stays.push({ k: "stickers", x, y, f, at, wide: no ? 0.17 : arrow ? 0.18 : Math.min(0.4, panels[0].wide * 0.4) }); }
@@ -95,6 +98,8 @@ export function lived(world) {
 export function works(world) {
   const { edge, from, solids } = about(world), mains = world.lines.filter(({ main, w }) => main && w >= 9), { parked, posts } = kerbside(world), out = [], stops = world.buses.stops.map(({ x, y }) => [x, y]), seats = world.seats.map(({ x, y }) => [x, y]);
   const lines = world.signals.flatMap((s) => [...s.lines, ...s.walks.flatMap(({ a, b }) => [a, b])]).concat(world.crossings.flatMap(({ a, b }) => [a, b])), others = world.lines.filter(({ k, main }) => !main && (k === "road" || k === "service"));
+  /** Nobody digs before the war memorial. */
+  const solemn = (x, y) => Math.hypot(world.north.obelisk.x - x, world.north.obelisk.y - y) < 60;
   const apart = (x, y, far) => out.every((o) => Math.hypot(o.x - x, o.y - y) > far), empty = (list) => list.every((one) => stood(one).every((s) => { const pts = s.a ? [s.a, s.b] : s.w ? [-1, 0, 1].flatMap((i) => [-1, 1].map((j) => { const t = (s.f * Math.PI) / 180, u = (i * s.w) / 2, v = (j * s.d) / 2; return [s.x + Math.cos(t) * u + Math.sin(t) * v, s.y - Math.sin(t) * u + Math.cos(t) * v]; })) : [[s.x, s.y]]; return pts.every(([x, y]) => roomFor(solids, x, y, 0.1)); }));
   // At the kerb of the high street, on either side.
   for (const { p, w } of mains) for (const s of [1, -1]) for (let i = 1; i < p.length; i++) {
@@ -102,9 +107,9 @@ export function works(world) {
     for (let d = 6; d < l - 6; d += 4) {
       const on = s > 0 ? d : l - d, [mx, my] = [ax + (p[i][0] - ax) * (on / l), ay + (p[i][1] - ay) * (on / l)], left = w / 2 - 0.97, x = mx - u[1] * left, y = my + u[0] * left;
       const near = (side) => from(world.buses.stops.filter((o) => (u[0] * (o.y - my) - u[1] * (o.x - mx) > 0) === side).map((o) => [o.x, o.y]), x, y);
-      if (y < 230 || y > 1240 || !apart(x, y, 90) || near(true) < 50 || near(false) < 22 || from(lines, x, y) < 38 || from(seats, x, y) < 9 || from(seats, x, y) > 60 || edge(x, y, others) < 9 || [...parked, ...posts].some((o) => Math.hypot(o.x - x, o.y - y) < 2.2)) continue;
+      if (y < 230 || y > 1240 || solemn(x, y) || !apart(x, y, 90) || near(true) < 50 || near(false) < 22 || from(lines, x, y) < 38 || from(seats, x, y) < 9 || from(seats, x, y) > 75 || edge(x, y, others) < 9 || [...parked, ...posts].some((o) => Math.hypot(o.x - x, o.y - y) < 2.2)) continue;
       const site = { x: round(x), y: round(y), f: turn(f), road: 1 }, kinds = ["hole", "skip"].filter((kind) => { const things = laid({ ...site, kind }); return things.every((o) => mains.some((m) => nearest([o.x, o.y], m.p)[0] < m.w / 2 + 0.05)) && empty(things); });
-      if (kinds.length && world.buses.lines.some((q) => eased(q, site) !== q)) out.push({ ...site, kinds });
+      if (kinds.length && [...world.routes, ...world.buses.lines].filter((q) => eased(q, site) !== q).length > 2) out.push({ ...site, kinds });
     }
   }
   // On the footway, where the way people walk is worked out again with the works in it.
@@ -119,7 +124,7 @@ export function works(world) {
   const footway = out.length;
   for (const p of world.strolls) for (let i = 12; i + 12 < p.length && out.length < footway + 4 && tried < 12; i += 9) {
     const [x, y] = p[i], [dx, dy] = [p[i + 2][0] - p[i - 2][0], p[i + 2][1] - p[i - 2][1]], f = bearing(dx, dy);
-    if (!apart(x, y, 130) || from(stops, x, y) < 16 || from(lines, x, y) < 14 || from(seats, x, y) < 7 || from(seats, x, y) > 40 || edge(x, y) < 1.3) continue;
+    if (solemn(x, y) || !apart(x, y, 130) || from(stops, x, y) < 16 || from(lines, x, y) < 14 || from(seats, x, y) < 7 || from(seats, x, y) > 40 || edge(x, y) < 1.3) continue;
     const site = { x: round(x), y: round(y), f: turn(f), kinds: ["trench"] }, things = laid({ ...site, kind: "trench" });
     if (!empty(things)) continue;
     tried++;
@@ -131,7 +136,7 @@ export function works(world) {
   tried = 0;
   for (const shop of world.shops) {
     const [ax, ay, bx, by] = shop.wall, l = Math.hypot(bx - ax, by - ay), u = [(bx - ax) / l, (by - ay) / l], n = [u[1], -u[0]], [x, y] = [(ax + bx) / 2, (ay + by) / 2], b = world.buildings.find(({ p }) => p.some((q, i) => nearest([x, y], [q, p[(i + 1) % p.length]])[0] < 0.3));
-    if (l < 4.4 || l > 10.5 || shop.awning || shop.room || shop.top > 4 || !(b?.h > 7) || !apart(x, y, 70) || out.length >= before + 4 || tried >= 12 || from(stops, x, y) < 11 || from(seats, x, y) < 9 || from(seats, x, y) > 70) continue;
+    if (l < 4.4 || l > 10.5 || shop.awning || shop.room || shop.top > 4 || !(b?.h > 7) || solemn(x, y) || !apart(x, y, 70) || out.length >= before + 4 || tried >= 12 || from(stops, x, y) < 11 || from(seats, x, y) < 9 || from(seats, x, y) > 70) continue;
     const site = { x: round(x), y: round(y), f: turn(bearing(...n)), kinds: ["scaffold"], wide: round(l - 0.1), high: Math.min(9.5, round(b.h - 0.6)) }, things = laid({ ...site, kind: "scaffold" });
     if (!empty(things)) continue;
     tried++;
