@@ -1,4 +1,3 @@
-import { crossingsOf } from "./sim/traffic.js";
 import { isLeafy } from "./sim/world.js";
 import { birdsAt, coverOf, comings, lampBy, motorBy, often, railwayBy, rainOn, rollingBy, walled, whereFrom } from "./sim/heard.js";
 
@@ -10,7 +9,7 @@ const SOON = ["train", "plane", "siren", "car", "owl", "vixen", "robin", "pigeon
  * out while the sound is off. `soon` names what is to be heard at once and often, for whoever wants to listen to it.
  */
 export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
-  const { traffic } = stage.town ?? {}, crossings = traffic ? crossingsOf(world).map(({ a, b }) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })) : [], asked = soon.filter((name) => SOON.includes(name));
+  const { traffic } = stage.town ?? {}, crossings = (world.signals ?? []).filter(({ asks }) => asks).flatMap(({ walks }) => walks.map(({ a, b }) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }))), asked = soon.filter((name) => SOON.includes(name));
   let since = 0, door = 20, place = null, last = {}, told = 0;
   /** What does not change while they stay where they are. */
   function settle(me) {

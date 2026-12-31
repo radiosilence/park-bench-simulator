@@ -15,7 +15,7 @@ import { createPaint } from "./paint.js";
 import { createSouth } from "./south.js";
 import { createNorth } from "./north.js";
 import { heightAt } from "../sim/world.js";
-import { createTraffic, crossingsOf } from "../sim/traffic.js";
+import { createTraffic } from "../sim/traffic.js";
 import { placeStops } from "../sim/stops.js";
 import { createTimetable } from "../sim/buses.js";
 import { bustle } from "../sim/routes.js";
@@ -95,7 +95,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
   if (glow) group.add(glow);
   if (world.paint?.length) group.add(createPaint(world, plate, ground));
   if (world.south) group.add(createSouth(world, material, casts, ground));
-  const traffic = createTraffic([...world.routes, ...world.buses.lines], ground, crossingsOf(world), { roads: world.routes.length }), { lanes } = traffic, halts = placeStops(world, traffic), timetable = createTimetable(world.buses, date);
+  const traffic = createTraffic([...world.routes, ...world.buses.lines], ground, world.crossings, { roads: world.routes.length, signals: world.signals }), { lanes } = traffic, halts = placeStops(world, traffic), timetable = createTimetable(world.buses, date);
   traffic.serve(timetable, halts);
   if (world.north) group.add(createNorth(world, plate, casts, ground, new Map(halts.map(({ shelter, name }) => [shelter, name]))));
   const { drive: roll } = createVehicles(traffic, { plate, show: (mesh) => { mesh.userData.moves = true; return show(mesh); }, group, calm, routes: world.buses.routes }), folk = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
