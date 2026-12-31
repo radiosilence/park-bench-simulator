@@ -108,13 +108,17 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
         float keep = clamp(150.0 / d, 0.16, 1.0);
         bool drop = away <= 0.0 || fract(r * 91.7) > keep;
         size *= away * clear * mix(1.0, 1.0 / sqrt(keep), 0.85);`}
+        // Most of them are behind the eye or beside the picture, and what follows is dear: two metres are allowed for the wind.
+        vec4 middle = projectionMatrix * viewMatrix * vec4(at, 1.0);
+        vec2 room = middle.w + (size + 2.0) * (vec2(projectionMatrix[0][0], projectionMatrix[1][1]) + 1.5);
+        if (drop || any(greaterThan(abs(middle.xy), room))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         float angle = spray.w < 0.0 ? (fract(r * 7.3) - 0.5) * 2.3 : r * 6.283;
         vec2 corner = position.xy * size;
         corner = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * corner;
         float reach = at.y - texture2D(uField, vec2(at.x, -at.z) / uWorld).r;
         vec4 eye = viewMatrix * vec4(at + bent(at, reach, r), 1.0);
         eye.xy += corner;
-        gl_Position = drop ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;
+        gl_Position = projectionMatrix * eye;
         float v = floor(fract(r * 17.3) * 4.0);
         // A negative size is a spray with no leaves on it.
         vCell = (position.xy + 0.5) * vec2(0.5, 0.25) + vec2(0.5 * mod(v, 2.0), 0.25 * floor(v / 2.0) + (spray.w < 0.0 ? 0.0 : 0.5));
