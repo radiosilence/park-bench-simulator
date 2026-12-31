@@ -86,7 +86,7 @@ export const KINDS = {
     box(b, 0, 2.08, 0, 0.92, 0.2, 0.92, FRAME, m); b.add(new THREE.CylinderGeometry(0.46, 0.46, 0.92, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.42, 1), FRAME, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, 0)));
     for (const s of [0, 1, 2, 3]) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((s * Math.PI) / 2)), p = new THREE.Vector3(), { boards: four, width } = boards("TELEPHONE", 0.1); for (const q of four) b.quad(...q.map(([u, v]) => p.set(width / 2 - u, 2.03 + v, -0.468).applyMatrix4(side).toArray()), WHITE); }
     // A cut of light across each pane stands for the glass.
-    for (const s of [1, 2, 3]) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((s * Math.PI) / 2)), p = new THREE.Vector3(), put = (u, y) => p.set(u, y, -0.418).applyMatrix4(side).toArray(); b.quad(put(-0.36, 1.2), put(-0.2, 1.2), put(0.16, 1.88), put(0, 1.88), PANE); b.quad(put(-0.12, 1.2), put(-0.06, 1.2), put(0.3, 1.88), put(0.24, 1.88), PANE); }
+    for (const s of [1, 2, 3]) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((s * Math.PI) / 2)), p = new THREE.Vector3(), put = (u, y) => p.set(u, y, -0.418).applyMatrix4(side).toArray(); b.quad(put(-0.36, 1.62), put(-0.36, 1.56), put(-0.14, 1.88), put(-0.18, 1.88), PANE); }
     box(b, 0, 1.28, 0.33, 0.5, 0.72, 0.12, STEEL, m); box(b, 0, 1.0, 0.24, 0.5, 0.03, 0.26, STEEL, m); box(b, -0.13, 1.34, 0.25, 0.06, 0.26, 0.06, BLACK, m); box(b, 0.09, 1.3, 0.262, 0.16, 0.18, 0.02, BLACK, m); box(b, 0.06, 1.52, 0.262, 0.28, 0.08, 0.02, WHITE, m);
   },
   /** The name of a street, on two short posts. */
