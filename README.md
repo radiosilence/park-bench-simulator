@@ -402,6 +402,7 @@ because one frame cannot afford it. Neither map is drawn while there is no sun o
 What things do to each other's light is laid on the ground like paint (`draw/nooks.js`), only where there is any, because one more look for
 each pixel of the ground costs half a millisecond. `sim/nooks.js` darkens the ground under and beside whatever is in the list that cannot be
 walked through (`sim/solid.js`), so a new thing on the street needs nothing more. A house wall in the sun hands its colour on to the shade in front of it.
+The lists stay on the graphics card, and only what has moved is sent to it again.
 The line of shade under a gutter and over a shop sign is worked out in `draw/houses.js`, and cloth marked `CLOTH` lets the sun through.
 
 The ground costs the most to print, so it goes last, where nothing stands in front of it (`renderOrder`). When more than

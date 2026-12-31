@@ -84,7 +84,15 @@ export function createNooks(world, plate) {
   group.add(dark.mesh, warm.mesh);
   const at = { x: Infinity, y: Infinity };
   let stay = 0;
-  const lay = (n, { x, y, along, half, deep, soft, dark: much, ends }) => { dark.all.lies.setXYZW(n, x, y, ...along); dark.all.size.setXYZW(n, half, deep, soft, much); dark.all.ends.setXY(n, ...ends); };
+  /** Writes values into the list from `n` on, and has only those that are not there yet sent to the card. */
+  function put(a, n, values) {
+    const from = n * a.itemSize;
+    if (values.every((v, i) => a.array[from + i] === Math.fround(v))) return;
+    a.array.set(values, from); a.needsUpdate = true;
+    // What nobody draws for a while, such as the light off the walls at night, is not sent and must not make a list without end.
+    if (a.updateRanges.length > ROOM) { a.clearUpdateRanges(); a.addUpdateRange(0, a.array.length); } else a.addUpdateRange(from, values.length);
+  }
+  const lay = (n, { x, y, along, half, deep, soft, dark: much, ends }) => { const { lies, size, ends: on } = dark.all; put(lies, n, [x, y, ...along]); put(size, n, [half, deep, soft, much]); put(on, n, ends); };
   /** Lists what does not move round a place, as much of it as there can be anything to see of. */
   function gather(x, y) {
     Object.assign(at, { x, y });
@@ -92,9 +100,8 @@ export function createNooks(world, plate) {
     stay = 0;
     for (const s of still) if (near(s) && stay < ROOM - MOVERS) lay(stay++, s);
     let n = 0;
-    for (const w of walls) if (near(w) && n < ROOM) { warm.all.lies.setXYZW(n, w.x, w.y, ...w.out); warm.all.size.setX(n, w.half); tone.set(w.paint ?? BRICK); warm.all.hue.setXYZ(n, tone.r, tone.g, tone.b); n++; }
+    for (const w of walls) if (near(w) && n < ROOM) { tone.set(w.paint ?? BRICK); put(warm.all.lies, n, [w.x, w.y, ...w.out]); put(warm.all.size, n, [w.half]); put(warm.all.hue, n, tone.toArray()); n++; }
     warm.g.instanceCount = n;
-    for (const a of Object.values(warm.all)) a.needsUpdate = true;
   }
   return {
     group,
@@ -107,7 +114,6 @@ export function createNooks(world, plate) {
       for (const v of driving) if (n < ROOM) lay(n++, under(v));
       for (const p of folk) if (n < ROOM) lay(n++, beneath(p));
       dark.g.instanceCount = n;
-      for (const a of Object.values(dark.all)) a.needsUpdate = true;
       warm.mesh.visible = plate.uStrong.value > 0.02 && plate.uNight.value <= 0;
     },
   };
