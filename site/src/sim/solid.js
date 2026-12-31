@@ -15,11 +15,11 @@ import { kerbside } from "./kerbside.js";
  */
 const post = (r) => () => ({ r }), slab = (w, d) => () => ({ w, d });
 export const FEET = {
-  pillar: post(0.27), bollard: post(0.1), camera: post(0.16), lights: post(0.12), lamp: post(0.1), pole: post(0.2), palm: post(0.22), drum: post(0.32), yield: post(0.06),
+  pillar: post(0.27), bollard: post(0.1), camera: post(0.16), lamp: post(0.1), pole: post(0.2), palm: post(0.22), drum: post(0.32), yield: post(0.06),
   bin: slab(0.54, 0.54), stool: slab(0.36, 0.36), board: slab(0.62, 0.5), wheelie: slab(0.62, 0.74), frames: slab(1.1, 0.7), hire: slab(0.36, 1.7), car: slab(1.86, 4.2), stand: ({ bikes = [] }) => (bikes.length ? { w: 0.85, d: 1.7 } : { w: 0.12, d: 0.8 }),
   sign: post(0.05), hut: ({ wide = 1.6 }) => ({ w: wide + 0.09, d: 0.95 }), moped: slab(0.74, 1.6), turret: ({ r = 1.5 }) => ({ r }), pallet: ({ long }) => ({ w: long, d: 0.5 }), weeds: null, feather: ({ up = 0 }) => (up > 1 ? null : { r: 0.05 }),
   stall: ({ wide, deep }) => [{ at: [wide / 2, 0], to: [wide / 2, deep], r: 0.05 }, { at: [-wide / 2, deep - 0.05], r: 0.06 }, { at: [wide / 10, deep - 0.05], r: 0.06 }, ...[[-wide / 2 + 0.12, -wide * 0.12], [wide / 5, wide / 2 - 0.12]].map(([l, r]) => ({ at: [(l + r) / 2, deep - 1.05], w: r - l, d: 1.68 }))],
-  cabinet: ({ wide = 1.1, deep = 0.42 }) => ({ w: wide + 0.06, d: deep + 0.06 }), map: slab(0.64, 0.16), cross: slab(1.3, 0.9), keep: slab(0.4, 0.4), cow: slab(1.34, 1.1),
+  cabinet: ({ wide = 1.1, deep = 0.42 }) => ({ w: wide + 0.06, d: deep + 0.06 }), map: slab(0.64, 0.16), cross: slab(1.3, 0.9), keep: slab(0.4, 0.4), cow: slab(1.34, 1.1), hoop: slab(0.1, 0.8), plate: slab(1.2, 0.1), kiosk: slab(0.92, 0.92),
 };
 const CAR = { w: 1.86, d: 4.2 }, LEANS = 0.08, STEP = 0.3; // how thick a railing is taken to be, from its middle, and how high something is stepped over
 /** The shapes a line of places makes, closed up into a ring if `round`. */
@@ -73,6 +73,7 @@ export function standing(world) {
     ...stems(world).map(([x, y, r]) => ({ x, y, r })), ...benches(world), ...(world.bins ?? []).map(({ x, y }) => ({ x, y, r: 0.3, bin: true })),
     ...posts.map(({ x, y }) => ({ x, y, r: 0.11 })), ...lamps.map(({ x, y }) => ({ x, y, r: 0.1 })), ...parked.map(({ x, y, yaw }) => ({ x, y, f: (yaw * 180) / Math.PI, ...CAR })),
     ...(world.street ?? []).filter(({ k }) => k !== "car" && k !== "lamp").flatMap(stood),
+    ...(world.signals ?? []).flatMap(({ posts: p }) => p.map(({ x, y, asks }) => ({ x, y, r: asks.length ? 0.17 : 0.1 }))), ...(world.crossings ?? []).flatMap(({ beacons }) => spots(beacons, 0.1)),
     ...spots(world.stubs ?? [], 0.05), ...spots(world.shrubs ?? [], 0.4), ...spots(world.saplings ?? [], 0.12), ...(world.bushes ?? []).map(([x, y, r]) => ({ x, y, r })),
     ...["north", "south"].flatMap((k) => Object.entries(world[k] ?? {}).flatMap(([part, data]) => PARTS[part]?.(data) ?? [])),
     ...(world.solid ?? []), ...(world.water ?? []).flatMap((p) => line(p, 0.1, true)),

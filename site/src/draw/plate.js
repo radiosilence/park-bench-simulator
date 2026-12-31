@@ -49,7 +49,7 @@ export function createPlate(shade, palette, light, hazy = 1) {
     ...shade.uniforms, ...light, ...nightUniforms(), ...throughUniforms(),
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uSmallOn: { value: 1 }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uMidFar: { value: 90 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
-    uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uAwake: { value: 0 }, uHour: { value: 720 }, uHeld: { value: 0 }, uCoal: { value: 0 },
+    uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uAwake: { value: 0 }, uHour: { value: 720 }, uCoal: { value: 0 },
   };
 }
 
@@ -66,7 +66,7 @@ uniform mat4 uMidMatrix;
 uniform float uMidFar; // and how far from the eye it is still looked for
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk, uAwake; // how much has a light on by now, and how many windows of those who may have gone to bed
-uniform float uHour, uHeld; // the minute of the day it is, and whether the traffic is being held at the lights
+uniform float uHour; // the minute of the day it is
 uniform float uChalkFar, uAir, uHazy, uFar; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
 
 float smallInk(vec3 world) {
@@ -125,6 +125,12 @@ vec3 beaded(vec3 paper, vec3 n, vec3 at, float d, float wet, float edge) {
   return mix(paper, c, drop);
 }
 `;
+
+/**
+ * What the scene is drawn on, the right way up and upside down alike. A browser on a Mac keeps under 96 pipelines, one for each
+ * shader, layout of corners and kind of sheet, and makes them anew in every frame that asks for more.
+ */
+export const SHEET = { samples: 4, type: THREE.UnsignedByteType, stencilBuffer: true, resolveDepthBuffer: false, resolveStencilBuffer: false };
 
 /**
  * A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun.
@@ -198,7 +204,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
 
 /** Paper grain and the slightly starved look of ink rolled over it. */
 export function createPress(renderer, noise) {
-  const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType, stencilBuffer: true, resolveDepthBuffer: false, resolveStencilBuffer: false });
+  const target = new THREE.WebGLRenderTarget(4, 4, { ...SHEET });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
     uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector4(1, 1, 1, 1) }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uNoise: { value: noise }, uSway: { value: 0 }, uNight: { value: 0 } },

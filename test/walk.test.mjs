@@ -4,7 +4,6 @@ import { loadPlace } from "./load.mjs";
 import { heightAt } from "../site/src/sim/world.js";
 import { createSolids, roomFor, gap, FEET, PARTS } from "../site/src/sim/solid.js";
 import { createWalker, upFrom, seatBy, doorBy, WIDE, SPEED } from "../site/src/sim/walk.js";
-import { crossingsOf } from "../site/src/sim/traffic.js";
 import { streetOf } from "./street.mjs";
 import { sideOf, twoWay } from "../site/src/sim/sides.js";
 import { createAfternoon, PACES } from "../site/src/sim/afternoon.js";
@@ -166,9 +165,9 @@ test("nobody is run over, wherever and whenever they cross", () => {
   assert.ok(crossed > 15, `${crossed} got over`);
 });
 
-test("everybody stops for whoever waits at a crossing, and none of them does so for ever", () => {
-  const roads = street(), all = crossingsOf(world);
-  assert.equal(all.length, 2);
+test("everybody stops for whoever waits at a crossing with stripes, and none of them does so for ever", () => {
+  const roads = street(), all = world.crossings;
+  assert.equal(all.length, 1);
   for (const { a, b, wide } of all) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), who = { x: a[0] - ((b[0] - a[0]) / l) * 0.8, y: a[1] - ((b[1] - a[1]) / l) * 0.8 };
     assert.ok(l > 8 && l < 20 && wide > 2 && wide < 5, `${l}, ${wide}`);

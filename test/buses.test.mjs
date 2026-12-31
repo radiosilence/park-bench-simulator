@@ -126,7 +126,7 @@ test("while the clock is hurried buses keep their speed and none is made up, and
 test("the stops in the map have room round them, and the shelters are the stops they are in the street", () => {
   const { roads, halts } = streetOf(world), drawn = halts.filter((h) => h.drawn);
   assert.ok(drawn.length >= 15, `${drawn.length}`);
-  for (const { letter, x, y, flag, shelter } of drawn) assert.ok(Math.hypot(flag.x - x, flag.y - y) < (shelter ? 60 : 16), letter);
-  assert.deepEqual(halts.filter((h) => h.shelter).map((h) => h.letter), ["HF", "HH", "G"]);
+  for (const { letter, x, y, flag } of drawn) assert.ok(Math.hypot(flag.x - x, flag.y - y) < 3.5, letter);
+  assert.deepEqual(halts.filter((h) => h.shelter).map((h) => h.letter), ["A", "B", "HF", "HH", "HJ", "HP", "HR", "HS", "G", "D"]);
   for (const r of routes) { let last = -1; for (const [stop] of r.calls) { const { s } = halts[stop].at[r.lane]; assert.ok(s > last + 20 && s < roads.lanes[r.lane].length, `${r.number} ${halts[stop].letter}`); last = s; } }
 });

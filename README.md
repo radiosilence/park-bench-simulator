@@ -248,7 +248,7 @@ The clouds overhead are the ones whose shadows cross the grass: both read one ma
 softens and fades the shade and never moves its edge.
 
 In the town the wet shows the street upside down, drawn a second time at two fifths of the size; phones and the park make
-do with a rougher mirror. With reduced motion rain and snow thin out, gusts carry nothing about, single clouds are not
+do with a rougher mirror. The lamps of the traffic lights would be a pixel or two in it, so `draw/signals.js` adds taller ones on a layer that only that picture has (`ONLY_BELOW`). With reduced motion rain and snow thin out, gusts carry nothing about, single clouds are not
 told apart, and lightning is only heard. Otherwise lightning is a slow glow.
 
 Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. The wind
@@ -424,6 +424,9 @@ camera is in that frame:
   the fine shade, the two shadow maps) is laid out round one place. `stage.settle(seat)` does so all at once for a bench.
   `stage.follow(x, y)` takes it along with somebody on foot, a little in each frame. A tile, a tree or a blade is the same
   whichever way it was come to, and thins out before its edge, so that nothing appears.
+- Chrome on a Mac keeps fewer than 96 pipelines: one for each shader, layout of corners and kind of sheet it is drawn on. A frame that
+  asks for more has them made again every time, which cost 4 ms at a bench in the rain at night. So the street in the wet is
+  drawn on the same kind of sheet as the picture (`SHEET` in `draw/plate.js`), and a new thing should share a material where it can.
 
 New work should keep to that: no list of things near a seat, and nothing measured from one except the sitter's own.
 Before the first picture everything is drawn once, seen or not, an eighth of it at a time (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
@@ -442,7 +445,12 @@ hurried, buses keep their speed, one that is due sets out if there is room, and 
 has gone wrong is put right only where nobody can see it (`sim/traffic.js`, `sim/buses.js`). Sunday's times stand for bank holidays, there are no buses on Christmas Day, and the weeks of the school holidays, which change some of
 the times, are the usual ones and not looked up. Ten more routes that only touch the junction at Catford Road (124, 160, 171, 181, 202, 284, 320, 336, 660, N171) are left out.
 
-`sim/stops.js` places the stops as near as there is room to where TfL has them, or at a shelter that photographs show. Each has a post with its letter, name and routes. No photograph shows a display in a shelter, so there is none.
+`STOPS` in `pipeline/furniture.mjs` has the kerb by the flag of each stop, from OpenStreetMap and, for HF, HH, HS and G, from photographs, because TfL's places are up to 49 m off. `cover` is a shelter and `bin` a bin whose place is a guess; a stop with neither is a post.
+`sim/stops.js` has the front doors open at the flag, which is moved by up to 3 m if something is in its way. Whoever waits stands under the shelter. No photograph shows a display in one, so there is none.
+
+`SITES` in the same file are the traffic lights: the lines to stop at, the ways across, and which stage lets each go. `sim/signals.js` turns the stages in the British order (green, amber for 3 s, red, red with amber for 2 s), leaves everybody at red for 2 s between two of them,
+and never has two at once. A crossing on its own stays with the traffic until somebody pushes the button, which whoever stands there does. A bus that is nearly at its line keeps the green a little longer, or gets it a little sooner, so that the timetable holds.
+`test/signals.test.mjs` follows every lane from every line and fails if two that have the green cross, or one goes over a crossing whose figure is green. A new line or crossing needs only an entry in `SITES`: the posts, heads, figures and boxes are placed from it, and the lanes find their lines by themselves.
 
 To fetch the timetable again, run `node pipeline/buses.mjs` and then `node pipeline/catford.mjs <rushey-sun>`. The first asks TfL's open API and writes `pipeline/buses.json`, whose `date` is the day it was
 fetched, 30 December 2026 at present; the second puts it into the scene. It stops if there is a destination or a kind of day that it has no words for, which `BLINDS` and `DAYS` hold.
@@ -476,8 +484,8 @@ appears only where there is room to stand behind the fence, off the road, and a 
 nothing but its height. A wall without a height, such as the one round the obelisk, is never offered. `test/over.test.mjs` goes along
 every fence from both sides and walks away from each landing.
 
-Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and lets people over at the
-studs on the road for as long as fourteen seconds. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
+Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and at the crossing with
+beacons lets people over for as long as fourteen seconds. At the lights it goes by its own, and whoever stands at the button gets the green figure. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
 can step out where it could not.
 
 A scene may have `doors`, each `{ x, y, f, does }`: a place on the ground in front of a door, the way it faces out of its
@@ -650,7 +658,7 @@ Each front opens and shuts at its own hour, and its panes, sign and light on the
 for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts, and lights more of the pavement than the rest. `isLit()` is the one question to ask of a front.
 No two within forty metres of each other shut in the same five minutes, so that a row of them can be watched going out from a bench. Those marked `roller` have a shutter,
 which comes down in the last three minutes that the lights are on (`closed()`, and `draw/shutters.js`). Windows upstairs come on until half past seven and go out from ten (`awake()`).
-Minutes go on past midnight, so that 1500 is one in the morning. The signals show green or red with the traffic, and the red or green figure with them.
+Minutes go on past midnight, so that 1500 is one in the morning. The signals and beacons are lit by numbers in the shader (`draw/signals.js`), and throw their colour on the road.
 
 Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw
 its shadows and the same clouds cover it. How strong it is goes by its phase. It is the only light that the park has. When there is none, `uBlind` lifts what is within a few metres of the eye, so that the bench, the path and the sitter's legs can be made out.
@@ -679,8 +687,8 @@ of food, menus over the counter, flags, a stall, a moped, and the light on the p
 The map has a road as a line and a width, and the scan is too coarse to have a kerb in it. `pipeline/kerbs.mjs` makes both agree. It
 measures how far each half metre of ground is from the tarmac, which is as wide as the map says and as the lanes of the traffic need, rounds the corners where roads meet, takes the edge round whatever stands
 still beside a road, and follows that edge. The result is `kerbs` in the scene: `rings`, each with the road on its left, the `drops` where a kerb comes down, and the `paint`
-that follows from the edge, such as red lines, stop and give-way lines, bus lanes, bus stops and zigzags. What cannot be worked out is in
-its constants: crossings, stop lines, bus stops and small islands, measured from the photographs and OpenStreetMap. It moves a post or a tree
+that follows from the edge, such as red lines, stop and give-way lines, bus lanes, bus stops and zigzags. Crossings, stop
+lines, bus stops and the small islands under the bollards are where `pipeline/furniture.mjs` has them, so that the paint lies where the traffic stops. It moves a post or a tree
 that the map has just inside the road back over the kerb, before `pipeline/strolls.mjs` works out where people walk.
 
 `sim/kerbs.js` lays these into the ground of the world: tarmac smooth, footway a step of 11.5 cm above it, and a slope down to 1.2 cm at a dropped kerb.
@@ -693,7 +701,7 @@ The sheet of the ground, whose cells are too coarse to keep to a kerb, leaves th
 which is why it is flat between points two metres apart in both files.
 
 `draw/paint.js` draws the scene's `paint`, which any stretch may add to (words, hatching, bay marks), and that of the kerbs. How much of each pixel a line covers is worked out,
-so it is sharp near by, and far away it fades instead of breaking up. A row marked `unseen` is not drawn. It is for `crossingsOf` in `sim/traffic.js`, which finds the crossings by their studs.
+so it is sharp near by, and far away it fades instead of breaking up.
 
 Red lines are drawn along the main roads because they are red routes. No double yellow lines are drawn, since neither the photographs nor the map show any.
 
@@ -732,6 +740,9 @@ Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
 [Eros House](https://commons.wikimedia.org/wiki/File:Eros_House_(9175916827).jpg) by Reading Tom (CC BY 2.0).
 
 ### What lies between the photographs
+
+`pipeline/furniture.mjs` has what stands at the kerb all along the road: stops, signals, the crossing with beacons, islands' bollards, hoops for bicycles (`HOOPS`), telephone kiosks (`KIOSKS`) and the name plates of the side roads (`TURNINGS`), with the signs at the mouths of those that are one way. It runs before
+`between.mjs`, takes away whatever small thing is in the way of a post or a shelter, and leaves out a hoop or a plate that has no room. What is painted on the road is not in it.
 
 `pipeline/between.mjs` runs last and fills in what no photograph shows, in the manner of what stands next to it. All of it is
 invented from the place it is in, so the same data comes out every time, and is marked `guess`; for the lists of bare numbers `guesses` says from which entry on

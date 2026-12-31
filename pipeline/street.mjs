@@ -84,7 +84,6 @@ const THINGS = [
   { k: "cabinet", x: 932.9, y: 836.2, f: 90, wide: 1.25, on: "#33393d" }, { k: "camera", x: 934.7, y: 862.2, f: 0 },
   { k: "cabinet", x: 936.2, y: 873.4, f: 90, wide: 1.3 }, { k: "cabinet", x: 913.4, y: 930.2, f: 90, wide: 0.8 },
   { k: "bin", x: 936.6, y: 899.2, f: 0 }, { k: "bin", x: 936.5, y: 886.4, f: 0 }, { k: "cabinet", x: 930.3, y: 999.3, f: 0, wide: 0.55, tall: 1.65, on: "#33393d" }, { k: "bin", x: 936.9, y: 960.4, f: 0 },
-  { k: "lights", x: 942.3, y: 1003.4, f: 180, walk: -1 }, { k: "lights", x: 942.4, y: 1006.6, f: 0, walk: 1 }, { k: "lights", x: 952.9, y: 1003.2, f: 180, walk: 1 }, { k: "lights", x: 953.1, y: 1006.8, f: 0, walk: -1 },
   { k: "lamp", x: 939.6, y: 1013.4, f: 90, lean: -0.11 },
   { k: "palm", x: 924.5, y: 1032.7, high: 3.6 }, { k: "palm", x: 925, y: 1036, high: 3.1, f: 40 }, { k: "pole", x: 930.5, y: 1034.4, high: 7.6, f: 90 },
   ...[["#2f5fb0", 924.4, 1027.4], ["#2f5fb0", 924.4, 1028.3], ["#2f5fb0", 924.5, 1029.2], ["#3b4045", 924.6, 1031.3]].map(([on, x, y], i) => ({ k: "wheelie", x, y, f: 268 + i * 3, on })),
@@ -140,8 +139,6 @@ const along = (side, d, y0, y1) => [y0, ...ROAD.map((r) => r[1]).filter((y) => y
 /** The zigzags on both sides of a crossing. */
 const zigzag = (side, d, y0, y1) => Array.from({ length: Math.round((y1 - y0) / 1.95) + 1 }, (_, i) => side(d + (i % 2) * 0.55, y0 + i * 1.95));
 const PAINT = [
-  // The crossing at the lights, for the traffic to go by: pipeline/kerbs.mjs has what is painted there.
-  ...[1003.3, 1006.7].map((y) => ({ p: [west(0.3, y), east(0.3, y)], dash: [0.2, 0.62], unseen: 1 })),
   ...[0, 0.5].map((d) => ({ p: [[955 + d, 1025.2 + d], [955 + d, 1031.2]], w: 0.5, dash: [0.5, 0.5] })),
   { says: "LOOK RIGHT", at: west(0.55, 1005), f: 90, wide: 2.3, long: 0.32 }, { says: "LOOK RIGHT", at: east(0.55, 1005), f: 270, wide: 2.3, long: 0.32 },
   ...[[east, 0.75], [east, 3.1], [east, 5], [west, 0.75]].flatMap(([side, d]) => [{ p: zigzag(side, d, 1009.3, 1017.1) }, { p: zigzag(side, d, 991, 1000.8) }]),

@@ -944,8 +944,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (!foot.honked++) say(any(W.FOOT.horn));
     }
     if (!foot) return;
-    if (traffic.clear && !foot.clear) sound?.play("crossing");
-    foot.clear = traffic.clear;
+    if (traffic.goes && !foot.goes) sound?.play("crossing");
+    foot.goes = traffic.goes;
   }
   /** The mouse looks round by itself once the picture has been clicked. Everything can be done without. */
   function takeMouse() { if (!still) Promise.resolve(print.requestPointerLock?.()).catch(() => {}); }

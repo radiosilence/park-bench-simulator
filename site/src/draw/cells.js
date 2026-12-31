@@ -3,7 +3,7 @@
 // and a thing that stands in many places is a `crowd`. Both go by where the eye is, never by the seat.
 import * as THREE from "three";
 
-const MOST = 4096, LEAST = 40; // triangles in a cell that is cut again, and metres across one that is not
+const MOST = 8192, LEAST = 40; // triangles in a cell that is cut again, and metres across one that is not
 const FINE = 0.36; // of a pixel: how wide a piece has to look to be drawn
 const CAST = 100; // metres from the eye within which a thing nobody can see still has a shadow that they may
 const hash = (n) => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };

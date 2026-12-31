@@ -11,7 +11,7 @@ const SLIDES = [0, ...[2, 4, 6, 8, 10].flatMap((d) => [d, -d])]; // metres that 
  */
 export function kerbside(world) {
   if (made.has(world)) return made.get(world);
-  const posts = [], parked = [], lamps = [], street = world.street ?? [], things = [...street, ...(world.bins ?? [])].map(({ x, y }) => [x, y, 1.3]).concat((world.saplings ?? []).map(([x, y]) => [x, y, 2.4]));
+  const posts = [], parked = [], lamps = [], street = world.street ?? [], kept = [...(world.signals ?? []).flatMap(({ posts: p }) => p), ...(world.crossings ?? []).flatMap(({ beacons }) => beacons.map(([x, y]) => ({ x, y }))), ...(world.town ? world.buses.stops : [])], things = [...street, ...(world.bins ?? []), ...kept].map(({ x, y }) => [x, y, 1.3]).concat((world.north?.shelters ?? []).map(({ x, y }) => [x, y, 3.2])).concat((world.saplings ?? []).map(([x, y]) => [x, y, 2.4]));
   const clearOfSeats = (x, y, room) => world.seats.every((s) => Math.hypot(s.x - x, s.y - y) > room), open = (x, y) => heightAt(world, x, y, SOLID) - heightAt(world, x, y) < 0.5;
   const inTown = (x, y) => x > 4 && y > 4 && x < world.w - 4 && y < world.h - 4;
   const ways = (world.lines ?? []).filter(({ k }) => k === "road" || k === "service").map(({ p, w }) => ({ p, w, box: [0, 1].map((n) => Math.min(...p.map((q) => q[n])) - w / 2 - 5).concat([0, 1].map((n) => Math.max(...p.map((q) => q[n])) + w / 2 + 5)) }));

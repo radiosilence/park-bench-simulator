@@ -14,8 +14,9 @@ import { createGlow } from "./takeaway.js";
 import { createPaint } from "./paint.js";
 import { createSouth } from "./south.js";
 import { createNorth } from "./north.js";
+import { createLights } from "./signals.js";
 import { heightAt } from "../sim/world.js";
-import { createTraffic, crossingsOf } from "../sim/traffic.js";
+import { createTraffic } from "../sim/traffic.js";
 import { placeStops } from "../sim/stops.js";
 import { createTimetable } from "../sim/buses.js";
 import { bustle } from "../sim/routes.js";
@@ -70,7 +71,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
 
   const { posts, parked, lamps } = kerbside(world), at = ({ x, y, yaw }) => place(x, y, yaw);
   const slim = builder();
-  slim.tube([[0, -0.3, 0, 0.085], [0, 1.2, 0, 0.08], [0, 1.3, 0, 0.052], [0, 6.5, 0, 0.04], [0, 6.68, -0.16, 0.034], [0, 6.72, -0.5, 0.03]], BLACK, { sides: 7 });
+  slim.tube([[0, -0.3, 0, 0.1], [0, 1.25, 0, 0.095], [0, 1.36, 0, 0.06], [0, 6.3, 0, 0.046], [0, 6.68, -0.03, 0.042], [0, 6.98, -0.14, 0.04], [0, 7.12, -0.32, 0.038], [0, 7.1, -0.52, 0.036], [0, 6.95, -0.68, 0.034], [0, 6.75, -0.76, 0.032]], BLACK, { sides: 7 });
   slim.box(0, 6.72, -0.82, 0.22, 0.07, 0.66, BLACK); slim.box(0, 6.678, -0.86, 0.16, 0.02, 0.46, CREAM, -1);
   // The same lamp all along the road, whether the map has it or not.
   stand(slim, [...lamps.map((lamp) => (lamp.lean ? at(lamp).multiply(new THREE.Matrix4().makeRotationZ(lamp.lean)) : at(lamp))), ...posts.map(at)]);
@@ -96,11 +97,13 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
   const painted = createPaint(world, plate, ground);
   group.add(painted);
   if (world.south) group.add(createSouth(world, material, casts, ground));
-  const traffic = createTraffic([...world.routes, ...world.buses.lines], ground, crossingsOf(world), { roads: world.routes.length }), { lanes } = traffic, halts = placeStops(world, traffic), timetable = createTimetable(world.buses, date);
+  const traffic = createTraffic([...world.routes, ...world.buses.lines], ground, world.crossings, { roads: world.routes.length, signals: world.signals }), { lanes } = traffic, halts = placeStops(world, traffic), timetable = createTimetable(world.buses, date);
   traffic.serve(timetable, halts);
   if (world.north) group.add(createNorth(world, plate, casts, ground, new Map(halts.map(({ shelter, name }) => [shelter, name]))));
+  const lights = createLights(world, plate, casts, ground, { traffic, calm });
+  group.add(lights.mesh);
   const { drive: roll } = createVehicles(traffic, { plate, show: (mesh) => { mesh.userData.moves = true; return show(mesh); }, group, calm, routes: world.buses.routes }), folk = RIDERS.map((look) => [Math.random(), look]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
-  const stops = createStops({ halts, traffic, timetable, material, casts, group, ground, looks: folk.slice(0, MOST), calm }), passers = createPassers({ world, material, casts, group, ground, looks: folk.slice(MOST), calm });
+  const stops = createStops({ halts, traffic, timetable, material, casts, group, ground, looks: folk.slice(0, MOST), calm }), passers = createPassers({ world, traffic, material, casts, group, ground, looks: folk.slice(MOST), calm });
 
   // The cat, and which way it is looking.
   const body = builder(), skull = builder(), statue = new THREE.Group();
@@ -122,6 +125,8 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
     driving: (x, y, reach) => lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus, speed: v.speed, id: `${v.way}-${v.id}` })).filter((v) => Math.hypot(v.x - x, v.y - y) < reach)),
     /** The stops that have a post of their own, which has a light over it. */
     get flags() { return stops.flags; },
+    /** What the traffic lights and beacons near a place throw on the road. */
+    glows: lights.glows,
     /** Whoever is walking by or waiting for a bus. */
     get folk() { return [...stops.folk, ...passers.shapes]; },
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
@@ -142,7 +147,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
         const away = Math.hypot(x - camera.position.x, y + camera.position.z);
         return away > reach || (away > 60 && !frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, z + 2, -y), 8)));
       });
-      roll(dt); plate.uHeld.value = traffic.clear ? 1 : 0; stops.move(dt, camera, about.waiting); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], about.walkers, air);
+      roll(dt); lights.show(dt); stops.move(dt, camera, about.waiting); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], about.walkers, air);
     },
     /** The cat turns to the bench that will have the last of the sun, though nobody ever sees it move. */
     watch(camera, seat) {

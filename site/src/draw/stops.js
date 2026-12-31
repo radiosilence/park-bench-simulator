@@ -30,13 +30,19 @@ export const RIDERS = [
 ];
 export const MOST = 6; // people at both stops together
 
-const RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1), INK = shade("#33424e", 1), POST = shade("#5d6b6c", 1), NIGHT = shade("#2f4a6d", 1);
-/** The post at a stop, with a flag over the footway that can be read from both sides: its letter, its name, and the routes that call. */
+const RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1), INK = shade("#33424e", 1), POST = shade("#aeb5b4", 1), STEEL = shade("#7f8a8c", 1), NIGHT = shade("#2f4a6d", 1), GREY = shade("#8f9a94", 1), LIT = -1;
+/** The post at a stop, with a lamp on top, a flag over the footway that can be read from both sides (its letter, its name, and the routes that call), and a case for the times on each side. */
 function post(b, { letter, name, flag: { x, y, yaw } }, routes, z) {
   const k = kit(b, x, y, z, (yaw * 180) / Math.PI), rows = Math.ceil(routes.length / 3), low = 2.38 - rows * 0.12, U = -0.33, W = 0.52;
-  k.rod([0, -0.2, 0], [0, 3.08, 0], 0.04, POST, 8);
+  k.rod([0, -0.2, 0], [0, 3.5, 0], 0.045, POST, 9); k.rod([0, -0.05, 0], [0, 0.1, 0], 0.09, STEEL, 9);
+  k.rod([0, 3.5, 0], [0, 3.56, 0], 0.2, STEEL, 12); k.rod([0, 3.46, 0], [0, 3.5, 0], 0.15, PALE, 12); k.box(0, 3.455, 0, 0.2, 0.012, 0.2, PALE, LIT);
+  for (const h of [2.29, 3.0]) k.rod([0, h, 0], [U + 0.2, h, 0], 0.016, STEEL, 5);
   k.box(U, 2.82, 0, W, 0.4, 0.05, RED, SHOWN); k.box(U, 2.5, 0, W, 0.24, 0.044, PALE, SHOWN); k.box(U, (low + 2.38) / 2, 0, W, 2.38 - low, 0.05, INK);
-  k.box(0, 1.5, 0.055, 0.26, 0.42, 0.03, PALE, SHOWN); k.box(0, 1.52, 0.072, 0.2, 0.26, 0.004, shade("#8f9a94", 1));
+  for (const s of [-1, 1]) {
+    k.box(0, 1.47, s * 0.075, 0.36, 0.72, 0.05, STEEL); k.box(0, 1.47, s * 0.102, 0.31, 0.66, 0.006, PALE, SHOWN); k.box(0, 1.755, s * 0.107, 0.31, 0.09, 0.004, RED);
+    // Columns of times, too small to read from anywhere but close by.
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 8; r++) if ((r * 7 + c * 5) % 11) k.box(-0.108 + c * 0.072, 1.66 - r * 0.066, s * 0.107, 0.05, 0.024, 0.004, GREY);
+  }
   for (const s of [-1, 1]) {
     const say = (text, size, wide, u, h, colour, off) => { const made = boards(text, size, { solid: 0.8, space: 0.12 }), fit = Math.min(1, wide / made.width); for (const four of made.boards) k.quad(...four.map(([a, v]) => [U + s * (u + (a - made.width / 2) * fit), h + (v - size / 2) * fit, s * off]), colour, SHOWN); };
     say(letter, 0.22, W - 0.1, 0, 2.82, PALE, 0.032);
@@ -70,8 +76,10 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
   }
   function leave(one) { one.p.show(false); one.floor = null; people.splice(people.indexOf(one), 1); free.push(one); if (one.stop) one.stop.waiting = one.stop.waiting.filter((o) => o !== one); one.stop = null; }
   const put = (one, { x, y }, yaw) => { one.p.place(x, -y, yaw); one.p.show(); };
-  /** Where they stand in the queue, by the front door. */
-  const queue = (stop, n) => beside(stop.lane, stop.s + FRONT + 0.5 - n * 0.95, stop.edge + 0.75 + (n % 2) * 0.4);
+  /** How far from the lane they walk along the kerb, which is before a shelter and not through it. */
+  const by = ({ edge, shelter }) => edge + (shelter ? 0.7 : 1.3);
+  /** Where they stand in the queue: under the shelter, or by the flag where there is none. */
+  const queue = (stop, n) => { const { shelter: h } = stop; if (!h) return beside(stop.lane, stop.s + FRONT + 0.5 - n * 0.95, stop.edge + 0.75 + (n % 2) * 0.4); const t = (h.f * Math.PI) / 180, u = -1.35 + n * 0.85, d = 0.15 - (n % 2) * 0.3; return { x: h.x + Math.cos(t) * u + Math.sin(t) * d, y: h.y - Math.sin(t) * u + Math.cos(t) * d, yaw: t - Math.PI / 2 }; };
   /** A place by a door of the bus that is in: `out` metres from its side. */
   function door(bus, ahead, out) { const { x, y, yaw } = bus.shown, a = ahead, l = SIDE + out; return { x: x + Math.sin(yaw) * a - Math.cos(yaw) * l, y: y + Math.cos(yaw) * a + Math.sin(yaw) * l }; }
   const floorOf = (bus) => (x, z) => { const { x: bx, y: by, yaw } = bus.shown, left = -(x - bx) * Math.cos(yaw) + (-z - by) * Math.sin(yaw); return 0.2 * smooth(left, SIDE + 0.12, SIDE - 0.1); };
@@ -81,11 +89,11 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
     if (!one) return;
     const n = stop.waiting.length, spot = queue(stop, n), dir = Math.random() < 0.5 ? 1 : -1;
     let far = 9;
-    if (!there) { while (far < 40 && seen(camera, ...Object.values(beside(stop.lane, stop.s + dir * far, stop.edge + 1.3)).slice(0, 2))) far += 3; if (far >= 40) { free.push(one); return; } }
+    if (!there) { while (far < 40 && seen(camera, ...Object.values(beside(stop.lane, stop.s + dir * far, by(stop))).slice(0, 2))) far += 3; if (far >= 40) { free.push(one); return; } }
     Object.assign(one, { stop, n, state: "waits", floor: null, u: there ? 0 : dir * far, idle: Math.random() * 9 });
     people.push(one);
     stop.waiting.push(one);
-    if (there) put(one, spot, spot.yaw + Math.PI / 2 - 0.4 + Math.random() * 0.8); else put(one, beside(stop.lane, stop.s + one.u, stop.edge + 1.3), spot.yaw + (dir > 0 ? Math.PI : 0));
+    if (there) put(one, spot, spot.yaw + Math.PI / 2 - 0.4 + Math.random() * 0.8); else put(one, beside(stop.lane, stop.s + one.u, by(stop)), spot.yaw + (dir > 0 ? Math.PI : 0));
   }
 
   return {
@@ -111,7 +119,7 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
         if (bus && stop.bus !== bus) {
           stop.bus = bus;
           for (const one of stop.waiting) Object.assign(one, { state: "boards", bus, after: one.n * 0.7, past: false });
-          for (let i = 0, n = Math.floor(Math.random() * 3 * (0.4 + 0.6 * share)); i < n; i++) { const one = hire(); if (!one) break; Object.assign(one, { stop, bus, state: "alights", after: 0.7 + i * 1.1, dir: Math.random() < 0.5 ? 1 : -1, wide: 1 + Math.random() * 0.6, floor: floorOf(bus), past: false, shown: false }); people.push(one); }
+          for (let i = 0, n = Math.floor(Math.random() * 3 * (0.4 + 0.6 * share)); i < n; i++) { const one = hire(); if (!one) break; Object.assign(one, { stop, bus, state: "alights", after: 0.7 + i * 1.1, dir: Math.random() < 0.5 ? 1 : -1, wide: by(stop) - stop.edge - 0.1 + Math.random() * (stop.shelter ? 0.1 : 0.4), floor: floorOf(bus), past: false, shown: false }); people.push(one); }
         }
         if (stop.bus && !stop.bus.opens) stop.bus = null;
         const coming = people.some((o) => o.stop === stop && ((o.state === "boards" && !o.past) || (o.state === "alights" && !o.past)));
@@ -123,7 +131,7 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
         if (one.state === "waits") {
           const spot = queue(stop, one.n);
           one.idle += dt;
-          if (one.u && Math.abs(one.u) > 5.5) { const dir = Math.sign(one.u); one.u -= dir * p.look.manner.speed * dt; p.move(dt, { to: to(beside(lane, stop.s + one.u - dir * 1.4, stop.edge + 1.3)), through: true }); continue; }
+          if (one.u && Math.abs(one.u) > 5.5) { const dir = Math.sign(one.u); one.u -= dir * p.look.manner.speed * dt; p.move(dt, { to: to(beside(lane, stop.s + one.u - dir * 1.4, by(stop))), through: true }); continue; }
           // Up the road for the bus, down at a phone, and back up the road.
           const phone = one.idle % 17 > 8 && near(spot), up = beside(lane, stop.s - 40, 0), b = p.body;
           p.move(dt, { to: to(spot), face: near(spot) ? spot.yaw + Math.PI / 2 + 0.25 : null, look: phone ? false : one.idle % 9 > 5 ? [up.x, ground(up.x, up.y) + 2, -up.y] : null, nod: phone ? 0.5 : 0, hands: phone && b.trunk ? [null, () => ({ at: b.chestAt(0.05, 0.22, 0.3), pole: [0.5, -0.8, 0] })] : null });

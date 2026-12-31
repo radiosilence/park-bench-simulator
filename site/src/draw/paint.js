@@ -47,13 +47,12 @@ const SHADER = {
 /**
  * `p` is a line `w` wide, whole or with a `dash` of [painted, bare] metres, or `studs` so many metres apart. `says` is a word
  * `wide` by `long` metres with its middle at `x`, `y`, for somebody who is going the way `f`, clockwise from north. `on` is the
- * colour, white if nothing is said. What is `unseen` is only for the traffic to go by.
+ * colour, white if nothing is said.
  */
 export function createPaint(world, plate, ground) {
   const out = squares({ position: 3, lies: 4, dash: 3, tint: 3 }), up = (x, y) => ground(x, y) + (world.kerbs?.on(x, y) ? 0.006 : 0.014);
   const put = (sq, x, y, lies, dash, { r, g, b }) => { sq.position.push(x, up(x, y), -y); sq.lies.push(...lies); sq.dash.push(...dash); sq.tint.push(r, g, b); return sq.count++; };
-  for (const { p, w = 0.1, dash, studs, says, x, y, f = 0, wide, long, on = "white", unseen } of [...world.paint, ...(world.kerbs?.paint ?? [])]) {
-    if (unseen) continue;
+  for (const { p, w = 0.1, dash, studs, says, x, y, f = 0, wide, long, on = "white" } of [...world.paint, ...(world.kerbs?.paint ?? [])]) {
     const colour = new THREE.Color(PAINTS[on]);
     if (says) {
       const t = (f * Math.PI) / 180, { boards: letters, width } = boards(says, 1, { solid: 0.8, space: 0.16 }), sq = out.at(x, y);
