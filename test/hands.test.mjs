@@ -624,7 +624,7 @@ test("the pub is gone into at its door, and a pint is had at the bar, at a table
   await hold("Enter");
   await h.until(inside);
   await hold("1");
-  await h.until("!game.foot.in.busy && game.foot.in.mine.length", 12000);
+  await h.until("!game.foot.in.busy && game.foot.in.mine.length && !document.getElementById('swig').hidden", 12000);
   await h.press("#swig");
   await h.until("game.foot.in.mine[0].left < 0.9 && !game.foot.in.supping", 6000);
   const units = await h.read("game.round.state.units");
