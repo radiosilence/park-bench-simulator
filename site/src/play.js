@@ -50,7 +50,7 @@ import { lineOf } from "./regularwords.js";
 import { WET, regular, regularOf } from "./sim/regulars.js";
 
 const $ = (id) => document.getElementById(id);
-const rad = Math.PI / 180, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
+const rad = Math.PI / 180, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const REACH = 9; // metres a twig can be thrown
 const GLIMPSE = 4.5; // seconds that a tap shows another time for
 
