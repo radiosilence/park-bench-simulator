@@ -83,7 +83,7 @@ export const KINDS = {
     const FRAME = c("#3a4247"), PANE = c("#9fb4ba");
     for (const x of [-0.42, 0.42]) for (const z of [-0.42, 0.42]) box(b, x, 1.0, z, 0.055, 2.2, 0.055, FRAME, m);
     for (const y of [0.24, 1.02, 1.94]) { box(b, 0, y, 0.42, 0.84, 0.045, 0.03, FRAME, m); for (const x of [-0.42, 0.42]) box(b, x, y, 0, 0.03, 0.045, 0.84, FRAME, m); }
-    box(b, 0, 2.08, 0, 0.92, 0.2, 0.92, FRAME, m); b.add(new THREE.CylinderGeometry(0.46, 0.46, 0.92, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.42, 1), FRAME, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, 0)));
+    box(b, 0, 2.08, 0, 0.92, 0.2, 0.92, FRAME, m); b.add(new THREE.CylinderGeometry(0.46, 0.46, 0.92, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.42, 1), FRAME, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, 0)));
     for (const s of [0, 1, 2, 3]) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((s * Math.PI) / 2)), p = new THREE.Vector3(), { boards: four, width } = boards("TELEPHONE", 0.1); for (const q of four) b.quad(...q.map(([u, v]) => p.set(width / 2 - u, 2.03 + v, -0.468).applyMatrix4(side).toArray()), WHITE); }
     // A cut of light across each pane stands for the glass.
     for (const s of [1, 2, 3]) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((s * Math.PI) / 2)), p = new THREE.Vector3(), put = (u, y) => p.set(u, y, -0.418).applyMatrix4(side).toArray(); b.quad(put(-0.36, 1.62), put(-0.36, 1.56), put(-0.14, 1.88), put(-0.18, 1.88), PANE); }
