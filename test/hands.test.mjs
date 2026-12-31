@@ -139,7 +139,7 @@ test("the mouse reaches the picture from the bench and from above, every time ro
   const can = await h.read(`(() => { const { seats: s, camera } = game.stage, v = s.sitter.localToWorld(s.things.anchor("lager")); v.y += 0.08; v.project(camera); const r = document.getElementById("print").getBoundingClientRect(); return [r.x + ((v.x + 1) / 2) * r.width, r.y + ((1 - v.y) / 2) * r.height]; })()`);
   await h.click(...can);
   await h.until("game.round.state.units === 0.5");
-  await h.take("roll");
+  await h.take("rollup");
   await h.until("game.round.state.rollups === 1 && game.stage.seats.hands.smoking.lit && document.getElementById('toke').textContent.startsWith('Toke')");
 
   // Food goes where the pointer is, and a present is picked up by its label.

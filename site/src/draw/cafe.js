@@ -45,9 +45,9 @@ function furnish(b, shop, l, who) {
   // The counter, in boards, with cakes on it.
   box(x0, x1, FLOOR, top - 0.05, near, far, OAK); for (let x = x0; x < x1; x += 0.14) back.quad(x, x + 0.012, FLOOR + 0.1, top - 0.05, near + 0.006, c("#6b4830")); box(x0, x1, top - 0.05, top, near + 0.05, far - 0.04, PLY); box(x0, x1, FLOOR, FLOOR + 0.1, near + 0.01, near - 0.04, BLACK);
   const dome = till + (small ? 0.62 : 0.95), rolls = till + (small ? -0.72 : -1.0);
-  // Three kinds of cake on stands, under covers that nobody would notice but for the light on them.
-  can(dome, top, near - 0.26, 0.045, 0.07, CREAM); can(dome, top + 0.07, near - 0.26, 0.17, 0.014, CREAM, 26); for (let i = 0; i < 6; i++) { const a = i * 1.047; if (i !== 1) cake(b, at3(dome + Math.cos(a) * 0.075, top + 0.082, near - 0.26 + Math.sin(a) * 0.075).multiply(new THREE.Matrix4().makeRotationY(-a)), { paper: false }); } for (const [a, r] of [[0.9, 0.172], [2.5, 0.172]]) b.quad([dome + Math.cos(a) * r, top + 0.09, near - 0.26 + Math.sin(a) * r], [dome + Math.cos(a + 0.12) * r, top + 0.09, near - 0.26 + Math.sin(a + 0.12) * r], [dome + Math.cos(a + 0.1) * r * 0.86, top + 0.24, near - 0.26 + Math.sin(a + 0.1) * r * 0.86], [dome + Math.cos(a) * r * 0.86, top + 0.24, near - 0.26 + Math.sin(a) * r * 0.86], c("#fbfdf8"), PRINT);
-  // The cover over it, as its edges and the light on them.
+  // Slices of cake on a stand.
+  can(dome, top, near - 0.26, 0.045, 0.07, CREAM); can(dome, top + 0.07, near - 0.26, 0.17, 0.014, CREAM, 26); for (let i = 0; i < 6; i++) { const a = i * 1.047; if (i !== 1) cake(b, at3(dome + Math.cos(a) * 0.075, top + 0.082, near - 0.26 + Math.sin(a) * 0.075).multiply(new THREE.Matrix4().makeRotationY(-a)), { paper: false }); }
+  // The cover over it, as its edges.
   for (const turn of [0.35, 1.92]) b.tube(Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI, r = 0.165 * Math.cos(a); return [dome + r * Math.cos(turn), top + 0.086 + 0.2 * Math.sin(a) ** 0.7, near - 0.26 + r * Math.sin(turn), 0.0022]; }), c("#e6efec"), { sides: 5 });
   b.add(new THREE.SphereGeometry(0.016, 10, 8), PLY, at3(dome, top + 0.3, near - 0.26));
   // Rolls kept warm under a lamp.

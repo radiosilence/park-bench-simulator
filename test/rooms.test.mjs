@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { THREE } from "./solids.mjs";
 import { loadPlace } from "./load.mjs";
 import { stockOf } from "../site/src/sim/things.js";
+import * as W from "../site/src/words.js";
 
 const { createCounter } = await import("../site/src/draw/counter.js");
 const world = loadPlace("catford"), rooms = world.shops.filter((s) => s.room), first = new Map(rooms.map((s) => [s.room, s])), FRAME = 1 / 15;
@@ -39,4 +40,8 @@ test("whatever a pub or a cafe has is put in front of whoever asks, goes along t
     room.sits(null);
     assert.equal(room.sat, null);
   }
+});
+
+test("nothing in the bag goes by the name of something else in it", () => {
+  assert.deepEqual(Object.keys(W.ERRANDS).filter((k) => k in W.NAMES), []);
 });

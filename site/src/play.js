@@ -585,7 +585,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       mode = "seat";
       settleBirds({ waiting, from: march?.ends });
       march = null;
-      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}${there ? W.JOINED(there) : ""}${waiting ? ` ${byId[waiting].name} was here first.` : ""}${bought.size ? W.COUNTER.warm([...bought].map((k) => (W.NAMES[k] ?? k).toLowerCase())) : ""}`, 3000);
+      const inBag = [...bought].filter((k) => !FARES.includes(k) || round.has(k));
+      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}${there ? W.JOINED(there) : ""}${waiting ? ` ${byId[waiting].name} was here first.` : ""}${inBag.length ? W.COUNTER.warm(inBag.map((k) => (W.NAMES[k] ?? k).toLowerCase())) : ""}`, 3000);
       bought.clear();
       react();
       drawBag();
@@ -1518,7 +1519,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
 
   // --- the margin
-  $("bag").innerHTML = [...FARES, ...KINDS].map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b></b><span></span></button>`).concat([["roll", "rollup"], ["speaker", "speaker"], ["feed", "peanut"]].map(([errand, icon]) => `<button type="button" data-errand="${errand}">${ICONS[icon]}<b>${W.ERRANDS[errand]}</b><span></span></button>`)).join("");
+  $("bag").innerHTML = [...FARES, ...KINDS].map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b></b><span></span></button>`).concat([["rollup", "rollup"], ["speaker", "speaker"], ["feed", "peanut"]].map(([errand, icon]) => `<button type="button" data-errand="${errand}">${ICONS[icon]}<b>${W.ERRANDS[errand]}</b><span></span></button>`)).join("");
   const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind ?? b.dataset.errand, b]));
   for (const [id, icon] of [["swig", "lager"], ["toke", "rollup"], ["open", "bag"], ["high", "high"]]) if (!$(id).querySelector("svg")) $(id).insertAdjacentHTML("afterbegin", ICONS[icon]);
   /** Opens the bag over the foot of the picture, or closes it. It closes by itself once something has been chosen. */
@@ -1579,9 +1580,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (thing) b.setAttribute("aria-label", W.BAG.left(words, Math.ceil(thing.minutes - thing.done))); else b.removeAttribute("aria-label");
     }
     const s = hands.smoking, rolls = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : "roll"];
-    for (const el of [bagButtons.roll, $("toke")]) put(el.querySelector("b"), rolls);
+    for (const el of [bagButtons.rollup, $("toke")]) put(el.querySelector("b"), rolls);
     bagButtons.speaker.className = box.out ? "out" : "";
-    for (const errand of ["roll", "speaker", "feed"]) bagButtons[errand].disabled = !handsFree();
+    for (const errand of ["rollup", "speaker", "feed"]) bagButtons[errand].disabled = !handsFree();
     // The buttons are whatever there is to do about how things are, and otherwise the bag and a way to get up.
     const mine = !up && foot?.in?.mine[0]?.kind, sups = !!mine;
     if ($("swig").dataset.kind !== (mine || "lager")) { $("swig").dataset.kind = mine || "lager"; $("swig").querySelector("svg").outerHTML = ICONS[mine || "lager"]; put($("swig").querySelector("b"), W.HANDS[mine || "lager"]); }
@@ -1618,7 +1619,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     $("scrap").hidden = !solving || state.out?.kind !== "crossword" || mode !== "seat";
     if (!hands.drinking) { things.show(state.out?.kind, state.out ? state.out.done / state.out.minutes : 1); things.can(state.can ? state.can.left / CAN.ml : null); }
   }
-  const errands = { roll: smoke, speaker: () => (box.out ? showDeck() : speaker()), feed: () => feed(true) };
+  const errands = { rollup: smoke, speaker: () => (box.out ? showDeck() : speaker()), feed: () => feed(true) };
   listen($("open"), "click", (ev) => bag(undefined, ev.detail === 0));
   listen($("bag"), "click", (ev) => { const b = ev.target.closest("button"); if (!b) return; bag(false); if (b.dataset.kind) takeOut(b.dataset.kind); else errands[b.dataset.errand](); });
   listen($("swig"), "click", () => { if (foot?.in) { supHere(); print.focus({ preventScroll: true }); } else swig(); });

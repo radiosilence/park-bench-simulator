@@ -111,7 +111,7 @@ export const GO_ON = { orange: "The other half. It's held up.", tea: "Still hot.
 /** What the bag says of the can: that it is good against the shade, or that the sun has been at it. */
 export const BAG = { shade: "shade-proof", soup: "gone warm", left: (name, n) => `${name}, ${n} minutes left` };
 /** What the rest of the bag is for. */
-export const ERRANDS = { roll: "Roll one", speaker: "Speaker", feed: "Feed birds" };
+export const ERRANDS = { rollup: "Roll one", speaker: "Speaker", feed: "Feed birds" };
 /** How it is to sit there, beside the minutes that have counted. */
 export const MOOD = { settling: (n) => `settled in ${n} min`, chilly: (n) => `cold in ${n} min`, cold: () => "too cold", held: (n) => `can's good for ${n} min`, fine: () => "comfortable" };
 /** Said the first time each of these happens, because it is how the afternoon works. After that they go by quicker. */
@@ -392,7 +392,7 @@ export const COUNTER = {
   /** To somebody who is still in there as the lights go off. */
   closing: "“We're shutting now, sorry. You take your time to the door.”",
   shut: (time) => `Shut. Opens again at ${time}`,
-  warm: (all) => ` The ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0]} from the shop ${all.length > 1 || /s$/.test(all[0]) ? "are" : "is"} in your bag.`,
+  warm: (all) => ` The ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0]} you got ${all.length > 1 || /s$/.test(all[0]) ? "are" : "is"} in your bag.`,
 };
 
 /** On foot. */
