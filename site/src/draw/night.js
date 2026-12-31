@@ -197,7 +197,7 @@ export function createNight(renderer, world, plate, palette, town) {
         passing.push({ x: vx - e * tail, y: vy - n * tail, out: [-e, -n], half: 0.8, deep: 3.4, spread: 0.12, hue: TAIL });
         if (bus) for (const s of [-1, 1]) passing.push({ x: vx + n * s * 1.25, y: vy - e * s * 1.25, out: [n * s, -e * s], half: 4.6, deep: 3.2, spread: 0.2, hue: WINDOW });
       }
-      passing.push(...glows);
+      passing.push(...town.glows(at.x, -at.z, SPAN / 2 + 5), ...glows);
       brush.count = far.count;
       for (const one of passing) brush.add(one);
       brush.paint(renderer, near, plate.uPoolNearBox.value);

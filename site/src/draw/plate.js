@@ -49,7 +49,7 @@ export function createPlate(shade, palette, light, hazy = 1) {
     ...shade.uniforms, ...light, ...nightUniforms(), ...throughUniforms(),
     uInk: { value: palette.ink }, uSunTint: { value: palette.sun.clone() }, uGlow: { value: palette.glow },
     uSmall: { value: null }, uSmallMatrix: { value: new THREE.Matrix4() }, uSmallOn: { value: 1 }, uMid: { value: null }, uMidMatrix: { value: new THREE.Matrix4() }, uRails: { value: Array.from({ length: 8 }, () => new THREE.Matrix4()) }, uRailCount: { value: 0 }, uMidFar: { value: 90 }, uChalk: { value: 0 }, uChalkFar: { value: 0 }, uSeat: { value: new THREE.Vector3() }, uClock: { value: 0 },
-    uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uAwake: { value: 0 }, uHour: { value: 720 }, uHeld: { value: 0 }, uCoal: { value: 0 },
+    uAir: { value: 1 }, uHazy: { value: hazy }, uDusk: { value: 0 }, uAwake: { value: 0 }, uHour: { value: 720 }, uCoal: { value: 0 },
   };
 }
 
@@ -66,7 +66,7 @@ uniform mat4 uMidMatrix;
 uniform float uMidFar; // and how far from the eye it is still looked for
 uniform float uCoal; // how hard a rollup is being drawn on
 uniform float uDusk, uAwake; // how much has a light on by now, and how many windows of those who may have gone to bed
-uniform float uHour, uHeld; // the minute of the day it is, and whether the traffic is being held at the lights
+uniform float uHour; // the minute of the day it is
 uniform float uChalkFar, uAir, uHazy, uFar; // uAir thins the haze when the view leaves the ground, uHazy where there is less of it
 
 float smallInk(vec3 world) {

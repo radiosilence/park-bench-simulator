@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { GOES, HALTS } from "./vehicles.js";
 import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
@@ -74,12 +73,14 @@ export const KINDS = {
     box(b, 0, tall / 2, 0, wide, tall, deep, paint, m); box(b, 0, tall + 0.03, 0, wide + 0.06, 0.06, deep + 0.06, paint.clone().multiplyScalar(0.82), m); box(b, 0, 0.05, 0, wide + 0.05, 0.12, deep + 0.05, BLACK, m);
     for (const s of two ? [-1, 1] : [0]) { box(b, (s * wide) / 4, tall * 0.52, -deep / 2 - 0.006, wide / (two ? 2 : 1) - 0.08, tall * 0.84, 0.012, leaf, m); box(b, (s * wide) / 4 + (s ? -s : 1) * (wide / (two ? 4 : 2) - 0.12), tall * 0.55, -deep / 2 - 0.02, 0.03, 0.12, 0.03, BLACK, m); }
   },
-  lights: (b, m, { walk = 0 }) => {
-    // On the way over the road it has a red man, since the traffic has the green, and the button is in a yellow box.
-    if (walk) { const side = m.clone().multiply(new THREE.Matrix4().makeRotationY((walk * Math.PI) / 2)); box(b, 0, 2.3, -0.17, 0.27, 0.54, 0.15, BLACK, side); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.012, 14).rotateX(Math.PI / 2), c("#4fd39a"), side.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.17, -0.25)), HALTS); for (const [x, y, w, h] of [[0, 2.5, 0.04, 0.04], [0, 2.425, 0.062, 0.09], [-0.017, 2.345, 0.022, 0.09], [0.017, 2.345, 0.022, 0.09]]) b.add(new THREE.BoxGeometry(w, h, 0.01), c("#f0523c"), side.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, -0.25)), GOES); box(b, 0, 1.03, -0.11, 0.17, 0.3, 0.1, AMBER, side); box(b, 0, 1.24, -0.11, 0.17, 0.13, 0.1, BLACK, side); }
-    rod(b, [0, -0.2, 0], [0, 3.1, 0], 0.057, BLACK, m, 9);
-    box(b, 0, 2.62, -0.14, 0.24, 0.72, 0.16, BLACK, m); box(b, 0, 2.62, -0.05, 0.5, 0.98, 0.02, BLACK, m); box(b, 0.1, 1.15, 0.05, 0.2, 0.34, 0.16, AMBER, m);
-    [["#ff4a36", 2.85, HALTS], ["#7a5c30", 2.62, 0], ["#4fd39a", 2.39, GOES]].forEach(([hex, y, lit]) => { b.add(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14).rotateX(Math.PI / 2), c(hex), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.227)), lit); b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.13, 12, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), BLACK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.28))); });
+  /** A plain hoop to lock a bicycle to, which runs the way it faces. */
+  hoop: (b, m) => { const p = new THREE.Vector3(), put = (z, y) => [...p.set(0, y, z).applyMatrix4(m).toArray(), 0.026]; b.tube([put(-0.37, -0.1), put(-0.37, 0.62), put(-0.33, 0.74), put(-0.22, 0.8), put(0.22, 0.8), put(0.33, 0.74), put(0.37, 0.62), put(0.37, -0.1)], STEEL, { sides: 7 }); },
+  /** The name of a street, on two short posts. */
+  plate: (b, m, { says }) => {
+    for (const s of [-1, 1]) box(b, s * 0.42, 0.38, 0.03, 0.05, 0.92, 0.05, BLACK, m);
+    box(b, 0, 0.66, 0, 1.2, 0.3, 0.02, BLACK, m); box(b, 0, 0.66, -0.012, 1.16, 0.26, 0.012, WHITE, m);
+    const { boards: four, width } = boards(says, 0.115, { solid: 0.8, space: 0.16 }), fit = Math.min(1, 1.04 / width), p = new THREE.Vector3();
+    for (const q of four) b.quad(...q.map(([u, v]) => p.set((width / 2 - u) * fit, 0.66 + v - 0.0575, -0.024).applyMatrix4(m).toArray()), BLACK);
   },
   wheelie: (b, m, { on }) => {
     const paint = c(on), lid = paint.clone().multiplyScalar(1.25), at = m.clone();

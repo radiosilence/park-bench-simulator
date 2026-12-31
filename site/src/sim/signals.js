@@ -2,7 +2,8 @@
 // again, and no two stages have the road at once. What stands there is in pipeline/furniture.mjs, and what is lit in draw/signals.js.
 
 export const AMBER = 3, CLEAR = 2, READY = 2; // seconds of amber, of red for everybody, and of red with amber
-const LEAST = 8, LONGER = 14, GOES = 7, PACE = 1.1; // the least that a stage lasts, what a bus that is nearly there may add to it, seconds of green for whoever walks, and how fast they are taken to be
+export const PACE = 1.1; // metres a second that whoever walks is taken to do
+const LEAST = 8, LONGER = 14, GOES = 7; // the least that a stage lasts, what a bus that is nearly there may add to it, and seconds of green for whoever walks
 const RESTS = 15, PATIENT = 35; // seconds that the traffic has between two crossings, and the most that somebody waits because a bus is coming
 const HOLDS = 14; // seconds for which the traffic is kept waiting for somebody who is still in the road
 

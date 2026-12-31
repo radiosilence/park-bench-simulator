@@ -13,7 +13,6 @@ export const BRAKE = -3, LEFT = -4, RIGHT = -5; // and lamps that come on when t
 export const PRINT = -6; // and something with a light behind it, which keeps its own colours
 export const INDOORS = -7; // and what is seen in a shop with its lights on, by day as well, where no sun falls on the glass
 export const SHOWN = -8; // and something with a lamp over it, which has them after dark
-export const HALTS = -9, GOES = -10; // and what is lit on a signal while the traffic is held, and while it is not
 export const CLOTH = -15; // and cloth that the sun comes through
 const NEVER = 0.02; // less than `packed` in sim/hours.js adds to any of these for a shop, whose lights are on by its hours
 export const LAMPS = /* glsl */ `
@@ -37,8 +36,7 @@ export const LAMPS = /* glsl */ `
     lamp.a *= 1.0 - 0.45 * bad;
   }
   if (vBase < -5.5 && vBase > -6.5) lamp = vec4(vTint * 1.06, smoothstep(0.1, 0.4, uDusk) * mix(0.1, 0.92, dim) * on);
-  if (vBase < -7.5 && vBase > -8.5) lamp = vec4(vTint * vec3(0.92, 0.88, 0.78), uLamps * 0.86 * on);
-  if (vBase < -8.5 && vBase > -10.5) { float shows = vBase > -9.5 ? uHeld : 1.0 - uHeld; paper *= 0.4; lamp = vec4(vTint, shows); }`;
+  if (vBase < -7.5 && vBase > -8.5) lamp = vec4(vTint * vec3(0.92, 0.88, 0.78), uLamps * 0.86 * on);`;
 
 /** What vehicles are printed with: besides the glow of dusk, the lamps that each of them has on by itself. */
 export function vehicleMaterial(plate) {

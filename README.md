@@ -436,7 +436,12 @@ hurried, buses keep their speed, one that is due sets out if there is room, and 
 has gone wrong is put right only where nobody can see it (`sim/traffic.js`, `sim/buses.js`). Sunday's times stand for bank holidays, there are no buses on Christmas Day, and the weeks of the school holidays, which change some of
 the times, are the usual ones and not looked up. Ten more routes that only touch the junction at Catford Road (124, 160, 171, 181, 202, 284, 320, 336, 660, N171) are left out.
 
-`sim/stops.js` places the stops as near as there is room to where TfL has them, or at a shelter that photographs show. Each has a post with its letter, name and routes. No photograph shows a display in a shelter, so there is none.
+`STOPS` in `pipeline/furniture.mjs` has the kerb by the flag of each stop, from OpenStreetMap and, for HF, HH, HS and G, from photographs, because TfL's places are up to 49 m off. `cover` is a shelter and `bin` a bin; a stop with neither is a post.
+`sim/stops.js` has the front doors open at the flag, which is moved by up to 3 m if something is in its way. Whoever waits stands under the shelter. No photograph shows a display in one, so there is none.
+
+`SITES` in the same file are the traffic lights: the lines to stop at, the ways across, and which stage lets each go. `sim/signals.js` turns the stages in the British order (green, amber for 3 s, red, red with amber for 2 s), leaves everybody at red for 2 s between two of them,
+and never has two at once. A crossing on its own stays with the traffic until somebody pushes the button, which whoever stands there does. A bus that is nearly at its line keeps the green a little longer, or gets it a little sooner, so that the timetable holds.
+`test/signals.test.mjs` follows every lane from every line and fails if two that have the green cross, or one goes over a crossing whose figure is green. A new line or crossing needs only an entry in `SITES`: the posts, heads, figures and boxes are placed from it, and the lanes find their lines by themselves.
 
 To fetch the timetable again, run `node pipeline/buses.mjs` and then `node pipeline/catford.mjs <rushey-sun>`. The first asks TfL's open API and writes `pipeline/buses.json`, whose `date` is the day it was
 fetched, 30 December 2026 at present; the second puts it into the scene. It stops if there is a destination or a kind of day that it has no words for, which `BLINDS` and `DAYS` hold.
@@ -643,7 +648,7 @@ Each front opens and shuts at its own hour, and its panes, sign and light on the
 for each trade, moved by up to half an hour, and marks each as a guess with `guess` in the scene. The food centre never shuts, and lights more of the pavement than the rest. `isLit()` is the one question to ask of a front.
 No two within forty metres of each other shut in the same five minutes, so that a row of them can be watched going out from a bench. Those marked `roller` have a shutter,
 which comes down in the last three minutes that the lights are on (`closed()`, and `draw/shutters.js`). Windows upstairs come on until half past seven and go out from ten (`awake()`).
-Minutes go on past midnight, so that 1500 is one in the morning. The signals show green or red with the traffic, and the red or green figure with them.
+Minutes go on past midnight, so that 1500 is one in the morning. The signals and beacons are lit by numbers in the shader (`draw/signals.js`), and throw their colour on the road.
 
 Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw
 its shadows and the same clouds cover it. How strong it is goes by its phase. It is the only light that the park has. When there is none, `uBlind` lifts what is within a few metres of the eye, so that the bench, the path and the sitter's legs can be made out.
@@ -700,6 +705,9 @@ Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
 [Eros House](https://commons.wikimedia.org/wiki/File:Eros_House_(9175916827).jpg) by Reading Tom (CC BY 2.0).
 
 ### What lies between the photographs
+
+`pipeline/furniture.mjs` has what stands at the kerb all along the road: stops, signals, the crossing with beacons, islands' bollards, hoops for bicycles (`HOOPS`) and the name plates of the side roads (`TURNINGS`). It runs before
+`between.mjs`, takes away whatever small thing is in the way of a post or a shelter, and leaves out a hoop or a plate that has no room. What is painted on the road is not in it.
 
 `pipeline/between.mjs` runs last and fills in what no photograph shows, in the manner of what stands next to it. All of it is
 invented from the place it is in, so the same data comes out every time, and is marked `guess`; for the lists of bare numbers `guesses` says from which entry on
