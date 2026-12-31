@@ -251,7 +251,7 @@ In the town the wet shows the street upside down, drawn a second time at two fif
 do with a rougher mirror. The lamps of the traffic lights would be a pixel or two in it, so `draw/signals.js` adds taller ones on a layer that only that picture has (`ONLY_BELOW`). With reduced motion rain and snow thin out, gusts carry nothing about, single clouds are not
 told apart, and lightning is only heard. Otherwise lightning is a slow glow.
 
-Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. In a gust
+Of those who go by, the ones with a hand free and every other passer-by in the town put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. In a gust
 of a gale one of them now and then turns inside out, and is pulled back into shape. The wind takes smoke, leaves and birds.
 
 What is fixed at one end stirs with it: awnings and their hems, sacks, menu boards, notices, agents' boards, hanging signs and the netting of a scaffold. `builder().loosely()` in `draw/solids.js` says how far each
@@ -552,7 +552,7 @@ are wanted and then kept, because their shadows are twins that cannot be taken a
 
 The flock decides what a bird does and counts its hops and pecks; the bird's body decides how that looks. Vehicles lean on
 springs from their own braking and turning. `draw/stops.js` has people at the two stops nearest the seat, where a bus
-pulls in, kneels, opens its doors and waits up to five seconds longer for whoever is getting on. For about one bus in six somebody comes round a corner and
+pulls in, kneels, opens its doors and waits up to five seconds longer for whoever is getting on. Now and then somebody comes out of a shop or round a corner and
 runs: when they set off is chosen so that they reach the doors as those shut, a little before or a little after, and a driver may wait for them. Whoever misses it puts a hand up, gets their breath back and joins the queue.
 
 Railings are thin panels whose shader works out how much of each pixel the bars cover, so they neither shimmer far off nor

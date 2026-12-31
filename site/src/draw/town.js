@@ -110,7 +110,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false, s
   group.add(lights.mesh);
   const { drive: roll } = createVehicles(traffic, { plate, show: (mesh) => { mesh.userData.moves = true; return show(mesh); }, group, calm, routes: world.buses.routes }), folk = Array.from({ length: MOST + WALKERS }, (_, n) => [Math.random() + Math.floor(n / RIDERS.length), riderOf(n)]).sort((a, b) => a[0] - b[0]).map(([, look]) => look);
   // Both have some of those that nobody else is dressed like.
-  const stops = createStops({ halts, traffic, timetable, material, casts, group, ground, looks: folk.filter((_, n) => n % 2).slice(0, MOST), calm, sight, kerbs: world.kerbs }), passers = createPassers({ world, traffic, material, casts, group, ground, looks: folk.filter((_, n) => !(n % 2)).slice(0, WALKERS), calm, sight });
+  const stops = createStops({ halts, traffic, timetable, material, casts, group, ground, looks: folk.filter((_, n) => n % 2).slice(0, MOST), calm, sight, world, hold: (door) => staff?.doors.hold(door) }), passers = createPassers({ world, traffic, material, casts, group, ground, looks: folk.filter((_, n) => !(n % 2)).slice(0, WALKERS), calm, sight });
   // Whoever belongs to all of this: the shops, the lorry, the vans, the pub and the works.
   const staff = comers && createStaff({ world, traffic, comers, material, casts, group, ground, calm, sight });
 
@@ -150,7 +150,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false, s
       shutters.show(plate.uHour.value, counters.find((c) => c.group.visible)?.shop);
       traffic.clock(minute, ({ x, y }) => Math.hypot(x - sight.eye.x, y - sight.eye.y) > 60 && sight.hides(x, y, { tall: 4.4, wide: 6, ahead: 350 }));
       comers?.move(dt, plate.uHour.value, sky, (x, y, near, far) => { const away = Math.hypot(x - sight.eye.x, y - sight.eye.y); return away > far || (away > near && !sight.looks(x, y)); });
-      roll(dt); lights.show(dt); stops.move(dt, at, about.waiting); const rest = [...stops.shapes, ...(others?.() ?? [])];
+      roll(dt); lights.show(dt); stops.move(dt, at, about.waiting, { hour: plate.uHour.value, within: counters.find((c) => c.group.visible)?.shop, others: [...passers.shapes, ...(staff?.shapes ?? [])] }); const rest = [...stops.shapes, ...(others?.() ?? [])];
       passers.move(dt, at, [...rest, ...(staff?.shapes ?? [])], about.walkers, plate.uHour.value, air);
       staff?.move(dt, at, { t: plate.uHour.value, sky, others: [...rest, ...passers.shapes], within: counters.find((c) => c.group.visible)?.shop, dark: plate.uLamps.value > 0, driving: this.driving });
     },

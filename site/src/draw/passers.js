@@ -1,4 +1,5 @@
 import { createPerson } from "./people.js";
+import { createUmbrellas } from "./umbrellas.js";
 import { clearance, roomFor, solidsOf } from "../sim/solid.js";
 import { closed, isOpen } from "../sim/hours.js";
 import { PACE } from "../sim/signals.js";
@@ -9,6 +10,8 @@ const RAIN = 3; // how many are about at the most in the wet
 const AROUND = 75, NEAR = 120, FAR = 300, SPARE = 4, ROOM = 0.3; // metres to either side that they are spread over at first, within which there are as many as the hour has, and from which anybody comes; how many more there may be beyond that, and how much room each needs
 const SHOPS = 0.05, WAITS = 1.1; // how many of those who pass an open door go in at it, and metres from it within which nobody else may be
 const SHADOW = 24; // metres within which somebody out of view may still throw a shadow into it
+
+const BROLLIES = [["#33424e", "#3d4d5a"], ["#7a3f55", "#8a4c62"], ["#3f6a68", "#4b7a77"], ["#d9b04a", "#c99d3a"]]; // the umbrellas that every other one has, in two shades each
 
 const CROSSES = 0.4, AGAIN = 40, TIRED = 70, KERB = 0.75; // how many of those who come by a crossing go over it, seconds before one of them does so again and until one has had enough of waiting, and how far from the road they wait
 
@@ -26,7 +29,9 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
   if (!lines.length) return { shapes: [], about: [], move() {} };
   const doors = doorsOf(world, lines, solids), spot = (one) => along(one.line, one.u, one.aside), out = () => all.filter((one) => one.on);
   const metres = (one, at) => Math.hypot(one.p.at[0] - at.x, -one.p.at[2] - at.y), alone = (x, y, but = null) => out().every((o) => o === but || metres(o, { x, y }) > 6);
-  let nearby = null, due = 0;
+  let nearby = null, due = 0, weather = {};
+  const umbrellas = createUmbrellas({ material, casts, calm, sky: () => weather, of: (look) => { const n = looks.indexOf(look); return n % 2 ? null : BROLLIES[(n / 2) % BROLLIES.length]; } });
+  const goes = (one, dt, want) => { const { p } = one; p.move(dt, umbrellas.want(p, one.door ? { ...want, folds: true } : want)); if (one.fresh) { umbrellas.set(p, !one.door); one.fresh = false; } umbrellas.follow(p, dt); };
   /** Puts somebody on a line from `least` to `most` metres off, out of the way of the rest and where nobody sees it, or leaves them out for now. */
   function put(one, at, least, most, unseen = true) {
     for (let tries = 0; tries < 14; tries++) {
@@ -34,7 +39,7 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
       Object.assign(one, { line, u: Math.random() * line.long, dir: Math.random() < 0.5 ? 1 : -1, aside: 0, stood: 0, door: null, over: null, by: null, rests: Math.random() * AGAIN });
       const q = spot(one), d = Math.hypot(q.x - at.x, q.y - at.y);
       if (d < least || d > most || !room(q.x, q.y) || (unseen && !sight.hides(q.x, q.y)) || !alone(q.x, q.y)) continue;
-      one.on = true;
+      one.on = one.fresh = true;
       one.p.place(q.x, -q.y, Math.atan2(q.dx * one.dir, q.dy * one.dir));
       return true;
     }
@@ -46,7 +51,7 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
     const near = doors.filter((d) => { const far = Math.hypot(d.step[0] - at.x, d.step[1] - at.y); return far > 5 && far < NEAR - 20 && opens(d, hour) && alone(...d.step) && about.every((o) => Math.hypot(o.x - d.step[0], o.y - d.step[1]) > WAITS + 1); });
     if (!near.length) return;
     const door = near[Math.floor(Math.random() * near.length)], [x, y] = door.inside, [u, v] = door.step;
-    Object.assign(one, { on: true, line: door.line, u: door.u, dir: Math.random() < 0.5 ? 1 : -1, aside: 0, stood: 0, door, inwards: false, past: false, over: null, by: null, rests: AGAIN });
+    Object.assign(one, { on: true, fresh: true, line: door.line, u: door.u, dir: Math.random() < 0.5 ? 1 : -1, aside: 0, stood: 0, door, inwards: false, past: false, over: null, by: null, rests: AGAIN });
     one.p.place(x, -y, Math.atan2(u - x, v - y));
   }
   /** Whether somebody may set out over the road now. */
@@ -58,14 +63,14 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
   function cross(one, dt) {
     const { p, over } = one, { way } = over, out = (at, s) => [at[0] + way.dx * KERB * s, -(at[1] + way.dy * KERB * s)], near = ([x, z], d) => Math.hypot(p.at[0] - x, p.at[2] - z) < d;
     over.since += dt;
-    if (over.state === "to") { const to = out(way.p, -1); if (near(to, 0.3)) Object.assign(over, { state: "waits", since: 0 }); else if (over.since > 12) one.over = null; else p.move(dt, { to, speed: one.speed }); return; }
+    if (over.state === "to") { const to = out(way.p, -1); if (near(to, 0.3)) Object.assign(over, { state: "waits", since: 0 }); else if (over.since > 12) one.over = null; else goes(one, dt, { to, speed: one.speed }); return; }
     if (over.state === "waits") {
       if (over.since > 0.8 && allowed(way)) Object.assign(over, { state: "goes", since: 0 }); else if (over.since > TIRED) { one.over = null; one.rests = AGAIN; }
-      p.move(dt, { to: out(way.p, -1), face: Math.atan2(way.dx, way.dy), speed: 0.7 });
+      goes(one, dt, { to: out(way.p, -1), face: Math.atan2(way.dx, way.dy), speed: 0.7 });
       return;
     }
     const to = out(way.q, 1);
-    p.move(dt, { to, through: true, speed: Math.max(PACE + 0.15, one.speed) });
+    goes(one, dt, { to, through: true, speed: Math.max(PACE + 0.15, one.speed) });
     if (!near(to, 0.35) && over.since < 20) return;
     const here = { x: p.at[0], y: -p.at[2] }, other = rest(way);
     let best = 6;
@@ -81,7 +86,7 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
     const { p, door, inwards } = one, on = along(one.line, one.u), stages = inwards ? [door.step, door.inside] : [door.step, [on.x, on.y]], [x, y] = stages[one.past ? 1 : 0], left = Math.hypot(p.at[0] - x, -p.at[2] - y);
     if (left < 0.35) { if (!one.past) one.past = true; else if (inwards) off(one); else one.door = null; return; }
     const ahead = [p.at[0] + ((x - p.at[0]) / left) * 0.7, -p.at[2] + ((y + p.at[2]) / left) * 0.7], waits = about.some((o) => Math.hypot(o.x - ahead[0], o.y - ahead[1]) < WAITS * 0.6);
-    p.move(dt, waits ? {} : { to: [x, -y], through: true, speed: one.speed });
+    goes(one, dt, waits ? {} : { to: [x, -y], through: true, speed: one.speed });
   }
 
   return {
@@ -89,8 +94,9 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
     get shapes() { return out().map(({ p }) => ({ x: p.at[0], y: -p.at[2], r: 0.24 })); },
     /** Whoever is about, and whether they are on their way over the step of a shop. */
     get about() { return out().map((one) => ({ id: all.indexOf(one), x: one.p.at[0], y: -one.p.at[2], door: !!one.door })); },
-    /** `at` is the place that is looked at, `others` are the shapes of everybody else who is up and about, `many` how many the `hour` has, and `rain` runs from 0 to 1. */
-    move(dt, at, others = [], many = 0, hour = 720, { rain = 0 } = {}) {
+    /** `at` is the place that is looked at, `others` are the shapes of everybody else who is up and about, `many` how many the `hour` has, and `air` is the weather now, whose `rain` runs from 0 to 1. */
+    move(dt, at, others = [], many = 0, hour = 720, air = {}) {
+      const { rain = 0 } = (weather = { rain: 0, wind: 0, east: 0, north: 0, ...air });
       const wanted = rain > 0.15 ? Math.min(RAIN, many) : many;
       if (!nearby || sight.cut) {
         // Nobody has seen the place before.
@@ -123,9 +129,9 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
           if (way && way !== one.by && Math.random() < CROSSES && !all.some((o) => o !== one && o.over && o.over.way.p === way.p)) one.over = { way, state: "to", since: 0 };
           one.by = way ?? null;
         }
-        const was = one.u, goes = stroll(one, dt, rest, clear), door = doors.find((d) => d.line === one.line && (d.u - was) * (d.u - one.u) < 0);
+        const was = one.u, moves = stroll(one, dt, rest, clear), door = doors.find((d) => d.line === one.line && (d.u - was) * (d.u - one.u) < 0);
         if (door && one.met !== door) { one.met = door; if (opens(door, hour) && Math.random() < (extra ? 0.5 : SHOPS) && alone(...door.step, one)) { Object.assign(one, { door, inwards: true, past: false }); continue; } }
-        p.move(dt, gait(one, goes, p.at));
+        goes(one, dt, gait(one, moves, p.at));
         keepOut(solids, p.at);
       }
       traffic.meet(all.filter((o) => o.on && o.over && o.over.state !== "to").map(({ p, over }) => ({ x: p.at[0], y: -p.at[2], waits: over.state === "waits" })));

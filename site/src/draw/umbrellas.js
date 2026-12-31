@@ -23,15 +23,15 @@ export function turnsOut(seconds, gust, own) {
   return gust > WILD && s - n * EVERY < LASTS && odds - Math.floor(odds) < Math.min(0.5, (gust - WILD) * 0.05);
 }
 
-/** `sky` tells of the weather now. */
-export function createUmbrellas({ material, casts, sky, calm = false }) {
+/** `sky` tells of the weather now, and `of` gives the two colours of the umbrella that goes with a look, or nothing. */
+export function createUmbrellas({ material, casts, sky, calm = false, of = (look) => COLOURS.get(look) }) {
   const held = new Map();
   return {
     /** What somebody is about, with an umbrella in it if it rains. */
     want(p, want) {
-      const wet = COLOURS.has(p.look) && !want.sit && !want.hands?.[0] && (sky()?.rain ?? 0) > 0.12;
+      const wet = !!of(p.look) && !want.sit && !want.folds && !want.hands?.[0] && (sky()?.rain ?? 0) > 0.12;
       if (wet && !held.has(p)) {
-        const [mesh, stick] = [cloth(COLOURS.get(p.look)), pole()].map((shape) => { const m = casts.add(new THREE.Mesh(shape, material)); m.userData.moves = true; m.matrixAutoUpdate = m.frustumCulled = false; p.mesh.add(m); return m; });
+        const [mesh, stick] = [cloth(of(p.look)), pole()].map((shape) => { const m = casts.add(new THREE.Mesh(shape, material)); m.userData.moves = true; m.matrixAutoUpdate = m.frustumCulled = false; p.mesh.add(m); return m; });
         held.set(p, { mesh, stick, open: 0, over: 0, time: 0, own: (held.size * 0.618 + 0.2) % 1 });
       }
       const h = held.get(p);
@@ -40,6 +40,8 @@ export function createUmbrellas({ material, casts, sky, calm = false }) {
       const { body } = p, hold = () => ({ at: body.chestAt(-0.09, body.p.neck - 0.2, 0.24), pole: [-0.6, -0.8, -0.2] });
       return { ...want, hands: [body.trunk ? hold : null, want.hands?.[1]] };
     },
+    /** Has it be up, or down, from one moment to the next, for whoever nobody has seen yet. */
+    set(p, up) { const h = held.get(p); if (h) h.open = +up; },
     /** Puts the umbrella in the hand that has been moved, tipped into the wind. */
     follow(p, dt) {
       const h = held.get(p);

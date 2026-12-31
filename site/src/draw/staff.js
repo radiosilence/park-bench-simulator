@@ -13,7 +13,7 @@ export function createStaff({ world, traffic, comers, sight, ...made }) {
   made.group.add(doors.mesh);
   const keepers = createKeepers(shared), refuse = createRefuseLorry(shared), inn = createInn(shared), works = createWorks(shared), vans = createDeliveries(shared), all = [keepers, refuse, inn, works, vans];
   return {
-    keepers, refuse, inn, works, vans,
+    doors, keepers, refuse, inn, works, vans,
     get shapes() { return all.flatMap((one) => one.shapes); },
     /** Whoever is out, by a name of their own, and whether they are at a door, and the lorry and the van. */
     get about() { return [...all.flatMap((one, i) => (one.about ?? []).map((who) => ({ ...who, id: `staff ${i} ${who.id}` }))), ...this.driving.map(({ id, x, y }) => ({ id: `car ${id}`, x, y, tall: id === "lorry" ? 3.4 : 2.9, wide: 4 }))]; },

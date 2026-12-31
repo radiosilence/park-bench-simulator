@@ -1,4 +1,5 @@
 import { fenced, heightAt, SOLID } from "./world.js";
+import { doorOf, wayRound } from "./footing.js";
 import { roomFor, solidsOf } from "./solid.js";
 
 export const FRONT = 3.95, MIDDLE = -0.72, SIDE = 1.25; // the doors of a bus, in metres ahead of its middle, and its left side
@@ -38,3 +39,15 @@ export function placeStops(world, traffic) {
     return { ...stop, lane, at, s, edge, shelter, drawn: edge !== null, flag: beside(traffic, lane, s + FRONT + AHEAD, (edge ?? 3) + 0.45) };
   });
 }
+
+const CLOSE = 7, FAR = 48; // metres to the nearest and the furthest shop that somebody runs out of for a bus
+/** The doors that somebody might run out of to a place by a stop, on its side of the road, as { door, before }, with where they are on the pavement before it. */
+export function doorsBy(world, { x, y, yaw }) {
+  return (world.shops ?? []).filter((shop) => shop.hours && shop.open !== "shutter").map(doorOf).filter(Boolean).map((door) => ({ door, before: [door.at[0] + door.out[0] * 0.7, door.at[1] + door.out[1] * 0.7] })).filter(({ before: [u, v] }) => { const far = Math.hypot(u - x, v - y); return far > CLOSE && far < FAR && (v - y) * Math.sin(yaw) - (u - x) * Math.cos(yaw) > 0; });
+}
+/** The way that they run, as the places on it from the door on, or null if there is none that is about as short as it looks. */
+export function dash(world, { before }, to) {
+  const way = wayRound(world, before, to), all = way && [before, ...way];
+  return all && lengthOf(all) < 1.3 * Math.hypot(before[0] - to[0], before[1] - to[1]) ? all : null;
+}
+export const lengthOf = (way) => way.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - way[i][0], y - way[i][1]), 0);
