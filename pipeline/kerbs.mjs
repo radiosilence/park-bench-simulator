@@ -106,7 +106,8 @@ function tarmac(grid, roads, islands, fixed) {
   for (let o = 0; o < n; o++) edge[o] = Math.max(edge[o], -lands[o]);
   smooth(grid, edge);
   const isles = grid.fresh(OUTSIDE);
-  for (const { p, w } of islands) for (let i = 1; i < p.length; i++) grid.put(isles, p[i - 1], p[i], w / 2, 4);
+  const far = ([[ax, ay], [bx, by]]) => edge[Math.round(((ay + by) / 2 + PAD) / CELL) * grid.across + Math.round(((ax + bx) / 2 + PAD) / CELL)] < -1.2; // from the kerb, or it is on a corner of the footway
+  for (const { p, w } of islands) if (far(p)) for (let i = 1; i < p.length; i++) grid.put(isles, p[i - 1], p[i], w / 2, 4);
   for (let o = 0; o < n; o++) edge[o] = Math.max(edge[o], -isles[o]);
   rim(edge, CELL);
   return edge;
@@ -226,7 +227,7 @@ export function kerbs(scene, walks) {
   // Whatever the lists have a little way out in the road goes back over the kerb.
   let moved = 0;
   const back = (x, y, room, put) => { const at = off(x, y) < room && onKerb(x, y); if (at) { put(round(at.x + at.dy * (room + 0.15)), round(at.y - at.dx * (room + 0.15))); moved++; } };
-  for (const o of [...(scene.street ?? []), ...(scene.bins ?? []), ...(scene.signals ?? []).flatMap(({ posts }) => posts)]) if (o.k !== "car" && o.k !== "keep") back(o.x, o.y, 0.45, (x, y) => Object.assign(o, { x, y }));
+  for (const o of [...(scene.street ?? []), ...(scene.bins ?? []), ...(scene.signals ?? []).flatMap(({ posts }) => posts)]) if (o.k !== "car") back(o.x, o.y, 0.45, (x, y) => Object.assign(o, { x, y }));
   for (const list of [scene.saplings, scene.lamps, scene.bushes]) for (const o of list ?? []) back(o[0], o[1], 0.45, (x, y) => { [o[0], o[1]] = [x, y]; });
   for (const { beacons } of scene.crossings ?? []) for (const o of beacons) back(o[0], o[1], 0.45, (x, y) => { [o[0], o[1]] = [x, y]; });
   for (const o of scene.trees) back(o[0] + 0.5, o[1] + 0.5, 0.45, (x, y) => { [o[0], o[1]] = [round(x - 0.5), round(y - 0.5)]; });
