@@ -93,7 +93,8 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
   if (world.sides?.length) group.add(createSides(world, plate));
   const glow = world.shops && createGlow(world, plate, ground);
   if (glow) group.add(glow);
-  if (world.paint?.length) group.add(createPaint(world, plate, ground));
+  const painted = createPaint(world, plate, ground);
+  group.add(painted);
   if (world.south) group.add(createSouth(world, material, casts, ground));
   const traffic = createTraffic([...world.routes, ...world.buses.lines], ground, crossingsOf(world), { roads: world.routes.length }), { lanes } = traffic, halts = placeStops(world, traffic), timetable = createTimetable(world.buses, date);
   traffic.serve(timetable, halts);
@@ -116,7 +117,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
   let watched = null, walked = false;
 
   return {
-    group, lanes, traffic, timetable, counters,
+    group, lanes, traffic, timetable, counters, painted,
     /** Whatever drives within `reach` metres of a place, and which way. */
     driving: (x, y, reach) => lanes.flatMap((lane) => lane.traffic.map((v) => ({ ...traffic.place(lane, v), bus: v.bus, speed: v.speed, id: `${v.way}-${v.id}` })).filter((v) => Math.hypot(v.x - x, v.y - y) < reach)),
     /** The stops that have a post of their own, which has a light over it. */

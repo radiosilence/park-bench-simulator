@@ -6,7 +6,7 @@ import { PLATE_GLSL, solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 import { FLARE, gullies, LIP, PITCH, RAMP, STEP, STONE, wear } from "../sim/kerbs.js";
 
-const SQUARE = 160, UNDER = 0.14, LOW = 0.05, ROUND = 0.035; // metres: a square of the map, how far the tarmac goes in under the stones and the stones down into it, and how far their edge is rounded off
+const SQUARE = 400, UNDER = 0.14, LOW = 0.05, ROUND = 0.035; // metres: a square of the map, how far the tarmac goes in under the stones and the stones down into it, and how far their edge is rounded off
 const FAR = { stones: 230, wear: 95 }; // metres from the eye past which they are finer than the picture
 const TAKEN = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp }; // the sheet of the ground keeps off whatever has been drawn with this
 

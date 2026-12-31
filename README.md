@@ -228,7 +228,7 @@ Going through the air for that is done once a picture, coarsely and to six depth
 Haze thickens with distance by the visibility too (`haze`). `draw/vapour.js` has what hangs for a moment: spray behind wheels on a wet
 road, and in the cold the steam of drains and of kitchens that are open.
 
-A wet road sheds water from its crown and holds it along the kerb (`gutter` in `draw/underfoot.js`). What it shows of the street is drawn
+A wet road sheds water from its crown and holds it along the kerb, by how far each spot is from it (`BED` in `draw/ground.js`). What it shows of the street is drawn
 out towards whoever looks, in strokes that follow the way the eye looks; strokes that kept to the road would lie across it like waves.
 With distance the strokes run together and lengthen, because the sharp image of a front in a far road reads as standing water.
 
@@ -648,10 +648,7 @@ Minutes go on past midnight, so that 1500 is one in the morning. The signals sho
 Once the sun is well down, the moon stands in its place: `sim/moon.js` says where it is and how much of it is lit, and the shade is worked out from it as it is from the sun, so that the same trees throw
 its shadows and the same clouds cover it. How strong it is goes by its phase. It is the only light that the park has. When there is none, `uBlind` lifts what is within a few metres of the eye, so that the bench, the path and the sitter's legs can be made out.
 
-`PAINT` in the same file is what is painted on the road from the lights to the bookshop: lines, dashes, zigzags and words,
-measured from the kerbs given in `ROAD`. It becomes `paint` in the scene, which any stretch may add to, and `draw/paint.js`
-draws it. South of the lights, down to the fork, `paint()` in `pipeline/south.mjs` lays the red lines along both kerbs from the line of
-the road itself, and leaves the turnings open. The big evergreen is one of the `HEAPS` in `pipeline/greens.mjs`: balls of leaves on a leaning trunk, placed from
+The big evergreen is one of the `HEAPS` in `pipeline/greens.mjs`: balls of leaves on a leaning trunk, placed from
 photographs, and its shade is worked out from the same balls.
 
 The shapes come from `pipeline/rushey-green.osm.json`, the reply of Overpass to `pipeline/rushey-green.overpassql` cut down
@@ -668,6 +665,29 @@ The four chicken shops with their lights on can be gone into. So can every shop 
 `doors()` in `pipeline/shops.mjs` reads off the sign. The market is marked `enter: 1`, for a player who may one day walk up to it. In the
 scene each has a `door` with the point to stand on and the bearing to face. `draw/takeaway.js` has what such shops put out: boards
 of food, menus over the counter, flags, a stall, a moped, and the light on the pavement after dark for any shop with a `glow`.
+
+### The roads and their kerbs
+
+The map has a road as a line and a width, and the scan is too coarse to have a kerb in it. `pipeline/kerbs.mjs` makes both agree. It
+measures how far each half metre of ground is from the tarmac, rounds the corners where roads meet, takes the edge round whatever stands
+still beside a road, and follows that edge. The result is `kerbs` in the scene: `rings`, each with the road on its left, the `drops` where a kerb comes down, and the `paint`
+that follows from the edge, such as red lines, stop and give-way lines, bus lanes, bus stops and zigzags. What cannot be worked out is in
+its constants: crossings, stop lines, bus stops and small islands, measured from the photographs and OpenStreetMap. It moves a post or a tree
+that the map has just inside the road back over the kerb, before `pipeline/strolls.mjs` works out where people walk.
+
+`sim/kerbs.js` lays these into the ground of the world: tarmac smooth, footway a step of 11.5 cm above it, and a slope down to 1.2 cm at a dropped kerb.
+`heightAt` includes the step, so feet, wheels, the dog and the pigeons meet it without a rule of their own. `world.kerbs` says
+how far a place is from a kerb (`close`), whether it is on the road (`on`) and which way the kerb goes (`near`). `gullies()` and `wear()`
+place the drains, patches, seams, cracks and iron covers by a rule that always gives the same ones.
+
+`draw/kerbs.js` draws the tarmac, the stones, the blister paving and the wear once, in squares of the map, and marks where the tarmac is in the stencil.
+The sheet of the ground, whose cells are too coarse to keep to a kerb, leaves those pixels alone, so nothing flickers between the two. The parts have to agree on the height of the road,
+which is why it is flat between points two metres apart in both files.
+
+`draw/paint.js` draws the scene's `paint`, which any stretch may add to (words, hatching, bay marks), and that of the kerbs. How much of each pixel a line covers is worked out,
+so it is sharp near by, and far away it fades instead of breaking up. A row marked `unseen` is not drawn. It is for `crossingsOf` in `sim/traffic.js`, which finds the crossings by their studs.
+
+Red lines are drawn along the main roads because they are red routes. No double yellow lines are drawn, since neither the photographs nor the map show any.
 
 ### The road south to the cat
 
