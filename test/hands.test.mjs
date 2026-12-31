@@ -2239,6 +2239,23 @@ test("when the browser has taken the graphics away and given them back, everythi
   } finally { await forget(); }
 });
 
+test("what is there for the day is there again as well: the works, the sacks of the night and the signals in the east", { skip, timeout: 90000 }, async () => {
+  const views = { works: [937, 808.5, 135], sacks: [946.5, 871.5, 20], signals: [926.6, 382.6, 45] };
+  /** Goes to each of them, and gives the light of the picture there. */
+  const look = async () => { const seen = {}; for (const [name, [x, y, yaw]] of Object.entries(views)) { await chrome.evaluate(`(game.foot.place(${x}, ${y}), Object.assign(game.foot, { yaw: ${yaw}, pitch: -4 }), 1)`); await wait(900); seen[name] = await patches(); } return seen; };
+  const day = () => h.read(`(() => { const { works, lamps, stays } = game.world.today; let out = 0; game.stage.scene.traverse((o) => { const n = o.userData.moves && o.geometry?.drawRange.count; if (Number.isFinite(n)) out += n; }); return { works, lamps, stays: stays.length, out }; })()`);
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-12-29&t=25:00&sky=clear&calm&view=foot&x=937&y=808.5&yaw=135`, "window.game?.frames > 5 && game.mode === 'foot'");
+  const was = await day(), before = await look();
+  assert.equal(was.works.kind, "skip");
+  assert.ok(was.out > 1000 && was.lamps.length === 2, `${was.out} corners of what was put out`);
+  await without();
+  await h.until("game.mode === 'foot'");
+  assert.deepEqual(await day(), was);
+  const after = await look();
+  for (const name of Object.keys(views)) { const off = differ(before[name], after[name]); assert.ok(off < 6, `${name}: the picture is ${off.toFixed(1)} off`); }
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("nothing of a place is left on the graphics card when another takes its turn", { skip, timeout: 90000 }, async () => {
   const shop = loadPlace("catford").shops.findIndex((s) => s.room === "pub"), held = () => h.read("(({ geometries, textures }) => [geometries, textures])(game.renderer.info.memory)");
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-12-30&t=18:00&sky=clear&calm&view=counter&ask=pint&asked=14&shop=${shop}`, "window.game?.frames > 5 && !!game.foot?.in");
