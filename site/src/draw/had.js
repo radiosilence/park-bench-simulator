@@ -64,7 +64,7 @@ export function createHad({ group, material }) {
       turn.setFromAxisAngle(v3(0, 1, 0), yaw).multiply(new THREE.Quaternion().setFromEuler(about.set(r0 + (r1 - r0) * k, 0, 0)));
       arm.visible = t > 0.1 && t < 0.97; arm.position.copy(at); arm.quaternion.copy(turn);
       if (!piece) { it.mesh.position.copy(at); it.mesh.quaternion.copy(turn); }
-      if (t > 0.6 && !sup.drunk) { sup.drunk = true; const left = then?.(kind); if (left !== undefined && left !== null) this.left(kind, left); if (piece) arm.geometry.setDrawRange(0, Infinity); }
+      if (t > 0.6 && !sup.drunk) { sup.drunk = true; const left = then?.(kind); if (left !== undefined && left !== null) this.left(kind, left); }
       if (t >= 1) { arm.visible = false; sup = null; }
     },
     UP,

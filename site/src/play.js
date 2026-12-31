@@ -2466,6 +2466,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         flight.to = footed();
         comesTo();
         if (has("ask")) { counter.ask(oneOf(params, "ask", COUNTERS[counter.shop.room]) ?? stock(counter)[0], () => {}); for (let t = 0; t < number("asked", 4.5, 0, 60); t += 1 / 30) { counter.turn(1 / 30, foot); counter.move(1 / 30, counter.eye, foot); } }
+        if (has("sat") && counter.seats.length) { const { bearing, pitch } = counter.sits(number("sat", 0, 0, counter.seats.length - 1)); Object.assign(foot, { yaw: counter.faces + bearing + number("yaw", 0, -180, 180), pitch: number("pitch", pitch, -75, 60) }); flight.to = footed(); for (let i = 0; i < 40; i++) counter.move(1 / 30, counter.eye, foot); }
       }
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },

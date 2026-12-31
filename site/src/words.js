@@ -331,6 +331,7 @@ export const SHOPS = {
     here: { wings: "“Wings and chips. They're just out, so mind your fingers.”", burger: "“One burger. Sauces are on the side there.”", pop: "“There you go. Straws are by the till.”" },
     more: { wings: "“More wings? There you go.”", burger: "“Another one? There you go.”", pop: "“Same again? There you go.”" },
     soon: ["“Coming up.”", "“No problem.”"],
+    chat: ["“Two minutes on the next lot, if you're not in a rush.”", "“The bus drivers have theirs with no salt. They've got enough going on.”", "“There's a seagull knows what time we open. It's never been late.”", "“I don't even like chicken. Don't tell anybody.”", "“If you're sat on a bench with it, watch the pigeons. They're all right one at a time.”", "The fryer beeps. Nobody hurries, and it beeps again."],
     bye: ["“See you later.”", "“Take care.”"],
   },
   grocer: {

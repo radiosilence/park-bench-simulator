@@ -616,6 +616,52 @@ test("a shop is gone into at its door, and what is asked for there by key, mouse
   } finally { await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false }); await chrome.size(1300, 820); await forget(); }
 });
 
+test("the pub is gone into at its door, and a pint is had at the bar, at a table and on a bench", { skip, timeout: 90000 }, async () => {
+  const world = loadPlace("catford"), { x, y, f } = world.doors.find((d) => d.does === "pub"), a = (f * Math.PI) / 180, says = (words) => h.until(`document.getElementById("says").textContent.includes(${JSON.stringify(words)})`, 9000), inside = "game.mode === 'foot' && !!game.foot.in", left = () => h.read("game.foot.in.mine[0]?.left ?? 0");
+  const at = (t) => `http://127.0.0.1:${PORT}/?place=catford&d=2026-12-30&t=${t}&sky=clear&calm&view=foot&x=${x + Math.sin(a) * 1.5}&y=${y + Math.cos(a) * 1.5}&yaw=${(f + 180) % 360}`;
+  await chrome.go(at("18:00"), "window.game?.frames > 5 && game.mode === 'foot'");
+  await h.until("document.getElementById('tag-foot').textContent.startsWith('Go in the pub')", 2000);
+  await hold("Enter");
+  await h.until(inside);
+  await hold("1");
+  await h.until("!game.foot.in.busy && game.foot.in.mine.length", 12000);
+  await h.press("#swig");
+  await h.until("game.foot.in.mine[0].left < 0.9 && !game.foot.in.supping", 6000);
+  const units = await h.read("game.round.state.units");
+  assert.ok(units > 0.2 && units < 0.4, `${units}`);
+  await hold("7");
+  await h.until(`${inside} && game.foot.in.sat === 0`);
+  assert.ok(await left() < 0.9, "the same one, at the table");
+  await hold("w");
+  await h.until("game.foot.in.mine[0].left < 0.8 && !game.foot.in.supping", 6000);
+  await hold("s");
+  await h.until(`${inside} && game.foot.in.sat === null`);
+  await hold("Escape");
+  await h.until("game.mode === 'foot' && !game.foot.in");
+  await h.goUp();
+  const sign = (await h.signs()).find((s) => s.clear);
+  await h.click(sign.x, sign.y);
+  await h.seated();
+  await h.take("pint");
+  await h.until("game.round.state.out?.kind === 'pint'");
+  assert.ok(await h.read("game.round.state.out.done / game.round.state.out.minutes") > 0.2, "with as much gone from it");
+  // Last orders at a quarter to eleven, time at eleven, and the doors twenty minutes after.
+  await chrome.go(at("22:44"), "window.game?.frames > 5 && game.mode === 'foot'");
+  await hold("Enter");
+  await h.until(inside);
+  await chrome.evaluate("game.round.state.t += 1.5, 1");
+  await says("Last orders");
+  await chrome.evaluate("game.round.state.t += 15, 1");
+  await says("Time, ladies and gentlemen");
+  await hold("2");
+  await says("towels");
+  assert.equal(await h.read("game.round.state.got.length"), 0);
+  await chrome.evaluate("game.round.state.t += 20, 1");
+  await h.until("game.mode === 'foot' && !game.foot.in", 15000);
+  await h.until("document.getElementById('tag-foot').textContent.startsWith('Shut')", 3000);
+  assert.deepEqual(chrome.messages, []);
+});
+
 test("in the shop that never shuts, things are taken off the shelves on the way to the counter, and the thumb that walks goes up it", { skip, timeout: 90000 }, async () => {
   const world = loadPlace("catford"), shop = world.shops.find((s) => s.hours?.always), url = `http://127.0.0.1:${PORT}/?place=catford&d=2026-12-30&t=27:00&sky=clear&view=counter&shop=${world.shops.indexOf(shop)}`, ready = "window.game?.frames > 5 && !!game.foot?.in", got = (kind) => h.until(`game.round.state.got.includes("${kind}")`, 2000);
   await chrome.go(url, ready);
