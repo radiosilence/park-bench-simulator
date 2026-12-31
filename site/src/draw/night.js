@@ -57,10 +57,11 @@ vec3 afterDark(vec3 paper, vec3 c, vec3 world) {
   vec2 at = vec2(world.x, -world.z) + vec2(faces.x, -faces.z) * 0.5;
   float k = dot(faces, faces) > 0.0 ? 0.0 : closeTo(at);
   vec4 q = k > 0.0 ? textureLod(uPoolsClose, (at - uPoolCloseBox.xy) / uPoolCloseBox.zw, 0.0) : vec4(0.0), p = k < 1.0 ? poolAt(at) : q;
-  float level = p.a - max(0.0, above - 3.2) * 0.13, w = clamp(fwidth(level), 0.002, 0.1), v = clamp(fwidth(q.a), 0.002, 0.1);
-  // Where one map gives way to the other it is their two pictures that are mixed: the light has only two steps, and all of a shadow would take one at once.
-  vec3 nigh = k > 0.0 && k < 1.0 && q.a > 0.02 ? mix(c, max(c, paper * q.rgb / q.a), steps(q.a, v) * uLamps) : c;
+  float level = p.a - max(0.0, above - 3.2) * 0.13, w = clamp(fwidth(level), 0.002, 0.1);
+  vec3 nigh = c;
   if (k >= 1.0) k = 0.0;
+  // Where one map gives way to the other it is their two pictures that are mixed: the light has only two steps, and all of a shadow would take one at once.
+  else if (k > 0.0 && q.a > 0.02) nigh = mix(c, max(c, paper * q.rgb / q.a), steps(q.a, w) * uLamps);
   if (level <= 0.02) return mix(c, nigh, k);
   vec3 hue = p.rgb / p.a;
   float side = 1.0 - smoothstep(0.35, 0.75, faces.y);
