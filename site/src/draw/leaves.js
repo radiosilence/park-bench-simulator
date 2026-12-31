@@ -329,6 +329,7 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
 
   // --- the close ones are grown a square at a time, and a square is always the same
   const tiles = new Map(), own = ([x, y, z]) => hash(x * 7.13, y * 5.71, z * 3.3) * 4096;
+  const went = {}, looked = {}; // where somebody was last, and where the squares were last looked over
   let beams = [], shown = "", easing = null;
   function tile(c, r) {
     const key = `${c},${r}`;
@@ -343,6 +344,10 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
   }
   /** Shows the squares near (x, y), and grows as many as `work` that are not there yet. */
   function spread(x, y, work = Infinity, shows = true) {
+    // On the way it is enough to look every half metre, while there are none left to grow, and once more where somebody stops.
+    const stops = x === went.x && y === went.y;
+    Object.assign(went, { x, y });
+    if (shown && shows && looked.whole && work === 1 && (stops ? x === looked.x && y === looked.y : Math.hypot(x - looked.x, y - looked.y) < 0.5)) return;
     const near = [];
     for (let r = Math.floor((y - NEAR - TILE) / TILE); r * TILE < y + NEAR + TILE; r++) for (let c = Math.floor((x - NEAR - TILE) / TILE); c * TILE < x + NEAR + TILE; c++) {
       const d = Math.hypot(Math.max(c * TILE - x, 0, x - (c + 1) * TILE), Math.max(r * TILE - y, 0, y - (r + 1) * TILE));
@@ -350,6 +355,7 @@ export async function createLeaves(world, plate, palette, { far = 2.6, leaf = 1,
     }
     near.sort((a, b) => a[2] - b[2]);
     for (const [c, r] of near) if (!tiles.has(`${c},${r}`) && work-- > 0) tile(c, r);
+    Object.assign(looked, { x, y, whole: work >= 0 });
     if (!shows) return;
     const set = near.filter(([c, r, d]) => d < NEAR + 1 && tiles.has(`${c},${r}`)), key = set.map(([c, r]) => c * 4096 + r).sort((a, b) => a - b).join();
     if (key === shown) return;
