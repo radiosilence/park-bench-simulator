@@ -67,7 +67,7 @@ export function createCounter(shop, who, { plate, material, ground, shut, calm =
   let goods = {}, staff = null, arm = null, cat = null, time = 0, had = null, pouring = null, flames = [], doorsAt = 0, fade = null, sat = null, laden = 0;
   const company = [], hinged = [];
   function fitOut() {
-    group.remove(first);
+    group.remove(first); first.geometry.dispose();
     add(room.furnish);
     put(frontsShape([{ ...shop, wall: [0, 0, full, 0], open: "through" }], () => 0), material).position.x = -stairs;
     goods = Object.fromEntries(Object.entries(room.goods ?? {}).map(([kind, build]) => [kind, [build].flat().map((one) => { const m = add(one); m.rotation.order = "YXZ"; return m; })]));

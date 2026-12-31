@@ -381,11 +381,16 @@ made a part at a time: `createStage` and `warmUp` in `draw/stage.js` tell `step`
 `making.js` says so in a line and gives the screen a turn when 24 ms have gone by without one. Whatever takes long to make
 should call `step` too. If a script or a map does not come, the line says that and offers to try again.
 
+A browser may take the graphics away, as when a computer sleeps, and give them back empty. Most of a place is only on the
+graphics card once it is made, so `restore` in `main.js` makes the whole scene again, and `here` and `goOn` in `play.js` put
+whoever was in it back: on the bench, on foot, at a table or above, with what they had. A new place to be needs adding to both.
+
 The scan becomes four heights per square metre: ground, solid top, crown top, crown underside. From these a shader marches
 towards the sun once per square of a texture and records **how high the shade stands** there, instead of whether the
 ground is shaded. One lookup then lights the grass, a wall, a trunk or a shoe at its own height, and blending the heights
 of two whole minutes makes the edge glide between them. `sim/shade.js` does the same march on the CPU and is what the
-rules use; the two must be kept in step.
+rules use; the two must be kept in step. The heights are half floats where the device can draw to them, and bytes where it
+cannot, so whatever reads them has to go by `uMetres` and `uDeepest`, as `shadeHeights` does.
 
 The picture is two printing plates: flat paper colours, and one transparent ink laid over them wherever there is shade.
 The palette follows the date, and trees that lose their leaves do so in the picture
@@ -402,6 +407,7 @@ because one frame cannot afford it. Neither map is drawn while there is no sun o
 What things do to each other's light is laid on the ground like paint (`draw/nooks.js`), only where there is any, because one more look for
 each pixel of the ground costs half a millisecond. `sim/nooks.js` darkens the ground under and beside whatever is in the list that cannot be
 walked through (`sim/solid.js`), so a new thing on the street needs nothing more. A house wall in the sun hands its colour on to the shade in front of it.
+The lists stay on the graphics card, and only what has moved is sent to it again.
 The line of shade under a gutter and over a shop sign is worked out in `draw/houses.js`, and cloth marked `CLOTH` lets the sun through.
 
 The ground costs the most to print, so it goes last, where nothing stands in front of it (`renderOrder`). When more than
@@ -449,7 +455,7 @@ the times, are the usual ones and not looked up. Ten more routes that only touch
 `sim/stops.js` has the front doors open at the flag, which is moved by up to 3 m if something is in its way. Whoever waits stands under the shelter. No photograph shows a display in one, so there is none.
 
 `SITES` in the same file are the traffic lights: the lines to stop at, the ways across, and which stage lets each go. `sim/signals.js` turns the stages in the British order (green, amber for 3 s, red, red with amber for 2 s), leaves everybody at red for 2 s between two of them,
-and never has two at once. A crossing on its own stays with the traffic until somebody pushes the button, which whoever stands there does. A bus that is nearly at its line keeps the green a little longer, or gets it a little sooner, so that the timetable holds.
+and never has two at once. A crossing on its own stays with the traffic until somebody pushes the button, which whoever waits there on red does. Whoever has just come over is taken to be going on, unless they stay for a few seconds. A bus that is nearly at its line keeps the green a little longer, or gets it a little sooner, so that the timetable holds.
 `test/signals.test.mjs` follows every lane from every line and fails if two that have the green cross, or one goes over a crossing whose figure is green. A new line or crossing needs only an entry in `SITES`: the posts, heads, figures and boxes are placed from it, and the lanes find their lines by themselves.
 
 To fetch the timetable again, run `node pipeline/buses.mjs` and then `node pipeline/catford.mjs <rushey-sun>`. The first asks TfL's open API and writes `pipeline/buses.json`, whose `date` is the day it was
@@ -484,8 +490,8 @@ appears only where there is room to stand behind the fence, off the road, and a 
 nothing but its height. A wall without a height, such as the one round the obelisk, is never offered. `test/over.test.mjs` goes along
 every fence from both sides and walks away from each landing.
 
-Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and at the crossing with
-beacons lets people over for as long as fourteen seconds. At the lights it goes by its own, and whoever stands at the button gets the green figure. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
+Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and at every crossing with
+beacons that is in use lets people over, for the player for as long as fourteen seconds. At the lights it goes by its own, and whoever stands at the button gets the green figure. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
 can step out where it could not.
 
 A scene may have `doors`, each `{ x, y, f, does }`: a place on the ground in front of a door, the way it faces out of its

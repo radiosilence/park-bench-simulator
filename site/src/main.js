@@ -42,9 +42,10 @@ const carried = (place, date, sky) => (sky && !PICKED.some((a) => a.place === pl
 
 // The speaker plays what it is given here: anything with the methods described in music/tape.js.
 const print = $("print"), renderer = createRenderer(print), sound = createSound(createTape(), createTape({ tunes: STREET })), worlds = new Map(), loading = new Map();
-const making = createMaking({ calm }), LEFT_OFF = Symbol("the page has gone on to something else");
+const making = createMaking({ calm }), LEFT_OFF = Symbol("the page has gone on to something else"), LOST = Symbol("the graphics have been taken away");
 const sittings = createSittings({ latest, remember });
 let scene = null, frames = 0, before = 0, screen = "", turn = 0, hold = null; // `hold` is what this tab has of the afternoon in the picture, if that is kept
+let layout = null; // how the afternoon in the picture was laid, to lay it again
 
 function fetchPlace(place, onProgress) {
   if (worlds.has(place)) return Promise.resolve(worlds.get(place));
@@ -87,18 +88,28 @@ function show(name) {
   $("home").hidden = name !== "margin";
   if (name !== "ending") for (const id of ["yours", "best"]) $(id).setAttribute("d", "");
 }
+// The browser may take the graphics away at any time: when the computer sleeps, the graphics card is busy, or a phone has the page in the
+// background. three.js sends again what the page still has once they are back, but much was only ever on the card, so the scene is made again.
+let losses = 0;
+const isLost = () => renderer.getContext().isContextLost(), given = () => new Promise((back) => { if (isLost()) renderer.domElement.addEventListener("webglcontextrestored", back, { once: true }); else back(); });
+renderer.domElement.addEventListener("webglcontextlost", () => { losses++; });
+renderer.domElement.addEventListener("webglcontextrestored", restore);
 /** One scene at a time: the last has let go of the page before `make` builds the next, which it leaves off if something else is wanted meanwhile. */
 async function use(make) {
   const mine = turn;
   for (;;) {
+    await given();
+    const had = losses;
     try {
-      const made = await make((...part) => { if (mine !== turn) throw LEFT_OFF; return making.step(...part); });
+      const made = await make((...part) => { if (mine !== turn) throw LEFT_OFF; if (losses !== had) throw LOST; return making.step(...part); });
       if (mine !== turn) { made.dispose(); return null; }
+      if (losses !== had) { made.dispose(); continue; }
       scene = made;
       resize();
       return made;
     } catch (error) {
       if (error === LEFT_OFF || mine !== turn) return null;
+      if (losses !== had || isLost()) continue;
       console.error(error);
       await making.fail(MAKING.spoilt);
     }
@@ -107,7 +118,7 @@ async function use(make) {
 /** Lets go of the scene there is, and has the making of another to look at. */
 function clear(name, town) {
   scene?.dispose();
-  scene = hold = null;
+  scene = hold = layout = null;
   making.begin(name, town);
   return ++turn;
 }
@@ -180,9 +191,10 @@ document.addEventListener("visibilitychange", lookAgain);
 
 /**
  * An afternoon of the list, or one from an address. With `hover` it goes round and round from above until it is begun. One that is
- * `plain` is kept, `left` is one broken off, and `held` is what this tab has of it already if it is only the day or the sky that changes.
+ * `plain` is kept, `left` is one broken off, and `held` is what this tab has of it already if it is only the day, the sky or the picture
+ * that changes. `exact` is whether it is at the moment that the address gives.
  */
-async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null, held = null } = {}) {
+async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null, held = null, exact = !plain } = {}) {
   const mine = clear(PLACES[place], place === "catford"), sky = skyFor({ date, options }), own = (hold = plain ? held ?? sittings.take(left, giveUp) : null), world = worldOn(await openPlace(place, mine), date);
   if (!world) return null;
   // The weather is waited for a little, so that neither the picture nor the rules often change under anybody.
@@ -201,8 +213,9 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
     if (!byHand && warm) remember("well", { ...scores, [key]: Math.max(last, warm) });
   }
   const away = () => setTimeout(() => { if (hold === own) elsewhere(); });
+  layout = { place, date, options, again, plain, held: own, get settled() { return settled; } };
   return use((step) => createPlay({
-    step, renderer, world, date, options: { ...options, hover }, params: plain ? undefined : params, sky, calm, phone, sound, hear, left,
+    step, renderer, world, date, options: { ...options, hover }, params: exact ? params : new URLSearchParams(plain ? [] : [...params].filter(([k]) => LOOKS.includes(k))), sky, calm, phone, sound, hear, left,
     // An afternoon from an address is somebody's photograph, and is not kept.
     keep: plain ? (sitting) => {
       if (!sitting) own.end();
@@ -249,6 +262,21 @@ async function lay({ place, date, options = {}, again = () => begin({ place, dat
       showEnding(result, { again, other: () => choose(place), card, before: settled?.last, kind: settled?.kind });
     },
   }));
+}
+const LOOKS = ["bare", "still", "fov"]; // what of an address is about the picture and not about the moment
+/** Makes the picture again, once the browser has given the graphics back, and goes on from where it was. */
+async function restore() {
+  if (!scene) return; // one that is being made begins again by itself
+  if (hold?.lost) return elsewhere();
+  if (screen === "cover") return title();
+  if (screen === "choose") return pick(picked);
+  const { settled, held, ...as } = layout, here = scene.here(), { left, over } = here;
+  if (!left && !over) return title();
+  const next = await lay({ ...as, options: as.plain ? as.options : { ...as.options, ...here.seated } }, { plain: as.plain && !over, exact: false, held, left: left && { ...left, settled } });
+  if (!next) return;
+  show(over ? "ending" : "margin");
+  if (!over) next.start();
+  next.goOn(here);
 }
 async function begin(afternoon, left = null) {
   news = "";

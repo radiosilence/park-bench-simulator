@@ -101,7 +101,7 @@ export function createPassers({ world, traffic, material, casts, group, ground, 
         p.move(dt, gait(one, goes, p.at));
         keepOut(solids, p.at);
       }
-      traffic.meet(all.filter((o) => o.on && o.over && o.over.state !== "to").map(({ p }) => ({ x: p.at[0], y: -p.at[2] })));
+      traffic.meet(all.filter((o) => o.on && o.over && o.over.state !== "to").map(({ p, over }) => ({ x: p.at[0], y: -p.at[2], waits: over.state === "waits" })));
     },
   };
 }
