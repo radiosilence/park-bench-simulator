@@ -1,6 +1,7 @@
 // What stands by the road south of y 825 that is neither a building nor a shop, from pipeline/south.mjs: telephone boxes,
 // two sculptures, an old pump on the grass, and what has been put up on the roof of the flats.
 import * as THREE from "three";
+import { inn } from "./pubfront.js";
 import { builder } from "./solids.js";
 
 const c = (hex) => new THREE.Color(hex), BLACK = c("#2b3238"), STEEL = c("#a3abae"), GLASS = c("#8fa3ad"), PALE = c("#c3d0d4"), STONE = c("#a59c8b"), BRONZE = c("#5d6f69"), SKY = c("#9cc7d3");
@@ -69,17 +70,11 @@ function roof({ rail, masts }, low, b) {
   }
 }
 
-/** The spire of the inn: slates on a cream drum, a lantern over them and a pole that has lost its flag. */
-function spire(b, [x, y], foot) {
-  const CREAM = c("#efe3bd"), SLATE = c("#4a4d57"), put = (r0, r1, h, up, colour, sides = 8) => b.add(new THREE.CylinderGeometry(r0, r1, h, sides), colour, new THREE.Matrix4().makeTranslation(x, foot + up + h / 2, -y));
-  put(1.35, 1.35, 1.6, -0.2, CREAM); put(1.5, 1.5, 0.16, 1.4, CREAM); put(0.62, 1.45, 3.1, 1.56, SLATE); put(0.8, 0.8, 0.14, 4.66, CREAM); put(0.5, 0.5, 0.85, 4.8, CREAM); put(0.78, 0.78, 0.1, 5.65, CREAM); put(0.06, 0.72, 0.95, 5.75, SLATE); put(0.035, 0.05, 1.5, 6.7, BLACK, 5);
-}
-
 export function createSouth({ south, minH }, material, casts, ground) {
   const b = builder(), at = ([x, y, f]) => kit(b, x, y, ground(x, y), f);
   for (const { dark, ...box } of south.kiosks) kiosk(at(box.at), dark);
   loops(at(south.loops)); pump(at(south.pump)); shape(at(south.shape));
   for (const top of south.roofs) roof(top, minH, b);
-  spire(b, south.spire.at, south.spire.foot - minH);
+  inn(b, { wall: south.inn.wall, z: south.inn.z - minH });
   return casts.add(new THREE.Mesh(b.geometry(), material));
 }

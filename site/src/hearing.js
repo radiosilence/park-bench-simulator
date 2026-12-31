@@ -1,6 +1,6 @@
 import { crossingsOf } from "./sim/traffic.js";
 import { isLeafy } from "./sim/world.js";
-import { birdsAt, coverOf, comings, lampBy, motorBy, often, railwayBy, rainOn, rollingBy, walled, whereFrom } from "./sim/heard.js";
+import { birdsAt, coverOf, comings, lampBy, motorBy, often, railwayBy, rainOn, rollingBy, talkBy, walled, whereFrom } from "./sim/heard.js";
 
 const EVERY = 0.1, MOVED = 2.5; // seconds between looks at what is about, and metres after which the place is a new one
 const SOON = ["train", "plane", "siren", "car", "owl", "vixen", "robin", "pigeon", "blackbird", "wren", "tit", "chink", "crossing"];
@@ -31,7 +31,7 @@ export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
       const bearing = (x, y) => { const { far, side } = whereFrom(world, me, x, y); return { far, side }; }, way = rail && [-150, 150].map((d) => bearing(rail.at[0] + rail.along[0] * d, rail.at[1] + rail.along[1] * d).side), signal = above ? null : crossings.map((c) => bearing(c.x, c.y)).filter(({ far }) => far > 30 && far < 110).sort((a, b) => a.far - b.far)[0];
       return (last = {
         often: often(clock, { town, m, sunset, dawn: afternoon.clock(dawn) }), birds: birdsAt(t, { m, sunset, dawn, sky, lamp: !!lamp }), winter: m === 12 || m <= 2, soon: asked,
-        near: { inside: !!inside, walls: here.walls, signal, rail: rail && { far: rail.far, from: way[0], to: way[1] }, rain: rainOn(sky, { cover: here.cover, grass: here.grass, trees: here.trees, leaf, seated: !foot }) },
+        near: { inside: !!inside, talk: inside ? (inside.bell ? 1 : inside.hum ? 0.35 : 0) : above ? 0 : talkBy(world, me.x, me.y, clock), walls: here.walls, signal, rail: rail && { far: rail.far, from: way[0], to: way[1] }, rain: rainOn(sky, { cover: here.cover, grass: here.grass, trees: here.trees, leaf, seated: !foot }) },
       });
     },
     /** Follows what moves, ten times a second. */
@@ -45,7 +45,7 @@ export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
       traffic?.lanes.forEach((lane, i) => lane.traffic.forEach((v) => { const p = v.shown; if (p && Math.abs(p.x - me.x) < 72 && Math.abs(p.y - me.y) < 72) cars.push({ id: v.bus ? 1000 + v.id : i * 100 + v.id, bus: v.bus, speed: v.speed, pull: v.pull, kneels: v.kneels, opens: v.opens, ...from(p.x, p.y) }); }));
       const feet = inside ? [] : (stage.town?.folk ?? []).map(({ x, y }) => ({ x, y, soft: false, ...(Math.hypot(x - me.x, y - me.y) < 14 ? from(x, y) : { far: 99, side: 0 }) }));
       sound.near({
-        cars, feet, inside: !!inside, cool: !!inside?.aisle, hot: !!inside?.busy, wet: sky?.wet ?? 0,
+        cars, feet, inside: !!inside, cool: !!inside && (inside.aisle || inside.hum), hot: !!inside?.busy && !inside.hum, wet: sky?.wet ?? 0,
         lamp: lamp && { ...lamp, ...from(lamp.x, lamp.y), far: Math.hypot(lamp.far, 1.5) }, motor: motor && { ...motor, ...from(motor.x, motor.y) },
         rolling: rollingBy(world, me.x, me.y, clock).map(({ shop, x, y, down }) => ({ id: shop.wall.join(), down, ...from(x, y) })),
       });

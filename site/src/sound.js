@@ -136,6 +136,12 @@ export function createSound(source, party, { context = () => new AudioContext(),
   const gulp = (at) => { note({ at, long: 0.12, from: 170, to: 330, level: 0.3 }); note({ at: at + 0.07, long: 0.1, from: 420, to: 190, level: 0.13 }); };
   const crackle = (count, over, make) => { for (let i = 0; i < count; i++) make(rnd(0, over), i); };
 
+  /** A few syllables from somebody across a room, each voice at its own pitch. */
+  function murmur(much) {
+    const deep = [104, 118, 176, 208][Math.floor(rnd(0, 4))], many = 2 + Math.floor(rnd(0, 6)), side = rnd(-0.7, 0.7), into = aside(side, mine);
+    let at = 0;
+    for (let i = 0; i < many; i++) { const long = rnd(0.09, 0.2), from = deep * rnd(0.92, 1.16); note({ at, long, from, to: from * rnd(0.86, 1.04), wave: "triangle", attack: 0.03, level: 0.028 * much, into }); puff({ at, long, attack: 0.03, from: rnd(420, 760), to: rnd(380, 900), Q: 3.5, level: 0.05 * much, into }); at += long * rnd(0.8, 1.25); }
+  }
   const SOUNDS = {
     tea() { for (let i = 0; i < 26; i++) note({ at: 0.1 + i * 0.055, long: 0.07, from: 420 + i * 24 + rnd(-60, 60), to: 560 + i * 26, level: 0.05 }); puff({ at: 0.05, long: 1.6, attack: 0.2, from: 900, to: 2200, Q: 2, level: 0.1 }); },
     coffee() { puff({ long: 0.02, from: 1300, Q: 3, level: 0.4 }); note({ long: 0.05, from: 300, to: 180, level: 0.14 }); puff({ at: 0.32, long: 0.018, from: 2600, Q: 4, level: 0.3 }); },
@@ -150,6 +156,23 @@ export function createSound(source, party, { context = () => new AudioContext(),
     burger() { crackle(16, 0.6, (at) => puff({ at, long: 0.03, from: rnd(2600, 5600), Q: 3, level: rnd(0.05, 0.2) })); },
     pop() { SOUNDS.lager(); },
     crisps() { crackle(22, 0.55, (at) => puff({ at, long: 0.025, from: rnd(2800, 7200), Q: 3, level: rnd(0.06, 0.26) })); puff({ at: 0.5, long: 0.05, from: 1500, to: 4200, level: 0.3 }); },
+    pint() { SOUNDS.served(); },
+    half() { SOUNDS.served(); },
+    short() { SOUNDS.clink(); },
+    soda() { SOUNDS.clink(); puff({ at: 0.1, long: 0.9, type: "highpass", from: 5200, to: 7600, level: 0.05 }); },
+    nuts() { SOUNDS.crisps(); },
+    roll() { SOUNDS.burger(); },
+    cake() { SOUNDS.burger(); },
+    /** Two glasses, and one of them put down. */
+    clink({ level = 1 } = {}) { for (const [at, from] of [[0, rnd(2500, 3100)], [0.012, rnd(3900, 4600)], [0.07, rnd(2300, 2900)]]) note({ at, long: 0.35, from, wave: "sine", level: 0.05 * level }); puff({ at: 0.24, long: 0.05, from: 640, to: 320, level: 0.2 * level }); },
+    /** A beer engine: the pull, the glass filling, and the pull again. */
+    pours() { for (const at of [1.4, 2.5, 3.6]) { puff({ at, long: 0.95, attack: 0.25, from: 520, to: 1250, Q: 1.6, level: 0.14 }); puff({ at: at + 0.02, long: 0.06, from: 420, to: 240, level: 0.16 }); } },
+    /** Milk under steam, and the jug knocked on the side. */
+    steam() { puff({ at: 1.1, long: 2.3, attack: 0.18, from: 5200, to: 3100, Q: 0.7, level: 0.13 }); note({ at: 1.2, long: 2, from: 260, to: 420, wave: "sawtooth", level: 0.007 }); puff({ at: 3.6, long: 0.05, from: 900, to: 420, level: 0.3 }); },
+    /** A heavy door, and the latch behind it. */
+    door() { note({ long: 0.5, from: 96, to: 132, wave: "sawtooth", level: 0.012 }); puff({ long: 0.4, attack: 0.15, from: 300, to: 520, Q: 0.8, level: 0.12 }); puff({ at: 0.95, long: 0.09, from: 340, to: 160, level: 0.34 }); puff({ at: 1.02, long: 0.03, from: 1700, Q: 3, level: 0.12 }); },
+    /** The bell behind a bar, rung by somebody who means it. */
+    lastbell({ twice = false } = {}) { for (let i = 0; i < (twice ? 6 : 3); i++) for (const [from, level] of [[1180, 0.13], [2830, 0.05], [4410, 0.025]]) note({ at: i * 0.36 + (i > 2 ? 0.7 : 0), long: 1.5, from, wave: "sine", level }); },
     choc() { crackle(12, 0.45, (at) => puff({ at, long: 0.022, from: rnd(3600, 7600), Q: 4, level: rnd(0.04, 0.14) })); puff({ at: 0.62, long: 0.03, from: 2100, Q: 2.5, level: 0.4 }); },
     lolly() { SOUNDS.choc(); },
     cuppa() { puff({ long: 0.05, from: 900, to: 500, level: 0.18 }); puff({ at: 0.3, long: 0.9, attack: 0.15, from: 1300, to: 700, Q: 0.9, level: 0.1 }); },
@@ -359,7 +382,13 @@ step({ soft = 0, brisk = false, wet = 0, snow = 0 } = {}) {
       beds.air.set(hush * level.air * 0.13 * (0.5 + 0.5 * swell), 0.6);
       beds.leaves.set(hush * level.leaves * 0.06 * flutter, 0.25);
       beds.twigs.set(hush * level.twigs * 0.075 * flutter, 0.3); glide(beds.twigs.f.frequency, 1300 + 1500 * blown, 0.5);
-      beds.crowd.set(has === "radio" ? 0.035 + 0.03 * Math.max(0, Math.sin(now() * 0.7) * Math.sin(now() * 0.23)) : 0, 0.3);
+      beds.crowd.set(has === "radio" ? 0.035 + 0.03 * Math.max(0, Math.sin(now() * 0.7) * Math.sin(now() * 0.23)) : 0.02 * (by.talk ?? 0) * (0.7 + 0.3 * Math.sin(now() * 0.9) * Math.sin(now() * 0.37)), 0.3);
+      // Talk that comes and goes, with no words in it, and what else is going on at the tables.
+      if (by.talk > 0) {
+        every("murmur", 0.5, 2.6, () => murmur(by.talk));
+        if (by.talk > 0.3) every("glasses", 5, 17, () => SOUNDS.clink({ level: 0.35 * by.talk }));
+        if (by.talk === 1) every("logs", 0.25, 1.9, () => puff({ long: 0.018, from: rnd(900, 3600), Q: 3, level: rnd(0.02, 0.1) }));
+      }
       for (const one of all) one.turn();
       if (!music) {
         far.scene({ often: m.often, birds: above ? {} : m.birds, rail: by.rail, winter: m.winter, town });

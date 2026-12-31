@@ -33,6 +33,13 @@ export const COLD = {
   lolly: "You're having a lolly in the dark, and you're cold. You can't say it was a surprise.",
   cuppa: "You're cold right through, and the tea's only got as far as the middle.",
   doze: "You wake up cold, and it's still night.",
+  pint: "It's a cold pint, and a cold night, and you're in between.",
+  half: "The half's half gone, and you're all the way cold.",
+  short: "The whisky says you're warm. The rest of you doesn't agree.",
+  soda: "You've got ice in a glass and ice in your boots.",
+  nuts: "You can't pick up one nut at a time any more. You're down to scoops.",
+  roll: "The roll went cold, and then you did.",
+  cake: "You're too cold to taste lemon. It could be any cake.",
   none: "The cold's got in. It started at the feet.",
 };
 export const COLD_FIRST = "Nothing counts till you've warmed up.";

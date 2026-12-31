@@ -22,6 +22,7 @@ const CHECKS = {
   place: oneOf(PLACES),
   played: count, book: count, clues: count, lighter: count,
   usual: (v) => (COUNTERS.grocer.includes(v) ? v : undefined),
+  sat: count,
   loud: (v) => (count(v) <= 3 ? v : undefined),
   food: (v) => (FOODS.includes(v) ? v : undefined),
   well: (v) => entries(v, count),

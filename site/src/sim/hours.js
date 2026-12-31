@@ -20,6 +20,14 @@ export function closed({ hours }, t) {
   return down;
 }
 
+/** Minutes before the doors are locked at which a pub rings for the last orders, and then calls time. */
+export const BELLS = { last: 35, time: 20 };
+/** What has been called in a pub by a minute: nothing yet, `last` orders, or `time`, after which there is only what is in front of you. */
+export function called({ hours }, t) {
+  const left = Math.min(...[-1440, 0, 1440].map((day) => hours.shuts + day - t).filter((left) => left > 0));
+  return left <= BELLS.time ? "time" : left <= BELLS.last ? "last" : null;
+}
+
 /** The first minutes that shutting and opening are counted from, and how many ways there are for both. */
 export const PACKED = { shuts: 720, opens: 300, steps: 289 * 32 };
 /** Both hours as one number from 0.05 to 0.42, for a shader: opening to a quarter of an hour, and shutting to five minutes. */

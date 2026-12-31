@@ -28,7 +28,7 @@ const SHOP = [995, 1080], FRONT = [987.95, 1090, 986.75, 1076.8], BESIDE = [980,
 const SHOPS = [
   { at: SHOP, part: [0, 0.2], trade: "sandwiches", known: "photo", sign: { on: "#6b1f33", says: [["FRET A MANGLER", WHITE]] }, front: "#3d434a", open: "glass", panes: 2, door: 9, sill: 0.6 },
   { at: SHOP, part: [0.2, 0.42], trade: "sandwiches", known: "photo", sign: { on: "#2f8a44", says: [["SUB", "#f4cf3a"], ["AWAY", WHITE]] }, front: "#3d434a", open: "glass", panes: 2, door: 9, sill: 0.6, goods: ["#6fb84f", "#e8c23a", "#c94c3c"] },
-  { at: SHOP, part: [0.42, 0.6], trade: "coffee", known: "photo", sign: { on: "#cbb58e", says: [["COFFEE", "#4a3426"]] }, front: "#3d434a", open: "glass", panes: 2, door: 1, sill: 0.3 },
+  { at: SHOP, part: [0.42, 0.6], trade: "coffee", known: "photo", enter: "cafe", sign: { on: "#cbb58e", says: [["COFFEE", "#4a3426"]] }, front: "#3d434a", open: "glass", panes: 2, door: 1, sill: 0.3 },
   { at: SHOP, part: [0.6, 1], trade: "groceries", known: "photo", sign: { on: "#3f9a4a", says: [["LUNDIS", WHITE, 1.2]] }, front: "#3d434a", piers: "#4fae5c", open: "glass", panes: 4, door: 1, sill: 0.4, goods: ["#c94c3c", "#e6d9b0", "#3f6fa8", "#d9a441"] },
 ];
 /** What is sold round the back, on boards at the road end of the long wall to the south of the pumps. */

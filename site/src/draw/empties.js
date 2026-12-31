@@ -3,6 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { createCan } from "./lager.js";
 import { paperCup } from "./coffee.js";
+import { poured } from "./glass.js";
 import { crumpled, emptyPacket, lolly, popCan, wingsBox } from "./fare.js";
 import { footing } from "../sim/sides.js";
 import { heightAt } from "../sim/world.js";
@@ -19,6 +20,7 @@ const MAKES = {
   packet: { stands: 0.018, lies: 0.018, over: 0 },
   stick: { stands: 0.002, lies: 0.002, over: 0 },
   tin: { stands: 0.058, lies: 0.034, over: Math.PI / 2 },
+  beaker: { stands: 0.066, lies: 0.037, over: Math.PI / 2 },
 };
 
 /** What has been finished with: beside whoever had it, in the air, and wherever it came down. */
@@ -34,6 +36,7 @@ export function createEmpties(world, plate, near) {
     if (k === "wrapper") crumpled(b);
     if (k === "packet") emptyPacket(b);
     if (k === "stick") lolly(b, new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(new THREE.Matrix4().makeTranslation(0, -0.041, 0)), { left: 0 });
+    if (k === "beaker") poured(b, "pint", new THREE.Matrix4().makeTranslation(0, -MAKES.beaker.stands, 0), { left: 0, soft: true });
     if (k === "tin") popCan(b, new THREE.Matrix4().makeTranslation(0, -MAKES.tin.stands, 0));
     const mesh = new THREE.Mesh(b.geometry(), material);
     if (k === "box") mesh.geometry.translate(0, -MAKES.box.stands, 0);

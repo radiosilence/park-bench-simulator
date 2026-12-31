@@ -147,8 +147,14 @@ const FRIDGES = 44; // metres off that the fridges of a grocer's are heard in th
 /** The shop that is loudest at its door, if it is open and close enough: a fryer within thirteen metres, or `cool` fridges, which carry further the fewer cars there are. */
 export function motorBy(world, x, y, t) {
   let best = null, near = 1;
-  for (const door of world.doors ?? []) { const cool = door.does === "grocer", d = Math.hypot(door.x - x, door.y - y) / (cool ? 9 + (FRIDGES - 9) * (1 - Math.min(1, 1.6 * bustle(t).cars)) : 13); if (d < near && isLit(world.shops.find((s) => s.room && Math.hypot(s.door.x - door.x, s.door.y - door.y) < 1) ?? {}, t)) { near = d; best = { x: door.x, y: door.y, far: Math.hypot(door.x - x, door.y - y), cool }; } }
+  for (const door of world.doors ?? []) { if (door.does === "pub" || door.does === "cafe") continue; const cool = door.does === "grocer", d = Math.hypot(door.x - x, door.y - y) / (cool ? 9 + (FRIDGES - 9) * (1 - Math.min(1, 1.6 * bustle(t).cars)) : 13); if (d < near && isLit(world.shops.find((s) => s.room && Math.hypot(s.door.x - door.x, s.door.y - door.y) < 1) ?? {}, t)) { near = d; best = { x: door.x, y: door.y, far: Math.hypot(door.x - x, door.y - y), cool }; } }
   return best;
+}
+
+/** How much of the talk in a pub gets out to somebody on the pavement by it while it is open, from 0 to 1. */
+export function talkBy(world, x, y, t) {
+  const door = (world.doors ?? []).find((d) => d.does === "pub" && Math.hypot(d.x - x, d.y - y) < 11);
+  return door && isLit(world.shops.find((s) => s.room && Math.hypot(s.door.x - door.x, s.door.y - door.y) < 1), t) ? 0.4 * (1 - Math.hypot(door.x - x, door.y - y) / 11) : 0;
 }
 
 /** The seconds between one person and the next at the door of a grocer's: a minute or so in the afternoon, and seven of them at three in the morning. */
