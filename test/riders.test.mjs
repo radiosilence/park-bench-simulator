@@ -37,7 +37,7 @@ test("whoever is getting on or off a bus when it goes is left at the stop or has
 });
 
 test("now and then somebody comes out of a shop or round a corner and runs for a bus, on the pavement, and gets on it or is left behind and waits for the next", () => {
-  const told = { made: 0, missed: 0 }, held = new Set(), RUN = 3.4;
+  const told = { made: 0, missed: 0, strolled: 0 }, held = new Set(), RUN = 3.4;
   for (const letter of ["A", "C", "A", "C", "A", "C"]) {
     if (told.made > 2 && told.missed > 2 && held.size) break;
     const { roads, halts, timetable } = streetOf(world), stop = halts.find((h) => h.drawn && h.letter === letter), HIDES = letter === "A" ? 90 : 26, eye = { x: stop.flag.x, y: stop.flag.y, z: 1.6 };
@@ -56,6 +56,8 @@ test("now and then somebody comes out of a shop or round a corner and runs for a
         if (was && Math.hypot(one.x - was.x, one.y - was.y) > 3) { assert.ok(was.door || Math.hypot(was.x - eye.x, was.y - eye.y) > HIDES - 1, `${id} is gone at ${t.toFixed(1)} s`); was = null; } // one of the few there are, back as somebody else
         if (!was) { if (t > 1) assert.ok(one.door || Math.hypot(one.x - eye.x, one.y - eye.y) > HIDES - 1, `${id} comes from nowhere at ${t.toFixed(1)} s`); continue; }
         assert.ok(Math.hypot(one.x - was.x, one.y - was.y) < RUN * DT, `${id} goes ${(Math.hypot(one.x - was.x, one.y - was.y) / DT).toFixed(1)} m/s at ${t.toFixed(1)} s`);
+        if (one.runs) one.top = Math.max(was.top ?? 0, Math.hypot(one.x - was.x, one.y - was.y) / DT);
+        if (was.top && !one.runs && was.top < 2.3) told.strolled++;
         if (one.runs) assert.ok(world.kerbs.close(one.x, one.y) > 0, `${id} runs in the road at ${one.x.toFixed(1)}, ${one.y.toFixed(1)}`);
         if (was.runs && !one.runs) told[one.door ? "made" : "missed"]++;
         if (was.runs && !one.runs && !one.door) assert.ok(Math.hypot(one.x - eye.x, one.y - eye.y) < 75);
@@ -64,5 +66,5 @@ test("now and then somebody comes out of a shop or round a corner and runs for a
       were.clear(); for (const [id, one] of now) were.set(id, one);
     }
   }
-  assert.ok(told.made > 2 && told.missed > 2, `${told.made} got on and ${told.missed} did not`); assert.ok(held.size, "nobody came out of a shop");
+  assert.ok(told.made > 2 && told.missed > 2, `${told.made} got on and ${told.missed} did not`); assert.ok(held.size, "nobody came out of a shop"); assert.equal(told.strolled, 0, `${told.strolled} walked all the way`);
 });

@@ -36,7 +36,7 @@ export const riderOf = (n) => { const own = RIDERS[n % RIDERS.length], other = R
 
 /** How anybody moves who runs for a bus, in place of their own way of walking. */
 const RUNS = { speed: 2.9, cycle: 0.7, duty: 0.38, lift: 0.16, push: 1.1, strike: 0.12, arms: 0.8, elbow: 1.3, lean: 0.14, bounce: 0.028, low: 0.18, sway: 0.35, crouch: 0.045 };
-const OFTEN = 0.35, SOON = [2.5, 13], NIPPY = 1.15; // how many buses somebody runs for, seconds from when one is in until they get to it, at the least and the most, and how fast somebody walks who might
+const OFTEN = 0.6, SOON = [2.5, 13], NIPPY = 1.15; // how many buses somebody runs for, seconds from when one is in until they get to it, at the least and the most, and how fast somebody walks who might
 
 const RED = shade("#c8402f", 1), PALE = shade("#f3e7cb", 1), INK = shade("#33424e", 1), POST = shade("#aeb5b4", 1), STEEL = shade("#7f8a8c", 1), NIGHT = shade("#2f4a6d", 1), GREY = shade("#8f9a94", 1), LIT = -1;
 /** The post at a stop, with a lamp on top, a flag over the footway that can be read from both sides (its letter, its name, and the routes that call), and a case for the times on each side. */
@@ -208,10 +208,10 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
           one.for += dt; one.saw ||= here && bus.opens;
           const far = Math.hypot(p.at[0] - goal.x, p.at[2] + goal.y);
           one.close = here && far + lengthOf(way.slice(one.i)) < 14;
-          if (one.door) { hold(one.door); if (far < 0.5) one.door = null; } else strides(one, Math.min(1, one.pace + dt * 1.6));
+          if (one.door) hold(one.door); else strides(one, Math.min(1, one.pace + dt * 1.6));
           if (last && far < 0.8 && here && bus.opens) { Object.assign(one, { state: "boards", after: 0, past: false }); continue; }
           if (!one.door && (bus.journey?.id !== one.ride || (one.saw && !bus.opens) || (!here && bus.calls[bus.next]?.stop !== stop.index) || one.for > 40)) { Object.assign(one, { state: "misses", for: 0 }); continue; }
-          if (!last && far < 0.8) { one.i++; continue; }
+          if (!last && far < (one.door ? 0.5 : 0.8)) { one.i++; one.door = null; continue; }
           // Round whoever is in the way, on the side that is nearer.
           const e = (goal.x - p.at[0]) / (far || 1), n = (goal.y + p.at[2]) / (far || 1), aside = [...others, sight.eye].reduce((most, o) => { const u = o.x - p.at[0], v = o.y + p.at[2], on = u * e + v * n, off = u * n - v * e; return on > 0.2 && on < 2.4 && Math.abs(off) < 0.6 ? (off > 0 ? -1 : 1) * 0.75 : most; }, 0), on = Math.min(far, 1.8);
           p.move(dt, { to: far > 1 ? [p.at[0] + e * on + n * aside, p.at[2] - n * on + e * aside] : to(goal), through: far > 1 || !last, speed: mix(1.5, RUNS.speed, one.pace), look: here && far > 5 ? [bus.shown.x, p.at[1] + 1.8, -bus.shown.y] : null });
