@@ -145,17 +145,11 @@ const NARROW = [[1050, 0, 0], [1065, -0.4, -1.8], [1085, -0.5, -2.4], [1100, -0.
 const WARD = (d, s) => [949.5 - 0.891 * d + 0.454 * s, 1188.6 + 0.454 * d + 0.891 * s].map(round);
 const arrow = ([x, y], [u, v]) => { const l = Math.hypot(u - x, v - y), e = [(u - x) / l, (v - y) / l], at = (a, b) => [u - e[0] * a - e[1] * b, v - e[1] * a + e[0] * b].map(round); return [{ p: [[x, y], at(0.1, 0)], w: 0.15 }, { p: [at(0.5, 0.26), at(0, 0)], w: 0.15 }, { p: [at(0.5, -0.26), at(0, 0)], w: 0.15 }, { p: [at(0.46, 0), at(0.14, 0)], w: 0.34 }]; };
 const PAINT = [
-  // Red at the mouth of the side road by the shops, and a dash up the middle of it.
-  ...[[[929.5, 1067.8], [941, 1066.9], [943.9, 1069.4]], [[929, 1062], [940.4, 1061.2], [943.4, 1058.8]]].flatMap((p, i) => [0, 0.2].map((d) => ({ p: p.map(([x, y]) => [x, round(y + (i ? d : -d))]), w: 0.08, on: "red" }))),
   // Stripes over the lane to the goods entrance.
   ...[1101.15, 1102.05, 1102.95, 1103.85].map((y) => ({ p: [[937.7, y + 0.15], [939.7, y - 0.15]], w: 0.42 })),
-  // The bus lane, and where the side road gives way.
+  // The bus lane.
   { says: "BUS", x: 966.3, y: 1130.4, f: 189, wide: 1.9, long: 1.8 }, { says: "LANE", x: 966.8, y: 1133.4, f: 189, wide: 2.2, long: 1.8 },
-  ...[0, 0.42].map((d) => ({ p: [[970.3 + d, 1139.7], [971.3 + d, 1146.6]], w: 0.2, dash: [0.62, 0.34] })),
   ...[[[974.2, 1143.9], [977.6, 1142.4]], [[977.6, 1142.4], [973.9, 1142.2]], [[973.9, 1142.2], [974.2, 1143.9]]].map((p) => ({ p, w: 0.16 })),
-  // The crossing by the lights: two rows of studs, and the lines to stop at.
-  ...[1162.6, 1165.8].flatMap((y) => [[[958.9, y + 0.9], [965, y]], [[969, y - 0.6], [975.2, y - 1.5]]]).map((p) => ({ p, w: 0.12, dash: [0.12, 0.5] })),
-  { p: [[958.2, 1160.4], [961.4, 1159.9]], w: 0.24 }, { p: [[972.4, 1168], [975.7, 1167.5]], w: 0.24 },
   // The hospital's road.
   { says: "SLOW", at: WARD(5.4, -0.45), f: 297, wide: 2.1, long: 1 }, { says: "SLOW", at: WARD(9.7, 1.95), f: 117, wide: 2, long: 1 },
   ...arrow(WARD(6.3, -0.85), WARD(9.2, -1.35)), ...arrow(WARD(8.9, 1.9), WARD(5.9, 2.65)),
@@ -264,7 +258,9 @@ export function landmarks(cut) {
   for (const l of scene.lines) if (l.k === "service" && l.p.some(([x, y]) => x === 953 && y === 1190.1)) { l.p = l.p.filter(([x]) => x < 940); scene.lines.push({ k: "service", p: [[968, 1187.4], WARD(-4, 3), WARD(6, 1.1), WARD(15, -0.6), l.p[0]], w: 7 }); }
   scene.litter = [...(scene.litter ?? []), ...scene.courses.filter((c) => LEAVES[c.way]).map(({ way, p }) => ({ p, deep: LEAVES[way] }))];
   for (const c of scene.courses) delete c.way;
-  scene.lines = scene.lines.filter((l) => !(l.main && l.w > 9 && l.p.every(([, y]) => y > 1062)) && !(l.k === "path" && Math.hypot(l.p.at(-1)[0] - 978.1, l.p.at(-1)[1] - 1179.4) < 1));
+  scene.lines = scene.lines.filter((l) => !(l.main && l.w > 9 && l.p.every(([, y]) => y > 1062 && y < 1300)) && !(l.k === "path" && Math.hypot(l.p.at(-1)[0] - 978.1, l.p.at(-1)[1] - 1179.4) < 1));
+  for (const l of scene.lines) if (l.main && l.w > 9 && l.p.every(([, y]) => y > 1300)) l.w = l.p.some(([, y]) => y < 1390) ? 13 : 11.8; // from one crossing's kerb to the other
+  for (const l of scene.lines) if (l.k === "service" && l.p.some(([x, y]) => x === 956.3 && y === 1099.9)) l.kerbed = 1; // the way to the goods entrance
   scene.areas.push({ k: "grass", p: LAWN.edge }); // the mown grass comes nearer to the kerb than the map has it
   for (let i = 2; i < ROAD.length - 1; i++) for (let [a, b] = [ROAD[i - 1], ROAD[i]], n = a[2] === b[2] ? 1 : Math.ceil((b[1] - a[1]) / 2.5), k = 0; k < n; k++) {
     if (a[1] === 1151.9) break; // two ways round the island

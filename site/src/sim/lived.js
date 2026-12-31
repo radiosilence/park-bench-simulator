@@ -104,7 +104,7 @@ export function worldOn(world, date) {
   const lamps = things.filter(({ k }) => k === "barrier").filter((_, i) => i % 2 === 0).concat(things.filter(({ k }) => k === "lamp"));
   for (const { line, from, to, p } of works?.ways ?? []) walks[line] = [...walks[line].slice(0, from), ...p, ...walks[line].slice(to)];
   const day = {
-    ...world, strolls: walks, paint: [...world.paint, ...mended(sites, date)], today: { date, works, stays: [...kept(stays, name), ...things.filter(({ k }) => k !== "lamp")], lamps },
+    ...world, strolls: walks, paint: [...mended(sites, date), ...world.paint], today: { date, works, stays: [...kept(stays, name), ...things.filter(({ k }) => k !== "lamp")], lamps },
     ...(works?.road && { routes: world.routes.map((p) => eased(p, works)), buses: { ...world.buses, lines: world.buses.lines.map((p) => eased(p, works)) } }),
   };
   days.set(world, { name, day });

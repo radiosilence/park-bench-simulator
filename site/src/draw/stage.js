@@ -333,7 +333,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       night.draw(near ? plate.uSeat.value : camera.position, life.glows, near ? up : Infinity);
       air.draw(camera);
       nooks.lay(x, -z, up, driving, life.folk);
-      weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [nooks.group, twig.group, ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
+      weather.draw(camera, clock, dt, { walkers: () => life.walkers, driving, hidden: [nooks.group, twig.group, ...(town ? [town.painted] : []), ...(vapour ? [vapour.mesh] : []), smoke.group, steam.group, ...(railings ? [railings.shadow] : [])] });
       press.print(scene, camera);
       notice(dt);
     },

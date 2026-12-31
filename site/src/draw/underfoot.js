@@ -53,8 +53,4 @@ float poolOn(vec2 at, float hard, float lower) {
   if (uDip.z > 0.0) line += 0.34 * sqrt(uGround.y) * exp(-dot(at - uDip.xy, at - uDip.xy) / (uDip.z * uDip.z));
   return 1.0 - smoothstep(line - w, line + w, n);
 }
-/** How much readier water is to stand here for being on a road, which sheds it from the crown and holds it along the kerb. */
-float gutter(vec2 at, float road) {
-  return road > 0.0 ? road * mix(-0.17, 0.13, smoothstep(0.7, 0.5, textureLod(uFarPlan, at / max(uWorld.x, uWorld.y), 1.3).b)) : 0.0;
-}
 float poolOn(vec2 at, float hard) { return poolOn(at, hard, 0.0); }`;

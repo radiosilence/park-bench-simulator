@@ -16,7 +16,7 @@ const nearest = ([x, y], p) => { let best = [Infinity]; for (let i = 1; i < p.le
 /** What the tools below need to know of a place. */
 function about(world) {
   const solids = solidsOf(world), roads = world.lines.filter(({ k }) => k === "road" || k === "service"), taken = [], ends = world.signals.flatMap(({ walks }) => walks.flatMap(({ a, b }) => [a, b])).concat(world.crossings.flatMap(({ a, b }) => [a, b]));
-  const from = (list, x, y) => Math.min(Infinity, ...list.map(([u, v]) => Math.hypot(u - x, v - y))), edge = (x, y, some = roads) => Math.min(Infinity, ...some.map(({ p, w }) => nearest([x, y], p)[0] - w / 2)), walked = (x, y) => Math.min(...world.strolls.map((p) => nearest([x, y], p)[0]));
+  const from = (list, x, y) => Math.min(Infinity, ...list.map(([u, v]) => Math.hypot(u - x, v - y))), mapped = (x, y, some) => Math.min(Infinity, ...some.map(({ p, w }) => nearest([x, y], p)[0] - w / 2)), edge = (x, y, some = roads) => { const e = mapped(x, y, some); return e < 5 ? Math.min(e < -0.5 || some === roads ? e : Infinity, world.kerbs.close(x, y)) : e; }, walked = (x, y) => Math.min(...world.strolls.map((p) => nearest([x, y], p)[0]));
   const level = (x, y, r) => { const z = heightAt(world, x, y); return heightAt(world, x, y, SOLID) - z < 0.3 && [[r, 0], [-r, 0], [0, r], [0, -r]].every(([u, v]) => Math.abs(heightAt(world, x + u, y + v) - z) < 0.12); };
   const doors = world.doors.map(({ x, y }) => [x, y]), stops = world.buses.stops.map(({ x, y }) => [x, y]), gates = (world.gates ?? []).flatMap(({ p }) => p);
   /** Whether something `r` metres round may be put at a place. */
@@ -101,14 +101,17 @@ export function works(world) {
   /** Nobody digs before the war memorial. */
   const solemn = (x, y) => Math.hypot(world.north.obelisk.x - x, world.north.obelisk.y - y) < 60;
   const apart = (x, y, far) => out.every((o) => Math.hypot(o.x - x, o.y - y) > far), empty = (list) => list.every((one) => stood(one).every((s) => { const pts = s.a ? [s.a, s.b] : s.w ? [-1, 0, 1].flatMap((i) => [-1, 1].map((j) => { const t = (s.f * Math.PI) / 180, u = (i * s.w) / 2, v = (j * s.d) / 2; return [s.x + Math.cos(t) * u + Math.sin(t) * v, s.y - Math.sin(t) * u + Math.cos(t) * v]; })) : [[s.x, s.y]]; return pts.every(([x, y]) => roomFor(solids, x, y, 0.1)); }));
+  /** How much further out than the map has it the kerb is, or nothing where it does not go straight on for as long as the works do. */
+  const inset = (mx, my, u, w) => { const [a, b, c] = [-4, 0, 4].map((n) => { const t = w / 2 - 0.3, k = world.kerbs.near(mx + u[0] * n - u[1] * t, my + u[1] * n + u[0] * t); return k ? -k.d - 0.3 : NaN; }); return Math.max(a, b, c) - Math.min(a, b, c) < 0.25 && Math.abs(b) < 1.5 ? b : NaN; };
   // At the kerb of the high street, on either side.
   for (const { p, w } of mains) for (const s of [1, -1]) for (let i = 1; i < p.length; i++) {
     const [ax, ay] = p[i - 1], l = Math.hypot(p[i][0] - ax, p[i][1] - ay), u = [((p[i][0] - ax) / l) * s, ((p[i][1] - ay) / l) * s], f = bearing(...u);
     for (let d = 6; d < l - 6; d += 4) {
-      const on = s > 0 ? d : l - d, [mx, my] = [ax + (p[i][0] - ax) * (on / l), ay + (p[i][1] - ay) * (on / l)], left = w / 2 - 0.97, x = mx - u[1] * left, y = my + u[0] * left;
+      const on = s > 0 ? d : l - d, [mx, my] = [ax + (p[i][0] - ax) * (on / l), ay + (p[i][1] - ay) * (on / l)], left = w / 2 - 0.97 + inset(mx, my, u, w), x = mx - u[1] * left, y = my + u[0] * left;
+      if (left !== left) continue;
       const near = (side) => from(world.buses.stops.filter((o) => (u[0] * (o.y - my) - u[1] * (o.x - mx) > 0) === side).map((o) => [o.x, o.y]), x, y);
       if (y < 230 || y > 1240 || solemn(x, y) || !apart(x, y, 90) || near(true) < 50 || near(false) < 22 || from(lines, x, y) < 38 || from(seats, x, y) < 9 || from(seats, x, y) > 75 || edge(x, y, others) < 9 || [...parked, ...posts].some((o) => Math.hypot(o.x - x, o.y - y) < 2.2)) continue;
-      const site = { x: round(x), y: round(y), f: turn(f), road: 1 }, kinds = ["hole", "skip"].filter((kind) => { const things = laid({ ...site, kind }); return things.every((o) => mains.some((m) => nearest([o.x, o.y], m.p)[0] < m.w / 2 + 0.05)) && empty(things); });
+      const site = { x: round(x), y: round(y), f: turn(f), road: 1 }, kinds = ["hole", "skip"].filter((kind) => { const things = laid({ ...site, kind }); return things.every((o) => world.kerbs.on(o.x, o.y)) && empty(things.filter(({ k }) => k !== "lamp")); });
       if (kinds.length && [...world.routes, ...world.buses.lines].filter((q) => eased(q, site) !== q).length > 2) out.push({ ...site, kinds });
     }
   }

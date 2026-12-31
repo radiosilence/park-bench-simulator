@@ -11,6 +11,7 @@ import { landmarks } from "./north.mjs";
 import { between } from "./between.mjs";
 import { strolls } from "./strolls.mjs";
 import { lived, works } from "./lived.mjs";
+import { kerbs } from "./kerbs.mjs";
 import { furniture } from "./furniture.mjs";
 import { DATA, loadPlace } from "../test/load.mjs";
 import { bins } from "./bins.mjs";
@@ -222,9 +223,14 @@ let low = Infinity, high = 0;
 for (let i = 0; i < ground.length; i++) { low = Math.min(low, ground[i] * 0.05); high = Math.max(high, ground[i] * 0.05 + above[i] * 0.1); }
 const whole = { ...map, minH: round(low - 0.1), maxH: round(high) };
 write("catford", whole, ground, above, under);
-// Where people walk depends on all that stands there, as the game itself reads it.
-const loaded = loadPlace("catford"), walked = { ...loaded, strolls: strolls(loaded) }, { patches, ...left } = lived(walked), dug = works(walked);
-fs.writeFileSync(path.join(DATA, "catford/scene.json"), JSON.stringify({ place: "catford", ...whole, street: whole.street.filter(({ k }) => k !== "board"), paint: [...whole.paint, ...patches], strolls: walked.strolls, lived: { ...left, works: dug } }));
+// Where people walk depends on all that stands there, as the game itself reads it, once it is back behind the kerbs. Those are then dropped where people cross.
+const save = () => fs.writeFileSync(path.join(DATA, "catford/scene.json"), JSON.stringify({ place: "catford", ...whole }));
+console.log("kerbs", JSON.stringify(kerbs(whole, () => { save(); return strolls(loadPlace("catford")); })));
+save();
+// What is left out and dug up goes by all of that. The boards of the shops go in with them at night, and the lines are painted over what has been filled in.
+const kerbed = loadPlace("catford"), walked = { ...kerbed, strolls: strolls(kerbed) }, { patches, ...left } = lived(walked), dug = works(walked);
+Object.assign(whole, { strolls: walked.strolls, street: whole.street.filter(({ k }) => k !== "board"), paint: [...patches, ...whole.paint], lived: { ...left, works: dug } });
+save();
 console.log("lived", patches.length, "patches", JSON.stringify([...left.comes, ...left.stays].reduce((a, { k }) => ({ ...a, [k]: (a[k] ?? 0) + 1 }), {})), "works", dug.map(({ kinds, x, y, road }) => `${kinds.join(" or ")}${road ? " in the road" : ""} ${x},${y}`).join("; "));
 const count = (list) => JSON.stringify(list.reduce((a, k) => ({ ...a, [k]: (a[k] ?? 0) + 1 }), {}));
 console.log(seats.length, "seats", count(seats.map((s) => s.kind)), "\n", count(seats.map((s) => s.near)), "\n", buildings.length, "buildings", count(buildings.map((b) => b.t)), "\n routes", routes.map((r) => r.length), buses.lines.map((r) => r.length), "low", low, "high", high, "cells of traffic", cleared);

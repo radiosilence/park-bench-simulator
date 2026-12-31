@@ -31,7 +31,7 @@ export function kerbside(world) {
           const s = posts.length % 2 ? 1 : -1;
           for (const slide of SLIDES) {
             const px = x + dx * slide - dy * s * (line.w / 2 + 0.9), py = y + dy * slide + dx * s * (line.w / 2 + 0.9);
-            if (things.some(([u, v, room]) => Math.hypot(u - px, v - py) < room)) continue;
+            if (things.some(([u, v, room]) => Math.hypot(u - px, v - py) < room) || world.kerbs?.close(px, py) < 0.4) continue;
             if (!inTown(px, py) || !open(px, py) || Math.hypot(px - world.cat[0], py - world.cat[1]) < 16 || !clearOfSeats(px, py, 2.2)) continue;
             if (![...byRoad, ...posts].some((q) => Math.hypot(q.x - px, q.y - py) < 13)) posts.push({ x: px, y: py, yaw: yaw + (s * Math.PI) / 2 });
             break;

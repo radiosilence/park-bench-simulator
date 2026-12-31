@@ -139,9 +139,7 @@ const along = (side, d, y0, y1) => [y0, ...ROAD.map((r) => r[1]).filter((y) => y
 /** The zigzags on both sides of a crossing. */
 const zigzag = (side, d, y0, y1) => Array.from({ length: Math.round((y1 - y0) / 1.95) + 1 }, (_, i) => side(d + (i % 2) * 0.55, y0 + i * 1.95));
 const PAINT = [
-  // The crossing at the lights.
-  ...[1003.3, 1006.7].map((y) => ({ p: [west(0.3, y), east(0.3, y)], w: 0.2, dash: [0.2, 0.62] })), ...[west(-0.45, 1005), east(-0.45, 1005)].map(([x, y]) => ({ p: [[x, y - 1.5], [x, y + 1.7]], w: 0.8, on: "rose" })),
-  ...[0, 0.5].map((d) => ({ p: [[955 + d, 1025.2 + d], [955 + d, 1031.2]], w: 0.5, dash: [0.5, 0.5] })), { p: [west(4.6, 1001.6), west(0.25, 1001.6)], w: 0.22 }, { p: [east(0.25, 1008.5), east(5, 1008.5)], w: 0.22 },
+  ...[0, 0.5].map((d) => ({ p: [[955 + d, 1025.2 + d], [955 + d, 1031.2]], w: 0.5, dash: [0.5, 0.5] })),
   { says: "LOOK RIGHT", at: west(0.55, 1005), f: 90, wide: 2.3, long: 0.32 }, { says: "LOOK RIGHT", at: east(0.55, 1005), f: 270, wide: 2.3, long: 0.32 },
   ...[[east, 0.75], [east, 3.1], [east, 5], [west, 0.75]].flatMap(([side, d]) => [{ p: zigzag(side, d, 1009.3, 1017.1) }, { p: zigzag(side, d, 991, 1000.8) }]),
   // Bars between two lines up the middle, and dashes for the lane beside them.
@@ -149,10 +147,6 @@ const PAINT = [
   { p: along(west, 1.55, 1010, 1034.6), dash: [1, 1.6] }, { p: along(west, 1.55, 1035.4, 1048), w: 0.12 },
   { says: "KEEP", at: east(3.75, 1034.4), f: 180, wide: 2, long: 1.7 }, { says: "CLEAR", at: east(3.75, 1038.9), f: 180, wide: 2.6, long: 1.7 },
   { p: along(east, 3.5, 1043.5, 1062), w: 0.24 }, { p: [east(4.5, 1043.2), east(2.1, 1043.7)], w: 0.24 }, { p: [east(4.5, 1030.3), east(2.1, 1030.6)], w: 0.24 },
-  // Where the turning to the east gives way.
-  ...[0, 0.3].map((d) => ({ p: [[953.9 + d, 1027.6], [953.9 + d, 1030.6]], w: 0.16, dash: [0.6, 0.3] })),
-  // Red round the corners of both turnings, where nobody may stop.
-  ...[0.22, 0.42].flatMap((d) => [[west(d, 1019), west(d, 1023.4), [940.2 + d, 1024.9 + d * 0.4], [938.6, 1025.35 + d]], [[938.8, 1030.7 - d], [940.6 + d, 1031.2 - d * 0.4], west(d, 1032.6), west(d, 1036)], [east(d, 1019.5), east(d, 1023.4), [954.4 - d * 0.4, 1024.5 + d]], [[954.6 - d * 0.4, 1031.2 - d], east(d, 1032.4), east(d, 1036.4)]].map((p) => ({ p, w: 0.08, on: "red" }))),
   // Places for doctors in the turning to the west, on both sides of it.
   { p: [[938.6, 1025.95], [928.4, 1026.2]], w: 0.13, dash: [0.6, 0.55] }, { p: [[938.6, 1029.85], [928.4, 1030.1]], w: 0.13, dash: [0.6, 0.55] },
   ...[[180, 1026.75, 1], [0, 1029.1, -1]].flatMap(([f, y, s]) => [{ says: "DOCTORS", at: [933.4 + s * 1.3, y], f, wide: 3.1, long: 0.95 }, { says: "ONLY", at: [933.4 - s * 1.9, y], f, wide: 1.7, long: 0.95 }]),
@@ -165,13 +159,12 @@ export function street(scene) {
   // The mapped road comes to the crossing in one line from further south, and its own dashes stop short of the lights.
   for (const l of [...scene.lines]) if (l.main && l.p.some(([, y]) => y < 986) && l.p.some(([, y]) => y > 1005)) { const i = l.p.findIndex(([, y]) => y > 986); scene.lines.push({ ...l, p: l.p.slice(i) }); l.p = l.p.slice(0, i + 1); }
   scene.lines = scene.lines.filter((l) => !(l.main && l.p.every(([, y]) => y > 986 && y < 1063.5)));
-  // It widens in short steps, and the corners of the turning to the west are cut off.
+  // It widens in short steps.
   for (let i = 1; i < ROAD.length; i++) for (let [a, b] = [ROAD[i - 1], ROAD[i]], n = a[2] === b[2] ? 1 : Math.ceil((b[1] - a[1]) / 2), j = 0; j < n; j++) {
     const [y0, y1] = [j, j + 1].map((k) => a[1] + ((b[1] - a[1]) * k) / n), at = (y) => [Math.round(width(y)[0] * 100) / 100, Math.round(y * 100) / 100];
     scene.lines.push({ k: "road", p: [at(y0), at(y1)], w: Math.round(width((y0 + y1) / 2)[1] * 10) / 10, main: 1, painted: 1 });
   }
   for (const l of scene.lines) if (l.k === "service" && l.p.some(([x, y]) => x === 926 && y === 1028.3)) l.w = 5.2;
-  scene.lines.push({ k: "service", p: [[942.2, 1024.2], [939.8, 1026.4]], w: 1.4 }, { k: "service", p: [[942.4, 1032.4], [939.8, 1030.1]], w: 1.4 });
   scene.bands = BANDS;
   scene.areas.push(...YARDS.filter((y) => y.k !== "brick"));
   scene.bricks.push(...YARDS.filter((y) => y.k === "brick").map(({ p }) => ({ p })));
