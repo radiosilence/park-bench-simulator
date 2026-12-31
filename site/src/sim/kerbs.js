@@ -27,7 +27,8 @@ export function layKerbs({ kerbs, field, w, h }) {
   for (let o = 0; o < wide * tall; o++) count[o + 1] += count[o];
   const list = new Int32Array(count[wide * tall]), at = count.slice();
   over((o, i) => { list[at[o]++] = i; });
-  for (const drop of kerbs.drops ?? []) { const key = `${drop.x >> 3},${drop.y >> 3}`; drops.set(key, [...(drops.get(key) ?? []), drop]); }
+  // Each dropped kerb is known to all the squares of eight metres that it may reach into.
+  for (const drop of kerbs.drops ?? []) for (let r = (drop.y >> 3) - 1; r <= (drop.y >> 3) + 1; r++) for (let c = (drop.x >> 3) - 1; c <= (drop.x >> 3) + 1; c++) drops.set(r * 4096 + c, [...(drops.get(r * 4096 + c) ?? []), drop]);
 
   const found = { d: 0, x: 0, y: 0, dx: 0, dy: 0, s: 0 };
   /** The kerb nearest to a place: `d` metres off, under nothing on the road, at `x`, `y`, going `dx`, `dy`, `s` metres round its ring. Null if it is further off than anybody has to know. The next call writes over it. */
@@ -62,8 +63,10 @@ export function layKerbs({ kerbs, field, w, h }) {
   }
   /** From 0 to 1, how far down the kerb is at a place on it. */
   function dropped(x, y) {
+    const about = drops.get((y >> 3) * 4096 + (x >> 3));
+    if (!about) return 0;
     let most = 0;
-    for (let r = (y >> 3) - 1; r <= (y >> 3) + 1; r++) for (let c = (x >> 3) - 1; c <= (x >> 3) + 1; c++) for (const one of drops.get(`${c},${r}`) ?? []) {
+    for (const one of about) {
       const u = x - one.x, v = y - one.y, along = Math.abs(u * one.dx + v * one.dy);
       if (Math.abs(v * one.dx - u * one.dy) < 1.6 && along < one.half + FLARE) most = Math.max(most, 1 - smooth((along - one.half) / FLARE));
     }
@@ -93,6 +96,8 @@ export function layKerbs({ kerbs, field, w, h }) {
       const { d } = n, down = dropped(n.x, n.y), high = level + STEP - (STEP - LIP) * down;
       return high + (paved - high) * smooth((d - STONE) / (RAMP - STONE));
     },
+    /** Metres from a place to the nearest kerb, under nothing on the road, and as good as infinite where there is none about. */
+    close(x, y) { return near(x, y)?.d ?? (this.on(x, y) ? -Infinity : Infinity); },
     /** Whether a place is on the tarmac between the kerbs. */
     on(x, y) { const n = near(x, y); return n ? n.d < 0 : !!road[Math.max(0, Math.min(h - 1, Math.floor(y))) * w + Math.max(0, Math.min(w - 1, Math.floor(x)))]; },
   };

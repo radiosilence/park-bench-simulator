@@ -129,9 +129,9 @@ vec3 beaded(vec3 paper, vec3 n, vec3 at, float d, float wet, float edge) {
 /**
  * A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun.
  * Snow `settles` on what stands still, what `bends` goes over in the wind, and what `flies` is cloth on a pole. What `soaks` is as wet as each one of it
- * says, whatever the ground is, and `edge` is how near a place on it is to where drops gather.
+ * says, whatever the ground is, and `edge` is how near a place on it is to where drops gather. `sheen` is how much of the sky lies along it in the wet.
  */
-export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, flies = false, soaks = false, edge = "0.0" } = {}) {
+export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, flies = false, soaks = false, sheen = 1, edge = "0.0" } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
@@ -189,7 +189,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         vec4 lamp = vec4(0.0); // light of its own, which no shade falls on
         float dim = max(ink, 1.0 - sunned); // how little sun there is to drown a lamp
         ${marks}
-        paper = weathered(paper, n, vWorld, ${settles ? "1.0" : "0.0"}${soaks ? ", max(0.0, vSoaked)" : ""});
+        paper = weathered(paper, n, vWorld, ${settles ? "1.0" : "0.0"}${soaks ? ", max(0.0, vSoaked)" : sheen < 1 ? `, uGround.x * ${sheen.toFixed(2)}` : ""});
         ${soaks ? `if (vSoaked != 0.0 && uGround.z < 0.3) paper = beaded(paper, n, vLocal, d, vSoaked, ${edge});` : ""}
         gl_FragColor = vec4(mix(plate(paper, ink, hazeSmooth(d)), lamp.rgb, lamp.a), 1.0);
       }`,

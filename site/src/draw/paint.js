@@ -79,5 +79,6 @@ export function createPaint(world, plate, ground) {
     mesh.onBeforeRender = (renderer) => { renderer.getCurrentViewport(view); size.value.set(view.z, view.w); };
     group.add(mesh);
   }
+  group.matrixWorldAutoUpdate = false;
   return group;
 }

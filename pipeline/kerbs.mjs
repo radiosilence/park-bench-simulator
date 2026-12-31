@@ -83,7 +83,7 @@ function smooth({ across, up }, field) {
 
 const OUTSIDE = 1e3;
 /** How far every place is from the edge of the tarmac, which is under nothing, with its corners rounded. */
-function tarmac(grid, roads, islands) {
+function tarmac(grid, roads, islands, fixed) {
   const rough = grid.fresh(OUTSIDE), n = rough.length;
   for (const { p, w } of roads) for (let i = 1; i < p.length; i++) grid.put(rough, p[i - 1], p[i], w / 2, CORNER + 3);
   const rim = (field, v) => { for (let j = 0; j < grid.up; j++) for (const i of [0, grid.across - 1]) field[j * grid.across + i] = Math.max(field[j * grid.across + i], v); for (let i = 0; i < grid.across; i++) for (const j of [0, grid.up - 1]) field[j * grid.across + i] = Math.max(field[j * grid.across + i], v); };
@@ -91,15 +91,20 @@ function tarmac(grid, roads, islands) {
   const rounded = (r) => { const off = grid.fresh(OUTSIDE), out = new Float32Array(n); for (const ring of grid.contours(rough, r)) ring.forEach((a, i) => grid.put(off, a, ring[(i + 1) % ring.length], 0, r + 3)); for (let o = 0; o < n; o++) out[o] = rough[o] >= r ? off[o] + r : r - Math.min(off[o], r + 3); return out; };
   const wide = rounded(CORNER), tight = rounded(TIGHT);
   // A corner may be cut off, but neither an island nor the whole of a wedge between two roads.
-  const lands = pieces(grid, (o) => rough[o] >= 0), left = new Set(), cut = pieces(grid, (o) => wide[o] < 0 && tight[o] >= 0), gone = new Set();
-  for (let o = 0; o < n; o++) if (wide[o] >= 0 && lands.of[o] >= 0) left.add(lands.of[o]);
-  for (let o = 0; o < n; o++) if (cut.of[o] >= 0 && !left.has(lands.of[o])) gone.add(cut.of[o]);
+  const land = pieces(grid, (o) => rough[o] >= 0), left = new Set(), cut = pieces(grid, (o) => wide[o] < 0 && tight[o] >= 0), gone = new Set();
+  for (let o = 0; o < n; o++) if (wide[o] >= 0 && land.of[o] >= 0) left.add(land.of[o]);
+  for (let o = 0; o < n; o++) if (cut.of[o] >= 0 && !left.has(land.of[o])) gone.add(cut.of[o]);
   const taken = (o) => cut.of[o] >= 0 && !gone.has(cut.of[o]) && cut.sizes[cut.of[o]] * CELL * CELL < MOST, edge = new Float32Array(n);
   for (let o = 0; o < n; o++) edge[o] = taken(o) || [o - 1, o + 1, o - grid.across, o + grid.across].some((q) => q >= 0 && q < n && taken(q)) ? wide[o] : tight[o];
   smooth(grid, edge);
   // Holes too small to be anything are tarmac, and the small islands of the crossings are put back in.
   const holes = pieces(grid, (o) => edge[o] >= 0);
   for (let o = 0; o < n; o++) if (holes.of[o] >= 0 && holes.sizes[holes.of[o]] * CELL * CELL < 5) edge[o] = -0.2;
+  // What stands still is on the footway, so the kerb goes round it.
+  const inside = ([x, y]) => { const i = Math.round((x + PAD) / CELL), j = Math.round((y + PAD) / CELL); return i >= 0 && j >= 0 && i < grid.across && j < grid.up && edge[j * grid.across + i] < 0.3; }, lands = grid.fresh(OUTSIDE);
+  for (const p of fixed) for (let i = 1; i < p.length; i++) { const n = Math.ceil(length([p[i - 1], p[i]]) / CELL), at = (k) => [0, 1].map((c) => p[i - 1][c] + ((p[i][c] - p[i - 1][c]) * k) / n); for (let k = 0; k < n; k++) if (inside(at(k)) || inside(at(k + 1))) grid.put(lands, at(k), at(k + 1), 0.95, 4); }
+  for (let o = 0; o < n; o++) edge[o] = Math.max(edge[o], -lands[o]);
+  smooth(grid, edge);
   const isles = grid.fresh(OUTSIDE);
   for (const { p, w } of islands) for (let i = 1; i < p.length; i++) grid.put(isles, p[i - 1], p[i], w / 2, 4);
   for (let o = 0; o < n; o++) edge[o] = Math.max(edge[o], -isles[o]);
@@ -145,7 +150,7 @@ function stretch(p, from, to) {
 
 /** The kerbs of a place, where they are dropped, and what is painted between them, from its roads, its paint and the lines that people walk along. */
 export function kerbs(scene) {
-  const grid = sheet(scene.w, scene.h), roads = roadsOf(scene), edge = tarmac(grid, roads, ISLANDS), mains = roads.filter((l) => l.main), rings = grid.contours(edge, 0).map((r) => thinRing(r, 0.015)).filter((r) => r.length > 2);
+  const grid = sheet(scene.w, scene.h), roads = roadsOf(scene), edge = tarmac(grid, roads, ISLANDS, [...[...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? [])].map((o) => o.p), ...scene.seats.map(({ x, y }) => [[x - 1, y], [x + 1, y]])]), mains = roads.filter((l) => l.main), rings = grid.contours(edge, 0).map((r) => thinRing(r, 0.015)).filter((r) => r.length > 2);
   const off = (x, y) => { const u = Math.max(0, Math.min(grid.across - 1.01, (x + PAD) / CELL)), v = Math.max(0, Math.min(grid.up - 1.01, (y + PAD) / CELL)), i = Math.floor(u), j = Math.floor(v), o = j * grid.across + i, a = edge[o] + (edge[o + 1] - edge[o]) * (u - i), b = edge[o + grid.across] + (edge[o + grid.across + 1] - edge[o + grid.across]) * (u - i); return a + (b - a) * (v - j); };
   /** How far a place is from the edge of the main roads, and from everything of another list. */
   const boxes = mains.map((l) => ({ ...l, x0: Math.min(...l.p.map((q) => q[0])) - 20, x1: Math.max(...l.p.map((q) => q[0])) + 20, y0: Math.min(...l.p.map((q) => q[1])) - 20, y1: Math.max(...l.p.map((q) => q[1])) + 20 }));
@@ -176,7 +181,7 @@ export function kerbs(scene) {
     const mouth = stretch(p, s, s + 1); // from the edge of the main road, going away from it
     if (s >= 16 || mouth.length < 2) continue;
     const [[x, y]] = mouth, [u, v] = [mouth.at(-1)[0] - x, mouth.at(-1)[1] - y], lit = STOPS.some(([a, b]) => Math.hypot(a - x, b - y) < 9);
-    if (!l.one) put(stretch(p, s + 1.2, s + 19), 0.1, { dash: [2, 1] });
+    if (!l.one && l.w >= KERBED) put(stretch(p, s + 1.2, s + 19), 0.1, { dash: [2, 1] });
     if (enters || lit) continue;
     // Whoever comes out keeps to the left, which is to the right of the way back in.
     const bar = (deep) => { const out = []; for (let d = l.one ? -9 : 0.15; d < 9; d += 0.25) { const at = (t) => [x + v * d + u * t, y - u * d + v * t]; let t = -4; while (t < 9 && main(...at(t)) < deep) t += 0.05; const q = at(t); if (t < 9 && off(...q) < -0.3) out.push(q); else if (out.length) break; } return out; };
@@ -198,7 +203,7 @@ export function kerbs(scene) {
     for (const d of [-0.85, 0.85]) put(beside(middle, d), 0.1);
     for (let s = 1; s + 2 < length(middle); s += 6) { const [a, b] = [stretch(middle, s, s + 2), stretch(middle, s + 1.7, s + 2)]; put([beside(a, -0.85)[0], beside(b, 0.85).at(-1)], 0.15); }
     const lanes = (side, y0, y1) => { const q = kerbwards(fine.filter(([, y]) => y > y0 && y < y1), side, 3.4); put(thin(q, 0.03), 0.25); };
-    if (p[0][1] < 1150) { lanes(1, 1104, 1136); } else { lanes(1, 1190, 1290); lanes(-1, 1184, 1290); }
+    if (p[0][1] < 1150) { lanes(1, 1104, 1136); } else { lanes(1, 1190, 1290); lanes(-1, 1196, 1290); }
   }
   for (const [x, y, f] of FLAGS) {
     const [u, v] = going(f), side = (s, d) => { const at = onKerb(x + u * s, y + v * s); return at && [at.x - at.dy * d, at.y + at.dx * d]; }, dash = [0.9, 0.5];
@@ -235,6 +240,13 @@ export function kerbs(scene) {
     const [p, q] = [l.p[i - 1], l.p[i]], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25), at = (k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n];
     for (let k = 1; k <= n; k++) if (off(...at(k - 1)) < 0 !== off(...at(k)) < 0) drop(onKerb(...at(k)), round(l.w / 2 + 0.2));
   }
+  // Whatever the lists have a little way out in the road goes back over the kerb, and nothing grows where people cross.
+  let moved = 0;
+  const back = (x, y, room, put) => { const at = off(x, y) < room && onKerb(x, y); if (at) { put(round(at.x + at.dy * (room + 0.15)), round(at.y - at.dx * (room + 0.15))); moved++; } };
+  for (const o of [...(scene.street ?? []), ...(scene.bins ?? [])]) if (o.k !== "car") back(o.x, o.y, 0.45, (x, y) => Object.assign(o, { x, y }));
+  for (const list of [scene.saplings, scene.lamps, scene.bushes]) for (const o of list ?? []) back(o[0], o[1], 0.45, (x, y) => { [o[0], o[1]] = [x, y]; });
+  for (const o of scene.trees) back(o[0] + 0.5, o[1] + 0.5, 0.45, (x, y) => { [o[0], o[1]] = [round(x - 0.5), round(y - 0.5)]; });
+  scene.saplings = scene.saplings?.filter(([x, y]) => !drops.some((o) => Math.hypot(o.x - x, o.y - y) < o.half + 1));
   scene.kerbs = { rings: rings.map((r) => r.map((q) => q.map(round))), drops, paint };
-  return { rings: rings.length, points: rings.reduce((s, r) => s + r.length, 0), drops: drops.length, paint: paint.length };
+  return { rings: rings.length, points: rings.reduce((s, r) => s + r.length, 0), drops: drops.length, paint: paint.length, moved };
 }

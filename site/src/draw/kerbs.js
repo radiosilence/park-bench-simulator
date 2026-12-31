@@ -6,7 +6,7 @@ import { PLATE_GLSL, solidMaterial } from "./plate.js";
 import { heightAt } from "../sim/world.js";
 import { FLARE, gullies, LIP, PITCH, RAMP, STEP, STONE, wear } from "../sim/kerbs.js";
 
-const SQUARE = 128, UNDER = 0.14, LOW = 0.05, ROUND = 0.035; // metres: a square of the map, how far the tarmac goes in under the stones and the stones down into it, and how far their edge is rounded off
+const SQUARE = 160, UNDER = 0.14, LOW = 0.05, ROUND = 0.035; // metres: a square of the map, how far the tarmac goes in under the stones and the stones down into it, and how far their edge is rounded off
 const FAR = { stones: 230, wear: 95 }; // metres from the eye past which they are finer than the picture
 const TAKEN = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp }; // the sheet of the ground keeps off whatever has been drawn with this
 
@@ -111,6 +111,7 @@ function stonesOf(world) {
 }
 
 const STONES = /* glsl */ `
+  float soaking = 1.0 - 0.2 * uGround.x;
   bool dots = vWall.w > 0.5;
   if (dots) {
     // Slabs with six rows of blisters each, that a cane or a sole can find.
@@ -131,6 +132,7 @@ const STONES = /* glsl */ `
     paper *= 1.0 - 0.34 * low * (0.65 + 0.5 * worn);
     paper = mix(paper, vec3(0.42, 0.45, 0.33), 0.35 * away * smoothstep(0.6, 0.75, noise2(vWorld.xz * 1.1 + 7.0)) * smoothstep(0.2, 0.28, vWall.y));
   }
+  paper *= 1.0 - 0.2 * uGround.x;
 `;
 
 const PATCH = 0, CRACK = 1, SEAM = 2, LID = 3, HATCH = 4, GRATE = 5;
@@ -207,11 +209,12 @@ function rampsOf(world) {
 
 /** `tarmac` and `paving` are materials that draw/ground.js has made. */
 export function createKerbs(world, plate, tarmac, paving) {
-  const group = new THREE.Group(), stone = solidMaterial(plate, { wall: true, marks: STONES }), worn = new THREE.ShaderMaterial({ ...WEAR, uniforms: plate, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor });
+  const group = new THREE.Group(), stone = solidMaterial(plate, { wall: true, sheen: 0.3, marks: STONES }), worn = new THREE.ShaderMaterial({ ...WEAR, uniforms: plate, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor });
   for (const m of [stone, tarmac, paving]) Object.assign(m, TAKEN);
   const bed = bedOf(world).meshes(tarmac, 4), stones = stonesOf(world).meshes(stone, 3), marks = wearOf(world).meshes(worn, 0.1), ramps = new THREE.Mesh(rampsOf(world), paving);
   ramps.renderOrder = 3; ramps.frustumCulled = false;
   group.add(ramps, ...bed, ...stones, ...marks);
+  group.matrixWorldAutoUpdate = false; // none of it ever moves
   return {
     group,
     /** Leaves out what is too far from the eye to be made out. */

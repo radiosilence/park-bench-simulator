@@ -427,7 +427,7 @@ export function createGround(renderer, world, plate, palette, { cells = 200, fal
   mesh.frustumCulled = false;
   mesh.renderOrder = 5; // it costs the most of anything to print, so whatever stands in front of it goes first
   // The sheet is too coarse to keep to the kerbs, so it keeps off all that is laid between them. A hill may still stand in front of a road, and for that it is drawn there again, a little lower.
-  const laid = world.kerbs ? createKerbs(world, plate, paper({ BED: 1 }), paper({}, { uSet: { value: 1 } })) : null, sunk = laid && new THREE.Mesh(sheet, paper({}, { uSunk: { value: 1 } }));
+  const laid = world.kerbs ? createKerbs(world, plate, paper({ BED: 1 }), paper({}, { uSet: { value: 1 } })) : null, sunk = laid && new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 72, 72), paper({}, { uSunk: { value: 1 } }));
   if (laid) {
     Object.assign(material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
     Object.assign(sunk.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
