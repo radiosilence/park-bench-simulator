@@ -86,3 +86,20 @@ test("somebody who waits at the lights is let over, all the way, before the traf
     roads.see(null);
   }
 });
+
+test("whoever walks over on green asks for no second one, and somebody who comes meanwhile still gets theirs", () => {
+  const { roads } = streetOf(world), { signals } = roads, site = signals.sites.find((s) => s.name === "toucan"), [w] = site.walks;
+  const along = (u) => ({ x: w.a[0] + ((w.b[0] - w.a[0]) * u) / w.long, y: w.a[1] + ((w.b[1] - w.a[1]) * u) / w.long }), man = () => signals.walk(site, w).man;
+  /** Lets somebody over and counts the greens in the two minutes after, with `tell(u)` for where they are and nothing for when they are gone, and `also(t)` for what else goes on. */
+  function after(tell, also = () => {}) {
+    let waited = 0, greens = 0, was = "green";
+    for (tell(-0.75); man() !== "green"; waited += TICK) { roads.advance(TICK); assert.ok(waited < 60, "never let over"); }
+    for (let t = 0; t < 120; t += TICK) { const u = -0.75 + t * 1.3; tell(u < w.long + 0.75 ? u : t < 11 ? w.long + 0.75 : null); also(t); roads.advance(TICK); if (man() === "green" && was !== "green") greens++; was = man(); }
+    return greens;
+  }
+  const player = (u) => roads.see(u === null ? null : along(u)), other = (u) => roads.meet(u === null ? [] : [{ ...along(u), waits: u === -0.75 }]);
+  assert.equal(after(player), 0, "for whoever plays");
+  assert.equal(after(other), 0, "for somebody who is about");
+  let here = true;
+  assert.equal(after(player, (t) => { if (t > 20 && man() === "green") here = false; roads.meet(t > 9 && here ? [{ ...along(-0.75), waits: true }] : []); }), 1, "for the next one");
+});

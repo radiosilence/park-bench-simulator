@@ -182,6 +182,27 @@ test("everybody stops for whoever waits at a crossing with stripes, and none of 
   }
 });
 
+test("the traffic stops at every crossing with stripes that is in use, in each lane", () => {
+  const [one] = world.crossings, half = [(one.b[0] - one.a[0]) / 2, (one.b[1] - one.a[1]) / 2], [lane] = street().lanes, at = street().along(lane, one.a[0] + half[0], one.a[1] + half[1]).s;
+  const [x, y] = street().on(lane, at + 60), two = { ...one, a: [x - half[0], y - half[1]], b: [x + half[0], y + half[1]] };
+  const { roads } = streetOf({ ...world, crossings: [one, two] }), by = ({ a, b }) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { x: a[0] - ((b[0] - a[0]) / l) * 0.75, y: a[1] - ((b[1] - a[1]) / l) * 0.75, waits: true }; };
+  let t = 720, over = [0, 0];
+  const run = (seconds, each) => { for (let i = 0; i < seconds / TICK; i++) { roads.clock(t += TICK / 60); roads.advance(TICK); each?.(i * TICK); } };
+  /** How many go over either of them in a minute, from when those who were too near to stop have gone. */
+  const passed = () => { over = [0, 0]; const was = new Map(); run(60, (s) => { for (const l of roads.lanes) [one, two].forEach(({ a, b }, k) => { const c = roads.along(l, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (c && Math.abs(c.left) < 6) for (const v of l.traffic) { const key = `${v.id} ${k}`; if (s > 6 && was.get(key) < c.s && v.s >= c.s) over[k]++; was.set(key, v.s); } }); }); return over; };
+  roads.clock(t); roads.advance(0);
+  const free = passed();
+  assert.ok(free[0] > 1 && free[1] > 1, `${free}`);
+  roads.meet([by(one), by(two)]);
+  assert.deepEqual(passed(), [0, 0]);
+  roads.see(by(one)); roads.meet([by(two)]);
+  run(4);
+  for (const l of roads.lanes) for (const { a, b } of [one, two]) { const c = roads.along(l, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (c && Math.abs(c.left) < 4) assert.ok(l.lines.some((s) => s < c.s && s > c.s - 5), "a line before each"); }
+  roads.see(null); roads.meet([]);
+  run(1);
+  assert.ok(!roads.clear);
+});
+
 test("a bench can be sat down on by whoever walks up to it, on the side they come from", () => {
   for (const place of PLACES) worlds[place].seats.forEach((own, i) => {
     for (const side of twoWay(own) ? [0, 1] : [0]) {

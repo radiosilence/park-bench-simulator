@@ -6,7 +6,7 @@ const SLOW = 4.5, SOON = 4, SHUTS = 2.2, QUEUE = 27, FLEET = 30; // the least a 
 const HURRY = 3, JUMP = 1 / 3, LATE = 45, ROOMY = 250, SMALL = 350, BEFORE = 40, GRACE = 10, HITCH = 0.5, STOPS = 26; // times the real pace from which the clock is hurried, minutes in one step that are a jump, metres out of its place that a bus nobody sees is put right, metres between buses while the clock is hurried, how far off a bus is too small for anybody to miss, metres before a stop that a late bus is moved up to, minutes after its time that a bus may still be on the road, minutes gained that make a hurry and not a page that missed a few frames, and metres to whoever is before or behind that let either stop
 const PULL = 1.7, BRAKE = 1.5, JERK = 3.2, LEAN = 2.2; // metres a second a second, how fast either may come on, and the pull to the side in a bend
 const HARD = 9, NOSE = { bus: 5.3, car: 2.1 }, HALF = { bus: 1.27, car: 0.93 }, BERTH = 0.75, SHORT = 1.3, HORN = 2.6; // the most a brake can do, metres to the front and to the side of each, how much room somebody on foot gets beside and before one, and seconds until a driver says something
-const PATIENT = 14; // seconds that a crossing is kept clear for somebody who is standing at it
+const PATIENT = 14, STAYS = 4; // seconds that a crossing is kept clear for somebody who is standing at it, and that somebody who has come over the road stands there before they are taken to want to go back
 const FRESH = { speed: 0, pull: 0, wait: 0, held: 0, off: 0, at: null, next: 0, signal: 0, kneels: false, opens: false, hold: false, blocked: false, kept: 0, ended: false, stray: false, skips: false };
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -86,7 +86,8 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
     return { s: n * 4 + (x - mx) * dx + (y - my) * dy, left: (y - my) * dx - (x - mx) * dy };
   }
   const signals = createSignals(sites);
-  /** The lines to stop at on each lane, { s, site, stage }. */
+  /** The lines to stop at on each lane: `stops`, { s, site, stage }, at the lights, and `lines` before the crossings with stripes that are in use. */
+  for (const lane of lanes) lane.lines = [];
   for (const lane of lanes) lane.stops = signals.sites.flatMap((site) => site.lines.flatMap(([x, y, f, stage]) => {
     const p = whereOn(lane, x, y, 6);
     if (!p || Math.abs(p.left) > 2) return [];
@@ -117,19 +118,23 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
       if (left > -nose && off < half + BERTH) { want = Math.min(want, left < SHORT + 0.15 ? 0 : within(left - SHORT)); v.blocked = left < 6; }
     }
     const stopAt = (s) => { const left = s - v.s - nose; if (left > -0.6 && left > (v.speed ** 2) / (2 * BRAKE * 2.2) - 1) want = Math.min(want, left < 0.2 ? 0 : within(left)); };
-    if (lane.line !== undefined) stopAt(lane.line);
+    for (const s of lane.lines) stopAt(s);
     for (const { s, site, stage } of lane.stops) if (s > v.s && s < v.s + 60 && signals.light(site, stage) !== "green") stopAt(s);
     return want;
   }
   function look() {
     if (foot) for (const lane of lanes) { const p = whereOn(lane, foot.x, foot.y); lane.foot = p && Math.abs(p.left) < 6 ? p : null; }
-    // Somebody who stands at the lights for a moment has pushed the button, and one who is still in the road is waited for.
-    for (const who of foot ? [foot, ...others] : others) { const way = signals.at(who.x, who.y); if (way) { if (who !== foot || waits > 0.8) signals.ask(way.site); if (way.u > 0.3 && way.u < way.walk.long - 0.3) signals.hold(way.site); } }
-    waits = foot && signals.at(foot.x, foot.y) ? waits + TICK : 0;
-    const own = foot && crossingAt(foot.x, foot.y), inRoad = lanes.some((lane) => lane.foot && Math.abs(lane.foot.left) < 1.6), at = own || others.reduce((found, o) => found ?? crossingAt(o.x, o.y), null);
+    // Somebody who stands at the lights for a moment while the figure is red has pushed the button, and one who is still in the road is waited for. Whoever has just come over is taken to be going on, unless they stay.
+    const at = foot && signals.at(foot.x, foot.y), over = ({ walk, u }) => u > 0.3 && u < walk.long - 0.3;
+    waits = !at ? 0 : over(at) ? -STAYS : waits + TICK;
+    for (const [way, asks] of [[at, waits > 0.8], ...others.map((o) => [signals.at(o.x, o.y), o.waits])]) if (way) {
+      if (over(way)) signals.hold(way.site); else if (asks && signals.walk(way.site, way.walk).man === "red") signals.ask(way.site);
+    }
+    const own = foot && crossingAt(foot.x, foot.y), inRoad = lanes.some((lane) => lane.foot && Math.abs(lane.foot.left) < 1.6), used = new Set(others.map((o) => crossingAt(o.x, o.y)));
     stood = own ? stood + TICK : 0;
-    const clear = at && (at !== own || (stood > 0.8 && (inRoad || stood < PATIENT)));
-    for (const lane of lanes) { const p = clear ? whereOn(lane, (at.a[0] + at.b[0]) / 2, (at.a[1] + at.b[1]) / 2) : null; lane.line = p ? p.s - at.wide / 2 - 1.4 : undefined; }
+    if (own && stood > 0.8 && (inRoad || stood < PATIENT)) used.add(own);
+    used.delete(null);
+    for (const lane of lanes) lane.lines = [...used].flatMap(({ a, b, wide }) => { const p = whereOn(lane, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 2); return p ? [p.s - wide / 2 - 1.4] : []; });
   }
   /** How far `o` is in front of `v`, by the lane they share, or nothing if they do not meet. Whoever still has to join a lane counts by how far off that is, and not at all while it stands. */
   function ahead(v, o) {
@@ -184,7 +189,7 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
       const heed = heeds(lane, v);
       want = Math.min(want, heed);
       // Whoever has been kept waiting by somebody in the road, and could be let past, mentions it.
-      v.kept = v.blocked && v.speed < 0.3 && lane.line === undefined ? (v.kept ?? 0) + TICK : 0;
+      v.kept = v.blocked && v.speed < 0.3 && !lane.lines.length ? (v.kept ?? 0) + TICK : 0;
       if (v.kept > HORN) { v.kept = -4 - 5 * hash(v.s, 7); heard.push({ type: "horn", v }); }
       if (v.bus) want = serve(v, want, front);
       const urgent = heed < v.speed - 0.4, pull = Math.max(urgent ? -HARD : -BRAKE * 2.5, Math.min(PULL, (want - v.speed) * (urgent ? 6 : 2.2))), most = urgent ? HARD : JERK * TICK * (pull < v.pull ? 2.5 : 1);
@@ -335,15 +340,15 @@ export function createTraffic(routes, height, crossings = [], { roads = routes.l
     },
     signals,
     /** Tells the drivers who is on foot: { x, y }, or nobody. */
-    see(who) { foot = who; if (!who) { stood = waits = 0; for (const lane of lanes) { lane.foot = null; lane.line = undefined; } } },
-    /** Tells them who else is at a crossing or on it. */
+    see(who) { foot = who; if (!who) { stood = waits = 0; for (const lane of lanes) { lane.foot = null; lane.lines = []; } } },
+    /** Tells them who else is at a crossing or on it: { x, y, waits }, with whether they are still waiting to go over. */
     meet(list) { others = list; },
     /** The crossing with stripes that a place is on or at the end of. */
     crossingAt,
     /** Whether the figure is green at the crossing that whoever is on foot is by. */
     get goes() { const way = foot && signals.at(foot.x, foot.y, 4); return !!way && signals.walk(way.site, way.walk).man === "green"; },
     /** Whether the road is being kept clear at a crossing that has no lights. */
-    get clear() { return lanes.some((lane) => lane.line !== undefined); },
+    get clear() { return lanes.some((lane) => lane.lines.length); },
     /** What has been heard of them since it was last asked. */
     heard: () => heard.splice(0),
     /**

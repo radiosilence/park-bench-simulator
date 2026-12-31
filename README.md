@@ -449,7 +449,7 @@ the times, are the usual ones and not looked up. Ten more routes that only touch
 `sim/stops.js` has the front doors open at the flag, which is moved by up to 3 m if something is in its way. Whoever waits stands under the shelter. No photograph shows a display in one, so there is none.
 
 `SITES` in the same file are the traffic lights: the lines to stop at, the ways across, and which stage lets each go. `sim/signals.js` turns the stages in the British order (green, amber for 3 s, red, red with amber for 2 s), leaves everybody at red for 2 s between two of them,
-and never has two at once. A crossing on its own stays with the traffic until somebody pushes the button, which whoever stands there does. A bus that is nearly at its line keeps the green a little longer, or gets it a little sooner, so that the timetable holds.
+and never has two at once. A crossing on its own stays with the traffic until somebody pushes the button, which whoever waits there on red does. Whoever has just come over is taken to be going on, unless they stay for a few seconds. A bus that is nearly at its line keeps the green a little longer, or gets it a little sooner, so that the timetable holds.
 `test/signals.test.mjs` follows every lane from every line and fails if two that have the green cross, or one goes over a crossing whose figure is green. A new line or crossing needs only an entry in `SITES`: the posts, heads, figures and boxes are placed from it, and the lanes find their lines by themselves.
 
 To fetch the timetable again, run `node pipeline/buses.mjs` and then `node pipeline/catford.mjs <rushey-sun>`. The first asks TfL's open API and writes `pipeline/buses.json`, whose `date` is the day it was
@@ -484,8 +484,8 @@ appears only where there is room to stand behind the fence, off the road, and a 
 nothing but its height. A wall without a height, such as the one round the obelisk, is never offered. `test/over.test.mjs` goes along
 every fence from both sides and walks away from each landing.
 
-Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and at the crossing with
-beacons lets people over for as long as fourteen seconds. At the lights it goes by its own, and whoever stands at the button gets the green figure. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
+Traffic (`sim/traffic.js`) stops for somebody in the road, sounds its horn if it is kept waiting, and at every crossing with
+beacons that is in use lets people over, for the player for as long as fourteen seconds. At the lights it goes by its own, and whoever stands at the button gets the green figure. A moving vehicle is solid as far ahead of itself as it needs to stop, so nobody
 can step out where it could not.
 
 A scene may have `doors`, each `{ x, y, f, does }`: a place on the ground in front of a door, the way it faces out of its
