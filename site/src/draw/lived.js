@@ -5,6 +5,7 @@ import { builder } from "./solids.js";
 import { boards } from "./letters.js";
 import { down, ordered } from "./cells.js";
 import { comersOf, facesOf, FORMS, inWay, outAt } from "../sim/lived.js";
+import { takenAt } from "../sim/refuse.js";
 import { lifts } from "../sim/solid.js";
 
 const c = (hex) => new THREE.Color(hex), BLACK = c("#2b3238"), WHITE = c("#f1ede2"), STEEL = c("#8d979a"), ORANGE = c("#e2703a"), WOOD = ["#b39a72", "#a68c66", "#c4ac80"].map(c), CARD = ["#b08a5c", "#bd9868", "#a37d50"].map(c), SOAKED = ["#80613f", "#8a6a46", "#735637"].map(c);
@@ -12,7 +13,7 @@ const SHOWN = -8; // in place of the ground's height: lit after dark, as in vehi
 const chance = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); }, UP = [0, 1, 0];
 
 /** Tools for a thing that is drawn by the matrix `m`: it stands at the origin and looks along -z. */
-function tools(b, m) {
+export function tools(b, m) {
   const v = new THREE.Vector3(), one = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = (p) => v.set(...p).applyMatrix4(m).toArray();
   const put = (g, [x, y, z], colour, [rx, ry, rz] = [0, 0, 0], base = 0) => b.add(g, colour, one.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), new THREE.Vector3(1, 1, 1)).premultiply(m), base);
   return {
@@ -25,9 +26,9 @@ function tools(b, m) {
   };
 }
 /** A sphere with few sides, pushed about so that no two are alike. */
-function lump(r, seed, [sx, sy, sz] = [1, 1, 1], round = 8) { const g = new THREE.SphereGeometry(r, round, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.16 * Math.sin(p.getX(i) * 23 + seed * 7) + 0.12 * Math.sin(p.getY(i) * 31 + p.getZ(i) * 27 + seed * 3); p.setXYZ(i, p.getX(i) * k * sx, Math.max(-r * 0.72, p.getY(i) * k) * sy, p.getZ(i) * k * sz); } g.computeVertexNormals(); return g; }
+export function lump(r, seed, [sx, sy, sz] = [1, 1, 1], round = 8) { const g = new THREE.SphereGeometry(r, round, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.16 * Math.sin(p.getX(i) * 23 + seed * 7) + 0.12 * Math.sin(p.getY(i) * 31 + p.getZ(i) * 27 + seed * 3); p.setXYZ(i, p.getX(i) * k * sx, Math.max(-r * 0.72, p.getY(i) * k) * sy, p.getZ(i) * k * sz); } g.computeVertexNormals(); return g; }
 
-const SACKS = ["#2a2e33", "#2f343a", "#24282d", "#4a4f55", "#3d5a46"].map(c);
+export const SACKS = ["#2a2e33", "#2f343a", "#24282d", "#4a4f55", "#3d5a46"].map(c);
 /** Tied sacks in a heap: the first ones on the ground and one on top. */
 function sacks({ box, put }, seed) {
   const many = 3 + Math.floor(chance(seed) * 3), spots = [[-0.24, 0.05], [0.22, -0.08], [0.02, 0.3], [-0.05, -0.32], [0.05, 0.04]];
@@ -41,16 +42,16 @@ function cartons({ box }, seed, soaked) {
   for (const [dx, dz, sx, sz] of [[0, -w / 2, w, 0.015], [0, w / 2, w, 0.015], [-w / 2, 0, 0.015, w], [w / 2, 0, 0.015, w]]) box(x + dx, h / 2, z + dz, sx, h, sz, on[0], [soaked ? dz * 1.6 : 0, 0, soaked ? -dx * 1.6 : 0]);
   box(x, 0.015, z, w, 0.02, w, on[2]); if (!soaked) for (const s of [-1, 1]) box(x + s * (w / 2 + 0.07), h - 0.02, z, 0.17, 0.012, w, on[1], [0, 0, -s * 0.5]);
 }
-const FRUIT = ["#d98a3a", "#8fa648", "#c94c3c", "#e6c04a", "#5f8f3f", "#a8485a", "#d9713a", "#7a5a8a"].map(c);
+export const FRUIT = ["#d98a3a", "#8fa648", "#c94c3c", "#e6c04a", "#5f8f3f", "#a8485a", "#d9713a", "#7a5a8a"].map(c);
 /** An open crate, `on` the colour of the plastic, with something in it. */
-function crate({ box, put }, x, y, z, on, full, tilt = 0, seed = 0) {
+export function crate({ box, put }, x, y, z, on, full, tilt = 0, seed = 0) {
   const [w, h, d] = [0.56, 0.17, 0.36];
   box(x, y + 0.015, z, w, 0.03, d, on, [tilt, 0, 0]);
   const turned = (dy, dz) => [y + dy * Math.cos(tilt) - dz * Math.sin(tilt), z + dy * Math.sin(tilt) + dz * Math.cos(tilt)];
   for (const s of [-1, 1]) { const [y0, z0] = turned(h / 2, (s * d) / 2); box(x, y0, z0, w, h, 0.02, on, [tilt, 0, 0]); const [y1, z1] = turned(h / 2, 0); box(x + (s * w) / 2, y1, z1, 0.02, h, d, on, [tilt, 0, 0]); }
   if (full) for (let i = 0; i < 12; i++) { const [y0, z0] = turned(h - 0.02, (Math.floor(i / 4) - 1) * 0.1); put(new THREE.IcosahedronGeometry(0.062, 0), [x + ((i % 4) - 1.5) * 0.13, y0, z0], full, [i + seed, i, 0]); }
 }
-const PLASTIC = ["#3f6fa8", "#4f8f5a", "#2b3238", "#b8433f"].map(c);
+export const PLASTIC = ["#3f6fa8", "#4f8f5a", "#2b3238", "#b8433f"].map(c);
 
 /** What each form of what comes and goes is made of. */
 const FORM = {
@@ -64,6 +65,8 @@ const FORM = {
   bags: (k, one, n) => sacks(k, one.x + n * 11), card: (k, one, n) => cartons(k, one.y + n, false), soft: (k, one, n) => cartons(k, one.y + n, true),
   /** What the fox has had out. */
   torn: (k, one) => { const LITTER = ["#e8e0cc", "#c8302a", "#e9b93a", "#d8d2c4", "#b9c2c0"].map(c); for (let i = 0; i < 16; i++) { const a = chance(one.x + i) * 6.28, r = 0.45 + chance(one.y + i) * 0.75, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7, w = 0.05 + chance(i + one.x) * 0.09, t = chance(i) * 3; k.quad([[-w, -w * 0.6], [w, -w * 0.6], [w, w * 0.6], [-w, w * 0.6]].map(([u, v]) => [x + u * Math.cos(t) - v * Math.sin(t), 0.02 + 0.012 * (i % 3), z + u * Math.sin(t) + v * Math.cos(t)]).reverse(), LITTER[i % 5], UP); } k.put(new THREE.CylinderGeometry(0.045, 0.035, 0.11, 8), [0.62, 0.05, -0.3], WHITE, [0, 0.4, 1.5]); },
+  /** The two that the others lean on, for as long as it takes to fetch those. */
+  props(k, one) { const on = PLASTIC[Math.floor(chance(one.x) * 4)]; for (let i = 0; i < 2; i++) crate(k, 0, 0.18 * i, 0.09, on, null); },
   crates(k, one) { const on = PLASTIC[Math.floor(chance(one.x) * 4)]; for (let i = 0; i < 2; i++) crate(k, 0, 0.18 * i, 0.09, on, null); crate(k, 0, 0.4, 0.08, on, FRUIT[Math.floor(chance(one.y) * 8)], -0.35, 1); crate(k, 0, 0.1, -0.2, PLASTIC[Math.floor(chance(one.y + 2) * 4)], FRUIT[Math.floor(chance(one.y + 5) * 8)], -0.35, 4); },
   stack(k, one) { const on = PLASTIC[Math.floor(chance(one.x) * 4)]; for (let i = 0; i < 5; i++) crate(k, 0.02 * Math.sin(i * 5), 0.18 * i, 0.09, i === 3 ? PLASTIC[1] : on, null); },
   /** A trolley from the supermarket: a basket of wire, wider at the back, on a low frame with a wheel at each corner. */
@@ -188,10 +191,10 @@ const EVERY = 0.4, NEAR = 5, SMALL = 170, JUMP = 2, BACK = 600; // seconds betwe
 
 /**
  * Everything that comes and goes, as one mesh. Its corners are all there from the beginning, and the list of its triangles is written afresh when something
- * is put out or taken in, which is done where nobody is looking. `drawn` has the kinds of draw/street.js, and `place` gives the matrix a thing is drawn with.
+ * is put out or taken in. Where somebody is looking it takes hands to do that. `drawn` has the kinds of draw/street.js, and `place` gives the matrix a thing is drawn with.
  */
 export function createComers(world, material, { drawn, place }) {
-  const { date } = world.today, spots = comersOf(world).map((one) => ({ ...one, forms: [] })), b = builder(), part = [], names = [];
+  const { date } = world.today, spots = comersOf(world, (one, evening) => takenAt(world, one, evening)).map((one) => ({ ...one, forms: [] })), b = builder(), part = [], names = [];
   for (const [i, one] of spots.entries()) {
     const m = place(one).clone(), k = tools(b, m);
     for (const name of FORMS[one.k](one)) { const [, sort, n] = name.match(/^([a-z]+)(\d*)$/), from = b.corners; if (FORM[sort]) FORM[sort](k, one, +n); else drawn[sort](b, m, one); names.push({ i, name, from }); }
@@ -204,7 +207,7 @@ export function createComers(world, material, { drawn, place }) {
   geometry.setDrawRange(0, 0);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.visible = false;
-  let since = EVERY, told = null;
+  let since = EVERY, told = null, turns = 0;
 
   function write() {
     const { index } = geometry;
@@ -218,6 +221,11 @@ export function createComers(world, material, { drawn, place }) {
   }
   return {
     mesh, spots,
+    /** Whoever sees to a place in view, if anybody can: `hands(one, forms)` says whether they do, and then `put` says when it is done. A place that is `held` by somebody is left to them. */
+    hands: null,
+    put(one, forms, held = false) { one.forms = forms; one.held = held; write(); },
+    /** How many times the clock has jumped, since nobody goes on with what they were at then. */
+    get turns() { return turns; },
     /** What of it somebody could walk into near a place. */
     shapes: (x, y, far = 12) => [...solid.keys()].filter((s) => Math.abs(s.x - x) < far && Math.abs(s.y - y) < far),
     /** Puts out and takes in what is due at the minute `t`. `sky` gives the weather at any minute, and `hidden(x, y, near, far)` says whether a place is out of sight. */
@@ -227,11 +235,14 @@ export function createComers(world, material, { drawn, place }) {
       const now = sky?.at(t) ?? { gust: 0, wet: 0, rain: 0 }, air = { ...now, rained: false, blew: 0 };
       if (sky) for (let k = 0; k <= BACK; k += 60) { const then = sky.at(t - k); air.blew = Math.max(air.blew, then.gust); if (then.rain > 0.15 && k <= 300) air.rained = true; }
       told = t; since = 0;
+      if (jumped) { turns++; for (const one of spots) one.held = false; }
       let changed = false;
       for (const one of spots) {
-        const forms = outAt(one, date, t, air);
-        if (forms.length === one.forms.length && forms.every((f, i) => f === one.forms[i])) continue;
-        if (!jumped && !hidden(one.x, one.y, NEAR, SMALL)) continue;
+        const forms = outAt(one, date, t, air), same = forms.length === one.forms.length && forms.every((f, i) => f === one.forms[i]);
+        // What was seen to before its time stays so until that has come.
+        if (one.held === "early" && same) one.held = false;
+        if (one.held || same) continue;
+        if (!jumped && !hidden(one.x, one.y, NEAR, SMALL)) { one.held = !!this.hands?.(one, forms); continue; }
         one.forms = forms; changed = true;
       }
       if (changed || jumped) write();

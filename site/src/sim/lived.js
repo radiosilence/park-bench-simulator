@@ -121,8 +121,8 @@ const GUSTY = 15; // metres a second in the gusts at which a board would be over
 export const facesOf = ({ look, for: whose }) => (look ? [look] : MENUS[whose].map((says) => ({ says: says.map((word, i) => [word, i ? "#f0d27a" : "#f1ede2"]), frame: "#7a5a3c", on: "#2b3432" })));
 
 /** Every form that a place's things may take, which draw/lived.js has made ready. */
-export const FORMS = { menu: (one) => facesOf(one).map((_, i) => `menu${i}`), bags: () => ["bags0", "bags1", "card0", "soft0", "card1", "soft1", "torn"], crates: () => ["crates", "stack"], trolley: () => ["trolley"], trays: () => ["trays"], moped: () => ["moped"], umbrella: () => ["umbrella"], pool: () => ["pool"] };
-const NONE = [];
+export const FORMS = { menu: (one) => facesOf(one).map((_, i) => `menu${i}`), bags: () => ["bags0", "bags1", "card0", "soft0", "card1", "soft1", "torn"], crates: () => ["props", "crates", "stack"], trolley: () => ["trolley"], trays: () => ["trays"], moped: () => ["moped"], umbrella: () => ["umbrella"], pool: () => ["pool"] };
+const NONE = [], TAKEN = 1745; // and the minute by which anything put out has gone, where no lorry is known
 /** Whether a shop is open at a minute counted from the midnight before the day, or on either side of that. */
 const open = ({ opens, shuts, always }, t) => !!always || [-1440, 0, 1440].some((d) => t >= opens + d && t < shuts + d);
 /** The nights on which a shop's bags are put out: three or four of every week, by its place, and every night where food is sold. */
@@ -143,9 +143,9 @@ export function outAt(one, date, t, air) {
     case "moped": { if (!open(one, t)) return NONE; const hour = ((t / 60) % 24 + 24) % 24, busy = hour < 4 ? 0.5 : hour < 12 ? 0.15 : hour < 14.5 ? 0.55 : hour < 17 ? 0.25 : hour < 22.5 ? 0.8 : 0.6; return own(day, Math.floor((t + own(3) * 19) / 19)) < busy ? ["moped"] : NONE; }
     case "umbrella": return air.blew > GUSTY && own(day, 4) < 0.35 && t > 300 ? ["umbrella"] : NONE;
     case "pool": return air.wet > 0.45 ? ["pool"] : NONE;
-    // The lorry comes down the road between five and half past six.
+    // Until the lorry of sim/refuse.js has been.
     case "bags": for (const d of [-1440, 0]) {
-      const evening = day + d / 1440, out = (one.always ? 1380 : one.shuts) + 4 + own(evening, 1) * 26 + d, gone = 1740 + Math.max(0, Math.min(90, one.y * 0.06)) + d;
+      const evening = day + d / 1440, out = (one.always ? 1380 : one.shuts) + 4 + own(evening, 1) * 26 + d, gone = (one.taken?.(evening) ?? TAKEN) + d;
       if (t < out || t >= gone || !putOut(one, evening)) continue;
       const n = own(evening, 2) < 0.5 ? 0 : 1;
       return [`bags${n}`, ...(own(evening, 3) < 0.75 ? [`${air.rained ? "soft" : "card"}${n}`] : NONE), ...(one.food && own(evening, 5) < 0.4 && t > 1500 + own(evening, 6) * 120 + d ? ["torn"] : NONE)];
@@ -154,6 +154,6 @@ export function outAt(one, date, t, air) {
   }
 }
 /** The places whose things come and go in a day of a place. */
-export const comersOf = ({ lived, today }) => [...(lived?.comes ?? []), ...(lived?.stays ?? []).filter(({ k }) => k === "umbrella"), ...(today?.stays ?? []).filter(({ k }) => k === "hole").map((one) => ({ ...one, k: "pool" }))];
+export const comersOf = ({ lived, today }, taken) => [...(lived?.comes ?? []).map((one) => (one.k === "bags" && taken ? { ...one, taken: (evening) => taken(one, evening) } : one)), ...(lived?.stays ?? []).filter(({ k }) => k === "umbrella"), ...(today?.stays ?? []).filter(({ k }) => k === "hole").map((one) => ({ ...one, k: "pool" }))];
 /** What somebody would walk into of what is out at a place. */
 export const inWay = (one, forms) => (forms.length ? stood(one) : NONE);

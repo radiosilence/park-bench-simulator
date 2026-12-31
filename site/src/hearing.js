@@ -42,6 +42,9 @@ export function createHearing({ world, stage, sound, afternoon, soon = [] }) {
       // Somebody going in or out of a grocer's sets off its door.
       if (motor?.cool && (door -= EVERY) < 0) { door = comings(clock) * (0.5 + Math.random()); const { far, side } = from(motor.x, motor.y); sound.play("chime", { far: Math.max(3, far), side }); }
       traffic?.lanes.forEach((lane, i) => lane.traffic.forEach((v) => { const p = v.shown; if (p && Math.abs(p.x - me.x) < 72 && Math.abs(p.y - me.y) < 72) cars.push({ id: v.bus ? 1000 + v.id : i * 100 + v.id, bus: v.bus, speed: v.speed, pull: v.pull, kneels: v.kneels, opens: v.opens, ...from(p.x, p.y) }); }));
+      // A lorry is as loud as a bus.
+      const { lorry } = traffic ?? {}, stands = lorry && traffic.place(traffic.lanes[lorry.way], lorry);
+      if (stands && Math.abs(stands.x - me.x) < 72 && Math.abs(stands.y - me.y) < 72) cars.push({ id: 3000, bus: true, speed: lorry.speed, pull: lorry.pull, kneels: false, opens: false, ...from(stands.x, stands.y) });
       const feet = inside ? [] : (stage.town?.folk ?? []).map(({ x, y }) => ({ x, y, soft: false, ...(Math.hypot(x - me.x, y - me.y) < 14 ? from(x, y) : { far: 99, side: 0 }) }));
       sound.near({
         cars, feet, inside: !!inside, cool: !!inside && (inside.aisle || inside.hum), hot: !!inside?.busy && !inside.hum, wet: sky?.wet ?? 0,

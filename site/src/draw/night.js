@@ -191,8 +191,8 @@ export function createNight(renderer, world, plate, palette, town) {
       plate.uPoolNearBox.value.set(x, y, SPAN, SPAN);
       passing.length = 0;
       for (const { x, y } of town.flags) passing.push({ x, y, out: [0, 1], half: 5, deep: 5, hue: COLD, round: 1 });
-      for (const { x: vx, y: vy, yaw, bus } of town.driving(at.x, -at.z, SPAN)) {
-        const e = Math.sin(yaw), n = Math.cos(yaw), nose = bus ? 5.4 : 2.1, tail = bus ? 5.4 : 2.1;
+      for (const { x: vx, y: vy, yaw, bus, long } of town.driving(at.x, -at.z, SPAN)) {
+        const e = Math.sin(yaw), n = Math.cos(yaw), nose = long ?? (bus ? 5.4 : 2.1), tail = nose;
         passing.push({ x: vx + e * nose, y: vy + n * nose, out: [e, n], half: 0.9, deep: 17, spread: 0.2, hue: BEAM });
         passing.push({ x: vx - e * tail, y: vy - n * tail, out: [-e, -n], half: 0.8, deep: 3.4, spread: 0.12, hue: TAIL });
         if (bus) for (const s of [-1, 1]) passing.push({ x: vx + n * s * 1.25, y: vy - e * s * 1.25, out: [n * s, -e * s], half: 4.6, deep: 3.2, spread: 0.2, hue: WINDOW });
