@@ -52,6 +52,7 @@ test("nothing is changed for something else on the way from above to a bench and
 
 for (const [name, cases] of [
   ["by day", [["t=13:45&sky=fair", { p: part(60, 420), turn: 70 }], ["t=17:30&sky=fair", { p: part(420, 760), back: true, turn: 70 }]]],
+  ["with a van that brings things to a shop", [["t=09:53&sky=fair", { p: part(480, 660), back: true, turn: 70 }]]],
   ["with the lorry of the morning, or at the pub of an evening", [["t=05:12&sky=fair", { p: part(420, 700), turn: 70 }], ...(pub ? [["t=20:00&sky=clear", { p: part(Math.max(0, past.u - 130), Math.min(past.line.long, past.u + 60), past.line), turn: 50 }]] : [])]],
 ]) test(`nobody and no vehicle comes from nowhere, or goes there, in plain sight, ${name}`, { skip, timeout: 120000 }, async (t) => {
   for (const [query, how] of cases) {

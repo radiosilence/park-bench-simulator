@@ -12,7 +12,7 @@ import { SHOWN, wheelParts } from "./vehicles.js";
 // The vans of sim/deliveries.js, and whoever drives them: out of the cab, down with the ramp behind, and over the pavement to a shop with what it has ordered on two wheels. They belong to nobody in
 // particular, and there is nothing written on them.
 
-const c = (hex) => new THREE.Color(hex), DARK = c("#333b42"), GLASS = c("#56697a"), AMBER = c("#ffb43c"), TAIL = c("#e2402f"), LINING = c("#b5a888"), GLOOM = c("#23282d"), CARD = c("#b08a5c"), LIT = -1, GLOWS = -2;
+const c = (hex) => new THREE.Color(hex), DARK = c("#333b42"), GLASS = c("#3d4b57"), AMBER = c("#ffb43c"), TAIL = c("#e2402f"), LINING = c("#b5a888"), GLOOM = c("#23282d"), CARD = c("#b08a5c"), GLOWS = -2;
 const PAINT = [["#ece6d6", "#4f8a8b"], ["#dfe3df", "#b8623f"], ["#e6dcc2", "#50633f"]].map((pair) => pair.map(c));
 const FAR = 240, WHEEL = 0.36, SWINGS = 1.5, LONG = 150; // metres beyond which nobody gets out, metres, seconds that the ramp takes, and seconds after which nothing more is fetched
 const DOWN = Math.PI / 2 + Math.asin((VAN.floor - 0.03) / VAN.ramp), FOOT = VAN.rear + Math.cos(DOWN - Math.PI / 2) * VAN.ramp, INSIDE = 1.2; // how far the ramp turns, metres from the middle to where it meets the road, and to where the dark begins
@@ -27,12 +27,12 @@ function vanParts(b, [body, band]) {
   const line = [[0.42, front], [0.98, front], [1.2, front + 0.55], [2.06, front + 1.18], [2.12, -1.15], [0.42, -1.15]];
   for (const s of [-1, 1]) {
     side(s, line, body);
-    b.quad([s * (W - 0.035), 1.24, front + 0.74], [s * (W - 0.035), 1.24, -1.42], [s * (W - 0.035), 1.94, -1.42], [s * (W - 0.035), 1.94, front + 1.2], GLASS, LIT);
+    b.quad([s * (W - 0.035), 1.24, front + 0.74], [s * (W - 0.035), 1.24, -1.42], [s * (W - 0.035), 1.94, -1.42], [s * (W - 0.035), 1.94, front + 1.2], GLASS);
     b.box(s * (W - 0.04), 1.1, -1.38, 0.04, 1.3, 0.02, shade(body, 0.72)); b.box(s * (W - 0.04), 1.1, front + 0.66, 0.04, 1.1, 0.02, shade(body, 0.72)); b.box(s * (W - 0.02), 1.12, -1.55, 0.05, 0.04, 0.16, DARK); b.box(s * (W + 0.1), 1.42, front + 0.72, 0.18, 0.3, 0.1, DARK);
     b.box(s * 0.74, 0.8, front - 0.01, 0.34, 0.2, 0.05, c("#fff3d6"), GLOWS); b.box(s * 0.94, 0.8, front - 0.005, 0.08, 0.18, 0.05, AMBER);
     b.box(s * (W - 0.14), 0.46, front + 1.15, 0.24, 0.5, 0.9, shade(DARK, 0.7)); b.box(s * (W - 0.14), 0.46, 1.85, 0.24, 0.3, 0.9, shade(DARK, 0.7));
   }
-  across([0.42, front], [0.98, front], body); across([0.98, front], [1.2, front + 0.55], shade(body, 0.95)); across([1.2, front + 0.55], [2.06, front + 1.18], GLASS, LIT); across([2.06, front + 1.18], [2.12, -1.15], shade(body, 0.95)); across([2.04, front + 1.2], [top, -1.15], shade(body, 0.9));
+  across([0.42, front], [0.98, front], body); across([0.98, front], [1.2, front + 0.55], shade(body, 0.95)); across([1.2, front + 0.55], [2.06, front + 1.18], GLASS); across([2.06, front + 1.18], [2.12, -1.15], shade(body, 0.95)); across([2.04, front + 1.2], [top, -1.15], shade(body, 0.9));
   for (const s of [-1, 1]) side(s, [[2.06, front + 1.22], [top, -1.15], [2.06, -1.15]], shade(body, 0.92));
   b.box(0, 0.5, front - 0.02, W * 2 - 0.1, 0.18, 0.1, DARK); b.box(0, 0.86, front - 0.005, 0.9, 0.12, 0.03, shade(body, 0.6));
   // The box, which is hollow, with its lining, a rail along it, and what is still to go out on either side.
