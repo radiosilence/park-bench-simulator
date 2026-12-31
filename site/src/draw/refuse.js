@@ -13,7 +13,7 @@ import { SHOWN, wheelParts } from "./vehicles.js";
 
 // The lorry that sim/refuse.js sends down the road before it is light, and the two who walk behind it and throw in what the shops have put out. It belongs to nobody in particular.
 
-const c = (hex) => new THREE.Color(hex), CAB = c("#e9e2cf"), BODY = c("#6d8a7c"), RIB = c("#5d786b"), DARK = c("#333b42"), GLASS = c("#56697a"), HOPPER = c("#4a5257"), RED = c("#c8402f"), YELLOW = c("#e8c23a"), AMBER = c("#ffb43c");
+const c = (hex) => new THREE.Color(hex), CAB = c("#e9e2cf"), BODY = c("#6d8a7c"), RIB = c("#5d786b"), DARK = c("#333b42"), GLASS = c("#56697a"), HOPPER = c("#4a5257"), RED = c("#c8402f"), YELLOW = c("#e8c23a"), AMBER = c("#ffb43c"), TAIL = c("#e2402f");
 const LIT = -1, GLOWS = -2, AXLES = [-2.75, 1.35, 2.6], WHEEL = 0.48, FAR = 135; // metres from the eye beyond which nobody gets out of it
 
 /** Built driving towards -z, its middle over the origin. */
@@ -26,7 +26,7 @@ function lorryParts(b) {
     b.box(s * (W - 0.03), 2.26, front + 0.74, 0.05, 0.78, 0.84, GLASS, LIT); b.box(s * (W - 0.02), 1.62, front + 0.36, 0.05, 0.05, 0.22, DARK); b.box(s * (W - 0.03), 1.4, front + 1.2, 0.04, 1.5, 0.02, shade(CAB, 0.75)); b.box(s * (W + 0.12), 2.3, front + 0.04, 0.16, 0.42, 0.08, DARK);
     b.box(s * 0.95, 0.92, front - 0.02, 0.34, 0.2, 0.05, c("#fff3d6"), GLOWS); b.box(s * 1.02, 1.14, front - 0.02, 0.2, 0.1, 0.05, AMBER);
     // The sides of the body, with ribs, and small lamps along the bottom.
-    for (const z of [-1.75, -0.85, 0.05, 0.95, 1.85]) b.box(s * (W - 0.02), 2.12, z, 0.07, 2.2, 0.1, RIB); for (const z of [-1.3, 0.5, 2.2]) b.box(s * (W + 0.01), 1.0, z, 0.04, 0.07, 0.12, AMBER, GLOWS);
+    for (const z of [-1.75, -0.85, 0.05, 0.95, 1.85]) b.box(s * (W - 0.02), 2.12, z, 0.07, 2.2, 0.1, RIB); for (const z of [-1.3, 0.5, 2.2]) b.box(s * (W + 0.01), 1.0, z, 0.04, 0.07, 0.12, AMBER, SHOWN);
     b.box(s * (W - 0.12), 0.72, -0.4, 0.1, 0.46, 1.5, DARK);
   }
   b.box(0, 2.12, 0.02, W * 2 - 0.1, 2.3, 4.3, BODY); b.box(0, 3.3, 0.02, W * 2 - 0.4, 0.1, 4.1, RIB);
@@ -36,7 +36,7 @@ function lorryParts(b) {
   b.box(0, 0.92, back - 0.14, W * 2 - 0.1, 0.42, 0.14, HOPPER); b.box(0, 1.16, back - 0.12, W * 2 - 0.04, 0.08, 0.2, DARK); b.quad([-W + 0.14, 0.9, 3.0], [W - 0.14, 0.9, 3.0], [W - 0.14, 2.5, 2.7], [-W + 0.14, 2.5, 2.7], shade(HOPPER, 0.7)); b.box(0, 0.95, 3.5, W * 2 - 0.3, 0.05, 1.1, shade(HOPPER, 0.8));
   // Stripes, tail lamps, and a lamp to work by.
   for (let i = 0; i < 8; i++) { const w = (W * 2 - 0.1) / 8, x = -W + 0.05 + (i + 0.5) * w; b.box(x, 0.8, back - 0.055, w, 0.14, 0.03, i % 2 ? RED : YELLOW, SHOWN); }
-  for (const s of [-1, 1]) { b.box(s * (W - 0.14), 1.4, back - 0.08, 0.16, 0.3, 0.12, c("#a63a34"), GLOWS); b.box(s * (W - 0.14), 2.66, 3.8, 0.14, 0.12, 0.06, c("#a63a34"), GLOWS); }
+  for (const s of [-1, 1]) { b.box(s * (W - 0.14), 1.4, back - 0.08, 0.16, 0.3, 0.12, TAIL, SHOWN); b.box(s * (W - 0.14), 2.66, 3.8, 0.14, 0.12, 0.06, TAIL, SHOWN); }
   b.box(0, 2.72, 3.82, 0.4, 0.1, 0.1, c("#fff3d6"), GLOWS);
 }
 
@@ -55,7 +55,7 @@ export function createRefuseLorry({ world, traffic, comers, show, material, cast
   const parts = builder(), wheel = builder(), lamp = builder(), rig = new THREE.Group(), solids = solidsOf(world);
   lorryParts(parts);
   for (const s of [-1, 1]) { const one = builder(); wheelParts(one, WHEEL); const g = one.geometry(), n = new THREE.Matrix4().makeTranslation(s * 1.02, 0, 0); g.applyMatrix4(n); const { position: p, normal, tint } = g.attributes, at = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)]; for (let i = 0; i < p.count; i += 3) wheel.tri(at(p, i), at(p, i + 1), at(p, i + 2), new THREE.Color().fromBufferAttribute(tint, i), 0, at(normal, i), at(normal, i + 1), at(normal, i + 2)); }
-  lamp.box(-0.7, 3.18, -LORRY.nose + 0.6, 0.24, 0.16, 0.16, AMBER, GLOWS); lamp.box(0.7, 3.18, -LORRY.nose + 0.6, 0.24, 0.16, 0.16, AMBER, GLOWS);
+  lamp.box(-0.7, 3.18, -LORRY.nose + 0.6, 0.24, 0.16, 0.16, AMBER, SHOWN); lamp.box(0.7, 3.18, -LORRY.nose + 0.6, 0.24, 0.16, 0.16, AMBER, SHOWN);
   const body = new THREE.Mesh(parts.geometry(), material), beacon = new THREE.Mesh(lamp.geometry(), material), wheels = AXLES.map(() => new THREE.Mesh(wheel.geometry(), material)), hang = new THREE.Group();
   hang.add(body, beacon); rig.add(hang, ...wheels); rig.visible = false; group.add(rig);
   for (const m of [body, beacon, ...wheels]) m.frustumCulled = false;
@@ -136,7 +136,7 @@ export function createRefuseLorry({ world, traffic, comers, show, material, cast
   return {
     get shapes() { return crew.shapes; },
     /** Where it is, as town.driving has the rest, or nothing. */
-    get driving() { return place && { ...place, bus: false, long: LORRY.nose, speed: traffic.lorry?.speed ?? 0, id: "lorry" }; },
+    get driving() { return place && { ...place, bus: false, long: LORRY.nose + 0.35, speed: traffic.lorry?.speed ?? 0, id: "lorry" }; },
     /** The lamp over the hopper. */
     get glows() { if (!place || !traffic.lorry?.slow) return []; const e = Math.sin(place.yaw), n = Math.cos(place.yaw); return [{ x: place.x - e * LORRY.rear, y: place.y - n * LORRY.rear, out: [-e, -n], half: 1.1, deep: 5, spread: 0.45, hue: "#fff0cf" }]; },
     move(dt, { at, seen, about: around }) {

@@ -27,7 +27,7 @@ export function createWorks({ world, doors, ...made }) {
       const { things } = who.p;
       things.load = "shovel";
       for (let n = 1; ; n++) {
-        for (let t = 0; t < 2.9;) { const down = smooth(t, 0, 0.55) * (1 - smooth(t, 0.95, 1.5)), up = smooth(t, 1.1, 1.7) * (1 - smooth(t, 2.0, 2.6)); things.swing = { down, up, side: 1 }; t += yield { face: one.yaw + 0.5 * up, lean: 0.25 + 0.4 * down, crouch: 0.1 + 0.12 * down, nod: 0.3 - 0.2 * up, look: false }; }
+        for (let t = 0; t < 2.9;) { const down = smooth(t, 0, 0.55) * (1 - smooth(t, 0.95, 1.5)), up = smooth(t, 1.1, 1.7) * (1 - smooth(t, 2.0, 2.6)); things.swing = { down, up, side: 1 }; t += yield { face: one.yaw + 0.5 * up, lean: 0.12 + 0.4 * down, crouch: 0.04 + 0.12 * down, nod: 0.3 - 0.2 * up, look: false }; }
         if (n % 6 === 0) { things.swing = { rest: 1 }; yield* stay(3 + Math.random() * 4, { face: one.yaw }); }
       }
     },

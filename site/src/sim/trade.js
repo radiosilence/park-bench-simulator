@@ -77,8 +77,8 @@ export function atWork(date, t, air = {}) {
 }
 /** Where they stand at each kind of works, as `on` along the way it looks and `off` to the left of that, `down` in a hole or `up` on the boards, and what each has to do. */
 const CREW = {
-  hole: [{ does: "digs", on: -0.5, off: 0.05, down: 0.52, faces: 0 }, { does: "minds", on: 0.7, off: 1.55, faces: 90 }],
-  trench: [{ does: "digs", on: -0.4, off: 0, down: 0.5, faces: 0 }, { does: "minds", on: 0.5, off: -1.2, faces: -90 }],
+  hole: [{ does: "digs", on: -0.5, off: 0.05, down: 0.32, faces: 0 }, { does: "minds", on: 0.7, off: 1.55, faces: 90 }],
+  trench: [{ does: "digs", on: -0.4, off: 0, down: 0.32, faces: 0 }, { does: "minds", on: 0.5, off: -1.2, faces: -90 }],
   skip: [{ does: "carries", on: 0.6, off: 1.45, faces: 90 }, { does: "sorts", on: -0.9, off: 1.35, faces: 90 }],
   scaffold: [{ does: "hammers", on: 0.7, off: 1.1, up: 2.7, faces: 180 }, { does: "foots", on: 1.75, off: -1.2, faces: 180 }],
 };
