@@ -150,7 +150,7 @@ export function kerbs(scene, walks) {
   const main = (x, y) => boxes.reduce((s, l) => (x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 ? Math.min(s, nearest([x, y], l.p)[0] - l.w / 2) : s), 20);
   /** The point of a kerb nearest to a place, with the kerb's own direction there, the road on its left. */
   const onKerb = (x, y) => { let best = null; for (const r of rings) for (let i = 0; i < r.length; i++) { const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length]; if (Math.min(ax, bx) > x + 6 || Math.max(ax, bx) < x - 6 || Math.min(ay, by) > y + 6 || Math.max(ay, by) < y - 6) continue; const [d, u, v, dx, dy] = nearest([x, y], [r[i], r[(i + 1) % r.length]]); if (!best || d < best.d) best = { d, x: u, y: v, dx, dy }; } return best; };
-  const paint = [], put = (p, w, more = {}) => { if (p.length > 1) paint.push({ p: p.map((q) => q.map(round)), w, ...more }); }, drops = [], drop = (at, half, kind, deep) => { if (at && at.d < 4 && drops.every((o) => Math.hypot(o.x - at.x, o.y - at.y) > (kind && !o.kind ? half + o.half : half * 0.8))) drops.push({ x: round(at.x), y: round(at.y), dx: Math.round(at.dx * 1e3) / 1e3, dy: Math.round(at.dy * 1e3) / 1e3, half, ...(kind ? { kind } : { deep }) }); };
+  const paint = [], put = (p, w, more = {}) => { if (p.length > 1) paint.push({ p: p.map((q) => q.map(round)), w, ...more }); }, drops = [], drop = (at, half, kind, over) => { if (at && at.d < 4 && drops.every((o) => Math.hypot(o.x - at.x, o.y - at.y) > (kind && !o.kind ? half + o.half : half * 0.8))) drops.push({ x: round(at.x), y: round(at.y), dx: Math.round(at.dx * 1e3) / 1e3, dy: Math.round(at.dy * 1e3) / 1e3, half, ...(kind ? { kind } : { over }) }); };
   const crossed = [...lit, ...zebras], across = (x, y, room) => crossed.some((p) => nearest([x, y], p)[0] < room);
   const shift = ([[ax, ay], [bx, by]], d) => { const l = Math.hypot(bx - ax, by - ay), u = (-(by - ay) / l) * d, v = ((bx - ax) / l) * d; return [[ax + u, ay + v], [bx + u, by + v]]; };
 
@@ -234,10 +234,14 @@ export function kerbs(scene, walks) {
   scene.kerbs = { rings: rings.map((r) => r.map((q) => q.map(round))), drops, paint };
   if (walks) scene.strolls = walks();
 
-  // The kerb comes down where something drives over the footway, which is paved `deep` metres back from it, and where people cross a side road.
-  for (const l of scene.lines) if (l.k === "service" && !roads.some((r) => r.p === l.p)) for (let i = 1; i < l.p.length; i++) {
-    const [p, q] = [l.p[i - 1], l.p[i]], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25), at = (k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n];
-    for (let k = 1; k <= n; k++) if (off(...at(k - 1)) < 0 !== off(...at(k)) < 0) drop(onKerb(...at(k)), round(l.w / 2 + 0.2), undefined, main(...at(k)) < 2 ? 6.5 : 2.6);
+  // The kerb comes down where something drives over the footway, which is paved along `over`, and where people cross a side road.
+  for (const l of scene.lines) if (l.k === "service" && !roads.some((r) => r.p === l.p)) for (let i = 1, s = 0; i < l.p.length; i++) {
+    const [p, q] = [l.p[i - 1], l.p[i]], long = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.ceil(long / 0.25), at = (k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n];
+    for (let k = 1; k <= n; k++) if (off(...at(k - 1)) < 0 !== off(...at(k)) < 0) {
+      const here = s + (long * k) / n, deep = main(...at(k)) < 2 ? 6.5 : 2.6, over = off(...at(k)) < 0 ? stretch(l.p, Math.max(0, here - deep), here) : stretch(l.p, here - 0.25, here + deep);
+      drop(onKerb(...at(k)), round(l.w / 2 + 0.2), undefined, over.map((o) => o.map(round)));
+    }
+    s += long;
   }
   for (const p of scene.strolls ?? []) for (let i = 1; i < p.length; i++) {
     const [a, b] = [p[i - 1], p[i]].map(([x, y]) => off(x, y));

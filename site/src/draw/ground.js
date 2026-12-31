@@ -76,7 +76,7 @@ function drawTown(world, canvas, x0, y0, span) {
   ctx.fillStyle = PAVING;
   for (const ring of rings) if (ring.length < 200 && near(ring, 5) && areaOf(ring) < 0 && areaOf(ring) > -160) { trace(ring, true); ctx.fill(); }
   ctx.lineCap = "butt";
-  for (const { x, y, dx, dy, half, kind, deep } of drops) if (!kind && near([[x, y]], 12)) stroke({ p: [[x + dy * 0.05, y - dx * 0.05], [x + dy * deep, y - dx * deep]] }, PAVING, half * 2 + 1);
+  for (const { x, y, half, over } of drops) if (over?.length > 1 && near([[x, y]], 12)) stroke({ p: over }, PAVING, half * 2 + 1);
 }
 
 const planTexture = (canvas) => {
