@@ -666,8 +666,16 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   /** A walk by way of some places, looking where it goes until it is nearly there. */
   function along(from, to, by) {
-    const way = new THREE.CatmullRomCurve3([from.position, ...by, to.position], false, "centripetal"), at = new THREE.Vector3(), on = new THREE.Vector3(), long = way.getLength(), turn = (a, b) => ((((b - a) % 360) + 540) % 360) - 180;
-    const walk = (k) => { const p = pose(way.getPointAt(ease(k), at).clone(), to.yaw, to.pitch, to.fov); way.getPointAt(Math.min(1, ease(k) + 1.1 / long), on).sub(p.position); const going = Math.hypot(on.x, on.z) > 0.05 ? Math.atan2(on.x, -on.z) / rad : to.yaw, starts = ease(k / 0.22), ends = ease((k - 0.62) / 0.38), a = from.yaw + turn(from.yaw, going) * starts; p.yaw = a + turn(a, to.yaw) * ends; p.pitch = from.pitch + (to.pitch - from.pitch) * ease(k); if (!calm) p.position.y += 0.018 * Math.sin(Math.PI * Math.min(1, k * 1.02)) * (Math.abs(Math.sin((ease(k) * long * Math.PI) / STRIDE)) - 0.5); return p; };
+    const way = new THREE.CatmullRomCurve3([from.position, ...by, to.position], false, "centripetal"), at = new THREE.Vector3(), long = way.getLength(), turn = (a, b) => ((((b - a) % 360) + 540) % 360) - 180, STEPS = 40;
+    // Which way it goes at each step, as a turn from the one before, and then evened out so that a bend is looked round and not snapped to.
+    const goes = [];
+    for (let i = 0; i <= STEPS; i++) { const p = way.getPointAt(i / STEPS), on = way.getPointAt(Math.min(1, i / STEPS + 1.1 / long)).sub(p), was = goes.at(-1) ?? from.yaw; goes.push(Math.hypot(on.x, on.z) > 0.25 ? was + turn(was, Math.atan2(on.x, -on.z) / rad) : was); }
+    const looks = goes.map((_, i) => { const some = goes.slice(Math.max(0, i - 6), i + 7); return some.reduce((sum, v) => sum + v, 0) / some.length; }), last = looks.at(-1) + turn(looks.at(-1), to.yaw);
+    const walk = (k) => {
+      const e = ease(k), i = Math.min(STEPS - 1, Math.floor(e * STEPS)), going = looks[i] + (looks[i + 1] - looks[i]) * (e * STEPS - i), yaw = from.yaw + (going - from.yaw) * ease(k / 0.3), p = pose(way.getPointAt(e, at).clone(), yaw + (last - yaw) * ease((k - 0.55) / 0.45), from.pitch + (to.pitch - from.pitch) * e, to.fov);
+      if (!calm) p.position.y += 0.018 * Math.sin(Math.PI * Math.min(1, k * 1.02)) * (Math.abs(Math.sin((e * long * Math.PI) / STRIDE)) - 0.5);
+      return p;
+    };
     walk.long = long;
     return walk;
   }
@@ -750,7 +758,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     mode = "moving";
     counter.carry(1);
     fly(from, to, strolls(path, 1.6), () => { mode = "foot"; counter.carry(0); if (counter.mine.length) sound?.play("served"); drawBag(); });
-    Object.assign(flight, { path: (k) => { counter.carry(ease(k / 0.12) * (1 - ease((k - 0.86) / 0.14))); return path(k); }, level: true });
+    Object.assign(flight, { path: (k) => { counter.carry(clamp(Math.min(k / 0.24, (1 - k) / 0.24), 0, 1)); return path(k); }, level: true });
     sound?.play("shuffle");
     drawBag();
   }
