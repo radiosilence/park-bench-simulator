@@ -8,15 +8,20 @@ const COLOURS = new Map([[FIGURES.coat, ["#3e5a78", "#4a6a8b"]], [FIGURES.stick,
 const PANELS = 8, WIDE = 0.52, HIGH = 0.6, HUB = HIGH + 0.18;
 const WILD = 11, EVERY = 9, LASTS = 2.6; // metres a second in a gust that turn one inside out, seconds in which that may happen to it once, and for how long
 
-/** The cloth of an umbrella about its hub, its panels of two colours by turns. */
-function cloth(colours) {
+const wood = (b, foot, top) => b.tube([[0, foot, 0, 0.012], [0, top, 0, 0.007]], new THREE.Color("#6b4a3a"), { sides: 6 });
+/** An umbrella about its hub, its panels of two colours by turns, with its pole after the `cloth` corners of those. */
+function whole(colours) {
   const b = builder(), [even, odd] = colours.map((h) => new THREE.Color(h));
   const at = (i, k) => { const a = (i / PANELS) * Math.PI * 2, r = WIDE * Math.sin(k * 1.25) / Math.sin(1.25); return [Math.cos(a) * r, 0.26 * Math.cos(k * 1.25) - 0.26, Math.sin(a) * r]; };
   for (let i = 0; i < PANELS; i++) for (let k = 0; k < 4; k++) { const c = i % 2 ? odd : even; b.quad(at(i, k / 4), at(i + 1, k / 4), at(i + 1, (k + 1) / 4), at(i, (k + 1) / 4), c); }
-  return b.geometry();
+  const cloth = b.corners;
+  wood(b, -0.12 - HUB, 0.06);
+  const g = b.geometry();
+  g.userData.cloth = cloth;
+  return g;
 }
-/** What it is held by. */
-function pole() { const b = builder(); b.tube([[0, -0.12, 0, 0.012], [0, HUB + 0.06, 0, 0.007]], new THREE.Color("#6b4a3a"), { sides: 6 }); return b.geometry(); }
+/** Its pole by itself, from the hand, for while the cloth is the other way out. */
+function pole() { const b = builder(); wood(b, -0.12, HUB + 0.06); return b.geometry(); }
 /** Whether an umbrella is inside out at a number of `seconds` in a wind with gusts of `gust` metres a second, for somebody who is `own` between 0 and 1. */
 export function turnsOut(seconds, gust, own) {
   const s = seconds + own * EVERY, n = Math.floor(s / EVERY), odds = Math.sin(n * 127.1 + own * 311.7) * 43758.5453;
@@ -31,7 +36,7 @@ export function createUmbrellas({ material, casts, sky, calm = false, of = (look
     want(p, want) {
       const wet = !!of(p.look) && !want.sit && !want.folds && !want.hands?.[0] && (sky()?.rain ?? 0) > 0.12;
       if (wet && !held.has(p)) {
-        const [mesh, stick] = [cloth(of(p.look)), pole()].map((shape) => { const m = casts.add(new THREE.Mesh(shape, material)); m.userData.moves = true; m.matrixAutoUpdate = m.frustumCulled = false; p.mesh.add(m); return m; });
+        const [mesh, stick] = [whole(of(p.look)), pole()].map((shape) => { const m = casts.add(new THREE.Mesh(shape, material)); m.userData.moves = true; m.matrixAutoUpdate = m.frustumCulled = false; p.mesh.add(m); return m; });
         held.set(p, { mesh, stick, open: 0, over: 0, time: 0, own: (held.size * 0.618 + 0.2) % 1 });
       }
       const h = held.get(p);
@@ -50,7 +55,8 @@ export function createUmbrellas({ material, casts, sky, calm = false, of = (look
       h.time += dt;
       // Over at once, and a while in being shaken out again.
       const { east, north, wind, gust = wind } = sky(), over = (h.over = clamp(h.over + (!calm && turnsOut(h.time, gust, h.own) ? dt * 6 : -dt * 2.5), 0, 1));
-      h.mesh.visible = h.stick.visible = h.open > 0.02;
+      h.mesh.visible = h.open > 0.02; h.stick.visible = h.mesh.visible && over > 0;
+      h.mesh.geometry.setDrawRange(0, over > 0 ? h.mesh.geometry.userData.cloth : Infinity);
       if (!h.mesh.visible) return;
       const { trunk, joints } = p.body, k = Math.min(0.5, wind * 0.04) * (1 - 1.6 * over), y = unit(add(add([0, 1, 0], [-east, 0, north], k), trunk.front, 0.08)), x = unit(cross(y, [0, 0, 1])), z = cross(x, y), s = (0.12 + 0.88 * h.open) * (1 - 0.2 * over), up = 1 - 1.9 * over, [a, b, c] = joints.hands[0];
       h.mesh.matrixWorldNeedsUpdate = h.stick.matrixWorldNeedsUpdate = true;
