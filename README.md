@@ -242,7 +242,7 @@ The clouds overhead are the ones whose shadows cross the grass: both read one ma
 softens and fades the shade and never moves its edge.
 
 In the town the wet shows the street upside down, drawn a second time at two fifths of the size; phones and the park make
-do with a rougher mirror. With reduced motion rain and snow thin out, gusts carry nothing about, single clouds are not
+do with a rougher mirror. The lamps of the traffic lights would be a pixel or two in it, so `draw/signals.js` adds taller ones on a layer that only that picture has (`ONLY_BELOW`). With reduced motion rain and snow thin out, gusts carry nothing about, single clouds are not
 told apart, and lightning is only heard. Otherwise lightning is a slow glow.
 
 Of those who go by, the ones with a hand free put up umbrellas (`draw/umbrellas.js`); nobody has a hood yet. The wind
