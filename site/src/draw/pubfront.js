@@ -23,7 +23,7 @@ export function pierced(quad4, holes, [s0, s1, h0, h1], d, colour, from = null, 
     wall(s, a, h0, h1); wall(a, a + hole.wide, h0, hole.sill);
     for (let i = 0; i < n; i++) {
       const [x0, x1] = [a + (hole.wide * i) / n, a + (hole.wide * (i + 1)) / n], [y0, y1] = [over(hole, x0), over(hole, x1)];
-      quad4([[x0, y0, d], [x1, y1, d], [x1, h1, d], [x0, h1, d]], colour);
+      if (y0 < h1 && y1 < h1) quad4([[x0, y0, d], [x1, y1, d], [x1, h1, d], [x0, h1, d]], colour);
       if (from !== null) quad4([[x0, y0, from], [x1, y1, from], [x1, y1, d], [x0, y0, d]], reveal);
     }
     if (from !== null) { for (const x of [a, a + hole.wide]) quad4([[x, hole.sill, from], [x, hole.sill, d], [x, hole.spring, d], [x, hole.spring, from]], reveal); if (hole.sill) quad4([[a, hole.sill, from], [a + hole.wide, hole.sill, from], [a + hole.wide, hole.sill, d], [a, hole.sill, d]], reveal); }

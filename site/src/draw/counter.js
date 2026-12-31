@@ -33,7 +33,7 @@ const LAMPLIT = /* glsl */ `
     lamp = vec4(vTint * mix(uWarm * mix(0.5, 0.66, smoothstep(-0.5, 0.6, n.y + 0.5 * n.z)), uWarm * vec3(1.06, 1.02, 0.96), lit) + vTint * fire * vec3(0.42, 0.17, 0.04), 1.0);
   }`;
 /** What takes a front away a grain at a time, so that whoever walks in never sees the painted window give way to the real one. */
-const FADES = /* glsl */ `if (uGone > 0.0 && 0.6 * hash21(floor(gl_FragCoord.xy / 2.0)) + 0.4 * noise2(vWorld.xy * 5.0 + vWorld.zz) < uGone * 1.02) discard;
+const FADES = /* glsl */ `if (uPart > 0.0 && 0.6 * hash21(floor(gl_FragCoord.xy / 2.0)) + 0.4 * noise2(vWorld.xy * 5.0 + vWorld.zz) < uPart * 1.02) discard;
 ${LAMPS}`;
 const FADE = 0.55, SWING = 1.75; // seconds that it takes, and how far round a door goes
 const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -48,7 +48,7 @@ export function createCounter(shop, who, { plate, material, ground, shut, calm =
   const group = new THREE.Group(), out = v3(dy, 0, dx), way = new THREE.Matrix4().makeBasis(v3(dx, 0, -dy), v3(0, 1, 0), out).setPosition(ax + dx * stairs, z, -(ay + dy * stairs)), tubes = out.clone().multiplyScalar(0.62).addScaledVector(v3(dx, 0, -dy), 0.3).add(v3(0, 0.72, 0)).normalize();
   const { lamps = [], warm, fire, leaves = [], seats = [], folk = [] } = room, glow = { value: new THREE.Vector4(0, 0, 0, 0) }, gone = { value: 0 };
   const indoors = solidMaterial({ ...plate, uTubes: { value: tubes }, uWarm: { value: v3(...(warm ?? [1, 1, 1])) }, uFire: glow, uLampsAt: { value: lamps.map((p) => v3(...p).applyMatrix4(way)) } }, lamps.length ? { marks: LAMPLIT.replace("LAMPS_HERE", lamps.length), settles: false, head: `uniform vec3 uWarm, uLampsAt[${lamps.length}]; uniform vec4 uFire;` } : { marks: ROOM, settles: false, head: "uniform vec3 uTubes;" });
-  const outside = shut.material, fading = solidMaterial({ ...plate, uGone: gone }, { marks: FADES, head: "uniform float uGone;" });
+  const outside = shut.material, fading = solidMaterial({ ...plate, uPart: gone }, { marks: FADES, head: "uniform float uPart;" });
   if (fire) { const p = v3(...fire).applyMatrix4(way); glow.value.set(p.x, p.y, p.z, 1); }
   group.applyMatrix4(way);
   const put = (shape, paint = indoors) => { const m = new THREE.Mesh(shape, paint); m.frustumCulled = false; m.renderOrder = 2; group.add(m); return m; }, add = (build) => { const b = builder(); build(b); return put(b.geometry()); };
@@ -141,7 +141,7 @@ export function createCounter(shop, who, { plate, material, ground, shut, calm =
   }
   const eyeNear = (seen) => { const [x, , d] = v3().copy(seen).applyMatrix4(back).toArray(), [u] = leaves[0].at; return Math.hypot(x - (u + leaves.at(-1).at[0]) / 2, d); };
   /** The front is all there again, or all gone. */
-  function settle() { const { to } = fade; fade = null; shut.material = outside; shut.visible = !to; group.visible = !!to; gone.value = to; }
+  function settle() { const { to } = fade; fade = null; Object.assign(shut, { material: outside, renderOrder: 0, visible: !to }); group.visible = !!to; gone.value = to; }
   return {
     group, shop, faces, eye,
     /** Whether there is an aisle to go up and down. */
@@ -159,7 +159,8 @@ export function createCounter(shop, who, { plate, material, ground, shut, calm =
       if (on === (group.visible && fade?.to !== 0)) return;
       if (on) { if (!staff) fitOut(); if (!group.visible) { reset(); gone.value = 0; doorsAt = 0; } }
       group.visible = shut.visible = true;
-      shut.material = fading;
+      // It goes over the room behind it for as long as there is any of it.
+      Object.assign(shut, { material: fading, renderOrder: 3 });
       fade = { to: on ? 1 : 0 };
       if (at_once) { gone.value = fade.to; settle(); }
     },

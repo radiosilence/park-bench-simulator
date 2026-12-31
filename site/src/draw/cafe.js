@@ -47,6 +47,8 @@ function furnish(b, shop, l, who) {
   const dome = till + (small ? 0.62 : 0.95), rolls = till + (small ? -0.72 : -1.0);
   // Three kinds of cake on stands, under covers that nobody would notice but for the light on them.
   can(dome, top, near - 0.26, 0.045, 0.07, CREAM); can(dome, top + 0.07, near - 0.26, 0.17, 0.014, CREAM, 26); for (let i = 0; i < 6; i++) { const a = i * 1.047; if (i !== 1) cake(b, at3(dome + Math.cos(a) * 0.075, top + 0.082, near - 0.26 + Math.sin(a) * 0.075).multiply(new THREE.Matrix4().makeRotationY(-a)), { paper: false }); } for (const [a, r] of [[0.9, 0.172], [2.5, 0.172]]) b.quad([dome + Math.cos(a) * r, top + 0.09, near - 0.26 + Math.sin(a) * r], [dome + Math.cos(a + 0.12) * r, top + 0.09, near - 0.26 + Math.sin(a + 0.12) * r], [dome + Math.cos(a + 0.1) * r * 0.86, top + 0.24, near - 0.26 + Math.sin(a + 0.1) * r * 0.86], [dome + Math.cos(a) * r * 0.86, top + 0.24, near - 0.26 + Math.sin(a) * r * 0.86], c("#fbfdf8"), PRINT);
+  // The cover over it, as its edges and the light on them.
+  for (const turn of [0.35, 1.92]) b.tube(Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI, r = 0.165 * Math.cos(a); return [dome + r * Math.cos(turn), top + 0.086 + 0.2 * Math.sin(a) ** 0.7, near - 0.26 + r * Math.sin(turn), 0.0022]; }), c("#e6efec"), { sides: 5 });
   b.add(new THREE.SphereGeometry(0.016, 10, 8), PLY, at3(dome, top + 0.3, near - 0.26));
   // Rolls kept warm under a lamp.
   box(rolls - 0.2, rolls + 0.2, top, top + 0.05, near - 0.06, far + 0.06, STEEL); for (const s of [-1, 1]) box(rolls + s * 0.19 - 0.01, rolls + s * 0.19 + 0.01, top, top + 0.42, far + 0.09, far + 0.07, STEEL); box(rolls - 0.21, rolls + 0.21, top + 0.42, top + 0.46, near - 0.1, far + 0.06, STEEL); box(rolls - 0.17, rolls + 0.17, top + 0.405, top + 0.42, near - 0.18, far + 0.14, c("#ffb95c"), PRINT); for (let i = 0; i < 6; i++) roll(b, at3(rolls - 0.12 + (i % 3) * 0.12, top + 0.05, near - 0.16 - Math.floor(i / 3) * 0.15), { paper: false });
@@ -94,7 +96,7 @@ export function cafe(shop, l, who) {
     },
     goods: { coffee: (b) => paperCup(b), cuppa: (b) => cuppa(b), roll: (b) => roll(b), cake: (b) => cake(b) },
     seats: [{ words: "Sit in the window", at: [place, LEDGE + 0.25, -0.3], eye: [place, FLOOR + 1.36, -0.8], bearing: 180, pitch: -10, rests: [place - 0.02, LEDGE + 0.002, -0.3], along: [0.14, 0] }],
-    folk: x === undefined ? [] : [{ name: "someone", look: staffOf({ ...READERS[who % READERS.length], short: false }), sit: { at: [x + 0.53, FLOOR + 0.545, z], yaw: -Math.PI / 2, stand: [x + 0.12, z] }, has: "cuppa", rest: [x + 0.12, TABLE, z + 0.12], mate: [x - 0.1, TABLE, z] }],
+    folk: x === undefined ? [] : [{ name: "someone", look: staffOf({ ...READERS[who % READERS.length], short: false }), sit: { at: [x + 0.53, FLOOR + 0.545, z], yaw: -Math.PI / 2, tucks: 0.6, stand: [x + 0.12, z] }, has: "cuppa", rest: [x + 0.12, TABLE, z + 0.12], mate: [x - 0.1, TABLE, z] }],
     staff: staffOf(LOOKS[who % LOOKS.length], { dress: apron }), hum: true,
   };
 }

@@ -189,7 +189,7 @@ export function pub(shop, l) {
     staff: staffOf({ ...DOLLY, short: false }),
     folk: REGULARS.map(({ look, chair: seat, mate, ...one }) => ({
       ...one, look: staffOf({ ...look, short: false }),
-      ...(seat && (([x, z, bearing]) => { const yaw = turned(bearing), low = seat[0] === 2 ? 0.02 : 0; return { sit: { at: [x + Math.sin(yaw) * 0.02, SEAT + low, z - Math.cos(yaw) * 0.02], yaw, stand: [x + Math.sin(yaw) * 0.42, z - Math.cos(yaw) * 0.42] } }; })(chairAt(...seat))),
+      ...(seat && (([x, z, bearing]) => { const yaw = turned(bearing), low = seat[0] === 2 ? 0.02 : 0; return { sit: { at: [x + Math.sin(yaw) * 0.02, SEAT + low, z - Math.cos(yaw) * 0.02], yaw, tucks: low ? null : 0.6, stand: [x + Math.sin(yaw) * 0.42, z - Math.cos(yaw) * 0.42] } }; })(chairAt(...seat))),
       ...(one.at && { stand: one.at, yaw: turned(one.bearing) }), mate,
     })),
     dog: { build: dog, at: [13.1, FLOOR + 0.05, -2.35], turn: 1.2 },

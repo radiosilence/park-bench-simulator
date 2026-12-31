@@ -437,6 +437,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       tag.classList.toggle("right", out && !left);
       const x = out ? (left ? half + 24 : wide - half - 24) : clamp(((spot.x + 1) / 2) * wide, half + 6, wide - half - 6), y = out ? tall * 0.6 : clamp(((1 - spot.y) / 2) * tall, 74, tall - 14) - 22;
       tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      return out ? null : { tag, x, y };
     };
     stage.camera.updateMatrixWorld();
     if (does) { put($("tag-foot"), does.words); $("tag-foot").disabled = !does.act; }
@@ -772,17 +773,27 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** The labels over what there is at the counter. */
   function hangGoods(hang) {
     const counter = mode === "foot" && !flight && !still && !setting ? foot.in : null, kinds = counter ? stock(counter) : [];
-    const aside = { left: 0, right: 0 };
+    const aside = { left: 0, right: 0 }, up = [];
     goods.forEach((tag, i) => {
       const kind = kinds[i];
       if (kind) { put(tag.firstChild, W.SHOPS[counter.shop.room].sells[kind]); tag.dataset.kind = kind; }
-      hang(tag, !!kind && (counter.helps(kind) || counter.near) && counter.sat === null, () => spot.copy(counter.at(kind)));
+      const hung = hang(tag, !!kind && (counter.helps(kind) || counter.near) && counter.sat === null, () => spot.copy(counter.at(kind)));
       if (!kind) return;
       // Those that are off to the same side stand one over the other, and none calls from behind.
       const side = ["left", "right"].find((s) => tag.classList.contains(s)), behind = !!side && apart.z > -0.05;
       tag.classList.toggle("quiet", behind);
       tag.style.translate = side && !behind ? `0 ${-46 * aside[side]++}px` : "";
+      if (hung) up.push(hung);
     });
+    // Two that would cover each other stand one over the other, the nearer to the floor first.
+    const clear = [];
+    for (const { tag, x, y } of up.sort((a, b) => b.y - a.y)) {
+      const w = tag.offsetWidth + 6, h = tag.offsetHeight + 3;
+      let at = y;
+      for (const o of clear) if (Math.abs(o.x - x) < (o.w + w) / 2 && at > o.y - h && at - h < o.y) at = o.y - h;
+      clear.push({ x, y: at, w });
+      if (at !== y) tag.style.translate = `0 ${(at - y).toFixed(1)}px`;
+    }
     places.forEach((tag, i) => {
       const seat = counter?.seats[i], up = !!seat && counter.sat !== null;
       if (seat) { put(tag.firstChild, up ? W.SHOPS[counter.shop.room].stands : seat.words); put(tag.lastChild, up ? "S" : `${kinds.length + i + 1}`); }
@@ -818,7 +829,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** Moves whoever is on foot, and lets the afternoon go on as it does on a bench. */
   function walkOn(dt) {
     // At a counter there is nowhere to walk to but back out.
-    if (foot.in && !foot.in.aisle && pushed("s", "ArrowDown")) return foot.in.sat === null ? goOut() : sitIn(null);
+    if (foot.in && !foot.in.aisle && pushed("s", "ArrowDown")) { if (foot.in.sat === null) goOut(); return; }
     if (foot.in) isIn(dt, foot.in);
     if (mode !== "foot" || !foot || flight) return;
     const t = thumb(), stands = foot.in ? 0 : 1, ahead = stands * clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = stands * clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = foot.in ? [] : movers();
@@ -860,7 +871,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
   /** Listens to whoever is in there, hears the bells of a pub, and is seen out when it shuts. */
   function isIn(dt, shop) {
-    const words = W.SHOPS[shop.shop.room], now = rung(shop);
+    const words = W.SHOPS[shop.shop.room], now = rung(shop), had = shop.mine.map(({ kind }) => kind).join();
+    if (had !== foot.had) { foot.had = had; drawBag(); }
     if (now !== foot.rung) { foot.rung = now; if (now) { sound?.play("lastbell", { twice: now === "time" }); say(words[now], READ); foot.chat = 14; } }
     if (!isLit(shop.shop, afternoon.clock(state.t))) {
       if (foot.leaves === null) { foot.leaves = 5; say(words.closing ?? W.COUNTER.closing, READ); } else if ((foot.leaves -= dt) < 0 && !shop.busy && !shop.supping) goOut("");
@@ -1580,7 +1592,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     put($("done"), aiming || empty ? "Never mind" : "Done");
     $("back").classList.toggle("held", held === "peek");
     $("toke").disabled = !handsFree();
-    $("swig").disabled = sups ? !!flight || foot.in.supping : !handsFree();
+    $("swig").disabled = sups ? !!flight : !handsFree();
     $("open").disabled = !ready;
     $("up").disabled = !(ready || (up && !flight && settled !== null));
     put($("up").firstChild, up ? "Sit" : W.FOOT.up);
@@ -2096,6 +2108,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode === "up" && key === "Home") { ev.preventDefault(); return face(0); }
     if (mode === "up" && MOVES[key]) { ev.preventDefault(); if (setting) letGo(); pressed.add(key); return; }
     if (mode === "foot") {
+      if (foot.in && foot.in.sat !== null && (key === "s" || key === "ArrowDown")) { ev.preventDefault(); if (!ev.repeat) sitIn(null); return; }
       if (key === "w" && foot.in?.seats.length) { ev.preventDefault(); if (!ev.repeat) supHere(); return; }
       if (WALKS.includes(key)) { ev.preventDefault(); if (setting) letGo(); pressed.add(key); return; }
       if (ev.repeat) return;
