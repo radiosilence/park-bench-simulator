@@ -13,7 +13,7 @@ export const inkOn = (hex) => { const { r, g, b } = c(hex); return r * 0.3 + g *
 /** Somebody at work. `dress` puts on what they wear for it, and `draw` what they have on their head. */
 export const staffOf = ({ manner, head, ...look }, { dress, draw } = {}) => ({
   coat: "#e9e2cf", shoes: "#2b3238", skirt: 0.84, short: true, open: false, extra: FACE_BONES, ...look,
-  manner: { speed: 1.35, cycle: 1.0, arms: 0.3, tall: 1, lean: 0.02, curious: 0.5, ...manner }, head: { ...head, moves: true, draw },
+  manner: { speed: 1.35, cycle: 1.0, arms: 0.3, tall: 1, lean: 0.02, curious: 0.5, ...manner }, head: { ...head, moves: true, draw: draw ?? head?.draw },
   dress(s, p) { dress?.(s, p, manner?.build ?? 1); dressFace(s, look); },
   things: () => ({ glad: 0 }),
   carry(b, dt, { smiles = 0.4 }, t) { t.glad += (smiles - t.glad) * Math.min(1, dt * 5); drawFace(b, t.glad); },

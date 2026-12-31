@@ -253,10 +253,10 @@ test("the door of a shop is at its front, and can be walked up to", () => {
   for (const door of catford.doors) {
     const shop = catford.shops.find((s) => s.room === door.does && Math.hypot(s.door.x - door.x, s.door.y - door.y) < 1), a = (door.f * Math.PI) / 180;
     assert.ok(shop && COUNTERS[shop.room]);
-    assert.ok(shop.hours?.always || (isLit(shop, 900) && isLit(shop, shop.room === "chicken" ? 1500 : 1300) && !isLit(shop, 1700)), "open late, and not all night");
+    assert.ok(shop.hours?.always || (isLit(shop, 900) && isLit(shop, { chicken: 1500, cafe: 1080 }[shop.room] ?? 1300) && !isLit(shop, 1700)), "open late, and not all night");
     for (const far of [0.4, 0.8, 1.6, 2.2]) {
       const at = { x: door.x + Math.sin(a) * far, y: door.y + Math.cos(a) * far };
-      assert.ok(roomFor(solids.catford, at.x, at.y, WIDE), `${far} m in front of ${shop.sign.says[0][0]} (${door.x}, ${door.y}) facing ${door.f}`);
+      assert.ok(roomFor(solids.catford, at.x, at.y, WIDE), `${far} m in front of ${shop.sign.says?.[0][0] ?? shop.trade} (${door.x}, ${door.y}) facing ${door.f}`);
       assert.equal(doorBy(catford, at, door.f + 180), door);
     }
   }

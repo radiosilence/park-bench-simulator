@@ -35,7 +35,7 @@ export const SHOPS = [
   { at: [968, 985], trade: "parcels", known: "photo", sign: { on: "#2a2d31", says: [["WE SHIP TO", WHITE], ["NIGERIA", "#b4e89a"]], sub: [["AND THE REST OF THE WORLD", WHITE]] }, front: BLACK, piers: WHITE, open: "glass", panes: 2, door: 1, sill: 0.3, goods: ["#6fbf5a", "#d9a765", "#e9e4d6"] },
   { at: [968, 979.5], trade: "shisha lounge", known: "photo", sign: { on: BLACK, says: [["SHISHA", WHITE, 1.2]] }, front: BLACK, open: "shutter", metal: "#33373b" },
   { at: [968, 974.5], trade: "butcher", known: "photo", sign: { on: BLACK, says: [["DAMSON HALAL MARKET", WHITE, 0.8]] }, front: BLACK, piers: WHITE, open: "glass", panes: 3, door: 2, sill: 0.5, goods: G.fruit, awning: { on: "#2f3337" } },
-  { at: [968, 968.5], trade: "cafe", known: "photo", sign: { on: BLACK, says: [["STIR CAFE", WHITE, 1.25]], lit: 1 }, front: BLACK, piers: WHITE, open: "glass", panes: 4, door: 2, sill: 0.35, goods: G.cakes, awning: { on: "#2f3337", says: [["CAPPUCCINO  LATTE  MOCHA  PANINI  SALAD", WHITE]] } },
+  { at: [968, 968.5], trade: "cafe", known: "photo", enter: "cafe", sign: { on: BLACK, says: [["STIR CAFE", WHITE, 1.25]], lit: 1 }, front: BLACK, piers: WHITE, open: "glass", panes: 4, door: 2, sill: 0.35, goods: G.cakes, awning: { on: "#2f3337", says: [["CAPPUCCINO  LATTE  MOCHA  PANINI  SALAD", WHITE]] } },
   { at: [969, 951], trade: "restaurant", known: "photo", sign: { on: BLACK, says: [["TASTE", "#f0c23a"], ["SOLE", WHITE], ["GOOD", "#e8823a"]], sub: [["FUSION OF FLAVOURS", WHITE]] }, front: "#2b2622", open: "glass", panes: 3, door: 2, sill: 0.4, goods: ["#8f5fa0", "#4fa08f", "#d9a441"] },
   { at: [968, 945.5], trade: "kebabs", known: "photo", sign: { on: "#d0302c", says: [["LEWISHAM ZEST KEBAB", WHITE]], slant: 0.16 }, strip: { on: "#6f6a34", says: [["KEBABS  BURGERS  CHICKEN", WHITE]] }, front: "#c8302a", open: "shutter", metal: "#39436a" },
   { at: [968, 940], trade: "restaurant", known: "photo", sign: { on: "#2b4a94", says: [["ANNAPURNA", WHITE]] }, strip: { on: "#2f55a8", says: [["INDIAN RESTAURANT", WHITE]] }, front: "#f0ece2", open: "wall", door: 0.2, timber: "#a8663a", boards: [{ u: 0.48, up: 1.55, wide: 0.72, high: 1.3, on: "#6a4632", glass: 1 }, { u: 0.68, up: 1.55, wide: 0.72, high: 1.3, on: "#6a4632", glass: 1 }, { u: 0.88, up: 1.55, wide: 0.72, high: 1.3, on: "#6a4632", glass: 1 }] },
@@ -64,7 +64,7 @@ export const SHOPS = [
   { at: [908, 843], trade: "groceries", known: "photo", enter: 1, glow: "#ffe6bc", sign: { on: "#2a2d31", says: [["EUROPEAN MARKET", WHITE]], badge: "7" }, strip: { on: "#f2d02c", says: [["OPEN 7 DAYS A WEEK", BLACK]] }, front: "#e6c42a", entry: { wide: 1.7, on: "#33393e", door: "#e6e3da" }, open: "glass", panes: 4, door: 1, sill: 0.66, brick: 1, shelves: 4, goods: [...G.tins, "#8a5fb0", "#e6d06a", "#4f9a6a", "#d96a9a"], boards: [{ u: 0.335, up: 1.52, wide: 1.26, high: 1.62, on: "#e9e4d6", food: ["parcels", "parcels"], across: 1, lit: 1 }], hang: { u: 0.225, up: 3.62, wide: 0.6, high: 0.8, on: BLACK, says: [["7", WHITE]] } },
   { at: [908, 835.5], trade: "dry cleaners", known: "photo", sign: { on: "#222528", says: [["CATFOLD", GOLD, 1.5]], sub: [["DRY CLEANERS", GOLD]], lamps: 4 }, front: "#26292c", open: "shutter", metal: "#9a8fb0", mural: ["#232a4a", "#f6f1e6", "#eda24a", "#6fa8d6", "#e58f86", "#8f83c4", "#f0c9b4", "#5fb0a8"], hang: { u: 0.62, up: 4.85, wide: 0.95, high: 0.75, on: "#222528", says: [["CATFOLD", GOLD], ["DRY CLEANERS", GOLD]] } },
   { at: [908, 831], trade: "barber", known: "photo", sign: { on: "#efece4", says: [["GOOD 'N' MANE", "#c0302c", 1.2]] }, front: "#25292c", entry: { wide: 1.35, on: "#3f454b", door: "#1f2225" }, open: "glass", panes: 2, door: 1, sill: 0.45, goods: ["#e9e4d6", "#33373b"] },
-  { at: [908, 826.5], trade: "coffee", known: "photo", sign: { on: "#202326" }, front: "#22262a", open: "glass", panes: 2, door: 1, sill: 0.55, awning: { on: "#26292d", says: [["SWERVESMITHS", WHITE]], size: 0.19, reach: 0.75 } },
+  { at: [908, 826.5], trade: "coffee", known: "photo", enter: "cafe", sign: { on: "#202326" }, front: "#22262a", open: "glass", panes: 2, door: 1, sill: 0.55, awning: { on: "#26292d", says: [["SWERVESMITHS", WHITE]], size: 0.19, reach: 0.75 } },
   { at: [908, 826.5], side: [917.7, 826.3], trade: "coffee", known: "photo", sign: { on: "#202326" }, front: "#22262a", open: "glass", panes: 2, door: 9, sill: 0.55 },
 ];
 
@@ -98,10 +98,10 @@ const LATE = /OPEN ALL NIGHT|OFF LICENCE|WINE/;
 export function doors(scene) {
   for (const shop of scene.shops) if (shop.open === "glass" && !shop.room && [shop.sign, shop.strip].some((s) => [...(s?.says ?? []), ...(s?.sub ?? [])].some(([words]) => LATE.test(words)))) shop.enter = "grocer";
   for (const shop of scene.shops) if (shop.enter) {
-    const { wall: [ax, ay, bx, by], entry, panes, door } = shop, l = Math.hypot(bx - ax, by - ay), [dx, dy] = [(bx - ax) / l, (by - ay) / l], from = 0.2 + (entry?.wide ?? 0), s = from + ((door + 0.5) / panes) * (l - 0.2 - from), out = 0.6;
-    shop.door = { pane: door, x: Math.round((ax + dx * s + dy * out) * 100) / 100, y: Math.round((ay + dy * s - dx * out) * 100) / 100, f: (Math.round((Math.atan2(-dy, dx) * 180) / Math.PI) + 360) % 360 };
+    const { wall: [ax, ay, bx, by], entry, panes, door, doorway } = shop, l = Math.hypot(bx - ax, by - ay), [dx, dy] = [(bx - ax) / l, (by - ay) / l], from = 0.2 + (entry?.wide ?? 0), s = doorway ?? from + ((door + 0.5) / panes) * (l - 0.2 - from), out = 0.6;
+    shop.door = { ...(doorway ? { s } : { pane: door }), x: Math.round((ax + dx * s + dy * out) * 100) / 100, y: Math.round((ay + dy * s - dx * out) * 100) / 100, f: (Math.round((Math.atan2(-dy, dx) * 180) / Math.PI) + 360) % 360 };
     // One with a counter to be served at has a door on foot, which looks the other way.
     if (shop.enter !== 1) { shop.room = shop.enter; (scene.doors ??= []).push({ x: Math.round((ax + dx * s + dy * 0.2) * 100) / 100, y: Math.round((ay + dy * s - dx * 0.2) * 100) / 100, f: (shop.door.f + 180) % 360, does: shop.room }); }
-    delete shop.enter;
+    delete shop.enter; delete shop.doorway;
   }
 }

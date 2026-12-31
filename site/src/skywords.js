@@ -58,6 +58,13 @@ export const WET = {
   choc: "You're soaked. The foil's keeping the chocolate drier than you.",
   lolly: "You're soaked. The lolly's had worse.",
   cuppa: "You're soaked. The tea's getting deeper, and it isn't getting any stronger.",
+  pint: "You're soaked. The pint's fuller than it was, and it isn't a better pint.",
+  half: "You're soaked, and the half's on its way to being a pint.",
+  short: "You're soaked. They'd charge you for that much water in it, some places.",
+  soda: "You're soaked. The ice has made friends with the rain.",
+  nuts: "You're soaked. The nuts have gone soft on you.",
+  roll: "You're soaked. The roll's more of a sponge.",
+  cake: "You're soaked, and there's a puddle on the icing.",
   none: "You're soaked. It's found the way in at the collar.",
 };
 export const WET_FIRST = "Nothing counts till you've dried off, or stopped minding.";
@@ -84,6 +91,13 @@ export const DAMP_COLD = {
   choc: "The wet's got through your trousers. Chocolate only helps the top half.",
   lolly: "The wet's got through your trousers. You're having a lolly on a wet bench, and nobody made you.",
   cuppa: "The wet's got through your trousers. The tea's doing what it can from the other end.",
+  pint: "The wet's got through your trousers. You didn't spill any, so that's not what it is.",
+  half: "The wet's got through your trousers. Half a drink's no match for a whole bench.",
+  short: "The wet's got through your trousers. The whisky's only going downhill as far as the belt.",
+  soda: "The wet's got through your trousers, and you're drinking ice.",
+  nuts: "The wet's got through your trousers. The nuts are bone dry, and you envy them.",
+  roll: "The wet's got through your trousers. The roll's warm, for what it's worth to them.",
+  cake: "The wet's got through your trousers. Cake's good, but it isn't a cushion.",
   none: "The wet's got through your trousers. You've been to beaches that were drier.",
 };
 export const SPENT_DAMP = "That's all a can can do about the bench. They're only for drinking now.";
@@ -102,7 +116,7 @@ export const STOPPED = { town: "The rain's stopped. The pavement smells of penni
 /** Settling in, where there is something to be said for it. */
 export const SETTLED = { dry: "Settled, and dry. You can hear it not landing on you.", rain: "Settled, in the wet.", damp: "Settled, on a damp bench.", still: "Settled. There's no sun to lose, so nothing's going to move you but you." };
 /** What was finished out in the rain with it running down their neck, and a doze with no sun to wake up to. */
-export const DONE_WET = { orange: "Orange finished. Most of the juice was rain.", tea: "Tea finished. It took a while to get to the bottom of, with the rain topping it up.", coffee: "Coffee finished. The cup went soft before you did.", wings: "Wings finished. You drink the last of the chips.", burger: "Burger finished. The bun went first.", pop: "Pop finished. It lasted longer than you'd think, with the rain helping.", crisps: "Crisps finished. The last few were more of a soup.", choc: "Chocolate finished. The rain couldn't get at it, and you could.", lolly: "Lolly finished. You couldn't say how much of that was rain.", cuppa: "Tea finished. It rained in it the whole way down, and it was still tea.", doze: "You wake up wet through. It turns out you can sleep in anything." };
+export const DONE_WET = { orange: "Orange finished. Most of the juice was rain.", tea: "Tea finished. It took a while to get to the bottom of, with the rain topping it up.", coffee: "Coffee finished. The cup went soft before you did.", wings: "Wings finished. You drink the last of the chips.", burger: "Burger finished. The bun went first.", pop: "Pop finished. It lasted longer than you'd think, with the rain helping.", crisps: "Crisps finished. The last few were more of a soup.", choc: "Chocolate finished. The rain couldn't get at it, and you could.", lolly: "Lolly finished. You couldn't say how much of that was rain.", cuppa: "Tea finished. It rained in it the whole way down, and it was still tea.", doze: "You wake up wet through. It turns out you can sleep in anything.", pint: "Pint finished. It took longer than it should have, with the refills.", half: "Half finished. It rained you another quarter.", short: "Whisky and water finished. You didn't ask for the water.", soda: "Cola finished. The last of it was mostly weather.", nuts: "Nuts finished. The last few were more like beans.", roll: "Roll finished. You drank the end of it.", cake: "Cake finished. It ended up as pudding." };
 export const DOZED = "You wake up with the brim of your hat printed on your nose, and nothing's changed. Lovely.";
 
 export const SHUFFLED = {

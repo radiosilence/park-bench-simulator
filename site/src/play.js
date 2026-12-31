@@ -8,15 +8,16 @@ import { createRound, satThrough } from "./sim/round.js";
 import { planDay, dice } from "./sim/plan.js";
 import { bestRoute } from "./sim/route.js";
 import { lightAt } from "./sim/shade.js";
-import { THINGS, KINDS, FARES, ALL, stockOf, COUNTERS, RULES, SETTLE, PACE, BACK, AHEAD, TWIG, CAN, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
+import { THINGS, KINDS, FARES, ALL, stockOf, COUNTERS, RULES, SETTLE, PACE, BACK, AHEAD, TWIG, CAN, unitsOf, CHILL, DAMP, STORY, CLUES as CLUE_COUNT } from "./sim/things.js";
 import { EATEN } from "./draw/hands.js";
+import { SERVED } from "./draw/glass.js";
 import { createStage } from "./draw/stage.js";
 import { groundAlong } from "./draw/twig.js";
 import { present, sameDay } from "./afternoons.js";
 import { layNames } from "./draw/lettering.js";
 import { createNames } from "./draw/names.js";
 import { ICONS } from "./icons.js";
-import { isLit, closed } from "./sim/hours.js";
+import { called, isLit, closed } from "./sim/hours.js";
 import { NOVEL, FOOTBALL, KNITTING, DOZE, CLUES, BOOK } from "./reading.js";
 import * as W from "./words.js";
 import * as S from "./skywords.js";
@@ -49,7 +50,7 @@ import { lineOf } from "./regularwords.js";
 import { WET, regular, regularOf } from "./sim/regulars.js";
 
 const $ = (id) => document.getElementById(id);
-const rad = Math.PI / 180, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, ease = (k) => k * k * (3 - 2 * k);
+const rad = Math.PI / 180, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const REACH = 9; // metres a twig can be thrown
 const GLIMPSE = 4.5; // seconds that a tap shows another time for
 
@@ -188,7 +189,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (!round.has(kind)) return;
     if (state.out && ALL[kind].endless) return nip(kind);
     if (state.out?.kind === kind) return packUp();
-    const begun = !!state.bag[kind], noted = state.log.length;
+    const begun = state.bag[kind]?.done > 0, noted = state.log.length;
     round.takeOut(kind);
     line = -1;
     sound?.play(kind);
@@ -221,10 +222,11 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   function nip(kind) {
     if (!handsFree() || hands.drinking) return;
     const { out } = state, mine = out?.kind === kind;
-    const cup = kind === "coffee" ? (mine ? out : state.bag.coffee) : null, left = cup ? 1 - cup.done / cup.minutes : mine ? 1 - out.done / out.minutes : kind === "coffee" ? 1 : 0.8;
+    const cup = kind === "coffee" || SERVED.includes(kind) ? (mine ? out : state.bag[kind]) : null, left = cup ? 1 - cup.done / cup.minutes : mine ? 1 - out.done / out.minutes : kind === "coffee" ? 1 : 0.8;
     hands.swig(kind, { left, loose: !mine, cosy: (kind === "coffee" || kind === "cuppa") && chilly() }, (what) => {
       if (what !== "drunk") return;
       sound?.play(EATEN.includes(kind) ? "bite" : "swig");
+      if (SERVED.includes(kind)) return tastes(kind);
       if (kind !== "coffee") return say(any(W.EATS[kind] ?? (kind === "tea" ? W.SIPS : W.BITS)));
       const hot = round.heat(temp()) ?? 1;
       // The last of it has its own words, which come with the end of anything.
@@ -232,6 +234,16 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       drawBag();
     });
     sound?.play("lift");
+  }
+  /** A mouthful of what came from the pub or a cafe goes down, wherever that is. Returns how much is left, from 0 to 1. */
+  function tastes(kind) {
+    const before = state.units, thing = round.sup(kind);
+    if (!thing) return 0;
+    const left = 1 - thing.done / thing.minutes, first = state.units > before && !recall("counted");
+    if (first) remember("counted", 1);
+    if (left > 0.001) { say(first ? W.UNITS_IN(kind, unitsOf(kind)) : any(W.EATS[kind] ?? W.COFFEE.hot), first ? READ : 0); heard = state.log.length; }
+    drawBag();
+    return left > 0.001 ? left : 0;
   }
   /** A pull at the can, which is opened first if it has to be. */
   function swig() {
@@ -425,6 +437,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       tag.classList.toggle("right", out && !left);
       const x = out ? (left ? half + 24 : wide - half - 24) : clamp(((spot.x + 1) / 2) * wide, half + 6, wide - half - 6), y = out ? tall * 0.6 : clamp(((1 - spot.y) / 2) * tall, 74, tall - 14) - 22;
       tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      return out ? null : { tag, x, y };
     };
     stage.camera.updateMatrixWorld();
     if (does) { put($("tag-foot"), does.words); $("tag-foot").disabled = !does.act; }
@@ -572,7 +585,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       mode = "seat";
       settleBirds({ waiting, from: march?.ends });
       march = null;
-      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}${there ? W.JOINED(there) : ""}${waiting ? ` ${byId[waiting].name} was here first.` : ""}${bought.size ? W.COUNTER.warm([...bought].map((k) => (W.NAMES[k] ?? k).toLowerCase())) : ""}`, 3000);
+      const inBag = [...bought].filter((k) => !FARES.includes(k) || round.has(k));
+      say(`${seatName(state.seat)}.${round.cat() ? " There's a cat on it, asleep." : ""}${there ? W.JOINED(there) : ""}${waiting ? ` ${byId[waiting].name} was here first.` : ""}${inBag.length ? W.COUNTER.warm(inBag.map((k) => (W.NAMES[k] ?? k).toLowerCase())) : ""}`, 3000);
       bought.clear();
       react();
       drawBag();
@@ -632,20 +646,41 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   const solids = solidsOf(world), STRIDE = 0.72, AWAY = 14; // metres to a step, and how far somebody goes before those about them hear of it
   const counters = stage.town?.counters ?? [];
   const stock = (counter) => stockOf(counter.shop.room, afternoon.dateAt(state.t).m), small = () => afternoon.wall(state.t) < 300;
+  /** What has been called in a pub by now, and whether a place still lets anybody in. */
+  const rung = (c) => (c.bell ? called(c.shop, afternoon.clock(state.t)) : null), opens = (c) => { const t = afternoon.clock(state.t); return isLit(c.shop, t) && closed(c.shop, t) < 0.3 && rung(c) !== "time"; };
   /** What there is to do at each of the scene's `doors`: { words, act }. */
-  const DOINGS = new Map((world.doors ?? []).map((door) => [door, counters.find(({ shop }) => shop.room === door.does && Math.hypot(shop.door.x - door.x, shop.door.y - door.y) < 1)]).filter(([, c]) => c).map(([door, c]) => [door, { words: W.SHOPS[c.shop.room].go, act: () => goIn(c), open: () => { const t = afternoon.clock(state.t); return isLit(c.shop, t) && closed(c.shop, t) < 0.3; }, shut: () => W.COUNTER.shut(W.spokenTime(c.shop.hours.opens)) }]));
+  const DOINGS = new Map((world.doors ?? []).map((door) => [door, counters.find(({ shop }) => shop.room === door.does && Math.hypot(shop.door.x - door.x, shop.door.y - door.y) < 1)]).filter(([, c]) => c).map(([door, c]) => [door, { words: W.SHOPS[c.shop.room].go, act: () => goIn(c), open: () => { return opens(c); }, shut: () => rung(c) === "time" && isLit(c.shop, afternoon.clock(state.t)) ? W.SHOPS[c.shop.room].shut : W.COUNTER.shut(W.spokenTime(c.shop.hours.opens)) }]));
   const gossip = new Set(); // what whoever is behind a counter has said already
   hands.lights(recall("lighter", 0));
   const bought = new Set(); // what has been had over a counter since somebody last sat down
-  $("goods").innerHTML = counters.length ? [...Array(Math.max(...counters.map((c) => stock(c).length)))].map((_, i) => `<button class="tag" type="button" hidden><b></b><kbd>${i + 1}</kbd></button>`).join("") : "";
-  const goods = [...$("goods").children];
+  $("goods").innerHTML = counters.length ? [...Array(Math.max(...counters.map((c) => stock(c).length)))].map((_, i) => `<button class="tag" type="button" hidden><b></b><kbd>${i + 1}</kbd></button>`).join("") + [...Array(Math.max(...counters.map((c) => c.seats.length)))].map(() => '<button class="tag" type="button" data-seat hidden><b></b><kbd></kbd></button>').join("") : "";
+  const goods = [...$("goods").children].filter((b) => !b.hasAttribute("data-seat")), places = [...$("goods").querySelectorAll("[data-seat]")];
   /** The way between the pavement and the counter, which is by the door. */
-  function through(from, to, { shop: { door }, eye }, inwards) {
+  function through(from, to, counter, inwards) {
+    const { shop: { door }, eye } = counter;
+    if (counter.way) return along(from, to, inwards ? [new THREE.Vector3(door.x, from.position.y, -door.y), ...counter.way] : [...counter.way].reverse().concat(new THREE.Vector3(door.x, to.position.y, -door.y)));
     const sill = new THREE.Vector3(door.x, 0, -door.y), step = sill.clone().lerp(eye, 0.45), out = inwards ? from.position : to.position;
     sill.y = out.y; step.y = out.y + 0.04;
     const way = new THREE.CatmullRomCurve3(inwards ? [from.position, sill, step, to.position] : [from.position, step, sill, to.position], false, "centripetal"), at = new THREE.Vector3();
     return (k) => { const p = between(from, to, ease(k)); p.position.copy(way.getPoint(ease(k), at)); return p; };
   }
+  /** A walk by way of some places, looking where it goes until it is nearly there. */
+  function along(from, to, by) {
+    const way = new THREE.CatmullRomCurve3([from.position, ...by, to.position], false, "centripetal"), at = new THREE.Vector3(), long = way.getLength(), turn = (a, b) => ((((b - a) % 360) + 540) % 360) - 180, STEPS = 40;
+    // Which way it goes at each step, as a turn from the one before, and then evened out so that a bend is looked round and not snapped to.
+    const goes = [];
+    for (let i = 0; i <= STEPS; i++) { const p = way.getPointAt(i / STEPS), on = way.getPointAt(Math.min(1, i / STEPS + 1.1 / long)).sub(p), was = goes.at(-1) ?? from.yaw; goes.push(Math.hypot(on.x, on.z) > 0.25 ? was + turn(was, Math.atan2(on.x, -on.z) / rad) : was); }
+    const looks = goes.map((_, i) => { const some = goes.slice(Math.max(0, i - 6), i + 7); return some.reduce((sum, v) => sum + v, 0) / some.length; }), last = looks.at(-1) + turn(looks.at(-1), to.yaw);
+    const walk = (k) => {
+      const e = ease(k), i = Math.min(STEPS - 1, Math.floor(e * STEPS)), going = looks[i] + (looks[i + 1] - looks[i]) * (e * STEPS - i), yaw = from.yaw + (going - from.yaw) * ease(k / 0.3), p = pose(way.getPointAt(e, at).clone(), yaw + (last - yaw) * ease((k - 0.55) / 0.45), from.pitch + (to.pitch - from.pitch) * e, to.fov);
+      if (!calm) p.position.y += 0.018 * Math.sin(Math.PI * Math.min(1, k * 1.02)) * (Math.abs(Math.sin((e * long * Math.PI) / STRIDE)) - 0.5);
+      return p;
+    };
+    walk.long = long;
+    return walk;
+  }
+  /** How long somebody takes over a walk indoors, who is in no hurry. */
+  const strolls = (path, least) => Math.max(least, 0.6 + path.long / 1.7);
   /** In at the door of a shop and up to its counter. Whoever is on foot stays where they are as far as the street and the afternoon know. */
   function goIn(counter, seconds = 1.7) {
     if (mode !== "foot" || flight || foot.in) return;
@@ -654,25 +689,26 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     pressed.clear();
     print.classList.remove("handy");
     foot.place(door.x, door.y);
-    foot.chat = 16;
-    Object.assign(foot, { in: counter, does: null, by: null, yaw: counter.faces, pitch: -8, turn: 0, bob: 0, sway: 0, hint: 0 });
+    foot.chat = counter.hum ? 9 : 16;
+    Object.assign(foot, { in: counter, rung: rung(counter), leaves: null, does: null, by: null, yaw: counter.faces, pitch: -8, turn: 0, bob: 0, sway: 0, hint: 0 });
     $("note").hidden = true;
-    counter.show(true);
-    sound?.play(counter.aisle ? "chime" : "bell");
+    counter.show(true, calm || seconds < 0.1);
+    sound?.play(counter.bell ? "door" : counter.aisle ? "chime" : "bell");
     mode = "moving";
     say("");
-    const to = footed();
-    fly(from, to, seconds, () => { mode = "foot"; say(greeting(counter, words), READ); drawBag(); });
-    Object.assign(flight, { path: through(from, to, counter, true), level: true });
+    const to = footed(), path = through(from, to, counter, true);
+    fly(from, to, path.long && seconds > 0.1 ? strolls(path, seconds) : seconds, () => { mode = "foot"; say(greeting(counter, words), READ); drawBag(); });
+    Object.assign(flight, { path, level: true });
     drawBag();
   }
   /** What is said to somebody who has come in: how it goes to whoever has never been in one, and to anybody else what they usually have, or that it is good to see somebody. */
-  function greeting({ aisle }, words) {
+  function greeting({ aisle, seats }, words) {
+    if (seats.length) { const known = recall("sat"); remember("sat", 1); return `${any(words.hello)}${known ? "" : ` ${W.COUNTER.table}`}`; }
     const first = !recall(aisle ? "helped" : "served"), hello = words.late && small() ? any(words.late) : words.usual?.[recall("usual")] && Math.random() < 0.7 ? words.usual[recall("usual")] : first ? words.hello[0] : any(words.hello);
     return first ? `${hello} ${aisle ? W.COUNTER.aisle[phone ? "finger" : "mouse"] : W.COUNTER.how}` : hello;
   }
-  /** Back out of the door, facing the street. */
-  function goOut() {
+  /** Back out of the door, facing the street. What is left in front of them comes too, unless it is all gone. */
+  function goOut(said) {
     if (mode !== "foot" || flight || !foot.in) return;
     const from = footed(), counter = foot.in;
     letGo();
@@ -681,49 +717,97 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     print.classList.remove("handy");
     Object.assign(foot, { in: null, yaw: counter.faces + 180, pitch: -4, turn: 0 });
     mode = "moving";
-    say(any(W.SHOPS[counter.shop.room].bye));
-    sound?.play(counter.aisle ? "chime" : "bell");
-    const to = footed();
-    fly(from, to, 1.5 + 0.2 * from.position.distanceTo(to.position), () => { counter.show(false); mode = "foot"; drawBag(); });
-    Object.assign(flight, { path: through(from, to, counter, false), level: true });
+    const words = W.SHOPS[counter.shop.room];
+    if (typeof said !== "string") say(counter.mine.length ? words.keep : any(words.bye));
+    sound?.play(counter.bell ? "door" : counter.aisle ? "chime" : "bell");
+    const to = footed(), path = through(from, to, counter, false), least = 1.5 + 0.2 * from.position.distanceTo(to.position);
+    fly(from, to, path.long ? strolls(path, least) : least, () => { counter.show(false); mode = "foot"; drawBag(); });
+    Object.assign(flight, { path, level: true });
     drawBag();
   }
   /** Is outside at once, for whatever else happens next. */
-  function stepOut() { for (const c of counters) c.show(false); if (foot?.in) Object.assign(foot, { yaw: foot.in.faces, in: null }); }
+  function stepOut() { for (const c of counters) c.show(false, true); if (foot?.in) Object.assign(foot, { yaw: foot.in.faces, in: null }); }
   /** Asks for something at the counter. It is in the bag from then on, though it takes whoever is serving a moment to bring it. */
   function askFor(kind) {
     const counter = foot?.in;
-    if (mode !== "foot" || flight || !counter || !kind) return;
-    const words = W.SHOPS[counter.shop.room], again = bought.has(kind) || (FARES.includes(kind) && round.has(kind)), colour = kind === "lighter" ? recall("lighter", 0) + 1 : 0;
+    if (mode !== "foot" || flight || !counter || !kind || counter.sat !== null) return;
+    const words = W.SHOPS[counter.shop.room];
+    if (rung(counter) === "time") return say(words.after);
+    const again = bought.has(kind) || (FARES.includes(kind) && round.has(kind)), colour = kind === "lighter" ? recall("lighter", 0) + 1 : 0;
     if (!round.fetch(kind)) return;
     heard = state.log.length;
     bought.add(kind);
-    if (counter.aisle) { remember("helped", 1); remember("usual", kind); } else remember("served", 1);
+    if (counter.aisle) { remember("helped", 1); remember("usual", kind); } else if (!counter.seats.length) remember("served", 1);
     if (colour) { remember("lighter", colour); hands.lights(colour); }
     sound?.play("button");
     foot.chat = 11;
     if (!counter.busy && !counter.helps(kind)) say(any(words.soon));
-    counter.ask(kind, ({ last, many }) => { sound?.play("served"); if (counter.aisle) sound?.play("beep"); if (last && foot?.in === counter && mode === "foot") say(many > 1 ? `${words.lot} ${W.COUNTER.lot}` : `${(again ? words.more : words.here)[kind]} ${W.COUNTER.bagged(again)}`); }, colour);
+    if (counter.seats.length) sound?.play({ pint: "pours", half: "pours", short: "clink", soda: "clink", coffee: "steam", cuppa: "tea" }[kind] ?? "lift");
+    counter.ask(kind, ({ last, many }) => { sound?.play("served"); if (counter.aisle) sound?.play("beep"); drawBag(); if (last && foot?.in === counter && mode === "foot") say(counter.seats.length ? (again ? words.more : words.here)[kind] : many > 1 ? `${words.lot} ${W.COUNTER.lot}` : `${(again ? words.more : words.here)[kind]} ${W.COUNTER.bagged(again)}`); }, colour);
     store();
+  }
+  /** Sits down at one of the tables with whatever they have, or goes back to the counter with nothing. */
+  function sitIn(i) {
+    const counter = foot?.in;
+    if (mode !== "foot" || flight || !counter?.seats.length || counter.busy || counter.supping || (i === null) === (counter.sat === null)) return;
+    const from = footed();
+    pressed.clear();
+    const { bearing, pitch } = counter.sits(i), high = Math.max(from.position.y, counter.eye.y);
+    Object.assign(foot, { yaw: counter.faces + bearing, pitch, turn: 0 });
+    const to = footed(), out = new THREE.Vector3(Math.sin((counter.faces + 180) * rad), 0, -Math.cos((counter.faces + 180) * rad)), by = [0.35, 0.72].map((k) => { const p = from.position.clone().lerp(to.position, k).addScaledVector(out, 0.5 * Math.min(1, from.position.distanceTo(to.position) / 3)); p.y = high; return p; }), path = along(from, to, by);
+    mode = "moving";
+    counter.carry(1);
+    fly(from, to, strolls(path, 1.6), () => { mode = "foot"; counter.carry(0); if (counter.mine.length) sound?.play("served"); drawBag(); });
+    Object.assign(flight, { path: (k) => { counter.carry(clamp(Math.min(k / 0.24, (1 - k) / 0.24), 0, 1)); return path(k); }, level: true });
+    sound?.play("shuffle");
+    drawBag();
+  }
+  /** A mouthful of one of the things in front of them, or of the last that they asked for. */
+  function supHere(kind = foot?.in?.mine[0]?.kind) {
+    if (mode !== "foot" || flight || !kind || foot.in.supping) return;
+    if (foot.in.sup(kind, () => { sound?.play(EATEN.includes(kind) ? "bite" : "swig"); return tastes(kind); })) sound?.play("lift");
+    drawBag();
+  }
+  /** What of theirs is at a place on the picture. */
+  function mineAt({ x, y }) {
+    const near = (kind) => { spot.copy(foot.in.place(kind)).project(stage.camera); return spot.z < 1 ? Math.hypot(((spot.x + 1) / 2) * print.clientWidth - x, ((1 - spot.y) / 2) * print.clientHeight - y) : Infinity; };
+    return foot.in.mine.map(({ kind }) => [near(kind), kind]).filter(([far]) => far < print.clientHeight * 0.13).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
   }
   /** What is on offer at a place on the picture, in pixels: taking hold of the thing itself is as good as its label. */
   function goodAt({ x, y }) {
+    if (foot.in.sat !== null) return null;
     const near = (kind) => { spot.copy(foot.in.at(kind)).project(stage.camera); return spot.z < 1 ? Math.hypot(((spot.x + 1) / 2) * print.clientWidth - x, ((1 - spot.y) / 2) * print.clientHeight - y) : Infinity; };
     return stock(foot.in).map((kind) => [near(kind), kind]).filter(([far]) => far < print.clientHeight * 0.12).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
   }
   /** The labels over what there is at the counter. */
   function hangGoods(hang) {
     const counter = mode === "foot" && !flight && !still && !setting ? foot.in : null, kinds = counter ? stock(counter) : [];
-    const aside = { left: 0, right: 0 };
+    const aside = { left: 0, right: 0 }, up = [];
     goods.forEach((tag, i) => {
       const kind = kinds[i];
       if (kind) { put(tag.firstChild, W.SHOPS[counter.shop.room].sells[kind]); tag.dataset.kind = kind; }
-      hang(tag, !!kind && (counter.helps(kind) || counter.near), () => spot.copy(counter.at(kind)));
+      const hung = hang(tag, !!kind && (counter.helps(kind) || counter.near) && counter.sat === null, () => spot.copy(counter.at(kind)));
       if (!kind) return;
       // Those that are off to the same side stand one over the other, and none calls from behind.
       const side = ["left", "right"].find((s) => tag.classList.contains(s)), behind = !!side && apart.z > -0.05;
       tag.classList.toggle("quiet", behind);
       tag.style.translate = side && !behind ? `0 ${-46 * aside[side]++}px` : "";
+      if (hung) up.push(hung);
+    });
+    // Two that would cover each other stand one over the other, the nearer to the floor first.
+    const clear = [];
+    for (const { tag, x, y } of up.sort((a, b) => b.y - a.y)) {
+      const w = tag.offsetWidth + 6, h = tag.offsetHeight + 3;
+      let at = y;
+      for (const o of clear) if (Math.abs(o.x - x) < (o.w + w) / 2 && at > o.y - h && at - h < o.y) at = o.y - h;
+      clear.push({ x, y: at, w });
+      if (at !== y) tag.style.translate = `0 ${(at - y).toFixed(1)}px`;
+    }
+    places.forEach((tag, i) => {
+      const seat = counter?.seats[i], up = !!seat && counter.sat !== null;
+      if (seat) { put(tag.firstChild, up ? W.SHOPS[counter.shop.room].stands : seat.words); put(tag.lastChild, up ? "S" : `${kinds.length + i + 1}`); }
+      hang(tag, !!seat && !counter.busy && (!up || !i), () => (up ? spot.set(counter.eye.x, counter.eye.y - 0.35, counter.eye.z).addScaledVector(stage.camera.getWorldDirection(apart), -1).setY(counter.eye.y) : spot.copy(seat.at)));
+      if (seat) tag.style.translate = !up && ["left", "right"].some((s) => tag.classList.contains(s)) ? `0 ${92 + 46 * i}px` : "";
     });
   }
   const pushed = (...keys) => (keys.some((k) => pressed.has(k)) ? 1 : 0), WALKS = ["w", "a", "s", "d", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Shift"];
@@ -754,7 +838,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** Moves whoever is on foot, and lets the afternoon go on as it does on a bench. */
   function walkOn(dt) {
     // At a counter there is nowhere to walk to but back out.
-    if (foot.in && !foot.in.aisle && pushed("s", "ArrowDown")) return goOut();
+    if (foot.in && !foot.in.aisle && pushed("s", "ArrowDown")) { if (foot.in.sat === null) goOut(); return; }
+    if (foot.in) isIn(dt, foot.in);
+    if (mode !== "foot" || !foot || flight) return;
     const t = thumb(), stands = foot.in ? 0 : 1, ahead = stands * clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1), right = stands * clamp(pushed("d") - pushed("a") + (t?.right ?? 0), -1, 1), about1 = foot.in ? [] : movers();
     drawStick(t);
     if (foot.in?.aisle && upAisle(dt, clamp(pushed("w", "ArrowUp") - pushed("s", "ArrowDown") + (t?.ahead ?? 0), -1, 1))) return goOut();
@@ -792,12 +878,27 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     unbidden = false;
     if (performance.now() - storedAt > 2000) { storedAt = performance.now(); store(); }
   }
-  /** Walks up and down a shop that has an aisle, and listens to whoever works there. Says so when somebody walks back out of the door. */
+  /** Listens to whoever is in there, hears the bells of a pub, and is seen out when it shuts. */
+  function isIn(dt, shop) {
+    const words = W.SHOPS[shop.shop.room], now = rung(shop), had = shop.mine.map(({ kind }) => kind).join();
+    if (had !== foot.had) { foot.had = had; drawBag(); }
+    if (now !== foot.rung) { foot.rung = now; if (now) { sound?.play("lastbell", { twice: now === "time" }); say(words[now], READ); foot.chat = 14; } }
+    if (!isLit(shop.shop, afternoon.clock(state.t))) {
+      if (foot.leaves === null) { foot.leaves = 9; say(words.closing ?? W.COUNTER.closing, READ); } else if ((foot.leaves -= dt) < 0 && !shop.busy && !shop.supping) goOut("");
+      return;
+    }
+    if (!words.chat || shop.busy || shop.supping || (foot.chat -= dt) > 0) return;
+    foot.chat = 17 + Math.random() * 12;
+    const lines = small() && words.small ? [...words.small, ...words.chat] : words.chat, fresh = lines.filter((l) => !gossip.has(l)), line = any(fresh.length ? fresh : lines);
+    if (!fresh.length) for (const l of lines) gossip.delete(l);
+    gossip.add(line);
+    say(line, READ);
+  }
+  /** Walks up and down a shop that has an aisle. Says so when somebody walks back out of the door. */
   function upAisle(dt, ahead) {
-    const shop = foot.in, words = W.SHOPS[shop.shop.room], facing = Math.cos((foot.yaw - shop.faces) * rad) < -0.2 ? -1 : 1, trod = Math.floor(shop.far / STRIDE);
+    const shop = foot.in, facing = Math.cos((foot.yaw - shop.faces) * rad) < -0.2 ? -1 : 1, trod = Math.floor(shop.far / STRIDE);
     if (trod !== foot.trod) { foot.trod = trod; sound?.play("step"); }
     if (!drag && !thumbs.size) shop.turn(dt, foot);
-    if (!shop.busy && (foot.chat -= dt) < 0) { foot.chat = 17 + Math.random() * 12; const lines = small() ? [...words.small, ...words.chat] : words.chat, fresh = lines.filter((l) => !gossip.has(l)); if (!fresh.length) gossip.clear(); const line = any(fresh.length ? fresh : lines); gossip.add(line); say(line, READ); }
     return shop.stroll(dt, ahead * facing);
   }
   /** Goes over a fence that is low enough, from sim/over.js. As far as the walk that is kept knows, they are already on the other side. */
@@ -849,7 +950,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   /** The mouse looks round by itself once the picture has been clicked. Everything can be done without. */
   function takeMouse() { if (!still) Promise.resolve(print.requestPointerLock?.()).catch(() => {}); }
   function unlock() { thumbs.clear(); drawStick(null); if (document.pointerLockElement === print) document.exitPointerLock(); }
-  listen($("goods"), "click", (ev) => { askFor(ev.target.closest("button")?.dataset.kind); print.focus({ preventScroll: true }); });
+  listen($("goods"), "click", (ev) => { const b = ev.target.closest("button"); if (b?.hasAttribute("data-seat")) sitIn(foot?.in?.sat === null ? places.indexOf(b) : null); else askFor(b?.dataset.kind); print.focus({ preventScroll: true }); });
   listen($("outside"), "click", () => { goOut(); print.focus({ preventScroll: true }); });
   listen($("tag-foot"), "click", () => { foot?.does?.act(); print.focus({ preventScroll: true }); });
 
@@ -1426,7 +1527,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
   }
 
   // --- the margin
-  $("bag").innerHTML = [...FARES, ...KINDS].map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b></b><span></span></button>`).concat([["roll", "rollup"], ["speaker", "speaker"], ["feed", "peanut"]].map(([errand, icon]) => `<button type="button" data-errand="${errand}">${ICONS[icon]}<b>${W.ERRANDS[errand]}</b><span></span></button>`)).join("");
+  $("bag").innerHTML = [...FARES, ...KINDS].map((k) => `<button type="button" data-kind="${k}">${ICONS[k]}<b></b><span></span></button>`).concat([["rollup", "rollup"], ["speaker", "speaker"], ["feed", "peanut"]].map(([errand, icon]) => `<button type="button" data-errand="${errand}">${ICONS[icon]}<b>${W.ERRANDS[errand]}</b><span></span></button>`)).join("");
   const bagButtons = Object.fromEntries([...$("bag").children].map((b) => [b.dataset.kind ?? b.dataset.errand, b]));
   for (const [id, icon] of [["swig", "lager"], ["toke", "rollup"], ["open", "bag"], ["high", "high"]]) if (!$(id).querySelector("svg")) $(id).insertAdjacentHTML("afterbegin", ICONS[icon]);
   /** Opens the bag over the foot of the picture, or closes it. It closes by itself once something has been chosen. */
@@ -1487,17 +1588,20 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (thing) b.setAttribute("aria-label", W.BAG.left(words, Math.ceil(thing.minutes - thing.done))); else b.removeAttribute("aria-label");
     }
     const s = hands.smoking, rolls = W.ROLLUP.names[s?.lit ? "toke" : s ? "relight" : "roll"];
-    for (const el of [bagButtons.roll, $("toke")]) put(el.querySelector("b"), rolls);
+    for (const el of [bagButtons.rollup, $("toke")]) put(el.querySelector("b"), rolls);
     bagButtons.speaker.className = box.out ? "out" : "";
-    for (const errand of ["roll", "speaker", "feed"]) bagButtons[errand].disabled = !handsFree();
+    for (const errand of ["rollup", "speaker", "feed"]) bagButtons[errand].disabled = !handsFree();
     // The buttons are whatever there is to do about how things are, and otherwise the bag and a way to get up.
+    const mine = !up && foot?.in?.mine[0]?.kind, sups = !!mine;
+    if ($("swig").dataset.kind !== (mine || "lager")) { $("swig").dataset.kind = mine || "lager"; $("swig").querySelector("svg").outerHTML = ICONS[mine || "lager"]; put($("swig").querySelector("b"), W.HANDS[mine || "lager"]); }
     const now = up ? "up" : foot ? "foot" : feeding ? "feeding" : aiming || empty ? "aiming" : asleep ? "asleep" : "rest", rest = now === "rest";
-    const shown = { foods: now === "feeding", done: now === "feeding" || now === "aiming", back: now === "asleep", wake: now === "asleep", swig: rest && !!state.can?.left, toke: rest && !!s, open: rest, up: rest || (up && walks()), high: rest || up || now === "foot", outside: !!foot?.in && !up }, was = document.activeElement;
+    const shown = { foods: now === "feeding", done: now === "feeding" || now === "aiming", back: now === "asleep", wake: now === "asleep", swig: (rest && !!state.can?.left) || sups, toke: rest && !!s, open: rest, up: rest || (up && walks()), high: rest || up || now === "foot", outside: !!foot?.in && !up }, was = document.activeElement;
     for (const [id, on] of Object.entries(shown)) $(id).hidden = !on;
     if (was?.closest("#moves") && !was.getClientRects().length) print.focus({ preventScroll: true });
     put($("done"), aiming || empty ? "Never mind" : "Done");
     $("back").classList.toggle("held", held === "peek");
-    $("swig").disabled = $("toke").disabled = !handsFree();
+    $("toke").disabled = !handsFree();
+    $("swig").disabled = sups ? !!flight : !handsFree();
     $("open").disabled = !ready;
     $("up").disabled = !(ready || (up && !flight && settled !== null));
     put($("up").firstChild, up ? "Sit" : W.FOOT.up);
@@ -1517,16 +1621,16 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     $("units").textContent = state.units ? W.unitWords(state.units) : "";
     better = sunnier();
     $("compass").hidden = mode !== "up" || params.has("bare");
-    print.setAttribute("aria-label", mode === "up" ? W.VIEW.above : foot?.in ? W.VIEW.counter : foot ? W.VIEW.foot : W.VIEW.bench);
+    print.setAttribute("aria-label", mode === "up" ? W.VIEW.above : foot?.in ? W.VIEW[foot.in.seats.length ? "table" : "counter"] : foot ? W.VIEW.foot : W.VIEW.bench);
     $("round").hidden = !rest || !ready || !twoWay(seat()) || params.has("bare");
     put($("round").firstChild, seat().kind === "table" ? "Other side" : "Turn round");
     $("scrap").hidden = !solving || state.out?.kind !== "crossword" || mode !== "seat";
     if (!hands.drinking) { things.show(state.out?.kind, state.out ? state.out.done / state.out.minutes : 1); things.can(state.can ? state.can.left / CAN.ml : null); }
   }
-  const errands = { roll: smoke, speaker: () => (box.out ? showDeck() : speaker()), feed: () => feed(true) };
+  const errands = { rollup: smoke, speaker: () => (box.out ? showDeck() : speaker()), feed: () => feed(true) };
   listen($("open"), "click", (ev) => bag(undefined, ev.detail === 0));
   listen($("bag"), "click", (ev) => { const b = ev.target.closest("button"); if (!b) return; bag(false); if (b.dataset.kind) takeOut(b.dataset.kind); else errands[b.dataset.errand](); });
-  listen($("swig"), "click", swig);
+  listen($("swig"), "click", () => { if (foot?.in) { supHere(); print.focus({ preventScroll: true }); } else swig(); });
   listen($("toke"), "click", smoke);
   listen($("tag-end"), "click", shuffle);
   $("tag-dog").textContent = W.ASK.dog.yes;
@@ -1547,7 +1651,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     return { picture: canvas, t: state.t, seat: state.seat, night: dark() };
   }
 
-  const doneWords = (kind) => { const is = round.feel(), wet = state.cold ? state.wet : is === "rain" && state.peace > 0; return (wet && S.DONE_WET[kind]) || (state.cold && !state.wet && W.DONE_COLD[kind]) || (kind === "doze" && is === "dark" ? N.DOZED : kind === "doze" && is !== "sun" && is !== "leaves" ? S.DOZED : W.DONE[kind]); };
+  const doneWords = (kind) => { if (foot?.in) return W.DONE[kind]; const is = round.feel(), wet = state.cold ? state.wet : is === "rain" && state.peace > 0; return (wet && S.DONE_WET[kind]) || (state.cold && !state.wet && W.DONE_COLD[kind]) || (kind === "doze" && is === "dark" ? N.DOZED : kind === "doze" && is !== "sun" && is !== "leaves" ? S.DOZED : W.DONE[kind]); };
   /** What has made it comfortable again. */
   const warmWords = ({ wet, is, by }) => is === "dark" && !wet ? (state.cool > 0 && round.fresh() ? W.WARM : N.WARM[by ?? "none"]) : is !== "rain" && !wet && state.log.findLast((e) => e.type === "cold")?.damp ? (round.damp || state.paper ? W.WARM : S.WARM.bench) : S.WARM[is === "rain" ? (round.fresh() && state.cool > 0 ? "can" : "soaked") : wet && (is === "sun" || is === "leaves") ? "sun" : is === "dry" ? "dry" : is !== "cloud" ? null : wet ? "dried" : "cloud"] ?? W.WARM;
   /** Tells the player what has happened since it was last asked. */
@@ -1562,7 +1666,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         else cut(e.kind === "chapter" ? NOVEL[book % NOVEL.length].at(-1) : words);
         if (e.kind === "chapter") remember("book", book + 1);
         if (e.kind !== "doze") snap(ALL[e.kind].minutes);
-        jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${clockAt(e.t)}`);
+        if (!foot) jot(e.seat, `${W.NAMES[e.kind].toLowerCase()} till ${clockAt(e.t)}`);
         sound?.play("done");
       }
       if (e.type === "packed" && e.why === "early") cut(W.PACKED[e.kind]);
@@ -1937,7 +2041,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     // A release outside the window may never arrive.
     if (drag && ev.pointerType === "mouse" && !(ev.buttons & drag.mask)) drag = null;
     if (mode === "up" && !drag && ev.pointerType === "mouse") { const i = ev.target.closest("button") ? null : benchAt(ev); print.classList.toggle("handy", i !== null); if (i !== null && i !== chosen) choose(i, true); }
-    if (mode === "foot" && foot.in && !drag && ev.pointerType === "mouse") print.classList.toggle("handy", !ev.target.closest("button") && !!goodAt(where(ev)));
+    if (mode === "foot" && foot.in && !drag && ev.pointerType === "mouse") print.classList.toggle("handy", !ev.target.closest("button") && !!(mineAt(where(ev)) ?? goodAt(where(ev))));
     if (mode === "seat" && !drag && !aiming && ev.pointerType === "mouse") { touching = (!feeding && !empty && under(ev)) || null; print.classList.toggle("handy", !!touching); }
     if (drag?.two) {
       if (!fingers.has(ev.pointerId) || mode !== "up") return;
@@ -2013,11 +2117,13 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (mode === "up" && key === "Home") { ev.preventDefault(); return face(0); }
     if (mode === "up" && MOVES[key]) { ev.preventDefault(); if (setting) letGo(); pressed.add(key); return; }
     if (mode === "foot") {
+      if (foot.in && foot.in.sat !== null && (key === "s" || key === "ArrowDown")) { ev.preventDefault(); if (!ev.repeat) sitIn(null); return; }
+      if (key === "w" && foot.in?.seats.length) { ev.preventDefault(); if (!ev.repeat) supHere(); return; }
       if (WALKS.includes(key)) { ev.preventDefault(); if (setting) letGo(); pressed.add(key); return; }
       if (ev.repeat) return;
-      if (foot.in && key >= "1" && key <= "9") { askFor(stock(foot.in)[key - 1]); return ev.preventDefault(); }
+      if (foot.in && key >= "1" && key <= "9") { const kinds = stock(foot.in); if (+key > kinds.length) { if (foot.in.sat === null && foot.in.seats[key - 1 - kinds.length]) sitIn(key - 1 - kinds.length); } else askFor(kinds[key - 1]); return ev.preventDefault(); }
       const act = { h: goUp, e: grip, u: () => (foot.in ? goOut() : foot.does?.act()), c: () => clock(), j: () => listen1(), k: skip, v: louder }[key];
-      if (act) act(); else if (key === "Enter" && !onButton) foot.does?.act(); else if (key === " " && !onButton) { if (foot.fence) climb(foot.fence); } else if (key === "Escape" && setting) letGo(true); else if (key === "Escape" && foot.in) goOut(); else if (key === "Escape" && empty) { empty.since = null; letFly(ev.timeStamp); } else return;
+      if (act) act(); else if (key === "Enter" && !onButton) foot.does?.act(); else if (key === " " && !onButton) { if (foot.fence) climb(foot.fence); } else if (key === "Escape" && setting) letGo(true); else if (key === "Escape" && foot.in) { if (foot.in.sat === null) goOut(); else sitIn(null); } else if (key === "Escape" && empty) { empty.since = null; letFly(ev.timeStamp); } else return;
       return ev.preventDefault();
     }
     if (ARROWS[key]) { ev.preventDefault(); if (mode === "up") choose(nearestTo(ARROWS[key])); else pressed.add(key); return; }
@@ -2277,7 +2383,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     fall(still ? 0 : dt);
     stage.fidget(still ? 0 : dt, steaming());
     if (foot && mode !== "up") stage.follow(foot.x, foot.y);
-    for (const c of counters) c.move(still ? 0 : dt, stage.camera.position, foot);
+    for (const c of counters) c.move(still ? 0 : dt, stage.camera.position, foot?.in === c && flight ? { yaw: Math.atan2(stage.camera.getWorldDirection(eye).x, -eye.z) / rad, pitch: 0 } : foot);
     // Leaves on the tree and the grass change on twos, as drawings do. Whoever is going somewhere moves in every frame.
     stage.draw(Math.floor(clock * 12) / 12, dt);
     if (wanted !== null && mode === "seat" && !flight && !setting && lids < 0.02 && !hands.drinking) {
@@ -2377,10 +2483,12 @@ export async function createPlay({ renderer, world, date, options = {}, params =
         mode = "foot";
         goIn(counter, 0.01);
         Object.assign(foot, { yaw: counter.faces + number("yaw", 0, -180, 180), pitch: number("pitch", foot.pitch, -75, 60) });
+        counter.show(true, true);
         flight.path = null;
         flight.to = footed();
         comesTo();
         if (has("ask")) { counter.ask(oneOf(params, "ask", COUNTERS[counter.shop.room]) ?? stock(counter)[0], () => {}); for (let t = 0; t < number("asked", 4.5, 0, 60); t += 1 / 30) { counter.turn(1 / 30, foot); counter.move(1 / 30, counter.eye, foot); } }
+        if (has("sat") && counter.seats.length) { const { bearing, pitch } = counter.sits(number("sat", 0, 0, counter.seats.length - 1)); Object.assign(foot, { yaw: counter.faces + bearing + number("yaw", 0, -180, 180), pitch: number("pitch", pitch, -75, 60) }); flight.to = footed(); for (let i = 0; i < 40; i++) counter.move(1 / 30, counter.eye, foot); }
       }
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },

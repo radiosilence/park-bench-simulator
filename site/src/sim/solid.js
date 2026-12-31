@@ -48,7 +48,7 @@ export const PARTS = {
   loops: ([x, y, f]) => about({ x, y, f }, [{ at: [-1.2, 0], w: 1.7, d: 0.8 }, { at: [1.3, 0], w: 2.1, d: 0.8 }]),
   pump: ([x, y, f]) => [{ x, y, f, w: 0.95, d: 0.95 }],
   shape: ([x, y, f]) => [{ x, y, f, w: 1.1, d: 1.1 }],
-  roofs: null, spire: null,
+  roofs: null, inn: null,
 };
 function stood({ k, x, y, f = 0, ...more }) { const foot = FEET[k]?.(more); return Array.isArray(foot) ? about({ x, y, f }, foot) : foot ? [{ x, y, f, ...foot }] : []; }
 /** The four walls of something that is given by its front, `d` metres deep, to the left of it. */

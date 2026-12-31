@@ -14,15 +14,25 @@ export const THINGS = {
   doze: { minutes: 75 },
 };
 export const KINDS = Object.keys(THINGS);
-/** What is to be had over a counter. Whoever has been given one has it in the bag for the rest of the afternoon, like everything else in there. */
+/**
+ * What is to be had over a counter. Whoever has been given one has it in the bag for the rest of the afternoon, like everything else in there.
+ * `goes` is in how many sips or bites it can be had where it was bought, and `ml` and `strength` are for what has alcohol in it.
+ */
 export const FARE = {
   wings: { minutes: 16, endless: true },
   burger: { minutes: 10, endless: true },
   pop: { minutes: 18, endless: true },
-  crisps: { minutes: 9, endless: true },
+  crisps: { minutes: 9, endless: true, goes: 9 },
   choc: { minutes: 7, endless: true },
   lolly: { minutes: 8, endless: true },
-  cuppa: { minutes: 18, endless: true },
+  cuppa: { minutes: 18, endless: true, goes: 9 },
+  roll: { minutes: 10, endless: true, goes: 6 },
+  cake: { minutes: 9, endless: true, goes: 6 },
+  pint: { minutes: 26, endless: true, goes: 8, ml: 568, strength: 4.2 },
+  half: { minutes: 14, endless: true, goes: 4, ml: 284, strength: 4.2 },
+  short: { minutes: 10, endless: true, goes: 3, ml: 25, strength: 40 },
+  soda: { minutes: 15, endless: true, goes: 6 },
+  nuts: { minutes: 10, endless: true, goes: 8 },
 };
 export const FARES = Object.keys(FARE);
 /** The most minutes that a thing has ever taken, of those that take fewer now. An older save may have one of them half done. */
@@ -30,11 +40,11 @@ export const LASTED = { orange: 12, crossword: 35, chapter: 50 };
 /** Everything a hand can have out on a bench. */
 export const ALL = { ...THINGS, ...FARE };
 /** What there is always more of in the bag, and can be asked for over a counter all the same. */
-export const STAPLES = ["lager", "tobacco", "lighter"];
+export const STAPLES = ["lager", "tobacco", "lighter", "coffee"];
 /** What each counter has, by the name its door has in the scene's list `doors`. */
-export const COUNTERS = { chicken: ["wings", "burger", "pop"], grocer: ["lager", "pop", "crisps", "choc", "tobacco", "lighter", "cuppa", "lolly"] };
-/** The same in month `m`: from May to September there is an ice lolly, and for the rest of the year a cup of tea. */
-export const stockOf = (room, m) => COUNTERS[room].filter((kind) => kind !== (m >= 5 && m <= 9 ? "cuppa" : "lolly"));
+export const COUNTERS = { chicken: ["wings", "burger", "pop"], grocer: ["lager", "pop", "crisps", "choc", "tobacco", "lighter", "cuppa", "lolly"], cafe: ["coffee", "cuppa", "roll", "cake"], pub: ["pint", "half", "short", "soda", "crisps", "nuts"] };
+/** The same in month `m`: from May to September a grocer has an ice lolly, and for the rest of the year a cup of tea. */
+export const stockOf = (room, m) => COUNTERS[room].filter((kind) => room !== "grocer" || kind !== (m >= 5 && m <= 9 ? "cuppa" : "lolly"));
 export const RULES = 2; // goes up when an afternoon begun under the last rules cannot be gone on with
 export const SETTLE = 5; // minutes on a bench before sitting there counts
 export const CHILL = 3; // minutes of full shade before a sitter is cold
@@ -57,6 +67,8 @@ export const SIP = 2; // minutes' worth of a cup of coffee in a sip
 export const heatOf = (minutes, temp = 12) => 0.5 ** (minutes / Math.max(5, 7 + temp * 0.35));
 /** Units of alcohol: millilitres times strength in per cent, divided by a thousand. */
 export const unitsIn = (ml, strength = CAN.strength) => (ml * strength) / 1000;
+/** The units in the whole of something from a counter: none in most of it. */
+export const unitsOf = (kind) => { const { ml = 0, strength = 0 } = FARE[kind] ?? {}; return unitsIn(ml, strength); };
 
 /** The harm a minute of the night does, by the temperature: none on a warm one, enough to be cold after 40 minutes at ten degrees, and after 10 at freezing. */
 export const nip = (temp) => (temp >= 13 ? 0 : temp > 10 ? 0.025 * (13 - temp) : Math.min(1, 0.075 + 0.0225 * (10 - temp)));

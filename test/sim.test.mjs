@@ -6,7 +6,7 @@ import { loadPlace, DATA } from "./load.mjs";
 import { createAfternoon, sitterAt, SUN, SHADE } from "../site/src/sim/afternoon.js";
 import { createRound, checkedRound, satThrough, satDown } from "../site/src/sim/round.js";
 import { planDay, catOn } from "../site/src/sim/plan.js";
-import { KINDS, THINGS, ALL, LASTED, FARES, COUNTERS, STAPLES, stockOf, RULES, SETTLE, CHILL, WARMS, HOLD, HELD, WAITS, SIP, heatOf, unitsIn } from "../site/src/sim/things.js";
+import { KINDS, THINGS, ALL, LASTED, FARES, COUNTERS, STAPLES, stockOf, RULES, SETTLE, CHILL, WARMS, HOLD, HELD, WAITS, SIP, heatOf, unitsIn, unitsOf } from "../site/src/sim/things.js";
 import { bestRoute } from "../site/src/sim/route.js";
 import { tallyWords } from "../site/src/words.js";
 import { message } from "../site/src/cards.js";
@@ -169,6 +169,33 @@ test("what a counter has is fetched on foot, goes along to any bench, and there 
   assert.deepEqual(checkedRound({ ...round.tomorrow(october.sunrise) }).got, FARES, "through the night as well");
   wait(round, ALL[FARES.at(-1)].minutes);
   assert.ok(state.finished.some((f) => f.kind === FARES.at(-1)) && round.takeOut(FARES.at(-1)), "and there is always another");
+});
+
+test("what a pub and a cafe have can be had there, a mouthful at a time, and what is left comes along", () => {
+  const round = sit(13), { state } = round;
+  assert.equal(round.sup("pint"), null, "not without having asked for one");
+  round.getUp({ x: 0, y: 0 });
+  const { t } = state, litter = state.litter.length;
+  for (const kind of COUNTERS.pub) {
+    round.fetch(kind);
+    const { goes } = ALL[kind], before = state.units;
+    for (let i = 1; i < goes; i++) assert.ok(round.sup(kind).done < ALL[kind].minutes, `${kind} ${i}`);
+    const thing = round.sup(kind);
+    assert.ok(thing.done >= ALL[kind].minutes - 1e-6, kind);
+    assert.ok(Math.abs(state.units - before - unitsOf(kind)) < 1e-6, `${kind} has ${unitsOf(kind)} units`);
+    assert.equal(state.finished.at(-1).kind, kind);
+  }
+  assert.ok(Math.abs(unitsOf("pint") - 2.39) < 0.01 && unitsOf("soda") === 0);
+  assert.deepEqual([state.t, state.litter.length], [t, litter], "it takes no time that is not taken, and the glass is not left on a bench");
+  round.fetch("pint");
+  round.sup("pint");
+  round.walkTo(31);
+  assert.ok(round.takeOut("pint"));
+  assert.equal(state.out.done, ALL.pint.minutes / ALL.pint.goes, "as full as it was");
+  const units = state.units;
+  wait(round, ALL.pint.minutes);
+  assert.ok(Math.abs(state.units - units - (unitsOf("pint") * 7) / 8) < 1e-6);
+  assert.ok(state.litter.some((l) => l.k === "beaker"));
 });
 
 test("a dozer wakes up cold, may lie down in it again, and does not shuffle", () => {
