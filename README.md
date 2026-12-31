@@ -724,6 +724,8 @@ Robinson, [736827](https://www.geograph.org.uk/photo/736827) by Stacey Harris,
 `pipeline/furniture.mjs` has what stands at the kerb all along the road: stops, signals, the crossing with beacons, islands' bollards, hoops for bicycles (`HOOPS`), telephone kiosks (`KIOSKS`) and the name plates of the side roads (`TURNINGS`), with the signs at the mouths of those that are one way. It runs before
 `between.mjs`, takes away whatever small thing is in the way of a post or a shelter, and leaves out a hoop or a plate that has no room. What is painted on the road is not in it.
 
+The one-way system in the east is in `SITES` and `LAMPS` from OpenStreetMap alone: where its signals, crossings and lamps are is mapped, and how its stages go round is a guess.
+
 `pipeline/between.mjs` runs last and fills in what no photograph shows, in the manner of what stands next to it. All of it is
 invented from the place it is in, so the same data comes out every time, and is marked `guess`; for the lists of bare numbers `guesses` says from which entry on
 they are invented, and a tree has a 0 for not being mapped. It gives way to whatever is there already:
@@ -742,6 +744,20 @@ and round each other, by a way that has room for them at every step, and `draw/p
 
 A thing of the street that is seen in more than one place is drawn once, in `KINDS` in `draw/street.js`, and takes its size and colour from the
 data. `draw/kerb.js` keeps only what the northern footway has and no other.
+
+### What comes and goes
+
+`pipeline/lived.mjs` finds the places for what people leave, tie, put up and dig along the high street, and writes them to `lived` in the scene; `sim/lived.js` says which of them are in use. The date, the hour and the weather decide, so
+that no two days are alike and a day is the same for everybody. All of it is invented, the names on the estate agents' boards included. No place is on a line of `strolls`, in the road, before a door, by a stop or within three metres of a bench.
+
+- What stays for days is in `today.stays` of the place that `worldOn(world, date)` makes, and is drawn in one piece with the street: agents' boards, notices, flowers and lost gloves on the railings, stickers on the backs of signs, an armchair round a corner. Each place has its own calendar in `kept()`.
+- What goes by the hour is in `outAt()`: menu boards go in at closing time and in a gale, crates and trolleys stand outside the grocers, bread comes before the shops open, mopeds come and go by the chicken shops, and sacks and card are put out after closing and
+  collected between five and half past six. Rain gets into the card, a fox into some of the sacks, and a gale leaves umbrellas by the bins. `createComers` in `draw/lived.js` keeps every form of these in one mesh and draws only what is out, in one call. Something is put out or taken in
+  where nobody is looking, or at once if the clock has jumped.
+- `works` has a hole or a skip at the kerb, a trench in the footway or a scaffold against a front: one at the most, for nine days, then two with none, and each site has its turn. Where the footway is narrowed, the pipeline works out the lines people walk along again with the works in place. At the kerb,
+  `eased()` moves the lines of the traffic over by 0.62 m, far enough from any stop that a bus still draws up at its flag. A hole that has been filled in leaves a dark strip for some weeks.
+
+A new kind needs its size in `FEET` in `sim/solid.js`, its shape in `draw/lived.js` and its rule in `sim/lived.js`; `test/lived.test.mjs` names what is missing.
 
 ### Sources
 

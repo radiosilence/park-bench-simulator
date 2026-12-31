@@ -44,7 +44,7 @@ const CONES = [...[0, 1, 2].map((n) => ({ k: "cone", on: -LONG / 2 - 1 - n * (TA
 /** What stands at each kind of works, `on` metres along the way it looks and `off` to the left of that. */
 const LAYOUT = {
   hole: [{ k: "hole", on: 0, off: 0.05, long: 3.4, wide: 0.95 }, { k: "spoil", on: 2.35, off: 0 }, ...BARRIERS, { k: "barrier", on: -LONG / 2, off: 0, turned: 180, short: 1 }, { k: "barrier", on: LONG / 2, off: 0, short: 1 }, ...CONES],
-  skip: [{ k: "skip", on: 0, off: 0 }, ...[-1, 1].map((s) => ({ k: "cone", on: s * 2.5, off: -0.7 })), ...CONES],
+  skip: [{ k: "skip", on: 0, off: 0 }, ...[-1, 1].map((s) => ({ k: "cone", on: s * 2.5, off: -0.7 })), ...[-1, 1].map((s) => ({ k: "lamp", on: s * 1.7, off: -0.84, up: 1.2 })), ...CONES],
   trench: [{ k: "hole", on: 0, off: 0, long: 2.4, wide: 0.7 }, ...[-1, 1].flatMap((s) => [-0.5, 0.5].map((n) => ({ k: "barrier", on: n * 2.05, off: s * 0.72, turned: s > 0 ? 270 : 90 }))), { k: "barrier", on: -2.15, off: 0, turned: 180, short: 1 }, { k: "barrier", on: 2.15, off: 0, short: 1 }],
   scaffold: [{ k: "scaffold", on: 0.1, off: 0 }],
 };
@@ -101,9 +101,10 @@ export function worldOn(world, date) {
   const name = dayOf(date);
   if (days.get(world)?.name === name) return days.get(world).day;
   const { stays, works: sites } = world.lived, works = worksOn(sites, date), things = works ? laid(works) : [], walks = world.strolls.slice();
+  const lamps = things.filter(({ k }) => k === "barrier").filter((_, i) => i % 2 === 0).concat(things.filter(({ k }) => k === "lamp"));
   for (const { line, from, to, p } of works?.ways ?? []) walks[line] = [...walks[line].slice(0, from), ...p, ...walks[line].slice(to)];
   const day = {
-    ...world, strolls: walks, paint: [...world.paint, ...mended(sites, date)], today: { date, works, stays: [...kept(stays, name), ...things], lamps: things.filter(({ k }) => k === "barrier").filter((_, i) => i % 2 === 0) },
+    ...world, strolls: walks, paint: [...world.paint, ...mended(sites, date)], today: { date, works, stays: [...kept(stays, name), ...things.filter(({ k }) => k !== "lamp")], lamps },
     ...(works?.road && { routes: world.routes.map((p) => eased(p, works)), buses: { ...world.buses, lines: world.buses.lines.map((p) => eased(p, works)) } }),
   };
   days.set(world, { name, day });

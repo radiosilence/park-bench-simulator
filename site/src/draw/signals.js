@@ -69,9 +69,9 @@ export function createLights(world, plate, casts, ground, { traffic, calm }) {
     b.add(new THREE.SphereGeometry(0.16, 14, 10), GLOBE, new THREE.Matrix4().makeTranslation(x, z + 2.9, -y), code(flash));
     strokes.push({ x, y, h: z + 2.9, f: null, colour: GLOBE, part: flash, wide: 0.2, tall: 0.4 });
   }
-  // Amber lamps on the barriers of any works, two sides each.
-  for (const { x, y, f } of world.today?.lamps ?? []) {
-    const z = ground(x, y) + 1.05, k = numbered(kit(b, x, y, z, f), code);
+  // Amber lamps on the barriers or the skip of any works, two sides each.
+  for (const { x, y, f, up = 1.05 } of world.today?.lamps ?? []) {
+    const z = ground(x, y) + up, k = numbered(kit(b, x, y, z, f), code);
     k.box(0, -0.05, 0, 0.1, 0.05, 0.08, BLACK); for (const s of [0, 180]) { const side = numbered(kit(b, x, y, z, f + s), code); disc(side, 0.05, -0.036, 0.075, GLOBE, flash); } k.box(0, 0.05, 0, 0.16, 0.16, 0.06, AMBER);
     strokes.push({ x, y, h: z + 0.05, f: null, colour: GLOBE, part: flash, wide: 0.1, tall: 0.26 });
   }

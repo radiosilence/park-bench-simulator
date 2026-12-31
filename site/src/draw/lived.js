@@ -56,7 +56,7 @@ const PLASTIC = ["#3f6fa8", "#4f8f5a", "#2b3238", "#b8433f"].map(c);
 const FORM = {
   menu(k, one, n) {
     const { frame, on, says } = facesOf(one)[n];
-    for (const turned of [0, 1]) { const lean = turned ? 0.17 : -0.17, s = turned ? 1 : -1; k.box(0, 0.5, s * 0.17, 0.62, 1.0, 0.03, c(frame), [lean, 0, 0]); k.box(0, 0.55, s * 0.187, 0.52, 0.8, 0.02, c(on), [lean, 0, 0]); }
+    for (const turned of [0, 1]) { const lean = turned ? -0.17 : 0.17, s = turned ? 1 : -1; k.box(0, 0.5, s * 0.17, 0.62, 1.0, 0.03, c(frame), [lean, 0, 0]); k.box(0, 0.55, s * 0.187, 0.52, 0.8, 0.02, c(on), [lean, 0, 0]); }
     // The words follow the slope of the board.
     const step = 0.72 / says.length;
     says.forEach(([text, colour], i) => { const size = Math.min(step * 0.62, 0.44 / boards(text, 1, { solid: 0.86 }).width), { boards: four, width } = boards(text, size, { solid: 0.86 }), up = 0.91 - (i + 0.5) * step - size / 2; for (const s of [1, -1]) for (const q of four) k.quad(q.map(([u, v]) => { const h = up + v - 0.5; return [s * (width / 2 - u), 0.5 + h * Math.cos(0.17), -s * (0.17 + 0.034 - h * Math.sin(0.17))]; }), c(colour)); });
@@ -92,8 +92,10 @@ export const LEFT = {
   agent(b, m, { up, on, ink, says, word }) {
     const k = tools(b, up ? m.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).multiply(new THREE.Matrix4().makeTranslation(-0.52, up, 0)) : m), h = up ? 0 : 1.85, [wide, tall] = up ? [0.62, 0.86] : [0.6, 0.8];
     if (up) k.rod([[0.55, 0.3, 0], [-0.32, 0.3, 0]], 0.016, STEEL), k.rod([[0.55, -0.3, 0], [-0.32, -0.3, 0]], 0.016, STEEL); else k.box(0, 0.95, 0, 0.055, 2.7, 0.055, WHITE);
-    k.box(0, h, 0, wide, tall, 0.03, c(on));
-    for (const turned of [0, 1]) { k.words(says, h + tall * 0.17, -0.02, wide * 0.84, tall * 0.4, c(ink), turned); k.box(0, h - tall * 0.27, (turned ? 1 : -1) * 0.018, wide, tall * 0.28, 0.008, c(ink)); k.words([word], h - tall * 0.27, -0.028, wide * 0.8, tall * 0.26, c(on), turned); }
+    // Two sheets with the post between them.
+    const thick = up ? 0.03 : 0.066, face = thick / 2;
+    k.box(0, h, 0, wide, tall, thick, c(on));
+    for (const turned of [0, 1]) { k.words(says, h + tall * 0.17, -face - 0.005, wide * 0.84, tall * 0.4, c(ink), turned); k.box(0, h - tall * 0.27, (turned ? 1 : -1) * (face + 0.003), wide, tall * 0.28, 0.008, c(ink)); k.words([word], h - tall * 0.27, -face - 0.013, wide * 0.8, tall * 0.26, c(on), turned); }
   },
   /** Somebody has found it, and put it where whoever lost it will look. */
   glove(b, m, { what, on, h }) {
