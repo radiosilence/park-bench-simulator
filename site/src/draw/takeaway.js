@@ -1,6 +1,7 @@
 // What a chicken shop and an all night grocer put out to be seen: painted boards of food, a bird, flags, stalls of fruit,
 // a moped, menus behind the glass, and the light they lay on the pavement after dark.
 import * as THREE from "three";
+import { swung } from "./lived.js";
 
 const c = (hex) => new THREE.Color(hex), STEP = 0.012; // metres between one layer of paint and the next
 const RED = c("#c8302a"), WHITE = c("#f3efe4"), BLACK = c("#2b3238"), CRUST = c("#d9a45c"), CHEESE = c("#f0c04a"), CRISP = c("#c9762f"), DARK = c("#9a4f24"), LEAF = c("#6f9f42"), MEAT = c("#5f3626"), STEEL = c("#8d979a");
@@ -78,7 +79,7 @@ export const OUTSIDE = {
     const p = at(m), CLOTH = c(on), DIM = CLOTH.clone().multiplyScalar(0.8), hi = 3.05, lo = 2.6, HUES = ["#d98a3a", "#8fa648", "#c94c3c", "#e6c04a", "#5f8f3f", "#a8485a", "#d9713a", "#b9c46a", "#7a5a8a"].map(c), v = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
     const [l, r] = [wide / 2, -wide / 2]; // it looks along -z, so its left as you face it is at +x
     b.quad(p(l, lo, -deep), p(r, lo, -deep), p(r, hi, 0), p(l, hi, 0), CLOTH); b.quad(p(l, hi - 0.03, 0), p(r, hi - 0.03, 0), p(r, lo - 0.03, -deep), p(l, lo - 0.03, -deep), DIM);
-    box(b, 0, lo - 0.14, -deep, wide, 0.3, 0.05, CLOTH, m); box(b, l, 1.3, -deep / 2, 0.06, 2.6, deep, c("#26292c"), m); for (const x of [l, 0.1 * wide, r]) box(b, x, 1.3, -deep + 0.05, 0.08, 2.6, 0.08, DIM, m);
+    const folds = Math.max(2, Math.round(wide / 0.45)); b.loosely(swung(m, (x, y) => { const low = Math.max(0, lo + 0.01 - y); return [0, 0.16 * low, -0.36 * low, x * 0.38]; }), () => { for (let i = 0; i < folds; i++) box(b, ((i + 0.5) / folds - 0.5) * wide, lo - 0.14, -deep, wide / folds, 0.3, 0.05, CLOTH, m); }); box(b, l, 1.3, -deep / 2, 0.06, 2.6, deep, c("#26292c"), m); for (const x of [l, 0.1 * wide, r]) box(b, x, 1.3, -deep + 0.05, 0.08, 2.6, 0.08, DIM, m);
     // Bills stuck on the outside of the end.
     for (let k = 0; k < 6; k++) { const z = -deep * (0.18 + 0.32 * (k % 3)), y = 1.0 + 0.75 * (k > 2) + 0.2 * v(k); box(b, l + 0.035, y, z, 0.012, 0.36 + 0.2 * v(k + 9), 0.34, [CHEESE, WHITE, LEAF, WHITE, RED, CHEESE][k], m); }
     // Lamps under the cloth, and crates in three steps on either side of the way in.

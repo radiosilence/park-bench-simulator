@@ -3,7 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 import { OUTSIDE } from "./takeaway.js";
-import { LEFT } from "./lived.js";
+import { LEFT, LOOSE, swung } from "./lived.js";
 
 const c = (hex) => new THREE.Color(hex), BLACK = c("#2b3238"), WHITE = c("#f1ede2"), RED = c("#c8302a"), STEEL = c("#8d979a"), GREEN = c("#6f8c7f"), AMBER = c("#e8b23a");
 const cylinder = (b, r0, r1, h, y, colour, m, sides = 12) => b.add(new THREE.CylinderGeometry(r0, r1, h, sides), colour, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y + h / 2, 0)));
@@ -134,7 +134,8 @@ export function createStreet(world, material, casts, ground, plate) {
   for (const one of [...world.street, ...(world.today?.stays ?? [])]) {
     const { k, x, y, up = 0 } = one, foot = ground(x, y);
     if (k === "feather") flags.push([cloth.corners, x, -y, foot + up]);
-    KINDS[k]?.(k === "feather" ? cloth : b, standing(one, foot, at), one);
+    const draw = () => KINDS[k]?.(k === "feather" ? cloth : b, standing(one, foot, at), one);
+    if (LOOSE[k]) b.loosely(swung(standing(one, foot, at), LOOSE[k](one)), draw); else draw();
   }
   const group = new THREE.Group();
   group.add(casts.add(new THREE.Mesh(b.geometry(), material)));

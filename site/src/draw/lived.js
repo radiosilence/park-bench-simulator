@@ -25,6 +25,30 @@ export function tools(b, m) {
     words: (list, h, z, wide, tall, colour, turned = 0) => { const step = tall / list.length, s = turned ? -1 : 1; list.forEach((text, i) => { const size = Math.min(step * 0.68, wide / boards(text, 1, { solid: 0.86 }).width), { boards: four, width } = boards(text, size, { solid: 0.86 }), up = h + tall / 2 - (i + 0.5) * step - size / 2; for (const k of four) b.quad(...k.map(([u, w]) => at([s * (width / 2 - u), up + w, s * z])), Array.isArray(colour) ? colour[i] : colour); }); },
   };
 }
+/**
+ * How the wind moves a thing that is drawn by the matrix `m`, for `loosely` of draw/solids.js: `gives(x, y, z)` says it for a corner in the thing's own
+ * directions, as metres each way at the hardest, and where in its swing it is.
+ */
+export function swung(m, gives) {
+  const back = m.clone().invert(), p = new THREE.Vector3(), spin = new THREE.Matrix4().extractRotation(m), own = m.elements[12] * 0.37 + m.elements[14] * 0.53;
+  return (...at) => { p.set(...at).applyMatrix4(back); const [x, y, z, turn = 0] = gives(p.x, p.y, p.z); p.set(x, y, z).applyMatrix4(spin); return [p.x, p.y, p.z, own + turn]; };
+}
+/** What of the street the wind has hold of, and how. A board rocks on its feet, a panel shakes on its post, and whatever is tied or lies about lifts at the end that is free. */
+export const LOOSE = {
+  menu: () => (x, y) => [0, 0, 0.035 * y],
+  bags: () => (x, y, z) => { const k = Math.max(0, y - 0.1); return [0.11 * k, 0.03 * k, 0.09 * k, x * 0.5 + z * 0.4]; },
+  card: () => (x, y, z) => [0.09 * y, 0, 0.05 * y, z],
+  torn: () => (x, y, z) => [0.03 * chance(x * 9 + z), 0.045 * chance(x * 31 + z * 17), 0, x + z],
+  umbrella: () => (x, y) => [0.04 * y, 0.12 * y, 0.16 * y],
+  agent: ({ up }) => (up ? (x, y, z) => [0.03 * Math.max(0, z), 0, 0] : (x, y) => [0, 0, 0.009 * y + 0.03 * x]),
+  notice: ({ h }) => (x, y) => [0, 0, -0.015 * (2 + (h * 0.62 - y) / 0.19 + x / 0.14)],
+  flowers: () => (x, y, z) => [0.03 * y, 0, 0.03 * y, x + z],
+  barrier: () => (x, y) => [0, 0, 0.022 * y],
+  warning: () => (x, y) => [0, 0, 0.03 * y],
+  sign: ({ high }) => (x, y) => [0, 0, (0.022 * Math.max(0, y)) / high + 0.035 * x],
+  weeds: () => (x, y, z) => [0.16 * Math.max(0, y), 0, 0.1 * Math.max(0, y), z * 0.7],
+  palm: ({ high }) => (x, y, z) => { const out = Math.hypot(x, z), k = y > high - 1.2 && out > 0.2 ? out : 0; return [0.03 * k, 0.09 * k, 0.03 * k, Math.atan2(z, x) / 6.2832]; },
+};
 /** A sphere with few sides, pushed about so that no two are alike. */
 export function lump(r, seed, [sx, sy, sz] = [1, 1, 1], round = 8) { const g = new THREE.SphereGeometry(r, round, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.16 * Math.sin(p.getX(i) * 23 + seed * 7) + 0.12 * Math.sin(p.getY(i) * 31 + p.getZ(i) * 27 + seed * 3); p.setXYZ(i, p.getX(i) * k * sx, Math.max(-r * 0.72, p.getY(i) * k) * sy, p.getZ(i) * k * sz); } g.computeVertexNormals(); return g; }
 
@@ -181,7 +205,8 @@ export const LEFT = {
     });
     for (let i = 0; i + 1 < levels.length; i++) { const s = i % 2 ? 1 : -1; k.rod([[-s * half, levels[i], far - 0.05], [s * half, levels[i + 1], far - 0.05]], T, STEEL, 6); }
     // Netting over the upper lifts, with the light through it.
-    const NET = c("#6f9a86"); for (let y = levels[0] + 0.3; y < top - 0.02; y += 0.36) k.box(0, y, far - 0.04, wide + 0.2, 0.33, 0.006, NET);
+    const NET = c("#6f9a86"); const many = Math.round(wide / 0.7), each = (wide + 0.2) / many, held = (u) => Math.min(1, ...all.map((p) => Math.abs(u - p) / 0.6));
+    b.loosely(swung(m, (x, y) => [0, 0, -0.1 * held(x), y * 0.12 + x * 0.1]), () => { for (let y = levels[0] + 0.3; y < top - 0.02; y += 0.36) for (let i = 0; i < many; i++) k.box((i + 0.5 - many / 2) * each, y, far - 0.04, each, 0.33, 0.006, NET); });
     const x = half - 0.5; for (const s of [-1, 1]) k.rod([[x + s * 0.19, levels[0], far + 0.35], [x + s * 0.19, Math.min(top, levels[0] + 2.7), near - 0.2]], 0.018, WOOD[0], 5); for (let i = 1; i < 9; i++) { const t = i / 9; k.rod([[x - 0.19, levels[0] + 2.7 * t, far + 0.35 + (near - 0.55 - far) * t], [x + 0.19, levels[0] + 2.7 * t, far + 0.35 + (near - 0.55 - far) * t]], 0.012, WOOD[0], 4); }
     for (const u of [all[0], all.at(-1)]) { k.box(u, 2.2, far - 0.06, 0.09, 0.16, 0.09, BLACK); k.box(u, 2.2, far - 0.108, 0.07, 0.11, 0.01, c("#ff6a3c"), undefined, SHOWN); }
   },
@@ -197,7 +222,7 @@ export function createComers(world, material, { drawn, place }) {
   const { date } = world.today, spots = comersOf(world, (one, evening) => takenAt(world, one, evening)).map((one) => ({ ...one, forms: [] })), b = builder(), part = [], names = [];
   for (const [i, one] of spots.entries()) {
     const m = place(one).clone(), k = tools(b, m);
-    for (const name of FORMS[one.k](one)) { const [, sort, n] = name.match(/^([a-z]+)(\d*)$/), from = b.corners; if (FORM[sort]) FORM[sort](k, one, +n); else drawn[sort](b, m, one); names.push({ i, name, from }); }
+    for (const name of FORMS[one.k](one)) { const [, sort, n] = name.match(/^([a-z]+)(\d*)$/), from = b.corners; const draw = () => (FORM[sort] ? FORM[sort](k, one, +n) : drawn[sort](b, m, one)); if (LOOSE[sort]) b.loosely(swung(m, LOOSE[sort](one)), draw); else draw(); names.push({ i, name, from }); }
   }
   const whole = b.geometry(), { pieces } = whole.userData;
   for (let i = 0, n = 0; i < pieces.length; i++) { while (n + 1 < names.length && names[n + 1].from <= pieces[i]) n++; part.push(-n); }

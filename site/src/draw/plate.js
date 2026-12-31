@@ -137,12 +137,13 @@ export const SHEET = { samples: 4, type: THREE.UnsignedByteType, stencilBuffer: 
  * Snow `settles` on what stands still, what `bends` goes over in the wind, and what `flies` is cloth on a pole. What `soaks` is as wet as each one of it
  * says, whatever the ground is, and `edge` is how near a place on it is to where drops gather. `sheen` is how much of the sky lies along it in the wet. What `fades` can be there in part: see `thin`.
  */
-export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, flies = false, soaks = false, sheen = 1, edge = "0.0", fades = false } = {}) {
+export function solidMaterial(plate, { near = false, marks = "", head = "", wall = false, settles = !near, bends = false, flies = false, stirs = false, soaks = false, sheen = 1, edge = "0.0", fades = false } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: plate, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
-      ${bends || flies ? PLATE_GLSL.replaceAll("fwidth", "abs") : ""}
+      ${bends || flies || stirs ? PLATE_GLSL.replaceAll("fwidth", "abs") : ""}
       ${flies ? "attribute vec3 fly; // metres out from the pole, metres up it, and whose it is" : ""}
+      ${stirs ? "attribute vec4 loose; // how far the wind carries it, and where in its swing it is, which is below nothing for whatever is loose" : ""}
       attribute vec3 tint;
       ${wall ? "attribute vec4 wall, look; varying vec4 vWall, vLook;" : ""}
       ${soaks ? "attribute float soaked; varying float vSoaked;" : ""}
@@ -169,6 +170,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
         p = modelMatrix * p;
         ${bends ? "p.xyz += bent(p.xyz, max(0.0, p.y - base - 1.5), 0.3);" : ""}
         ${flies ? "p.xyz += flown(p.xyz, fly);" : ""}
+        ${stirs ? "if (loose.w < 0.0) p.xyz += loose.xyz * stirred(p.xz, -loose.w);" : ""}
         vWorld = p.xyz; vNormal = normalize(mat3(modelMatrix) * n); vLocal = position; vBase = base;${wall ? " vWall = wall; vLook = look;" : ""}${soaks ? " vSoaked = soaked;" : ""}
         gl_Position = projectionMatrix * (viewMatrix * p);
       }`,

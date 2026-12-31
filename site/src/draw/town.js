@@ -67,7 +67,7 @@ function catParts(body, head) {
 }
 
 export function createTown(world, plate, palette, casts, { date, calm = false, sight }) {
-  const group = new THREE.Group(), material = solidMaterial(plate, { marks: LAMPS }), ground = (x, y) => heightAt(world, Math.max(1, Math.min(world.w - 2, x)), Math.max(1, Math.min(world.h - 2, y)));
+  const group = new THREE.Group(), material = solidMaterial(plate, { marks: LAMPS, stirs: true }), ground = (x, y) => heightAt(world, Math.max(1, Math.min(world.w - 2, x)), Math.max(1, Math.min(world.h - 2, y)));
   const place = (x, y, yaw) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, y), -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), new THREE.Vector3(1, 1, 1));
   const show = (mesh) => { mesh.frustumCulled = false; group.add(mesh); return casts.add(mesh); };
   const stand = (parts, spots, colours) => { if (spots.length) group.add(crowd(parts.geometry(), material, spots, { colours, casts })); };

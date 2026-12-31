@@ -53,7 +53,7 @@ export function createLife({ world, plate, casts, ground, seats, wind, camera, p
   // Nobody's way is through a place where something may be put out while they are on it.
   const left = [...(world.lived?.comes ?? []), ...(world.today?.stays ?? [])].filter((o) => stood(o).length);
   const free = (x, y) => x > 2 && y > 2 && x < world.w - 2 && y < world.h - 2 && heightAt(world, x, y, SOLID) - at(x, y) < 0.45 && !fenced(world, x, y, 0.45) && !left.some((o) => Math.abs(o.x - x) < 0.95 && Math.abs(o.y - y) < 0.95);
-  const umbrellas = createUmbrellas({ material, casts, sky });
+  const umbrellas = createUmbrellas({ material, casts, sky, calm });
   let walks = [];
   let here = null, strolls = null, trodden = false; // where people come and go at present, whoever is on foot and looks on, as { x, y, z }, and whether they walked here
   let seat = null, lane = null, due = 4, beat = 0, seed = 1, call = null, guest = null, hound = null, turn = Math.floor(Math.random() * PASSERS.length);

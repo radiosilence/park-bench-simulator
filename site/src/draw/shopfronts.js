@@ -74,7 +74,11 @@ export function face(b, [ax, ay, bx, by], ground) {
     if (border) for (const [u0, u1, v0, v1] of [[0.12, l0, 0.07, 0.095], [0.12, l0, h - 0.095, h - 0.07], [0.12, 0.145, 0.07, h - 0.07], [l0 - 0.025, l0, 0.07, h - 0.07]]) quad(s0 + u0, s0 + u1, h0 + v0, h0 + v1, out, c(border));
     if (sub && cock) words(sub, s1 - (s1 - s0) * 0.1, h0 + h * 0.13, h * 0.13, (s1 - s0) * 0.15, out, { shut }); else if (sub) words(sub, m, h0 + h * 0.13, h * 0.17, room, out, { shut });
   };
-  return { l, at, quad, slab, words, sign };
+  /** Where a corner is: metres along, up and out. */
+  const from = (x, y, up) => { const u = x - ax, v = -up - ay; return [u * dx + v * dy, y - z, u * dy - v * dx]; };
+  /** Has the wind move what `make` puts there, as `loosely` of draw/solids.js does: `gives(along, up, out)` says it in the same directions. */
+  const loosely = (gives, make) => b.loosely((...p) => { const [s, h, d, turn = 0] = gives(...from(...p)); return [dx * s + dy * d, h, -(dy * s - dx * d), ax * 0.37 + ay * 0.53 + turn]; }, make);
+  return { l, at, quad, slab, words, sign, loosely };
 }
 
 /** A front of brick with round-headed openings: `arches` are [metres from the left, width, height, whether it is a door]. */
@@ -111,7 +115,7 @@ export function openingOf(shop, l) {
 
 /** One front. `open` is how it is: glass, a shutter that is down, brick arches, a door in a wall, `bays` of its own from draw/pubfront.js, or `through` for glass that is seen out of. */
 export function front(b, shop, ground) {
-  const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
+  const { l, at, quad, slab, sign, words, loosely } = face(b, shop.wall, ground), { open, piers, awning } = shop;
   if (shop.bays) return bays(b, shop, { l, at, quad, slab, words }, { through: open === "through", T: shop.top ?? TOP });
   if (open) {
     const { entry } = shop, { edge, T, s0, s1, name, head } = openingOf(shop, l), wood = c(shop.front), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
@@ -183,14 +187,18 @@ export function front(b, shop, ground) {
     }
     if (awning) {
       const cloth = c(awning.on), hi = name - 0.02, lo = hi - 0.42, reach = awning.reach ?? 1.15, from = DEEP.sign + 0.04, drop = awning.over ? 0.52 : 0.34, wide = [0.12, l - 0.12];
-      b.quad(at(wide[0], lo, reach), at(wide[1], lo, reach), at(wide[1], hi, from), at(wide[0], hi, from), cloth, CLOTH);
-      quad(wide[0], wide[1], lo - drop, lo, reach, cloth.clone().multiplyScalar(0.93), CLOTH);
+      // The cloth is held along the wall, round the frame and at both ends: it fills between them, and what hangs over the edge swings.
+      const folds = Math.max(2, Math.round((wide[1] - wide[0]) / 0.5)), fold = (i) => wide[0] + ((wide[1] - wide[0]) * i) / folds, out = (k) => from + (reach - from) * k, up = (k) => hi + (lo - hi) * k;
+      loosely((s, h, d) => { const k = Math.max(0, Math.min(1, (d - from) / (reach - from))), side = Math.min(1, (s - wide[0]) / 0.5, (wide[1] - s) / 0.5); return [0, 0.22 * k * (1 - k) * Math.max(0, side), 0, s * 0.22]; }, () => { for (let i = 0; i < folds; i++) for (const k of [0, 0.5]) b.quad(at(fold(i), up(k + 0.5), out(k + 0.5)), at(fold(i + 1), up(k + 0.5), out(k + 0.5)), at(fold(i + 1), up(k), out(k)), at(fold(i), up(k), out(k)), cloth, CLOTH); });
+      loosely((s, h) => { const low = Math.max(0, (lo - h) / drop); return [0, 0.075 * low, 0.12 * low, s * 0.38]; }, () => {
+        for (let i = 0; i < folds; i++) quad(fold(i), fold(i + 1), lo - drop, lo, reach, cloth.clone().multiplyScalar(0.93), CLOTH);
+        if (awning.says) words(awning.says, l / 2, lo - drop + 0.1, awning.size ?? 0.16, l * 0.9, reach + 0.035);
+        if (awning.over) words(awning.over, l / 2, lo - drop + 0.33, (awning.size ?? 0.16) * 0.9, l * 0.92, reach + 0.035, { slant: 0.2 });
+      });
       for (const s of wide) b.quad(at(s, lo, reach), at(s, hi, from), at(s, lo, from), at(s, lo, from), cloth, CLOTH);
-      if (awning.says) words(awning.says, l / 2, lo - drop + 0.1, awning.size ?? 0.16, l * 0.9, reach + 0.035);
-      if (awning.over) words(awning.over, l / 2, lo - drop + 0.33, (awning.size ?? 0.16) * 0.9, l * 0.92, reach + 0.035, { slant: 0.2 });
     }
     // A box on a bracket, to be read from along the road.
-    if (shop.hang) { const { u, up, wide = 0.9, high = 0.8, on, says, lit } = shop.hang, s = l * u; for (const q of [-1, 1]) { const f0 = face(b, [...[0.25, 0.25 + wide].map((d) => at(s + q * 0.1, 0, d)).flatMap(([x, , y]) => [x, -y])], () => at(0, 0, 0)[1]), g0 = q > 0 ? f0 : face(b, [...[0.25 + wide, 0.25].map((d) => at(s - 0.1, 0, d)).flatMap(([x, , y]) => [x, -y])], () => at(0, 0, 0)[1]); g0.sign({ on, says: says.slice(0, 1), sub: says.slice(1), lit }, 0, wide, up - high / 2, up + high / 2, 0, false); } for (const [d, e] of [[0.25 + wide, 0]]) quad(s - 0.1, s + 0.1, up - high / 2, up + high / 2, d + e, c(on)); b.quad(at(s - 0.1, up - high / 2, 0.25), at(s + 0.1, up - high / 2, 0.25), at(s + 0.1, up - high / 2, 0.25 + wide), at(s - 0.1, up - high / 2, 0.25 + wide), c(on)); }
+    if (shop.hang) loosely((s, h, d) => [0.022 * d, 0, 0], () => { const { u, up, wide = 0.9, high = 0.8, on, says, lit } = shop.hang, s = l * u; for (const q of [-1, 1]) { const f0 = face(b, [...[0.25, 0.25 + wide].map((d) => at(s + q * 0.1, 0, d)).flatMap(([x, , y]) => [x, -y])], () => at(0, 0, 0)[1]), g0 = q > 0 ? f0 : face(b, [...[0.25 + wide, 0.25].map((d) => at(s - 0.1, 0, d)).flatMap(([x, , y]) => [x, -y])], () => at(0, 0, 0)[1]); g0.sign({ on, says: says.slice(0, 1), sub: says.slice(1), lit }, 0, wide, up - high / 2, up + high / 2, 0, false); } for (const [d, e] of [[0.25 + wide, 0]]) quad(s - 0.1, s + 0.1, up - high / 2, up + high / 2, d + e, c(on)); b.quad(at(s - 0.1, up - high / 2, 0.25), at(s + 0.1, up - high / 2, 0.25), at(s + 0.1, up - high / 2, 0.25 + wide), at(s - 0.1, up - high / 2, 0.25 + wide), c(on)); });
   } else if (shop.sign) sign(shop.sign, 0.1, l - 0.1, TOP - SIGN, TOP, DEEP.sign);
   for (const board of shop.boards ?? []) {
     const f = board.wall ? face(b, board.wall, ground) : { l, at, quad, slab, sign }, { u, up, wide, high, out = up > TOP - SIGN ? 0.25 : 0.175 } = board, s0 = f.l * u - wide / 2, h0 = up - high / 2;

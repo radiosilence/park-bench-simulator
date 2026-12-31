@@ -11,6 +11,7 @@ const c = (hex) => new THREE.Color(hex), { lerp, clamp } = THREE.MathUtils;
 /** From 0 at `a` to 1 at `b`, whichever is the greater. */
 const smoothstep = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
+export const GIVES = 0.125; // the furthest that the wind carries a corner of something loose, in metres
 /** Sun and cloud over a point, and the wind there. It goes in ahead of the shade, which clouds soften and fade. */
 export const LIGHT_GLSL = /* glsl */ `
 uniform sampler2D uClouds; // how soon each patch of sky clouds over, as a rank from 0 to 1
@@ -51,6 +52,11 @@ vec3 flown(vec3 world, vec3 fly) {
   float lean = min(1.6, uBlow.z + uBlow.w * gustAt(world.xz)), beat = sin(uClock * (5.0 + 3.0 * fly.z) * (0.6 + 0.6 * lean) - fly.x * 8.0 - fly.y * 1.3 + fly.z * 40.0);
   vec2 over = uBlow.xy * lean * (0.022 * fly.y * fly.y + 0.22 * fly.x) + vec2(-uBlow.y, uBlow.x) * lean * fly.x * 0.3 * beat;
   return vec3(over.x, -0.2 * length(over), over.y);
+}
+/** How far something loose has swung out from where it is fixed, in metres: slowly to and fro in any wind, and rattling in a gale. */
+float stirred(vec2 at, float own) {
+  float lean = uBlow.z + uBlow.w * gustAt(at), hard = 1.0 - exp(-0.9 * lean), turn = own * 6.2832;
+  return ${GIVES} * hard * (0.5 + 0.32 * sin(uClock * 3.3 + turn) + 0.18 * mix(sin(uClock * 1.9 + turn * 2.0), sin(uClock * 19.0 + turn * 5.0), smoothstep(0.7, 1.4, lean)));
 }`;
 
 /** The sky itself, the air between here and there, and what the weather leaves on things. It goes in after the shade. */

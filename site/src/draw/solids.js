@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { down, letGo, ordered } from "./cells.js";
 import { solidMaterial } from "./plate.js";
+import { GIVES } from "./skylight.js";
 import { GROWN, GROWN_GLSL } from "./grown.js";
 import { heightAt } from "../sim/world.js";
 
@@ -12,11 +13,13 @@ const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 
 /** Collects triangles with one flat colour each; `base` is the ground a thing stands on. Whatever one call makes is a piece, which draw/cells.js draws whole or leaves out. */
 export function builder() {
-  const position = [], normal = [], tint = [], base = [], pieces = [];
-  let within = false;
+  const position = [], normal = [], tint = [], base = [], pieces = [], held = [];
+  let within = false, loose = null;
   const piece = (make) => (...a) => { if (within) return make(...a); pieces.push(base.length); within = true; make(...a); within = false; };
   const api = {
     get corners() { return base.length; },
+    /** Has the wind move what `make` makes: `how(x, y, z)` tells for a corner how far it is carried at the hardest, in metres each way, and where in its swing it is, from 0 to 1. */
+    loosely(how, make) { const before = loose; loose = how; make(); loose = before; },
     tri(a, b, c, colour, ground = 0, na, nb, nc) {
       if (!na) {
         const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -25,6 +28,7 @@ export function builder() {
       }
       position.push(...a, ...b, ...c);
       normal.push(...na, ...nb, ...nc);
+      if (loose) for (const [i, p] of [a, b, c].entries()) held.push(base.length + i, ...loose(...p));
       for (let i = 0; i < 3; i++) { tint.push(colour.r, colour.g, colour.b); base.push(ground); }
     },
     quad(a, b, c, d, colour, ground, n) { api.tri(a, b, c, colour, ground, n, n, n); api.tri(a, c, d, colour, ground, n, n, n); },
@@ -62,6 +66,11 @@ export function builder() {
       g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
       g.setAttribute("tint", new THREE.Float32BufferAttribute(tint, 3));
       g.setAttribute("base", new THREE.Float32BufferAttribute(base, 1));
+      if (held.length) {
+        const give = new Int8Array(base.length * 4), part = (metres) => Math.round(Math.max(-1, Math.min(1, metres / GIVES)) * 127);
+        for (let i = 0; i < held.length; i += 5) give.set([part(held[i + 1]), part(held[i + 2]), part(held[i + 3]), -1 - Math.round((held[i + 4] - Math.floor(held[i + 4])) * 126)], held[i] * 4);
+        g.setAttribute("loose", new THREE.BufferAttribute(give, 4, true));
+      }
       g.userData.pieces = pieces;
       return g;
     },

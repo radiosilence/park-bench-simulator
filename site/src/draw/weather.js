@@ -254,6 +254,8 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
       const l = Math.hypot(bx - ax, by - ay), out = (awning.reach ?? 1.15) + 0.02, [e, n] = [((by - ay) / l) * out, (-(bx - ax) / l) * out], { name } = openingOf(shop, l);
       along(ax + e, ay + n, bx + e, by + n, () => name - 0.44 - (awning.over ? 0.52 : 0.34), 30, 0.16);
     }
+    // The roof of a bus shelter runs with it along the front.
+    for (const { x, y, f } of world.north?.shelters ?? []) { const t = (f * Math.PI) / 180, [e, n] = [x + 1.19 * Math.sin(t), y + 1.19 * Math.cos(t)], h = at(x, y) + 2.36; along(e - 2.5 * Math.cos(t), n + 2.5 * Math.sin(t), e + 2.5 * Math.cos(t), n - 2.5 * Math.sin(t), h, 30, 0.16); }
     const { seed } = drip.geometry.attributes;
     for (let i = 0; i < DRIPS; i++) {
       if (keep && seed.array[i * 4 + 1] && Math.hypot(seed.array[i * 4] - x0, seed.array[i * 4 + 2] + y0) < keep) continue;
