@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ONLY_BELOW } from "./underfoot.js";
-import { PLATE_GLSL, solidMaterial } from "./plate.js";
+import { PLATE_GLSL, SHEET, solidMaterial } from "./plate.js";
 import { builder } from "./solids.js";
 import { createSkylight, gustNow } from "./skylight.js";
 import { heightAt, CROWN, UNDER } from "../sim/world.js";
@@ -197,7 +197,7 @@ export function createWeather({ renderer, scene, world, plate, palette, sky, gro
   }
 
   // --- the street upside down, for the wet to show
-  const upside = world.town && !phone ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) : null, under = new THREE.PerspectiveCamera(), looked = new THREE.Matrix4(), dir = new THREE.Vector3(), level = { y: 0 };
+  const upside = world.town && !phone ? new THREE.WebGLRenderTarget(4, 4, { ...SHEET, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) : null, under = new THREE.PerspectiveCamera(), looked = new THREE.Matrix4(), dir = new THREE.Vector3(), level = { y: 0 };
   ground.uniforms.uPuddle.value = upside?.texture ?? null;
   under.layers.enable(ONLY_BELOW);
   let drawnAt = -1, since = 0;

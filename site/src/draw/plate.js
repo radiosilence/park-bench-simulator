@@ -127,6 +127,12 @@ vec3 beaded(vec3 paper, vec3 n, vec3 at, float d, float wet, float edge) {
 `;
 
 /**
+ * What the scene is drawn on, the right way up and upside down alike. A browser on a Mac keeps under 96 pipelines, one for each
+ * shader, layout of corners and kind of sheet, and makes them anew in every frame that asks for more.
+ */
+export const SHEET = { samples: 4, type: THREE.UnsignedByteType, resolveDepthBuffer: false };
+
+/**
  * A material for solid things: flat paper colours, ink wherever the scan, the bench or the thing itself blocks the sun.
  * Snow `settles` on what stands still, what `bends` goes over in the wind, and what `flies` is cloth on a pole. What `soaks` is as wet as each one of it
  * says, whatever the ground is, and `edge` is how near a place on it is to where drops gather.
@@ -198,7 +204,7 @@ export function solidMaterial(plate, { near = false, marks = "", head = "", wall
 
 /** Paper grain and the slightly starved look of ink rolled over it. */
 export function createPress(renderer, noise) {
-  const target = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType, resolveDepthBuffer: false });
+  const target = new THREE.WebGLRenderTarget(4, 4, { ...SHEET });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
     uniforms: { uSheet: { value: target.texture }, uSize: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector4(1, 1, 1, 1) }, uDpr: { value: 1 }, uLids: { value: 0 }, uLidLight: { value: 1 }, uTime: { value: 0 }, uNoise: { value: noise }, uSway: { value: 0 }, uNight: { value: 0 } },

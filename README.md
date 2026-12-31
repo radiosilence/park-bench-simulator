@@ -418,6 +418,9 @@ camera is in that frame:
   the fine shade, the two shadow maps) is laid out round one place. `stage.settle(seat)` does so all at once for a bench.
   `stage.follow(x, y)` takes it along with somebody on foot, a little in each frame. A tile, a tree or a blade is the same
   whichever way it was come to, and thins out before its edge, so that nothing appears.
+- Chrome on a Mac keeps fewer than 96 pipelines: one for each shader, layout of corners and kind of sheet it is drawn on. A frame that
+  asks for more has them made again every time, which cost 4 ms at a bench in the rain at night. So the street in the wet is
+  drawn on the same kind of sheet as the picture (`SHEET` in `draw/plate.js`), and a new thing should share a material where it can.
 
 New work should keep to that: no list of things near a seat, and nothing measured from one except the sitter's own.
 Before the first picture everything is drawn once, seen or not, an eighth of it at a time (`warmUp` in `draw/stage.js`), because a graphics card makes a thing
