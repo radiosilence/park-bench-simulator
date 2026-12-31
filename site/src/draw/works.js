@@ -70,7 +70,7 @@ export function createWorks({ world, doors, ...made }) {
   };
 }
 
-const DIM = 0.4, STEPS = 4, SEES = 48; // how much of its colour a reflector has with nothing on it, in how many flat steps it gets the rest, and metres that a headlamp reaches one
+const RESTS = 0.72, SHINES = [0.78, 0.9, 1, 1.12], SEES = 48; // how much of its colour a sign has with nothing on it, the flat steps of what a reflector sends back, and metres that a headlamp reaches one
 /** The collars of the cones, the pale bars of the barriers and the faces of the signs, laid just over those of draw/lived.js. */
 function createShine(things, material, ground) {
   const position = [], normal = [], tint = [], base = [], list = [], c = (hex) => new THREE.Color(hex), WHITE = c("#f3f1e6"), RED = c("#e0382c"), INK = c("#2b3238");
@@ -84,10 +84,10 @@ function createShine(things, material, ground) {
       put([[0.44, 0.38, -0.024], [-0.44, 0.38, -0.024], [0, 1.14, -0.024], [0, 1.14, -0.024]], [0, 0, -1], RED); tri(0.265, -0.032, WHITE);
       for (const p of [[[-0.13, -0.11], [-0.02, -0.11], [0.03, 0.03], [-0.03, 0.05]], [[-0.02, 0.03], [0.05, 0.0], [0.11, -0.05], [0.09, -0.07]], [[-0.03, 0.06], [0.02, 0.06], [0.02, 0.11], [-0.03, 0.11]], [[0.06, -0.13], [0.2, -0.13], [0.15, -0.07], [0.1, -0.07]]]) put(p.map(([u, v]) => [-u, 0.62 + v, -0.04]).reverse(), [0, 0, -1], INK);
     } else continue;
-    list.push({ x, y, from, lit, out: k === "cone" ? null : [e, n], both: k === "barrier", now: -1 });
+    list.push({ x, y, from, lit, out: k === "cone" ? null : [e, n], both: k === "barrier", sign: k === "warning", now: -1 });
   }
-  const g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, material), tints = new THREE.Float32BufferAttribute(tint, 3).setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute("tint", tints); g.setAttribute("base", new THREE.Float32BufferAttribute(base, 1));
+  const g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, material), [places, tints] = [position, tint].map((list) => new THREE.Float32BufferAttribute(list, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute("position", places); g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute("tint", tints); g.setAttribute("base", new THREE.Float32BufferAttribute(base, 1));
   mesh.visible = false;
   let since = 1;
   return {
@@ -105,13 +105,14 @@ function createShine(things, material, ground) {
           const [ex, ey] = [eye.x - one.x, eye.y - one.y], back = -(ex * dx + ey * dy) / (far * (Math.hypot(ex, ey) || 1));
           most = Math.max(most, (1 - (far / SEES) ** 2) * (0.55 + 0.45 * Math.max(0, back)));
         }
-        const step = Math.ceil(most * STEPS);
+        const step = Math.ceil(most * SHINES.length);
         if (step === one.now) continue;
         one.now = step; changed = true;
-        const k = DIM + ((1.12 - DIM) * step) / STEPS;
-        one.lit.forEach((colour, i) => tints.setXYZ(one.from + i, colour.r * k, colour.g * k, colour.b * k));
+        // A cone or a barrier with nothing on it is left as the street lamps have it, with its reflectors folded away.
+        const k = step ? SHINES[step - 1] : RESTS, folded = !step && !one.sign;
+        one.lit.forEach((colour, i) => { const j = one.from + i, p = folded ? one.from : j; tints.setXYZ(j, colour.r * k, colour.g * k, colour.b * k); places.setXYZ(j, position[p * 3], position[p * 3 + 1], position[p * 3 + 2]); });
       }
-      if (changed) tints.needsUpdate = true;
+      if (changed) tints.needsUpdate = places.needsUpdate = true;
     },
   };
 }

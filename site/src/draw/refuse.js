@@ -136,7 +136,7 @@ export function createRefuseLorry({ world, traffic, comers, show, material, cast
   return {
     get shapes() { return crew.shapes; },
     /** Where it is, as town.driving has the rest, or nothing. */
-    get driving() { return place && { ...place, bus: false, long: LORRY.nose + 0.35, speed: traffic.lorry?.speed ?? 0, id: "lorry" }; },
+    get driving() { return place && { ...place, bus: false, long: LORRY.nose + 0.8, speed: traffic.lorry?.speed ?? 0, id: "lorry" }; },
     /** The lamp over the hopper. */
     get glows() { if (!place || !traffic.lorry?.slow) return []; const e = Math.sin(place.yaw), n = Math.cos(place.yaw); return [{ x: place.x - e * LORRY.rear, y: place.y - n * LORRY.rear, out: [-e, -n], half: 1.1, deep: 5, spread: 0.45, hue: "#fff0cf" }]; },
     move(dt, { at, seen, about: around }) {
