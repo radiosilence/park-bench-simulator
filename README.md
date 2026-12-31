@@ -772,10 +772,23 @@ that no two days are alike and a day is the same for everybody. All of it is inv
 
 - What stays for days is in `today.stays` of the place that `worldOn(world, date)` makes, and is drawn in one piece with the street: agents' boards, notices, flowers and lost gloves on the railings, stickers on the backs of signs, an armchair round a corner. Each place has its own calendar in `kept()`.
 - What goes by the hour is in `outAt()`: menu boards go in at closing time and in a gale, crates and trolleys stand outside the grocers, bread comes before the shops open, mopeds come and go by the chicken shops, and sacks and card are put out after closing and
-  collected between five and half past six. Rain gets into the card, a fox into some of the sacks, and a gale leaves umbrellas by the bins. `createComers` in `draw/lived.js` keeps every form of these in one mesh and draws only what is out, in one call. Something is put out or taken in
-  where nobody is looking, or at once if the clock has jumped.
+  collected before six. Rain gets into the card, a fox into some of the sacks, and a gale leaves umbrellas by the bins. `createComers` in `draw/lived.js` keeps every form of these in one mesh and draws only what is out, in one call. Something is put out or taken in
+  where nobody is looking, or at once if the clock has jumped. In view it waits for somebody to do it.
 - `works` has a hole or a skip at the kerb, a trench in the footway or a scaffold against a front: one at the most, for nine days, then two with none, and each site has its turn. Where the footway is narrowed, the pipeline works out the lines people walk along again with the works in place. At the kerb,
   `eased()` moves the lines of the traffic over by 0.62 m, far enough from any stop that a bus still draws up at its flag. A hole that has been filled in leaves a dark strip for some weeks.
+
+### Whoever sees to it
+
+`draw/staff.js` has everybody on the street with something to do there. Who comes when, and where they stand, is in `sim/trade.js`, which draws nothing. All of them are made up.
+
+- A shop's things are carried out and in by its own keeper (`draw/keepers.js`), through the nearest door with the same hours: two trips for crates, one for a board, two for sacks and card. `tripsFor()` works out the trips and `sim/footing.js` the way over the pavement. A place that no
+  door belongs to changes out of sight, as before.
+- `sim/refuse.js` works out the round of the lorry from the heaps that are out: up the road from three minutes past five and down it from half past, except after a Sunday. `outAt()` takes the time that a heap goes from there, so heap and lorry agree with nobody looking. `sim/traffic.js` drives it. It pulls in to the
+  kerb, waits for its two loaders, and stands still while somebody goes round it, which they do only once the other side is clear.
+- `atPub()` says how full the pub is by the hour, the day and the weather, and `draw/inn.js` has people come, go, stand outside and pass behind its windows.
+- Two people are at the works in working hours on weekdays and Saturday mornings, but not in heavy rain or a gale (`draw/works.js`). They come and go out of sight. The same file has the reflectors on cones, barriers and signs, which take their brightness from the headlamps that reach them, in four flat steps.
+
+What one person does is a generator in `draw/errands.js`: it yields what they want from one frame to the next, so a round trip reads from top to bottom. The street's own material draws all of it.
 
 A new kind needs its size in `FEET` in `sim/solid.js`, its shape in `draw/lived.js` and its rule in `sim/lived.js`; `test/lived.test.mjs` names what is missing.
 
