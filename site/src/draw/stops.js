@@ -122,22 +122,24 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
     for (const bus of traffic.pool) {
       const left = bus.journey && bus.at === null && bus.calls?.[bus.next]?.stop === stop.index ? bus.calls[bus.next].s - bus.s : 0;
       if (left < 1 || left > 140) continue;
-      if (stop.asked !== bus.journey.id) {
-        Object.assign(stop, { asked: bus.journey.id, late: null });
+      const { id } = bus.journey, asked = (stop.asked ??= new Map());
+      if (!asked.has(id)) {
+        if (asked.size > 20) asked.delete(asked.keys().next().value);
+        asked.set(id, null);
         if (left < 60 || Math.random() > often * Math.min(1, 0.4 + share)) continue;
         const to = beside(stop.lane, stop.s + FRONT, by(stop)), doors = (stop.doors ??= doorsBy(world, to)).filter(({ door: { shop } }) => isOpen(shop, hour)), from = doors[Math.floor(Math.random() * doors.length)], far = 40 + Math.random() * 30, dir = Math.random() < 0.6 ? -1 : 1;
         if (from && from.way === undefined) from.way = dash(world, from, [to.x, to.y]);
         const round = () => corner(stop, far, dir) ?? corner(stop, far, -dir), way = Math.random() < 0.5 ? from?.way ?? round() : round() ?? from?.way;
-        if (way) stop.late = { way, door: way === from?.way ? from.door : null, takes: lengthOf(way) / RUNS.speed + (way === from?.way ? 1.8 : 0), after: SOON[0] + Math.random() * (SOON[1] - SOON[0]) };
+        if (way) asked.set(id, { way, door: way === from?.way ? from.door : null, takes: lengthOf(way) / RUNS.speed + (way === from?.way ? 1.8 : 0), after: SOON[0] + Math.random() * (SOON[1] - SOON[0]) });
       }
-      const { late } = stop;
+      const late = asked.get(id);
       if (!late || left / 7 + 2 + late.after > late.takes) continue;
-      stop.late = null;
-      if (late.door ? within === late.door.shop : !sight.hides(...late.way[0])) continue;
+      asked.set(id, null);
+      if (late.door ? within === late.door.shop || Math.hypot(sight.eye.x - late.way[0][0], sight.eye.y - late.way[0][1]) < 2 : !sight.hides(...late.way[0])) continue;
       const one = hire(({ manner }) => manner.speed >= NIPPY);
-      if (!one) return;
+      if (!one) continue;
       const { way, door } = late, [[x, y], [u, v]] = way;
-      Object.assign(one, { stop, bus, ride: bus.journey.id, state: "runs", floor: null, u: 0, way, i: door ? 0 : 1, door, saw: false, own: { ...one.p.body.manner }, for: 0, n: 0, kept: Math.random() < 0.6 });
+      Object.assign(one, { stop, bus, ride: id, state: "runs", floor: null, u: 0, way, i: door ? 0 : 1, door, saw: false, own: { ...one.p.body.manner }, for: 0, n: 0, kept: Math.random() < 0.6 });
       people.push(one);
       strides(one, door ? 0 : 1);
       if (door) put(one, { x: door.at[0] - door.out[0] * 0.9, y: door.at[1] - door.out[1] * 0.9 }, door.yaw); else put(one, { x, y }, Math.atan2(u - x, v - y));
@@ -211,7 +213,7 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
           if (!one.door && (bus.journey?.id !== one.ride || (one.saw && !bus.opens) || (!here && bus.calls[bus.next]?.stop !== stop.index) || one.for > 40)) { Object.assign(one, { state: "misses", for: 0 }); continue; }
           if (!last && far < 0.8) { one.i++; continue; }
           // Round whoever is in the way, on the side that is nearer.
-          const e = (goal.x - p.at[0]) / (far || 1), n = (goal.y + p.at[2]) / (far || 1), aside = others.reduce((most, o) => { const u = o.x - p.at[0], v = o.y + p.at[2], on = u * e + v * n, off = u * n - v * e; return on > 0.2 && on < 2.4 && Math.abs(off) < 0.6 ? (off > 0 ? -1 : 1) * 0.75 : most; }, 0), on = Math.min(far, 1.8);
+          const e = (goal.x - p.at[0]) / (far || 1), n = (goal.y + p.at[2]) / (far || 1), aside = [...others, sight.eye].reduce((most, o) => { const u = o.x - p.at[0], v = o.y + p.at[2], on = u * e + v * n, off = u * n - v * e; return on > 0.2 && on < 2.4 && Math.abs(off) < 0.6 ? (off > 0 ? -1 : 1) * 0.75 : most; }, 0), on = Math.min(far, 1.8);
           p.move(dt, { to: far > 1 ? [p.at[0] + e * on + n * aside, p.at[2] - n * on + e * aside] : to(goal), through: far > 1 || !last, speed: mix(1.5, RUNS.speed, one.pace), look: here && far > 5 ? [bus.shown.x, p.at[1] + 1.8, -bus.shown.y] : null });
         } else if (one.state === "misses") {
           // A hand up as it goes, a few more steps, then bent over for breath, and to the end of the queue.
