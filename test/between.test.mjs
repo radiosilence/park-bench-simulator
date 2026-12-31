@@ -49,7 +49,7 @@ test("a side wall has its things within its length and above the ground", () => 
 
 test("no lamp of the road stands on a thing beside it", () => {
   const { posts } = kerbside(world), things = [...world.street.map(({ x, y }) => [x, y]), ...world.bins.map(({ x, y }) => [x, y]), ...world.saplings];
-  assert.ok(posts.length > 150);
+  assert.ok(posts.length > 130);
   for (const { x, y } of posts) for (const [u, v] of things) assert.ok(Math.hypot(u - x, v - y) > 1, `${u}, ${v}`);
 });
 

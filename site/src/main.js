@@ -1,4 +1,5 @@
 import { loadWorld } from "./sim/world.js";
+import { worldOn } from "./sim/lived.js";
 import { today, sunDay } from "./sim/sun.js";
 import { createRenderer } from "./draw/stage.js";
 import { createHeading } from "./draw/heading.js";
@@ -194,7 +195,7 @@ document.addEventListener("visibilitychange", lookAgain);
  * that changes. `exact` is whether it is at the moment that the address gives.
  */
 async function lay({ place, date, options = {}, again = () => begin({ place, date, options }) }, { hover = false, plain = false, left = null, held = null, exact = !plain } = {}) {
-  const mine = clear(PLACES[place], place === "catford"), sky = skyFor({ date, options }), own = (hold = plain ? held ?? sittings.take(left, giveUp) : null), world = await openPlace(place, mine);
+  const mine = clear(PLACES[place], place === "catford"), sky = skyFor({ date, options }), own = (hold = plain ? held ?? sittings.take(left, giveUp) : null), world = worldOn(await openPlace(place, mine), date);
   if (!world) return null;
   // The weather is waited for a little, so that neither the picture nor the rules often change under anybody.
   let come = false;

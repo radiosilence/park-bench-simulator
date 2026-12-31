@@ -10,6 +10,7 @@ import { south as southern } from "./south.mjs";
 import { landmarks } from "./north.mjs";
 import { between } from "./between.mjs";
 import { strolls } from "./strolls.mjs";
+import { lived, works } from "./lived.mjs";
 import { kerbs } from "./kerbs.mjs";
 import { furniture } from "./furniture.mjs";
 import { DATA, loadPlace } from "../test/load.mjs";
@@ -226,5 +227,10 @@ write("catford", whole, ground, above, under);
 const save = () => fs.writeFileSync(path.join(DATA, "catford/scene.json"), JSON.stringify({ place: "catford", ...whole }));
 console.log("kerbs", JSON.stringify(kerbs(whole, () => { save(); return strolls(loadPlace("catford")); })));
 save();
+// What is left out and dug up goes by all of that. The boards of the shops go in with them at night, and the lines are painted over what has been filled in.
+const kerbed = loadPlace("catford"), walked = { ...kerbed, strolls: strolls(kerbed) }, { patches, ...left } = lived(walked), dug = works(walked);
+Object.assign(whole, { strolls: walked.strolls, street: whole.street.filter(({ k }) => k !== "board"), paint: [...patches, ...whole.paint], lived: { ...left, works: dug } });
+save();
+console.log("lived", patches.length, "patches", JSON.stringify([...left.comes, ...left.stays].reduce((a, { k }) => ({ ...a, [k]: (a[k] ?? 0) + 1 }), {})), "works", dug.map(({ kinds, x, y, road }) => `${kinds.join(" or ")}${road ? " in the road" : ""} ${x},${y}`).join("; "));
 const count = (list) => JSON.stringify(list.reduce((a, k) => ({ ...a, [k]: (a[k] ?? 0) + 1 }), {}));
 console.log(seats.length, "seats", count(seats.map((s) => s.kind)), "\n", count(seats.map((s) => s.near)), "\n", buildings.length, "buildings", count(buildings.map((b) => b.t)), "\n routes", routes.map((r) => r.length), buses.lines.map((r) => r.length), "low", low, "high", high, "cells of traffic", cleared);

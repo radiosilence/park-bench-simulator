@@ -8,7 +8,7 @@ import { ONLY_BELOW } from "./underfoot.js";
 import { LAMPS } from "./vehicles.js";
 
 const RED = c("#ff3f2c"), AMBER = c("#ffb12e"), GREEN = c("#3fe0a0"), YELLOW = c("#ecbb2c"), BLUE = c("#2c5aa0"), HOUSING = c("#22282d"), GLOBE = c("#f2a03a");
-const CODE = -100, PARTS = 6, ROOM = 160; // what the numbers count down from, how many there are for each stage of a site, and in all
+const CODE = -100, PARTS = 6, ROOM = 192; // what the numbers count down from, how many there are for each stage of a site, and in all
 const [HALT, STAND, GO, STAY, CROSS, WAIT] = [0, 1, 2, 3, 4, 5];
 const FLASH = 0.6; // seconds that a beacon is lit, and then not
 const SEGMENTS = [[0, 1, 0.5, 0.12], [0.5, 0.75, 0.12, 0.42], [0.5, 0.25, 0.12, 0.42], [0, 0, 0.5, 0.12], [-0.5, 0.25, 0.12, 0.42], [-0.5, 0.75, 0.12, 0.42], [0, 0.5, 0.5, 0.12]]; // the strokes of a figure on a clock, by their middles
@@ -69,6 +69,12 @@ export function createLights(world, plate, casts, ground, { traffic, calm }) {
     b.add(new THREE.SphereGeometry(0.16, 14, 10), GLOBE, new THREE.Matrix4().makeTranslation(x, z + 2.9, -y), code(flash));
     strokes.push({ x, y, h: z + 2.9, f: null, colour: GLOBE, part: flash, wide: 0.2, tall: 0.4 });
   }
+  // Amber lamps on the barriers or the skip of any works, two sides each.
+  for (const { x, y, f, up = 1.05 } of world.today?.lamps ?? []) {
+    const z = ground(x, y) + up, k = numbered(kit(b, x, y, z, f), code);
+    k.box(0, -0.05, 0, 0.1, 0.05, 0.08, BLACK); for (const s of [0, 180]) { const side = numbered(kit(b, x, y, z, f + s), code); disc(side, 0.05, -0.036, 0.075, GLOBE, flash); } k.box(0, 0.05, 0, 0.16, 0.16, 0.06, AMBER);
+    strokes.push({ x, y, h: z + 0.05, f: null, colour: GLOBE, part: flash, wide: 0.1, tall: 0.26 });
+  }
   const material = solidMaterial({ ...plate, uLit: { value: lit } }, { marks: `${LAMPS} if (vBase < ${CODE + 0.5}) { paper *= 0.34; lamp = vec4(vTint, vLit); }` });
   material.vertexShader = material.vertexShader.replace("void main() {", `uniform vec4 uLit[${ROOM / 4}]; varying float vLit; void main() { int which = int(${CODE + 0.5} - base); vLit = base < ${CODE + 0.5} ? uLit[which / 4][which % 4] : 0.0;`);
   material.fragmentShader = material.fragmentShader.replace("void main() {", "varying float vLit; void main() {");
@@ -113,6 +119,7 @@ export function createLights(world, plate, casts, ground, { traffic, calm }) {
       const out = [];
       for (const one of posts) if (Math.hypot(one.x - x, one.y - y) < far) for (const [f, stage] of one.cars) { const light = signals.light(one.site, stage), t = (f * Math.PI) / 180, e = Math.sin(t), n = Math.cos(t); out.push({ x: one.x + e * 3.4, y: one.y + n * 3.4, out: [e, n], half: 1.7, deep: 2.7, hue: light === "green" ? "#1f7a58" : light === "amber" ? "#8a5a14" : "#8a2418", round: 0.9 }); }
       if (lit[flash] > 0.5) for (const [u, v] of beacons) if (Math.hypot(u - x, v - y) < far) out.push({ x: u, y: v, out: [0, 1], half: 2.6, deep: 2.6, hue: "#8f5c1c", round: 0.9 });
+      if (lit[flash] > 0.5) for (const { x: u, y: v } of (world.today?.lamps ?? []).slice(0, 2)) if (Math.hypot(u - x, v - y) < far) out.push({ x: u, y: v, out: [0, 1], half: 1.7, deep: 1.7, hue: "#6f4716", round: 0.9 });
       return out;
     },
   };

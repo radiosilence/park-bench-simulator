@@ -3,6 +3,7 @@ import { builder } from "./solids.js";
 import { solidMaterial } from "./plate.js";
 import { boards } from "./letters.js";
 import { OUTSIDE } from "./takeaway.js";
+import { LEFT } from "./lived.js";
 
 const c = (hex) => new THREE.Color(hex), BLACK = c("#2b3238"), WHITE = c("#f1ede2"), RED = c("#c8302a"), STEEL = c("#8d979a"), GREEN = c("#6f8c7f"), AMBER = c("#e8b23a");
 const cylinder = (b, r0, r1, h, y, colour, m, sides = 12) => b.add(new THREE.CylinderGeometry(r0, r1, h, sides), colour, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y + h / 2, 0)));
@@ -105,15 +106,6 @@ export const KINDS = {
   // Yellow, so that everybody slows down for it and nobody else.
   camera: (b, m) => { box(b, 0, 1.35, 0, 0.18, 2.9, 0.18, BLACK, m); box(b, 0, 3.08, 0, 0.42, 0.62, 0.72, AMBER, m); box(b, 0, 3.42, 0.04, 0.5, 0.08, 0.84, AMBER, m); box(b, 0, 3.12, -0.37, 0.28, 0.34, 0.02, BLACK, m); box(b, 0.3, 2.92, -0.1, 0.24, 0.26, 0.3, AMBER, m); },
   stool: (b, m) => { const WOOD = c("#b98a52"); box(b, 0, 0.44, 0, 0.34, 0.05, 0.34, WOOD, m); for (const x of [-1, 1]) for (const z of [-1, 1]) rod(b, [x * 0.12, 0.42, z * 0.12], [x * 0.17, 0, z * 0.17], 0.016, WOOD, m); for (const s of [-1, 1]) { rod(b, [-0.15, 0.17, s * 0.15], [0.15, 0.17, s * 0.15], 0.011, WOOD, m); } },
-  /** What a shop puts out on the pavement, the same on both sides. */
-  board: (b, m, { frame, on, says }) => {
-    for (const turn of [0, Math.PI]) {
-      const side = m.clone().multiply(new THREE.Matrix4().makeRotationY(turn)).multiply(new THREE.Matrix4().makeRotationX(-0.17)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.17));
-      box(b, 0, 0.5, 0, 0.62, 1.0, 0.03, c(frame), side); box(b, 0, 0.55, -0.018, 0.52, 0.8, 0.02, c(on), side);
-      const step = 0.72 / says.length, p = new THREE.Vector3();
-      says.forEach(([text, colour], i) => { const size = Math.min(step * 0.62, 0.44 / boards(text, 1, { solid: 0.86 }).width), { boards: four, width } = boards(text, size, { solid: 0.86 }), up = 0.55 + 0.36 - (i + 0.5) * step - size / 2; for (const q of four) b.quad(...q.map(([u, v]) => p.set(width / 2 - u, up + v, -0.045).applyMatrix4(side).toArray()), c(colour)); });
-    }
-  },
   /** A palm with a coat of old leaves under its head, `high` metres to the top of the trunk. */
   palm: (b, m, { high }) => {
     const BARK = c("#7d6b55"), OLD = c("#9a8a5e"), LEAF = ["#5f7a3f", "#71894a", "#4f6a38"].map(c), p = new THREE.Vector3(), blade = (from, to, wide, colour, droop) => {
@@ -131,15 +123,15 @@ export const KINDS = {
   hire: (b, m) => { bicycle(b, m, { frame: c("#eeeae0"), fork: c("#4fa06a"), guards: 1, basket: c("#4fa06a"), tyre: 0.026 }); for (const s of [-0.03, 0.03]) box(b, s, 0.62, 0.52, 0.012, 0.24, 0.5, BLACK, m); rod(b, [0.05, 0.3, 0.16], [0.17, 0.0, 0.2], 0.012, BLACK, m); },
 };
 
-Object.assign(KINDS, OUTSIDE);
+Object.assign(KINDS, OUTSIDE, LEFT);
 
 /** Where a thing stands, as the matrix that every kind is drawn with. */
 export const standing = ({ x, y, f = 0, lean = 0 }, z, at = new THREE.Matrix4()) => at.compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (-f * Math.PI) / 180, lean, "YXZ")), new THREE.Vector3(1, 1, 1));
 
-/** The things that stand in the street where the photographs have them, all in one piece. */
+/** The things that stand in the street where the photographs have them, and what is there for the day, all in one piece. */
 export function createStreet(world, material, casts, ground, plate) {
   const b = builder(), cloth = builder(), flags = [], at = new THREE.Matrix4();
-  for (const one of world.street) {
+  for (const one of [...world.street, ...(world.today?.stays ?? [])]) {
     const { k, x, y, up = 0 } = one, foot = ground(x, y);
     if (k === "feather") flags.push([cloth.corners, x, -y, foot + up]);
     KINDS[k]?.(k === "feather" ? cloth : b, standing(one, foot, at), one);

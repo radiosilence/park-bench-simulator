@@ -312,7 +312,7 @@ export async function createStage(renderer, afternoon, { phone = false, palette 
       trunks.watch(camera.position);
       bins.watch(camera.position);
       pigeons?.watch();
-      if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now, minute); town.watch(camera, world.seats[afternoon.last.seat]); }
+      if (town) { town.drive(dt, camera, () => [...life.folk, ...(up < 2.6 ? [{ x, y: -z, r: 0.3 }] : [])], skylight.now, minute, holder.sky); town.watch(camera, world.seats[afternoon.last.seat]); }
       before = clock;
       // Behind closed eyes everything goes on, and nothing is drawn.
       if (press.shut) {

@@ -5,7 +5,8 @@ import { solidMaterial } from "./plate.js";
 import { carParts, createVehicles, letter, LAMPS, PAINTS } from "./vehicles.js";
 import { createStops, MOST, RIDERS } from "./stops.js";
 import { createPassers } from "./passers.js";
-import { createStreet } from "./street.js";
+import { createStreet, KINDS, standing } from "./street.js";
+import { createComers } from "./lived.js";
 import { createShopfronts, frontsShape } from "./shopfronts.js";
 import { createCounter } from "./counter.js";
 import { createShutters } from "./shutters.js";
@@ -81,6 +82,9 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
   stand(car, parked.map(at), parked.map(({ paint }) => PAINTS[Math.floor(paint * 7.99)]));
 
   if (world.street?.length) group.add(createStreet(world, material, casts, ground, plate));
+  // What is put out and taken in by the hour.
+  const comers = world.today && createComers(world, material, { drawn: KINDS, place: (one) => standing(one, ground(one.x, one.y)) });
+  if (comers) { comers.mesh.userData.moves = true; show(comers.mesh); }
   if (world.shops?.length) group.add(createShopfronts(world, material, casts, ground));
   // The shops that can be gone into, each with its front as it is from the road.
   const counters = (world.shops ?? []).filter((shop) => shop.room).map((shop, i, all) => {
@@ -130,7 +134,7 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
     /** Whoever is walking by or waiting for a bus. */
     get folk() { return [...stops.folk, ...passers.shapes]; },
     /** Whatever is on the street that moves or comes and goes, near a place, as shapes for sim/walk.js. */
-    shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes, ...passers.shapes],
+    shapes: (x, y) => [...traffic.shapes(x, y), ...stops.shapes, ...passers.shapes, ...(comers?.shapes(x, y) ?? [])],
     /** Where every bus is. */
     get buses() { return traffic.pool.filter((v) => v.journey).map((v) => { const { x, y } = traffic.place(lanes[v.way], v); return { id: v.journey.id, x, y }; }); },
     settle(seat) {
@@ -139,13 +143,17 @@ export function createTown(world, plate, palette, casts, { date, calm = false })
       stops.settle(seat, bustle(plate.uHour.value).waiting, walked);
       walked = false;
     },
-    /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere, `others` gives everybody else on foot, `air` is how dark and how wet it is, and `minute` which of the day it is, whatever the clocks say. */
-    drive(dt, camera, others, air, minute) {
+    /** Moves the street on by `dt` seconds. `camera` is who might see somebody turn up out of nowhere, `others` gives everybody else on foot, `air` is how dark and how wet it is, `minute` which of the day it is, whatever the clocks say, and `sky` the weather of the whole day. */
+    drive(dt, camera, others, air, minute, sky) {
       const about = bustle(plate.uHour.value);
       shutters.show(plate.uHour.value, counters.find((c) => c.group.visible)?.shop);
       traffic.clock(minute, ({ x, y, z }, reach = Infinity) => {
         const away = Math.hypot(x - camera.position.x, y + camera.position.z);
         return away > reach || (away > 60 && !frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, z + 2, -y), 8)));
+      });
+      comers?.move(dt, plate.uHour.value, sky, (x, y, near, far) => {
+        const away = Math.hypot(x - camera.position.x, y + camera.position.z);
+        return away > far || (away > near && !frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball.set(eyeSpot.set(x, camera.position.y, -y), 3)));
       });
       roll(dt); lights.show(dt); stops.move(dt, camera, about.waiting); passers.move(dt, camera, [...stops.shapes, ...(others?.() ?? [])], about.walkers, air);
     },
