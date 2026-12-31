@@ -59,7 +59,7 @@ const FORM = {
     for (const turned of [0, 1]) { const lean = turned ? -0.17 : 0.17, s = turned ? 1 : -1; k.box(0, 0.5, s * 0.17, 0.62, 1.0, 0.03, c(frame), [lean, 0, 0]); k.box(0, 0.55, s * 0.187, 0.52, 0.8, 0.02, c(on), [lean, 0, 0]); }
     // The words follow the slope of the board.
     const step = 0.72 / says.length;
-    says.forEach(([text, colour], i) => { const size = Math.min(step * 0.62, 0.44 / boards(text, 1, { solid: 0.86 }).width), { boards: four, width } = boards(text, size, { solid: 0.86 }), up = 0.91 - (i + 0.5) * step - size / 2; for (const s of [1, -1]) for (const q of four) k.quad(q.map(([u, v]) => { const h = up + v - 0.5; return [s * (width / 2 - u), 0.5 + h * Math.cos(0.17), -s * (0.17 + 0.034 - h * Math.sin(0.17))]; }), c(colour)); });
+    says.forEach(([text, colour], i) => { const size = Math.min(step * 0.62, 0.44 / boards(text, 1, { solid: 0.86 }).width), { boards: four, width } = boards(text, size, { solid: 0.86 }), up = 0.91 - (i + 0.5) * step - size / 2; for (const s of [1, -1]) for (const q of four) k.quad(q.map(([u, v]) => { const h = up + v - 0.5; return [s * (width / 2 - u), 0.5 + h * Math.cos(0.17), -s * (0.17 + 0.042 - h * Math.sin(0.17))]; }), c(colour)); });
   },
   bags: (k, one, n) => sacks(k, one.x + n * 11), card: (k, one, n) => cartons(k, one.y + n, false), soft: (k, one, n) => cartons(k, one.y + n, true),
   /** What the fox has had out. */
