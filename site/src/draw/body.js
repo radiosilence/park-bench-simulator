@@ -235,10 +235,10 @@ export class Body {
       const s = SIDES[i], pitch0 = this.pitchOf(k, go), out = q > 0 ? smooth(this.seated, i ? 1.6 : 1.2, i ? 2.2 : 1.8) : 0;
       let ankle = this.ankle(k, pitch0), pitch = pitch0, faces = k.yaw;
       if (out > 0) {
-        const f = ahead(this.seat.yaw), o = across(this.seat.yaw), far = p.leg * (i ? 0.9 : 0.94), sit = this.seat.at, x = sit[0] + f[0] * far + o[0] * s * 0.12, z = sit[2] + f[2] * far + o[2] * s * 0.12;
+        const f = ahead(this.seat.yaw), o = across(this.seat.yaw), far = p.leg * (this.seat.tucks ?? (i ? 0.9 : 0.94)), sit = this.seat.at, x = sit[0] + f[0] * far + o[0] * s * 0.12, z = sit[2] + f[2] * far + o[2] * s * 0.12;
         const spot = [x, this.ground(x, z) + p.ankle * 1.25, z];
         ankle = lerp(ankle, spot, out); ankle[1] += 0.07 * Math.sin(Math.PI * out);
-        pitch = mix(pitch0, -0.42 + 0.07 * Math.sin(this.time * 0.8 + i * 2) * this.calm, out); faces = k.yaw + turnTo(k.yaw, this.seat.yaw + s * 0.22) * out;
+        pitch = mix(pitch0, (this.seat.tucks ? -0.04 : -0.42) + 0.07 * Math.sin(this.time * 0.8 + i * 2) * this.calm, out); faces = k.yaw + turnTo(k.yaw, this.seat.yaw + s * 0.22) * out;
       }
       const hip = from(hips, pelvis, s * p.aside, 0, 0), toes = ahead(faces), pole = unit([toes[0] + r[0] * s * 0.12, 0.25 * q, toes[2] + r[2] * s * 0.12]), [knee] = bend(hip, ankle, p.thigh, p.shin, pole);
       const foot = axes(faces, pitch), ball = from(ankle, foot, 0, -p.ankle, p.ball), flat = pitch > 0 ? (k.down ? 0 : pitch * smooth(k.k, 0, 0.45)) : pitch, toe = axes(faces, flat);

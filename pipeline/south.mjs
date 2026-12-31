@@ -35,6 +35,8 @@ MASSES.push({ at: [930, 650], parts: [
 ] });
 
 const INN = [770.1, 309.8];
+/** What the front of the inn has along the pavement: [what, metres from its left to the middle, width]. */
+const BAYS = [["porch", 2.1, 2.8], ["window", 5.75, 2.9], ["window", 9.35, 2.9], ["window", 12.7, 2.4], ["door", 15.3, 1.4], ["window", 17.8, 2.2]];
 export const LOOKS = [
   // --- the west side, from the north
   { at: [918.6, 755.7], known: "map", wall: "#8f9498", style: "store", flat: 1, eave: 6.4, sign: BLACK },
@@ -125,7 +127,7 @@ export const LOOKS = [
   // Beyond the cat: a row in red brick, and an inn in cream and gold with a spire.
   ...[[794.6, 368.8, "#eceae6"], [791.6, 363.4, "#5f6a6e"], [789.2, 359.1, "#3a3f45"], [786.7, 354.3, "#c22a7c"], [784.3, 349.1, "#5f6a6e"], [781.6, 343.2, "#d9cda8"], [778.8, 337.3, "#3a3f45"], [775.6, 327.6, "#d9cda8"]].map(([x, y, sign], i) => ({ at: [x, y], known: "old", wall: i % 2 ? "#8f4634" : RED, roof: TILE, style: "band", flat: 1, eave: 9.8, gablet: i % 2 ? "shaped" : 1, sign })),
   { at: [773.6, 322.1], known: "map", wall: RED, style: "plain", flat: 1, eave: 9.8, sign: "#5f6a6e" },
-  { at: INN, known: "old", wall: "#efe3bd", style: "band", flat: 1, eave: 10.8, peak: 3, top: [0.2, 0.42], sign: "#8f2a2a", cope: "#c9a55c" },
+  { at: INN, known: "map", wall: "#e9e8e2", style: "fitted", flat: 1, eave: 9.7, sign: "#24272b", cope: "#8f959b" },
 ];
 
 export const SHOPS = [
@@ -193,7 +195,7 @@ export const SHOPS = [
   { at: [856.1, 509], trade: "vacant", known: "old", sign: { on: NAVY, says: [], tall: 0.95 }, front: "#26356f", open: "glass", panes: 6, door: 4, sill: 0.8, blinds: "#8f989c" },
   // The parade behind the benches.
   { at: [841.2, 463.7], trade: "restaurant", known: "map", sign: { on: "#2f5f42", says: [["LA FOCACCIA", WHITE, 1.15]], serif: 1 }, front: "#2f5f42", open: "glass", panes: 4, door: 2, sill: 0.45, goods: G.food, awning: { on: "#a83028" } },
-  { at: [837.3, 453.3], trade: "cafe", known: "map", sign: { on: "#3e5139", says: [["YVETTE'S", WHITE, 1.2]], serif: 1 }, front: "#3e5139", open: "glass", panes: 3, door: 1, sill: 0.45, goods: G.cakes, awning: { on: "#3e5139", says: [["COFFEE  BREAKFAST  LUNCH", WHITE]] } },
+  { at: [837.3, 453.3], trade: "cafe", known: "map", enter: "cafe", sign: { on: "#3e5139", says: [["YVETTE'S", WHITE, 1.2]], serif: 1 }, front: "#3e5139", open: "glass", panes: 3, door: 1, sill: 0.45, goods: G.cakes, awning: { on: "#3e5139", says: [["COFFEE  BREAKFAST  LUNCH", WHITE]] } },
   { at: [835.6, 448.8], trade: "hair", known: "map", sign: { on: "#7a3f6a", says: [["CELESTIAL", WHITE, 1.1]] }, front: "#6a355c", open: "glass", panes: 3, door: 2, sill: 0.5, goods: G.hair },
   { at: [833.7, 443.8], trade: "doner", known: "map", sign: { on: "#24272b", says: [["BAVARIAN DONER", "#e8762a", 1.05]], lit: 1 }, front: "#24272b", open: "glass", panes: 3, door: 1, sill: 0.4, goods: ["#e8762a", "#e9e4d6", "#4a3426"] },
   { at: [831.7, 438.8], trade: "pizza", known: "map", sign: { on: "#c8302a", says: [["GRELLO'S", WHITE, 1.2]] }, front: "#a83028", open: "glass", panes: 3, door: 2, sill: 0.5, goods: G.food },
@@ -205,7 +207,9 @@ export const SHOPS = [
   { at: [870.3, 470.8], trade: "barber", known: "map", sign: { on: "#33383d", says: [["ON TIME BARBERS", WHITE]] }, front: "#2b3036", open: "glass", panes: 3, door: 1, sill: 0.45, goods: ["#e9e4d6", "#c94c3c", "#3f6fa8"] },
   { at: [794.6, 368.8], trade: "bank", known: "map", sign: { on: "#eceae6", says: [["HSBEE", "#24272b", 1.2]] }, front: "#cfc8b8", open: "glass", panes: 4, door: 1, sill: 0.9, blinds: "#c8302a" },
   { at: [786.7, 354.3], trade: "beauty", known: "map", sign: { on: "#c22a7c", says: [["HOUSE OF BEAUTY", WHITE]] }, front: "#2b2630", open: "glass", panes: 3, door: 1, sill: 0.4, goods: G.hair },
-  { at: INN, trade: "inn", known: "old", sign: { on: "#8f2a2a", says: [["THE GANDER", GOLD, 1.15]], serif: 1 }, front: "#24272b", open: "glass", panes: 9, door: 5, sill: 0.95, blinds: "#c9a35c" },
+  { at: INN, trade: "inn", known: "map", sign: { on: "#1f2225", says: [["BLACK HORSE & BARROW", GOLD]], serif: 1 }, front: "#24272b", top: 5, glow: "#ffcf8a", open: "bays", bays: BAYS, doorway: 2.1, enter: "pub" },
+  // The way through to the yard is under the same roof, and has no shop in it.
+  { at: [766, 298.5], trade: "inn", known: "map", sign: { on: "#1f2225" }, front: "#24272b", top: 5, glow: "#ffcf8a", open: "bays", bays: [["yard", 1.5, 2.3], ["plaque", 3.15, 0.8]] },
   // Under the flats on the corner of Brownhill Road.
   { at: [822, 382.9], part: [0.33, 0.47], trade: "cafe", known: "map", sign: { on: "#2b2630", says: [["CUPID BISTRO BAR", "#e88ab0"]] }, front: "#2b2630", open: "glass", panes: 4, door: 1, sill: 0.4, goods: G.food },
   { at: [822, 382.9], part: [0.56, 0.7], trade: "restaurant", known: "map", sign: { on: "#a83028", says: [["TASTIER", WHITE, 1.2]] }, front: "#7a2424", open: "glass", panes: 4, door: 2, sill: 0.4, goods: G.food },
@@ -286,7 +290,7 @@ export function south({ scene, w, h, ground, above, under }) {
   shops(scene, SHOPS.map((shop) => ({ ...shop, side: shop.at })));
   for (const shop of scene.shops.slice(from)) if (shop.part) { const [ax, ay, bx, by] = shop.wall, on = (u) => [round(ax + (bx - ax) * u), round(ay + (by - ay) * u)]; shop.wall = [...on(shop.part[0]), ...on(shop.part[1])]; delete shop.part; }
   const top = ({ on, masts }) => { const { p, z, h: high } = scene.buildings.find((b) => inside(on, b.p)), foot = round(z + high); return { rail: { p, z: round(foot + 0.4) }, masts: masts.map(([x, y, tall]) => [x, y, foot, tall]) }; };
-  scene.south = { kiosks: KIOSKS, loops: LOOPS, pump: PUMP, shape: SHAPE, roofs: ROOFS.map(top), spire: { at: [768.6, 305.6], foot: round(scene.buildings.find((b) => inside(INN, b.p)).z + 10.8) } };
+  scene.south = { kiosks: KIOSKS, loops: LOOPS, pump: PUMP, shape: SHAPE, roofs: ROOFS.map(top), inn: { wall: [771.1, 320, 766.1, 300.4], z: round(scene.buildings.find((b) => inside(INN, b.p)).z) } };
   // There is only paving before the grocer's now, and by the turning up the road.
   scene.lines.push({ k: "plaza", p: [[953.4, 817.5], [954.2, 842]], w: 1 });
   scene.areas = scene.areas.filter(({ k, p }) => k !== "grass" || !inside([880, 583], p));

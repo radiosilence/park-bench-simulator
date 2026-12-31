@@ -20,18 +20,21 @@ const OPENS = {
 const OPEN_FACED = new Set(["supermarket", "bank", "estate agent", "inn", "theatre", "church hall", "funeral directors", "accountants", "restaurant", "nursery", "tuition", "vacant", "food centre"]); // and the trades that leave the window to be looked at
 const byTrade = (list) => new Map(Object.entries(list).flatMap(([at, trades]) => trades.map((trade) => [trade, +at]))), SHUT = byTrade(USUAL), OPEN = byTrade(OPENS);
 
+/** Those that keep hours of their own, by trade. The inn's are what its website gives for a weekday, with twenty minutes to drink up in. */
+const KEEPS = { inn: { opens: h(11), shuts: h(23, 20) } };
+
 /** Gives every front its `hours`: when it `opens` and `shuts`, in minutes after midnight and on past 1440, or that it is open `always`. */
 export function hours(scene) {
   let n = 0;
   for (const shop of scene.shops) {
     if (!shop.open || shop.open === "shutter") continue;
     const [x, y] = shop.wall, chance = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1, moved = (usual, by, step) => Math.round((usual + (by - 0.5) * 2 * (SHUT.has(shop.trade) ? HALF : HALF * 2)) / step) * step;
-    shop.hours = shop.trade === "food centre" ? { always: 1 } : { opens: moved(OPEN.get(shop.trade) ?? h(9), (chance * 7) % 1, 15), shuts: moved(SHUT.get(shop.trade) ?? h(18), chance, 5), guess: 1 };
+    shop.hours = shop.trade === "food centre" ? { always: 1 } : KEEPS[shop.trade] ? { ...KEEPS[shop.trade], guess: 1 } : { opens: moved(OPEN.get(shop.trade) ?? h(9), (chance * 7) % 1, 15), shuts: moved(SHUT.get(shop.trade) ?? h(18), chance, 5), guess: 1 };
     n++;
   }
   // Whoever shuts first keeps their time, and the next along waits for a gap.
-  const middle = ({ wall: [a, b, c, d] }) => [(a + c) / 2, (b + d) / 2], done = [];
-  for (const shop of scene.shops.filter((s) => s.hours?.shuts).sort((a, b) => a.hours.shuts - b.hours.shuts)) {
+  const middle = ({ wall: [a, b, c, d] }) => [(a + c) / 2, (b + d) / 2], done = scene.shops.filter((s) => KEEPS[s.trade]);
+  for (const shop of scene.shops.filter((s) => s.hours?.shuts && !KEEPS[s.trade]).sort((a, b) => a.hours.shuts - b.hours.shuts)) {
     const [x, y] = middle(shop), taken = new Set(done.filter((o) => { const [u, v] = middle(o); return Math.hypot(u - x, v - y) < NEAR; }).map((o) => o.hours.shuts));
     while (taken.has(shop.hours.shuts)) shop.hours.shuts += 5;
     done.push(shop);

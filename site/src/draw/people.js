@@ -78,9 +78,10 @@ export function dressFace(s, { skin, hair }) {
 }
 /** Puts the face on: `glad` is from 0, at rest, to 1. */
 export function drawFace(b, glad) {
-  const at = (x, y, f) => from(b.neck, b.skull, x, y, f);
-  for (const [i, k] of SIDES.entries()) { b.put(i * 2, at(k * mix(0.021, 0.029, glad), mix(0.1085, 0.115, glad), mix(0.0855, 0.0835, glad)), b.skull); b.put(3 + i, at(k * 0.034, mix(0.195, 0.2, glad), 0.084), b.skull); }
-  b.put(1, at(0, mix(0.1045, 0.088, glad), mix(0.09, 0.0965, glad)), b.skull);
+  // A cord is as long behind its bones as it is wide, unless they have no depth.
+  const at = (x, y, f) => from(b.neck, b.skull, x, y, f), flat = { x: b.skull.x, y: b.skull.y, z: [0, 0, 0] };
+  for (const [i, k] of SIDES.entries()) { b.put(i * 2, at(k * mix(0.021, 0.029, glad), mix(0.1085, 0.115, glad), mix(0.0855, 0.0835, glad)), flat); b.put(3 + i, at(k * 0.034, mix(0.195, 0.2, glad), 0.084), b.skull); }
+  b.put(1, at(0, mix(0.1045, 0.088, glad), mix(0.09, 0.0965, glad)), flat);
 }
 
 const PLAIN = 15, ROUND = 4; // metres off, beyond which nobody could count the sides of a sleeve, and how far anything of theirs is from them

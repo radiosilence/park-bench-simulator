@@ -1,5 +1,5 @@
 import { SUN, lightAt } from "./shade.js";
-import { ALL, LASTED, FARES, STAPLES, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, WARMS, HOLD, HELD, CLOUD, RAIN, DARK, LAMP, PEACE, STORY, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, TWIG, NEAR_ENOUGH } from "./things.js";
+import { ALL, LASTED, FARES, STAPLES, RULES, SETTLE, CHILL, DAMP, DOG, WAITS, WARMS, HOLD, HELD, CLOUD, RAIN, DARK, LAMP, PEACE, STORY, CLUE, CLUES, CAN, SIP, heatOf, unitsIn, unitsOf, TWIG, NEAR_ENOUGH } from "./things.js";
 import { twoWay, sideOf } from "./sides.js";
 import { EMPTIES, nook } from "./lob.js";
 import { planDay, catOn, dice, goodFrom, keeps } from "./plan.js";
@@ -7,7 +7,7 @@ import { OTHERS, SITTERS, about, regularOf } from "./regulars.js";
 
 const EPS = 1e-9, MOST = 80; // things lying about, at most
 const ONCE = { paper: "wrapper" }; // what is now lying where an older version left something that there is no more of
-const LEAVES = { orange: "peel", coffee: "cup", wings: "box", burger: "wrapper", pop: "tin", crisps: "packet", choc: "wrapper", lolly: "stick", cuppa: "cup" }; // what is left of a thing when it is finished
+const LEAVES = { orange: "peel", coffee: "cup", wings: "box", burger: "wrapper", pop: "tin", crisps: "packet", choc: "wrapper", lolly: "stick", cuppa: "cup", roll: "wrapper", cake: "wrapper", pint: "beaker", half: "beaker", short: "beaker", soda: "beaker", nuts: "packet" }; // what is left of a thing when it is finished: outside, a glass is a plastic one
 const OWN = 1.7; // metres around the sitter where the shadows are the sitter's own
 const APART = 12; // minutes between one caller and the next, however late the next is
 
@@ -143,10 +143,17 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
   }
   /** A new one of anything. A coffee has the minute it was got, since it cools whether or not anybody drinks it. */
   const fetched = (kind) => ({ kind, minutes: ALL[kind].minutes, done: 0, solved: 0, ...(kind === "coffee" ? { got: state.gone } : null) });
-  /** Something seen through to the end, wherever it was. */
+  /** Gets on with something by so many minutes, counts what was drunk of it, and says whether that was the last of it. */
+  function goes(thing, minutes) {
+    const was = thing.done;
+    thing.done = Math.min(thing.minutes, was + minutes);
+    state.units += (unitsOf(thing.kind) * (thing.done - was)) / ALL[thing.kind].minutes;
+    return thing.done >= thing.minutes - EPS;
+  }
+  /** Something seen through to the end, wherever it was. What is left of it indoors is somebody else's to clear away. */
   function complete(thing) {
     state.finished.push({ kind: thing.kind, seat: state.seat, t: state.t });
-    if (LEAVES[thing.kind]) leave(LEAVES[thing.kind]);
+    if (LEAVES[thing.kind] && !state.afoot) leave(LEAVES[thing.kind]);
     note("finished", { kind: thing.kind });
     if (state.out === thing) state.out = null; else delete state.bag[thing.kind];
   }
@@ -281,10 +288,12 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
 
     /** Whether a thing is in the bag. What is had over a counter has to be fetched once. */
     has: (kind) => !FARES.includes(kind) || state.got.includes(kind),
-    /** Something handed over a counter, which goes in the bag. It can be asked for as often as wanted. */
+    /** Something handed over a counter, which goes in the bag. It can be asked for as often as wanted, and is a full one every time. */
     fetch(kind) {
       if (state.phase !== "sitting" || !state.afoot || ![...FARES, ...STAPLES].includes(kind)) return false;
       if (!round.has(kind)) state.got.push(kind);
+      delete state.bag[kind];
+      if (kind === "coffee") state.bag.coffee = fetched("coffee");
       note("fetched", { kind });
       return true;
     },
@@ -409,11 +418,19 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
     /** A sip of the coffee, out on the bench or straight from the bag, beginning one if need be. */
     sip() {
       if (state.phase !== "sitting") return null;
-      const cup = state.out?.kind === "coffee" ? state.out : (state.bag.coffee ??= fetched("coffee"));
-      cup.done = Math.min(cup.minutes, cup.done + SIP);
+      const cup = state.out?.kind === "coffee" ? state.out : (state.bag.coffee ??= fetched("coffee")), last = goes(cup, SIP);
       note("sip");
-      if (cup.done >= cup.minutes - EPS) complete(cup);
+      if (last) complete(cup);
       return cup;
+    },
+    /** A mouthful of something from a counter, at the counter, at a table there or on a bench. Returns what there is of it, or nothing if there is none to be had. */
+    sup(kind) {
+      if (kind === "coffee") return round.sip();
+      if (state.phase !== "sitting" || !FARES.includes(kind) || !ALL[kind].goes || !round.has(kind)) return null;
+      const thing = state.out?.kind === kind ? state.out : (state.bag[kind] ??= fetched(kind)), last = goes(thing, ALL[kind].minutes / ALL[kind].goes);
+      note("sup", { kind });
+      if (last) complete(thing);
+      return thing;
     },
     /** What there is to throw from here, the last left first: an empty can at hand, then those beside it. */
     spare() {
@@ -507,7 +524,7 @@ export function createRound(afternoon, plan = planDay(afternoon), kept = null, {
         if (seat && !state.remarked && (!rain || state.settled >= 3)) { state.remarked = true; note("damp", { why: afternoon.wetted(state.t) }); }
         state.water = Math.max(0, state.water - step / DAMP.dries);
         const { out } = state;
-        if (out && !peeking && (out.done += step) >= out.minutes - EPS) complete(out);
+        if (out && !peeking && goes(out, step)) complete(out);
         else if (!away && rested >= 1 - EPS && out?.kind !== "doze" && callers.length && state.gone >= Math.max(callers[0].t - afternoon.start, (state.called ?? -APART) + APART) - EPS && !state.company && !state.caller && !cat()) {
           // The clock may have been moved to an hour that one of the regulars is at home by.
           const caller = callers.shift(), known = caller.type === "stranger" && regularOf(caller.who), home = known && !about(afternoon.date, state.t).includes(known);

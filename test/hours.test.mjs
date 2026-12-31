@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlace } from "./load.mjs";
-import { awake, closed, isLit, frontsOf, lightsOf, lightsAt, packed, PACKED } from "../site/src/sim/hours.js";
+import { awake, closed, isLit, frontsOf, lightsOf, lightsAt, packed, PACKED, called } from "../site/src/sim/hours.js";
 
 const world = loadPlace("catford"), fronts = frontsOf(world), lit = (t) => fronts.filter(({ shop }) => isLit(shop, t)).length;
 
@@ -32,7 +32,7 @@ test("the lamps are where somebody sits under them, and a park has none", () => 
 
 test("neighbours shut one after another, each shutter comes down before its lights go out, and by day all are up", () => {
   const shuts = fronts.filter(({ shop }) => shop.hours.shuts);
-  for (const a of shuts) for (const b of shuts) if (a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 39) assert.notEqual(a.shop.hours.shuts, b.shop.hours.shuts);
+  for (const a of shuts) for (const b of shuts) if (a !== b && a.shop.trade !== "inn" && Math.hypot(a.x - b.x, a.y - b.y) < 39) assert.notEqual(a.shop.hours.shuts, b.shop.hours.shuts);
   const rollers = fronts.filter(({ shop }) => shop.hours.roller);
   assert.ok(rollers.length > 40 && rollers.length < fronts.length * 0.7, `${rollers.length}`);
   for (const { shop } of rollers) {
@@ -41,6 +41,13 @@ test("neighbours shut one after another, each shutter comes down before its ligh
     for (const day of [0, 1440]) { assert.ok(closed(shop, at + day - 1) > 0.5 && closed(shop, at + day - 1) < 1); assert.equal(closed(shop, opens + day + 5), 0); }
     for (let t = 0; t < 2880; t += 5) if (!isLit(shop, t)) assert.equal(closed(shop, t), 1, `${t}`);
   }
+});
+
+test("a pub rings for last orders, calls time, and shuts twenty minutes after", () => {
+  const { shop } = fronts.find(({ shop }) => shop.room === "pub"), { shuts } = shop.hours;
+  assert.deepEqual([-36, -35, -21, -20, -1].map((by) => called(shop, shuts + by)), [null, "last", "last", "time", "time"]);
+  for (const t of [shop.hours.opens, 900, shop.hours.opens + 1440]) assert.equal(called(shop, t), null);
+  assert.ok(isLit(shop, shuts - 1) && !isLit(shop, shuts));
 });
 
 test("windows upstairs come on through the evening, go out from ten, and begin again in the morning", () => {

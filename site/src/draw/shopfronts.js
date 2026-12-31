@@ -5,6 +5,7 @@ import { builder } from "./solids.js";
 import { boards } from "./letters.js";
 import { bird, menu, painter } from "./takeaway.js";
 import { CLOTH, INDOORS, PRINT, SHOWN } from "./vehicles.js";
+import { bays } from "./pubfront.js";
 import { packed } from "../sim/hours.js";
 
 const c = (hex) => new THREE.Color(hex), GLASS = c("#5f7480"), DIM = c("#46545e"), INK = c("#2b3238"), STEEL = c("#a9b0ae"), LIT = -1, WALLS = c("#b7a47c"), CEILING = c("#e2cf9f"), TUBE = c("#fff6dc"), FLOOR = c("#7d705c"), SHELF = c("#8d7a5e");
@@ -108,9 +109,10 @@ export function openingOf(shop, l) {
   return { edge, T, name, head: name - (shop.strip ? shop.strip.tall ?? STRIP : 0), s0: edge + (shop.entry?.wide ?? 0), s1: l - edge };
 }
 
-/** One front. `open` is how it is: glass, a shutter that is down, brick arches, a door in a wall, or `through` for glass that is seen out of. */
+/** One front. `open` is how it is: glass, a shutter that is down, brick arches, a door in a wall, `bays` of its own from draw/pubfront.js, or `through` for glass that is seen out of. */
 export function front(b, shop, ground) {
   const { l, at, quad, slab, sign, words } = face(b, shop.wall, ground), { open, piers, awning } = shop;
+  if (shop.bays) return bays(b, shop, { l, at, quad, slab, words }, { through: open === "through", T: shop.top ?? TOP });
   if (open) {
     const { entry } = shop, { edge, T, s0, s1, name, head } = openingOf(shop, l), wood = c(shop.front), dark = wood.clone().multiplyScalar(0.78), light = wood.clone().lerp(c("#ffffff"), 0.16);
     if (open === "arches") arches(shop, { l, at, quad, slab, words }, b, wood, dark); else quad(0.02, l - 0.02, open === "through" ? head - 0.1 : -0.3, T, DEEP.wood, wood);

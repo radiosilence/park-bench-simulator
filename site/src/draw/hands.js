@@ -3,10 +3,11 @@ import { builder } from "./solids.js";
 import { createCan, LID } from "./lager.js";
 import { paperCup, RIM } from "./coffee.js";
 import { burger, chocolate, crisp, CUPPA, cuppa, lolly, POP_LIP, popCan, wing } from "./fare.js";
+import { gripOf, lipOf, SERVED, takenOut } from "./glass.js";
 import { HAND, handAt } from "../sim/lob.js";
 
 /** What is bitten and not drunk. */
-export const EATEN = ["orange", "wings", "burger", "crisps", "choc", "lolly"];
+export const EATEN = ["orange", "wings", "burger", "crisps", "choc", "lolly", "nuts", "roll", "cake"];
 const c = (hex) => new THREE.Color(hex), v3 = (...p) => new THREE.Vector3(...p);
 export const SKIN = c("#d0956f"), WOOL = c("#3f7580"), CUFF = c("#e9dcb8");
 const NAIL = c("#eec0a0"), PAPER = c("#f8f1df"), ASH = c("#a9a7a0");
@@ -118,6 +119,13 @@ export function createHands(material, plate, things) {
   for (const p of palms) p.scale.x = p.s;
   held.add(can, cup, paperOne, slice, canHand, cupHand, paperHand, sliceHand);
   const drinks = { lager: [can, canHand], tea: [cup, cupHand], coffee: [paperOne, paperHand], orange: [slice, sliceHand], wings: [bite, sliceHand], burger: [bun, bunHand], pop: [pop, popHand], crisps: [flake, sliceHand], choc: [bar, sliceHand], lolly: [ice, sliceHand], cuppa: [brew, paperHand] };
+  // What comes from the pub and the cafe is drawn as it is wanted, with as much of it left as there is.
+  for (const kind of SERVED) {
+    const { r, up } = lipOf(kind) ? gripOf(kind) : { r: 0, up: 0 }, one = shape((b) => b.box(0, 0, 0, 0.001, 0.001, 0.001, PAPER)), hand = r ? shape((b) => gripHand(b, r, up)) : kind === "nuts" ? sliceHand : bunHand;
+    if (r) { hand.wrist = v3(r + 0.034, up - 0.012, 0.055); held.add(hand); }
+    held.add(one);
+    drinks[kind] = [one, hand];
+  }
   let drink = null, throwing = null, empty = null, chafing = null, rail = null;
 
   // --- smoking
@@ -154,6 +162,7 @@ export function createHands(material, plate, things) {
     swig(kind, { left = 1, last = false, loose = false, cosy = false } = {}, then) {
       if (drink || !drinks[kind]) return false;
       throwing = null;
+      if (SERVED.includes(kind)) drinks[kind][0].geometry = takenOut(kind, left, true);
       drink = { kind, t: 0, left, last, loose, cosy, then, drunk: false };
       return true;
     },
@@ -190,18 +199,18 @@ export function createHands(material, plate, things) {
       const { side } = api, flip = v3(side, 1, 1);
       if (chafing !== null && (drink || empty || throwing || api.smoking || (chafing += dt / CHAFE) >= 1)) { chafing = null; for (const o of [...palms, drinkArm, warmArm]) o.visible = false; drinkArm.position.set(0, 0, 0); }
       if (drink) {
-        const swift = drink.cosy ? 5.4 : drink.last ? 3.6 : 2.7, rest = drink.loose ? v3(side * 0.36, 0.3, 0.2) : things.anchor(drink.kind), deep = drink.kind === "lager" || drink.kind === "pop" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : drink.kind === "coffee" || drink.kind === "cuppa" ? 0.4 + 0.8 * (1 - drink.left) : 0.3;
+        const swift = drink.cosy ? 5.4 : drink.last ? 3.6 : 2.7, rest = drink.loose ? v3(side * 0.36, 0.3, 0.2) : things.anchor(drink.kind), deep = drink.kind === "lager" || drink.kind === "pop" ? 0.75 + 0.85 * (1 - drink.left) + (drink.last ? 0.35 : 0) : drink.kind === "tea" ? 0.5 + 0.8 * (1 - drink.left) : drink.kind === "coffee" || drink.kind === "cuppa" ? 0.4 + 0.8 * (1 - drink.left) : lipOf(drink.kind) ? 0.42 + 0.85 * (1 - drink.left) : 0.3;
         drink.t += dt / swift;
         // One held for its warmth stops on the way down, and goes on as it would have.
         const real = drink.t, t = !drink.cosy ? real : real < 0.42 ? (real / 0.42) * 0.82 : real < 0.86 ? 0.82 : 0.82 + ((real - 0.86) / 0.14) * 0.18, up = v3(side * 0.075, 0.98, -0.06), low = drink.cosy ? v3(side * 0.03, 0.83, -0.16) : up;
-        const drained = deep + 0.12, lip = drink.kind === "lager" ? LID.lip : drink.kind === "pop" ? POP_LIP : drink.kind === "coffee" ? RIM.lip : drink.kind === "cuppa" ? CUPPA.lip : null, can = !!lip, at = (tip) => (can ? tipped(side * 0.03, tip, lip) : v3(side * 0.03, 1.07, 0.04));
+        const drained = deep + 0.12, lip = drink.kind === "lager" ? LID.lip : drink.kind === "pop" ? POP_LIP : drink.kind === "coffee" ? RIM.lip : drink.kind === "cuppa" ? CUPPA.lip : lipOf(drink.kind), can = !!lip, at = (tip) => (can ? tipped(side * 0.03, tip, lip) : v3(side * 0.03, 1.07, 0.04));
         // The can is picked up and put down as it stands, and comes up square to the mouth, so that the hole is never anywhere but lowest.
         const lean = can ? 0 : 1, stands = [0, drink.kind === "lager" && !drink.loose ? things.turned : 0, 0];
         along([[0, rest, stands], [0.1, rest, stands], [0.32, up, [0.15, 0, -side * 0.08 * lean]], [0.46, at(deep), [deep, 0, -side * 0.05 * lean]], [drink.last ? 0.76 : 0.68, at(drained), [drained, 0, -side * 0.05 * lean]], [0.82, low, [0.1, 0, 0]], [0.97, rest, stands], [1, rest, stands]], t, position, rotation);
         held.position.copy(position);
         held.rotation.copy(rotation);
         for (const [k, [thing, hand]] of Object.entries(drinks)) { thing.visible = k === drink.kind; if (k !== drink.kind) { if (hand !== drinks[drink.kind][1]) hand.visible = false; continue; } hand.visible = t > 0.06 && t < 0.98; hand.scale.copy(flip); }
-        if (["orange", "wings", "crisps"].includes(drink.kind) && t > 0.6) drinks[drink.kind][0].visible = false;
+        if (["orange", "wings", "crisps", "nuts"].includes(drink.kind) && t > 0.6) drinks[drink.kind][0].visible = false;
         const [, hand] = drinks[drink.kind];
         wrist.copy(hand.wrist).multiply(flip).applyEuler(rotation).add(position);
         // The empty hand comes in for the drink and leaves without it.
