@@ -72,3 +72,12 @@ test("what is painted on the road is on the road", () => {
   const off = kerbs.paint.flatMap(({ p }) => (p ?? []).filter(([x, y]) => inside(x, y) && kerbs.close(x, y) > 0.05).map(([x, y]) => `at ${x}, ${y}`));
   assert.deepEqual(off, []);
 });
+
+test("whatever drives keeps its wheels off the kerbs", () => {
+  const over = [];
+  for (const [what, list, half] of [["car", town.routes, 0.85], ["bus", town.buses.lines, 1]]) for (const p of list) for (let i = 1; i < p.length; i++) {
+    const [[ax, ay], [bx, by]] = [p[i - 1], p[i]], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.5);
+    for (let k = 0; k < n; k++) { const x = ax + ((bx - ax) * k) / n, y = ay + ((by - ay) * k) / n; if (inside(x, y, 5) && kerbs.close(x, y) > -half) over.push(`${what} at ${x.toFixed(1)}, ${y.toFixed(1)}`); }
+  }
+  assert.deepEqual(over, []);
+});

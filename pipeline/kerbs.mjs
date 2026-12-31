@@ -153,7 +153,9 @@ export function kerbs(scene, walks) {
   // What cuts through between two main roads, for the buses, has kerbs like them, narrow as it is.
   const trunks = scene.lines.filter((l) => l.main && l.k === "road"), joins = ([x, y]) => trunks.some((l) => nearest([x, y], l.p)[0] < l.w / 2);
   for (const l of scene.lines) if (l.k === "service" && l.one && joins(l.p[0]) && joins(l.p.at(-1))) l.kerbed = 1;
-  const grid = sheet(scene.w, scene.h), roads = roadsOf(scene), edge = tarmac(grid, roads, ISLANDS, [...[...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? [])].map((o) => o.p), ...scene.seats.map(({ x, y }) => [[x - 1, y], [x + 1, y]])]), mains = roads.filter((l) => l.main), rings = grid.contours(edge, 0).map((r) => thinRing(r, 0.015)).filter((r) => r.length > 2);
+  // The tarmac is as wide as what drives on it, which cuts a corner here and there.
+  const lanes = [...(scene.routes ?? []).map((p) => ({ p, w: 2.6 })), ...(scene.buses?.lines ?? []).map((p) => ({ p, w: 3.4 }))];
+  const grid = sheet(scene.w, scene.h), roads = roadsOf(scene), edge = tarmac(grid, [...roads, ...lanes], ISLANDS, [...[...(scene.rails ?? []), ...(scene.walls ?? []), ...(scene.beds ?? [])].map((o) => o.p), ...scene.seats.map(({ x, y }) => [[x - 1, y], [x + 1, y]])]), mains = roads.filter((l) => l.main), rings = grid.contours(edge, 0).map((r) => thinRing(r, 0.015)).filter((r) => r.length > 2);
   const off = (x, y) => { const u = Math.max(0, Math.min(grid.across - 1.01, (x + PAD) / CELL)), v = Math.max(0, Math.min(grid.up - 1.01, (y + PAD) / CELL)), i = Math.floor(u), j = Math.floor(v), o = j * grid.across + i, a = edge[o] + (edge[o + 1] - edge[o]) * (u - i), b = edge[o + grid.across] + (edge[o + grid.across + 1] - edge[o + grid.across]) * (u - i); return a + (b - a) * (v - j); };
   /** How far a place is from the edge of the main roads, and from everything of another list. */
   const boxes = mains.map((l) => ({ ...l, x0: Math.min(...l.p.map((q) => q[0])) - 20, x1: Math.max(...l.p.map((q) => q[0])) + 20, y0: Math.min(...l.p.map((q) => q[1])) - 20, y1: Math.max(...l.p.map((q) => q[1])) + 20 }));
@@ -229,7 +231,7 @@ export function kerbs(scene, walks) {
   // A line to stop at goes from the kerb on the left to the middle of the road, or right over it where all of it goes one way.
   for (const [sx, sy, f] of STOPS) {
     const [u, v] = going(f), [x, y] = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5].map((t) => [sx + v * t, sy - u * t]).find((q) => off(...q) < -1) ?? [sx, sy], all = roads.map((l) => [nearest([x, y], l.p), l]).sort((a, b) => a[0][0] - a[1].w / 2 - (b[0][0] - b[1].w / 2)), [[, px, py, dx, dy], road] = all[0];
-    const side = (px_, py_) => Math.sign((px_ - px) * dy - (py_ - py) * dx), here = side(x, y), reach = (s) => { let t = 0; for (; t < 9; t += 0.05) { const q = [x + v * t * s, y - u * t * s]; if (off(...q) > -0.62 || (s > 0 && !road.one && here && side(...q) !== here)) break; } return [x + v * (t - 0.05) * s, y - u * (t - 0.05) * s]; };
+    const side = (px_, py_) => Math.sign((px_ - px) * dy - (py_ - py) * dx), here = side(x, y), reach = (s) => { let t = 0; for (const most = road.one ? road.w / 2 + 1.6 : 9; t < most; t += 0.05) { const q = [x + v * t * s, y - u * t * s]; if (off(...q) > -0.62 || (s > 0 && !road.one && here && side(...q) !== here)) break; } return [x + v * (t - 0.05) * s, y - u * (t - 0.05) * s]; };
     const bar = [reach(-1), reach(1)];
     if (length(bar) > 1) put(bar, 0.25);
   }

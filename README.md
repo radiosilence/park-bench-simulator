@@ -669,7 +669,7 @@ of food, menus over the counter, flags, a stall, a moped, and the light on the p
 ### The roads and their kerbs
 
 The map has a road as a line and a width, and the scan is too coarse to have a kerb in it. `pipeline/kerbs.mjs` makes both agree. It
-measures how far each half metre of ground is from the tarmac, rounds the corners where roads meet, takes the edge round whatever stands
+measures how far each half metre of ground is from the tarmac, which is as wide as the map says and as the lanes of the traffic need, rounds the corners where roads meet, takes the edge round whatever stands
 still beside a road, and follows that edge. The result is `kerbs` in the scene: `rings`, each with the road on its left, the `drops` where a kerb comes down, and the `paint`
 that follows from the edge, such as red lines, stop and give-way lines, bus lanes, bus stops and zigzags. What cannot be worked out is in
 its constants: crossings, stop lines, bus stops and small islands, measured from the photographs and OpenStreetMap. It moves a post or a tree
