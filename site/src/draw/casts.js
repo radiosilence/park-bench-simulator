@@ -69,6 +69,7 @@ export function createCasts(plate, { size = 2048 } = {}) {
         let seen = true;
         for (let o = mesh; o && seen; o = o.parent) seen = o.visible;
         twin.visible = seen;
+        if (!seen) continue;
         mesh.updateWorldMatrix(true, false);
         twin.matrixWorld.copy(mesh.matrixWorld);
         if (mesh.isInstancedMesh) twin.count = mesh.userData.casts ?? mesh.count;

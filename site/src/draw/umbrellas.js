@@ -36,7 +36,7 @@ export function createUmbrellas({ material, casts, sky, calm = false, of = (look
     want(p, want) {
       const wet = !!of(p.look) && !want.sit && !want.folds && !want.hands?.[0] && (sky()?.rain ?? 0) > 0.12;
       if (wet && !held.has(p)) {
-        const [mesh, stick] = [whole(of(p.look)), pole()].map((shape) => { const m = casts.add(new THREE.Mesh(shape, material)); m.userData.moves = true; m.matrixAutoUpdate = m.frustumCulled = false; p.mesh.add(m); return m; });
+        const [mesh, stick] = [whole(of(p.look)), pole()].map((shape) => { const m = casts.add(new THREE.Mesh(shape, material)); m.userData.moves = true; m.matrixAutoUpdate = false; p.mesh.add(m); return m; });
         held.set(p, { mesh, stick, open: 0, over: 0, time: 0, own: (held.size * 0.618 + 0.2) % 1 });
       }
       const h = held.get(p);
