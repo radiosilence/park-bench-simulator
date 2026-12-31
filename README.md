@@ -389,7 +389,8 @@ The scan becomes four heights per square metre: ground, solid top, crown top, cr
 towards the sun once per square of a texture and records **how high the shade stands** there, instead of whether the
 ground is shaded. One lookup then lights the grass, a wall, a trunk or a shoe at its own height, and blending the heights
 of two whole minutes makes the edge glide between them. `sim/shade.js` does the same march on the CPU and is what the
-rules use; the two must be kept in step.
+rules use; the two must be kept in step. The heights are half floats where the device can draw to them, and bytes where it
+cannot, so whatever reads them has to go by `uMetres` and `uDeepest`, as `shadeHeights` does.
 
 The picture is two printing plates: flat paper colours, and one transparent ink laid over them wherever there is shade.
 The palette follows the date, and trees that lose their leaves do so in the picture

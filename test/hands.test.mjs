@@ -2250,3 +2250,16 @@ test("nothing of a place is left on the graphics card when another takes its tur
   assert.deepEqual(seen[1], seen[0]);
   assert.deepEqual(seen[2], seen[0]);
 });
+
+test("the shade falls where it does on a device that cannot draw to half floats", { skip, timeout: 60000 }, async () => {
+  for (const [place, date, query] of [["park", { y: 2026, m: 10, d: 1 }, "d=2026-10-01&seat=8&t=15:40"], ["catford", { y: 2026, m: 10, d: 1 }, "place=catford&d=2026-10-01&seat=88&t=13:30"]]) {
+    await chrome.go(`http://127.0.0.1:${PORT}/?${query}&sky=clear&still`, "window.game?.frames > 5");
+    const view = await patches(), read = `Promise.all([-9, -6, -3, 0, 3, 6, 9].flatMap((x) => [-6, 0, 6].map((y) => { const { x: u, z: v } = game.stage.camera.position; return game.stage.shade.read(u + x, y - v); }))).then((all) => JSON.stringify(all.map(([[solid, foot]]) => [solid, foot])))`, heights = JSON.parse(await chrome.evaluate(read));
+    await chrome.evaluate(`(() => { const gl = game.renderer.getContext(), { checkFramebufferStatus } = gl; gl.checkFramebufferStatus = () => { gl.checkFramebufferStatus = checkFramebufferStatus; return gl.FRAMEBUFFER_UNSUPPORTED; }; return game.playAt("${place}", ${JSON.stringify(date)}).then(() => { const from = game.frames; return new Promise((done) => { const look = () => (game.frames > from + 5 ? done(1) : setTimeout(look, 50)); look(); }); }); })()`);
+    assert.equal(await h.read("game.stage.shade.uniforms.uMetres.value.x"), 42, "it goes without them");
+    const off = differ(view, await patches());
+    assert.ok(off < 3, `${place}: the picture is ${off.toFixed(1)} off`);
+    JSON.parse(await chrome.evaluate(read)).forEach(([solid, foot], i) => { const [a, b] = heights[i]; for (const [is, was, least, most, step] of [[solid, a, -4, 38, 42 / 255], [foot, b, -12, 4, 16 / 255]]) assert.ok(Math.abs(is - Math.min(most, Math.max(least, was))) < step + 0.02, `${place} ${i}: ${is} for ${was}`); });
+  }
+  assert.deepEqual(chrome.messages, []);
+});

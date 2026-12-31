@@ -19,6 +19,7 @@ uniform sampler2D uField;
 uniform vec2 uWorld, uCorner, uExtent;
 uniform vec3 uSun; // grid east, grid north, rise per metre
 uniform float uTop;
+uniform vec4 uMetres, uDeepest;
 in vec2 vUv;
 out vec4 heights;
 
@@ -26,7 +27,7 @@ void main() {
   vec2 p = uCorner + vUv * uExtent;
   float ground = texture(uField, p / uWorld).r;
   float solid = -20.0, foot = -20.0, heart = -20.0, top = -20.0, leaves = 0.0, t = ${FIRST.toFixed(1)};
-  if (uSun.z <= 0.0) { heights = vec4(40.0); return; }
+  if (uSun.z <= 0.0) { heights = (vec4(40.0) - uDeepest) / uMetres; return; }
   for (int i = 0; i < 420; i++) {
     float drop = t * uSun.z + ground;
     if (uTop - drop < -6.0) break;
@@ -45,7 +46,7 @@ void main() {
     }
     t += stride;
   }
-  heights = clamp(vec4(solid, foot, heart, top), -20.0, 40.0);
+  heights = (clamp(vec4(solid, foot, heart, top), -20.0, 40.0) - uDeepest) / uMetres;
 }`;
 
 const CELLS = 256;
@@ -77,6 +78,7 @@ float noise2(vec2 p) {
 export const SHADE_GLSL = /* glsl */ `
 uniform sampler2D uNearA, uNearB, uFarA, uFarB;
 uniform vec4 uNearBox; // corner, extent
+uniform vec4 uMetres, uDeepest; // what a height of 1 in the texture is in metres, and what one of 0 is
 uniform vec3 uNearSpot; // who it is fine for, and how far round them
 uniform vec2 uWorld;
 uniform vec4 uEver; // the crown of a tree that keeps its leaves, and how far it reaches
@@ -92,7 +94,7 @@ vec4 shadeHeights(vec2 at) {
   float fine = (uNearSpot.z - max(off.x, off.y)) / 3.0;
   vec4 s = vec4(0.0);
   if (fine < 1.0) s = mix(texture(uFarA, at / uWorld), texture(uFarB, at / uWorld), uBlend);
-  return fine > 0.0 ? mix(s, mix(texture(uNearA, n), texture(uNearB, n), uBlend), min(fine, 1.0)) : s;
+  return (fine > 0.0 ? mix(s, mix(texture(uNearA, n), texture(uNearB, n), uBlend), min(fine, 1.0)) : s) * uMetres + uDeepest;
 }
 
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -131,6 +133,16 @@ export const NEAR_SPAN = 96;
 const REACH = NEAR_SPAN / 2 - 1, STEP = 3, AHEAD = 5; // metres: how far the fine window serves, what it moves by, and how far off its middle somebody may be
 const SLICES = 10; // frames over which the next moment is worked out
 
+/** Whether this device can draw to half floats. Most can, but nothing says that they must. */
+function drawsHalves(renderer) {
+  const gl = renderer.getContext(), one = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), before = renderer.getRenderTarget();
+  renderer.setRenderTarget(one);
+  const can = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  renderer.setRenderTarget(before);
+  one.dispose();
+  return can;
+}
+
 export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   const half = new Uint16Array(world.field.length);
   for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(world.field[i]);
@@ -138,10 +150,12 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
   field.minFilter = field.magFilter = THREE.LinearFilter;
   field.needsUpdate = true;
 
-  const noise = noiseTexture();
+  const noise = noiseTexture(), halves = drawsHalves(renderer);
+  // Bytes are told finer where the edges of leaf shade are, close to nothing, and up to the roofs for the rest.
+  const steps = { value: halves ? new THREE.Vector4(1, 1, 1, 1) : new THREE.Vector4(42, 16, 8, 60) }, floor = { value: halves ? new THREE.Vector4() : new THREE.Vector4(-4, -12, -4, -20) };
 
   const target = (size) => new THREE.WebGLRenderTarget(size, Math.round((size * (size === near ? 1 : world.h / world.w))), {
-    type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+    type: halves ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   });
   // Three moments of each window: the two on show, and the next one, which is worked out a few rows at a time.
   const three = (size) => Array.from({ length: 3 }, () => ({ target: target(size), key: null, rows: 0 }));
@@ -152,7 +166,7 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
     glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader: MARCH, depthTest: false, depthWrite: false,
     uniforms: {
       uField: { value: field }, uWorld: { value: new THREE.Vector2(world.w, world.h) }, uCorner: { value: new THREE.Vector2() },
-      uExtent: { value: new THREE.Vector2() }, uSun: { value: new THREE.Vector3() }, uTop: { value: world.top },
+      uExtent: { value: new THREE.Vector2() }, uSun: { value: new THREE.Vector3() }, uTop: { value: world.top }, uMetres: steps, uDeepest: floor,
     },
   });
   const scene = new THREE.Scene(), camera = new THREE.Camera();
@@ -162,7 +176,7 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
 
   const shown = { near: [], far: [] };
   const uniforms = {
-    uField: { value: field }, uNoise: { value: noise }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null },
+    uField: { value: field }, uNoise: { value: noise }, uNearA: { value: null }, uNearB: { value: null }, uFarA: { value: null }, uFarB: { value: null }, uMetres: steps, uDeepest: floor,
     uNearBox: { value: new THREE.Vector4(0, 0, NEAR_SPAN, NEAR_SPAN) }, uWorld: { value: material.uniforms.uWorld.value },
     uBlend: { value: 0 }, uLeaf: { value: 1 }, uEver: { value: new THREE.Vector4(0, -99, 0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAnchor: { value: new THREE.Vector3() },
     uNearSpot: { value: new THREE.Vector3(0, 0, REACH) }, uCoins: { value: new THREE.Vector2() },
@@ -268,9 +282,9 @@ export function createShade(renderer, world, { near = 512, far = 850 } = {}) {
     async read(x, y) {
       const out = [];
       for (const target of shown.near) {
-        const px = new Uint16Array(4), s = target.width / NEAR_SPAN;
+        const px = halves ? new Uint16Array(4) : new Uint8Array(4), s = target.width / NEAR_SPAN;
         renderer.readRenderTargetPixels(target, Math.floor((x - corner.x) * s), Math.floor((y - corner.y) * s), 1, 1, px);
-        out.push([...px].map(THREE.DataUtils.fromHalfFloat));
+        out.push([...px].map((v, i) => (halves ? THREE.DataUtils.fromHalfFloat(v) : (v / 255) * steps.value.getComponent(i) + floor.value.getComponent(i))));
       }
       return out;
     },
