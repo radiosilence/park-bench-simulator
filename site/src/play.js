@@ -1944,7 +1944,8 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     const morning = sunDay(world, afternoon.day.next).sunrise;
     morrow = onDawn(afternoon.day.next, { round: round.tomorrow(morning), ...besides(), moved: "dawn" }, { seat: state.seat, end: state.end, side: state.side, start: morning });
   }
-  function finish() {
+  /** Shows the afternoon again from above, once it is over. `shown` is how far that had got, if it is only the picture that is made again. */
+  function finish(shown = null) {
     if (state.over === "dawn") return tomorrow();
     if (mode === "end") return;
     ended();
@@ -1975,8 +1976,9 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     stage.seats.sit(null);
     stage.twig.show(null);
     stage.seats.enlarge(5);
-    fly(from, above(), 2.2, () => {}, [state.t, from1]);
-    onOver({ round, afternoon, plan, best, date, world, reveal: () => { replay.best = best; } });
+    if (shown) replay = shown;
+    fly(from, above(), shown ? 0.01 : 2.2, () => {}, [shown ? replay.t : state.t, replay.t]);
+    if (!shown) onOver({ round, afternoon, plan, best, date, world, reveal: () => { replay.best = best; } });
   }
   function drawRoutes() {
     const path = (stops) => stops.map((s, i) => { const p = project(world.seats[s].x, world.seats[s].y, 3); return `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join("");
@@ -2252,6 +2254,26 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     if (state.out?.kind === "crossword") nextClue();
   }
 
+  /** On foot at a place at once, for somebody who has just got up. */
+  function standAt({ x, y, yaw, pitch }) {
+    foot.place(x, y);
+    Object.assign(foot, { yaw, pitch, hint: 0 });
+    $("note").hidden = true;
+    flight.seconds = 0.01; flight.to = footed();
+    comesTo();
+  }
+  /** At a counter at once, for the same. */
+  function beIn(counter, { yaw, pitch }) {
+    flight = null;
+    mode = "foot";
+    goIn(counter, 0.01);
+    Object.assign(foot, { yaw, pitch });
+    counter.show(true, true);
+    flight.path = null;
+    flight.to = footed();
+    comesTo();
+  }
+
   let toldAt = 0, counted = "", low = false;
   function frame(now, dt) {
     let t = shownAt();
@@ -2428,7 +2450,7 @@ export async function createPlay({ renderer, world, date, options = {}, params =
     say(options.says ?? (thing === "coffee" && W.byCafe(seat()) ? W.CORNER[0] : W.OUT[thing]) ?? "");
     if (thing === "crossword") nextClue();
     snap(1);
-  } else if (round.resumed) say(left.moved === "sky" ? (options.sky ? S.CLEARED : S.PUT_BACK) : left.moved === "dawn" ? N.DAWN : left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
+  } else if (round.resumed) say(left.says !== undefined ? left.says : left.moved === "sky" ? (options.sky ? S.CLEARED : S.PUT_BACK) : left.moved === "dawn" ? N.DAWN : left.moved ? W.OTHER_DAY(date) : W.BACK_AGAIN(seatName(state.seat)));
   else {
     const opens = left && !left.moved ? (left.round.rules === RULES ? W.MOVED : W.AFRESH) : options.says ?? `${seatName(state.seat)}.`, first = dark() && !still && !recall("night");
     say(first ? `${opens} ${N.FIRST_NIGHT}` : opens, first ? READ : 0);
@@ -2475,24 +2497,47 @@ export async function createPlay({ renderer, world, date, options = {}, params =
       if (has("speaker")) { box.out = box.on = true; showDeck(); box.loud = Math.round(number("speaker", 1, 0, 3)); stage.seats.box.show(true, true); stage.seats.box.update(0); drawBag(); }
       if (has("back")) { look1("back", true); back = 1; }
       if (params.get("view") === "up") goUp();
-      if (params.get("view") === "foot") { getUp(); if (has("x") && has("y")) foot.place(number("x", foot.x, 1, world.w - 1), number("y", foot.y, 1, world.h - 1)); Object.assign(foot, { yaw: number("yaw", foot.yaw, -360, 360), pitch: number("pitch", -6, -75, 60), hint: 0 }); $("note").hidden = true; flight.seconds = 0.01; flight.to = footed(); comesTo(); }
+      if (params.get("view") === "foot") { getUp(); standAt({ x: has("x") && has("y") ? number("x", foot.x, 1, world.w - 1) : foot.x, y: has("x") && has("y") ? number("y", foot.y, 1, world.h - 1) : foot.y, yaw: number("yaw", foot.yaw, -360, 360), pitch: number("pitch", -6, -75, 60) }); }
       const at = number("shop", -1, -1, world.shops?.length ?? 0), counter = params.get("view") === "counter" ? counters.find(({ shop }) => world.shops.indexOf(shop) === at) ?? counters.find(({ shop }) => shop.room === "chicken") ?? counters[0] : null;
       if (counter) {
         getUp();
-        flight = null;
-        mode = "foot";
-        goIn(counter, 0.01);
-        Object.assign(foot, { yaw: counter.faces + number("yaw", 0, -180, 180), pitch: number("pitch", foot.pitch, -75, 60) });
-        counter.show(true, true);
-        flight.path = null;
-        flight.to = footed();
-        comesTo();
+        beIn(counter, { yaw: counter.faces + number("yaw", 0, -180, 180), pitch: number("pitch", -8, -75, 60) });
         if (has("ask")) { counter.ask(oneOf(params, "ask", COUNTERS[counter.shop.room]) ?? stock(counter)[0], () => {}); for (let t = 0; t < number("asked", 4.5, 0, 60); t += 1 / 30) { counter.turn(1 / 30, foot); counter.move(1 / 30, counter.eye, foot); } }
         if (has("sat") && counter.seats.length) { const { bearing, pitch } = counter.sits(number("sat", 0, 0, counter.seats.length - 1)); Object.assign(foot, { yaw: counter.faces + bearing + number("yaw", 0, -180, 180), pitch: number("pitch", pitch, -75, 60) }); flight.to = footed(); for (let i = 0; i < 40; i++) counter.move(1 / 30, counter.eye, foot); }
       }
       if (params.get("view") === "end") { round.goHome(); finish(); }
     },
     resize: (w, h, dpr) => stage.resize(w, h, dpr),
+    /** All that it takes to be back here at once in another scene of the same afternoon: `left` to begin that with, and the rest for `goOn`. */
+    here() {
+      letGo();
+      if (foot?.over) comeOver();
+      const { in: inside } = foot ?? {}, { seat, end, side } = plan;
+      return {
+        left: state.phase === "sitting" ? { round: structuredClone(round.keep()), ...besides(), tune: undefined, worth: taken ?? undefined, says: said } : null, seated: { seat, end, side },
+        over: mode === "end" ? { state, replay } : null, look: { ...look }, above: mode === "up" ? { ...over } : null, plays: box.out && box.on,
+        foot: foot && { x: foot.x, y: foot.y, yaw: foot.yaw, pitch: foot.pitch, inside: inside ? { n: counters.indexOf(inside), sat: inside.sat, mine: inside.mine } : null, bought: [...bought] },
+      };
+    },
+    /** Is back where `here` was, once this has started, or in the middle of the look back at an afternoon that is over. */
+    goOn({ over: ended, look: looks, above: high, plays, foot: was }) {
+      if (ended) { const { warm, after, ...rest } = ended.state; Object.assign(state, rest); scored = true; return finish(ended.replay); }
+      const words = said;
+      Object.assign(look, looks);
+      if (plays && box.out) { box.on = true; stand(); tunes.play(box.loud); box.title = tunes.title; }
+      if (was) {
+        getUp();
+        for (const kind of was.bought) bought.add(kind);
+        if (was.inside) {
+          const counter = counters[was.inside.n];
+          beIn(counter, was);
+          for (const { kind, left } of was.inside.mine.toReversed()) counter.stand(kind, left);
+          if (was.inside.sat !== null) { counter.sits(was.inside.sat); flight.to = footed(); }
+        } else standAt(was);
+      }
+      const { then = () => {} } = flight ?? {}, arrive = () => { then(); if (high) { goUp(); Object.assign(over, high); flight.seconds = 0.01; flight.to = above(); } say(words); };
+      if (flight) flight.then = arrive; else arrive();
+    },
     /** Opens the clock on the bench. */
     clock,
     /** Shows one minute from above while an afternoon is being chosen, or with null all of them in turn again. */

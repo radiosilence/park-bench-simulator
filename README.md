@@ -381,6 +381,10 @@ made a part at a time: `createStage` and `warmUp` in `draw/stage.js` tell `step`
 `making.js` says so in a line and gives the screen a turn when 24 ms have gone by without one. Whatever takes long to make
 should call `step` too. If a script or a map does not come, the line says that and offers to try again.
 
+A browser may take the graphics away, as when a computer sleeps, and give them back empty. Most of a place is only on the
+graphics card once it is made, so `restore` in `main.js` makes the whole scene again, and `here` and `goOn` in `play.js` put
+whoever was in it back: on the bench, on foot, at a table or above, with what they had. A new place to be needs adding to both.
+
 The scan becomes four heights per square metre: ground, solid top, crown top, crown underside. From these a shader marches
 towards the sun once per square of a texture and records **how high the shade stands** there, instead of whether the
 ground is shaded. One lookup then lights the grass, a wall, a trunk or a shoe at its own height, and blending the heights

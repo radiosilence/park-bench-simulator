@@ -2161,6 +2161,84 @@ test("a day with no sun says so, offers one that had, and every word on the benc
   assert.deepEqual(chrome.messages, []);
 });
 
+/** Takes the graphics away from the page and gives them back, as a computer that sleeps does, and waits for the picture to be made again. */
+async function without(ms = 400) {
+  await chrome.evaluate(`(() => { window.lent = game.renderer.getContext().getExtension("WEBGL_lose_context"); window.was = game.scene; lent.loseContext(); return 1; })()`);
+  await wait(ms);
+  assert.ok(await h.read("game.renderer.getContext().isContextLost() && game.scene === was"));
+  await chrome.evaluate("(lent.restoreContext(), 1)");
+  await h.until(`!!game.scene && game.scene !== was && document.getElementById("making").hidden`, 20000);
+  await wait(500);
+}
+/** The picture as 12 by 8 patches of its light, from 0 to 255. */
+const patches = () => h.read(`(() => { const { stage, renderer } = game, gl = renderer.getContext(), { drawingBufferWidth: w, drawingBufferHeight: h } = gl; stage.draw(performance.now() / 1000, 0); const px = new Uint8Array(w * h * 4), sum = Array(96).fill(0), n = Array(96).fill(0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) { const k = Math.floor((y * 8) / h) * 12 + Math.floor((x * 12) / w), i = (y * w + x) * 4; sum[k] += (px[i] + px[i + 1] + px[i + 2]) / 3; n[k]++; } return sum.map((v, k) => v / n[k]); })()`);
+const differ = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
+
+test("when the browser has taken the graphics away and given them back, everything is there again and the sitting is as it was", { skip, timeout: 120000 }, async () => {
+  const page = `http://127.0.0.1:${PORT}/?`;
+  try {
+    // On a bench by the road, where the plan of the street and the shade are only on the card.
+    await chrome.go(`${page}title&calm`, "window.game?.frames > 5");
+    await chrome.evaluate(`game.begin({ place: "catford", date: { y: 2026, m: 12, d: 29 }, options: { sky: "clear", seat: 88, start: 790 } })`);
+    await h.seated();
+    await h.until(`document.getElementById("making").hidden`);
+    await h.take("tea");
+    await h.until("game.round.state.out?.kind === 'tea'");
+    await wait(1500);
+    const state = `(({ t, seat, end, side, gone, well, out, got, cans }) => ({ t, gone, well, seat: [seat, end, side], out: out?.kind, done: out?.done, got, cans }))(game.round.state)`, view = await patches(), was = await h.read(state), { id } = (await kept()).sitting;
+    await without();
+    const is = await h.read(state);
+    for (const k of ["seat", "out", "got", "cans"]) assert.deepEqual(is[k], was[k], k);
+    for (const k of ["t", "gone", "well", "done"]) assert.ok(is[k] >= was[k] - 0.01 && is[k] < was[k] + 1, `${k} went from ${was[k]} to ${is[k]}`);
+    const off = differ(view, await patches());
+    assert.ok(off < 8, `the picture is ${off.toFixed(1)} off`);
+    assert.equal((await kept()).sitting.id, id, "it is the same afternoon");
+
+    // Up and about, looking somewhere, and again from above.
+    await chrome.go(`${page}place=catford&d=2026-12-30&t=13:00&sky=clear&calm&view=foot&x=926&y=824&yaw=290&pitch=2`, "window.game?.frames > 5 && game.mode === 'foot'");
+    const stands = () => h.read("[game.foot.x, game.foot.y, game.foot.yaw, game.foot.pitch]"), before = await stands();
+    await without();
+    await h.until("game.mode === 'foot'");
+    (await stands()).forEach((v, i) => assert.ok(Math.abs(v - before[i]) < 0.05, `${before} and then ${v}`));
+    await h.press("#high");
+    await h.until("game.mode === 'up'");
+    await without();
+    await h.until("game.mode === 'up' && !!game.foot");
+
+    // At a table in the pub, with a pint.
+    const shop = loadPlace("catford").shops.findIndex((s) => s.room === "pub"), inside = "game.mode === 'foot' && !!game.foot.in";
+    await chrome.go(`${page}place=catford&d=2026-12-30&t=18:00&sky=clear&calm&view=counter&shop=${shop}`, `window.game?.frames > 5 && ${inside}`);
+    await hold("1");
+    await h.until("!game.foot.in.busy && game.foot.in.mine.length", 12000);
+    await hold("7");
+    await h.until(`${inside} && game.foot.in.sat === 0`);
+    const mine = await h.read("game.foot.in.mine"), room = await patches();
+    await without();
+    await h.until(`${inside} && game.foot.in.sat === 0`);
+    assert.deepEqual(await h.read("game.foot.in.mine"), mine);
+    assert.ok(differ(room, await patches()) < 8, "the same room");
+
+    // The look back at one that is over, and the cover.
+    await chrome.go(`${page}place=catford&d=2026-12-30&seat=88&t=13:00&sky=clear&calm&view=end`, "window.game?.frames > 5 && game.mode === 'end'");
+    const ending = await h.read(`document.getElementById("ending").textContent.length`);
+    await without();
+    assert.deepEqual(await h.read(`[game.mode, game.screen, document.getElementById("ending").hidden, document.getElementById("ending").textContent.length, !!document.getElementById("yours").getAttribute("d")]`), ["end", "ending", false, ending, true]);
+    await chrome.go(`${page}title&calm`, "window.game?.frames > 5");
+    await without();
+    assert.equal(await h.read(`game.screen === "cover" && !document.getElementById("cover").hidden`), true);
+
+    // Taken away while a place is being made.
+    await chrome.evaluate(`(window.lent = game.renderer.getContext().getExtension("WEBGL_lose_context"), game.playAt("park", { y: 2026, m: 10, d: 1 }), 1)`);
+    await h.until(`/^The (trees|benches|birds)/.test(document.getElementById("doing").textContent)`, 9000);
+    await chrome.evaluate("(lent.loseContext(), 1)");
+    await wait(300);
+    await chrome.evaluate("(lent.restoreContext(), 1)");
+    await h.until(`game.mode === "seat" && document.getElementById("making").hidden`, 20000);
+    assert.ok(Math.max(...await patches()) - Math.min(...await patches()) > 30, "there is a picture");
+    assert.deepEqual(chrome.messages, []);
+  } finally { await forget(); }
+});
+
 test("nothing of a place is left on the graphics card when another takes its turn", { skip, timeout: 90000 }, async () => {
   const shop = loadPlace("catford").shops.findIndex((s) => s.room === "pub"), held = () => h.read("(({ geometries, textures }) => [geometries, textures])(game.renderer.info.memory)");
   await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-12-30&t=18:00&sky=clear&calm&view=counter&ask=pint&asked=14&shop=${shop}`, "window.game?.frames > 5 && !!game.foot?.in");
