@@ -122,6 +122,8 @@ float shadeInk(vec3 world, float reach) {
   vec4 s = shadeHeights(at);
   float a = s.r - reach, w = max(fwidth(a), 0.002) * 0.75 + loose;
   float ink = smoothstep(-w, w, a);
+  // Bytes tell no foot lower than 12 m and no heart lower than 4. Up a wall that would be leaves where there are none, and further down than they hang.
+  if (uMetres.x > 1.0 && s.b < -3.95) s.b = s.g < -11.9 ? s.g : s.g + ${HEART.toFixed(1)};
   float b = mix(s.g, s.b, reach / ${HEART.toFixed(1)}), v = max(fwidth(b), 0.002) * 0.75 + loose;
   float leaf = smoothstep(-v, v, b);
   if (leaf <= 0.0 && fwidth(leaf) <= 0.0) return ink; // a neighbour's coins are measured against this one's

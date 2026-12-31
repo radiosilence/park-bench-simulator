@@ -266,15 +266,16 @@ export function createTrunks(world, plate, palette) {
     return whole();
   }
 
-  const group = new THREE.Group(), tips = [], standing = new Map(), perched = { x: Infinity, y: Infinity };
+  const group = new THREE.Group(), tips = [], standing = new Map();
   group.add(close, far);
   // A twig of each that is never seen, so that their colours are mixed before the first tree is grown.
   for (const material of [whole, going]) { const twig = builder(); twig.tube([[0, -9, 0, 0.01], [0, -8, 0, 0.01]], palette.bark, { sides: 3, ground: -9 }); group.add(Object.assign(new THREE.Mesh(twig.geometry(), material), { visible: false })); }
   /** Grows up to `work` of the trees near (x, y), and forgets those left behind. */
   function plant(x, y, work = Infinity) {
-    let changed = false, left = 0;
-    const wanted = trees.map((tree, i) => [Math.hypot(tree[0] + 0.5 - x, tree[1] + 0.5 - y), i]).filter(([d, i]) => d < READY && !standing.has(i)).sort(([a], [b]) => a - b);
-    left = wanted.length - work;
+    let changed = false;
+    const wanted = [], far = (i) => Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y);
+    for (let i = 0; i < trees.length; i++) if (far(i) < READY && !standing.has(i)) wanted.push([far(i), i]);
+    wanted.sort(([a], [b]) => a - b);
     for (const [, i] of wanted.slice(0, work)) {
       const tree = grown(trees[i]), mesh = new THREE.Mesh(letGo(tree.geometry), whole);
       mesh.matrixAutoUpdate = false;
@@ -283,9 +284,10 @@ export function createTrunks(world, plate, palette) {
       standing.set(i, { ...tree, mesh });
       changed = true;
     }
-    for (const [i, { mesh }] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) > GONE) { mesh.removeFromParent(); mesh.geometry.dispose(); standing.delete(i); changed = true; }
-    if (changed || x !== perched.x || y !== perched.y) { Object.assign(perched, { x, y }); tips.length = 0; for (const [i, tree] of standing) if (Math.hypot(trees[i][0] + 0.5 - x, trees[i][1] + 0.5 - y) < GROWN.to) tips.push(...tree.tips); }
-    return left > 0;
+    for (const [i, { mesh }] of standing) if (far(i) > GONE) { mesh.removeFromParent(); mesh.geometry.dispose(); standing.delete(i); changed = true; }
+    for (const [i, tree] of standing) { const near = far(i) < GROWN.to; if (near !== !!tree.near) { tree.near = near; changed = true; } }
+    if (changed) { tips.length = 0; for (const { near, tips: own } of standing.values()) if (near) tips.push(...own); }
+    return wanted.length > work;
   }
   return {
     group,

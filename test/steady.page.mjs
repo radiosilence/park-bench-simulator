@@ -58,6 +58,8 @@ export async function steady({ legs, dt, dots = 1, size: [W, H] = [800, 500] }) 
   }
   for (const [leg, how] of legs.entries()) {
     const route = how.p ? walk({ world, heightAt }, how, dt) : move({ world, heightAt, stage }, how, dt), begins = how.p ? 30 : 31;
+    // Everybody is held still, so nobody makes way. Whoever stands where the eye goes is left out: from inside a head the least change fills the picture.
+    if (how.p) stage.scene.traverse((o) => { if (o.isSkinnedMesh) { const { bones } = o.userData; o.layers.mask = route.some((p) => Math.hypot(p.x - bones[12], p.y + bones[14]) < 1) ? 0 : 1; } });
     let last = null;
     for (const [k, p] of route.entries()) {
       camera.position.set(p.x, p.z, -p.y);
