@@ -2160,3 +2160,15 @@ test("a day with no sun says so, offers one that had, and every word on the benc
   await chrome.evaluate("localStorage.clear(), 1");
   assert.deepEqual(chrome.messages, []);
 });
+
+test("nothing of a place is left on the graphics card when another takes its turn", { skip, timeout: 90000 }, async () => {
+  const shop = loadPlace("catford").shops.findIndex((s) => s.room === "pub"), held = () => h.read("(({ geometries, textures }) => [geometries, textures])(game.renderer.info.memory)");
+  await chrome.go(`http://127.0.0.1:${PORT}/?place=catford&d=2026-12-30&t=18:00&sky=clear&calm&view=counter&ask=pint&asked=14&shop=${shop}`, "window.game?.frames > 5 && !!game.foot?.in");
+  const seen = [];
+  for (let k = 0; k < 3; k++) {
+    for (const place of ["park", "catford"]) await chrome.evaluate(`game.playAt("${place}", { y: 2026, m: 12, d: 30 }).then(() => { const from = game.frames; return new Promise((done) => { const look = () => (game.frames > from + 12 ? done(1) : setTimeout(look, 50)); look(); }); })`);
+    seen.push(await held());
+  }
+  assert.deepEqual(seen[1], seen[0]);
+  assert.deepEqual(seen[2], seen[0]);
+});

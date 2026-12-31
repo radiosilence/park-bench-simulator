@@ -17,7 +17,7 @@ export function createHad({ group, material }) {
   const shapes = new Map(), arms = new Map(), items = [], turn = new THREE.Quaternion(), about = new THREE.Euler();
   let sup = null;
   const mesh = (shape) => { const m = new THREE.Mesh(shape, material); m.frustumCulled = false; m.renderOrder = 2; group.add(m); return m; };
-  const shaped = (kind, left) => { const n = Math.ceil(left * LEVELS - 1e-6), key = `${kind} ${n}`; if (!shapes.has(key)) { const b = builder(); serving(b, kind, { left: n / LEVELS }); shapes.set(key, b.geometry()); } return shapes.get(key); };
+  const shaped = (kind, left) => { const n = Math.ceil(left * LEVELS - 1e-6), key = `${kind} ${n}`; if (!shapes.has(key)) { const b = builder(); serving(b, kind, { left: n / LEVELS }); shapes.set(key, b.geometry()); (group.userData.forms ??= []).push(shapes.get(key)); } return shapes.get(key); };
   /** A forearm with its hand round something as wide as this, or with a piece of it between the fingers. */
   function armFor(kind, whole = false) {
     const key = whole ? `${kind} whole` : kind;
