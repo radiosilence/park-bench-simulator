@@ -120,8 +120,9 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
   /** Has somebody run for a bus that is on its way in, out of a shop or round a corner, and get there while its doors are open or a little later. */
   function late(stop, share, { hour, within }) {
     for (const bus of traffic.pool) {
-      const left = bus.journey && bus.at === null && bus.calls?.[bus.next]?.stop === stop.index ? bus.calls[bus.next].s - bus.s : 0;
-      if (left < 1 || left > 140) continue;
+      if (!bus.journey || bus.calls?.[bus.next]?.stop !== stop.index) continue;
+      const left = bus.at === null ? bus.calls[bus.next].s - bus.s : 0, due = left > 0 ? left / 7 + 2 : -bus.wait; // seconds until it is in, or since
+      if (left > 140) continue;
       const { id } = bus.journey, asked = (stop.asked ??= new Map());
       if (!asked.has(id)) {
         if (asked.size > 20) asked.delete(asked.keys().next().value);
@@ -130,10 +131,13 @@ export function createStops({ halts, traffic, timetable, material, casts, group,
         const to = beside(stop.lane, stop.s + FRONT, by(stop)), doors = (stop.doors ??= doorsBy(world, to)).filter(({ door: { shop } }) => isOpen(shop, hour)), from = doors[Math.floor(Math.random() * doors.length)], far = 40 + Math.random() * 30, dir = Math.random() < 0.6 ? -1 : 1;
         if (from && from.way === undefined) from.way = dash(world, from, [to.x, to.y]);
         const round = () => corner(stop, far, dir) ?? corner(stop, far, -dir), way = Math.random() < 0.5 ? from?.way ?? round() : round() ?? from?.way;
-        if (way) asked.set(id, { way, door: way === from?.way ? from.door : null, takes: lengthOf(way) / RUNS.speed + (way === from?.way ? 1.8 : 0), after: SOON[0] + Math.random() * (SOON[1] - SOON[0]) });
+        if (!way) continue;
+        // Nobody sets out once the doors are as good as shut.
+        const takes = lengthOf(way) / RUNS.speed + (way === from?.way ? 1.8 : 0);
+        asked.set(id, { way, door: way === from?.way ? from.door : null, takes, after: Math.min(SOON[0] + Math.random() * (SOON[1] - SOON[0]), takes + 1.5) });
       }
       const late = asked.get(id);
-      if (!late || left / 7 + 2 + late.after > late.takes) continue;
+      if (!late || due + late.after > late.takes) continue;
       asked.set(id, null);
       if (late.door ? within === late.door.shop || Math.hypot(sight.eye.x - late.way[0][0], sight.eye.y - late.way[0][1]) < 2 : !sight.hides(...late.way[0])) continue;
       const one = hire(({ manner }) => manner.speed >= NIPPY);
